@@ -4,12 +4,26 @@
 \alias{av_run_shiny}
 \title{Launch AlphaVaR Interactive Explorer}
 \usage{
-av_run_shiny()
+av_run_shiny(obj = NULL)
+}
+\arguments{
+\item{obj}{Optional. An \code{AlphaVarSet} object to pre-load into the app.
+If NULL (default), users must upload a CSV file through the UI.}
 }
 \value{
 This function does not return; it interrupts R execution to run the app.
 }
 \description{
 Launches a local Shiny application to visualize and explore variant scores interactively.
-Users can upload CSV files, view volcano plots, and filter results.
+This is a lower-level function; most users should use \code{\link{av_explore}} instead.
+}
+\examples{
+\dontrun{
+# Launch empty app (upload via UI)
+av_run_shiny()
+
+# Launch with pre-loaded data
+obj <- av_import_csv("my_data.csv")
+av_run_shiny(obj)
+}
 }

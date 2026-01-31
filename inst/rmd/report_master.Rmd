@@ -20,37 +20,142 @@ library(DT)
 library(plotly)
 ```
 
-1.  Overview & QC
+# Analysis Path {.tabset .tabset-fade}
 
-Here is a summary of the imported dataset.
+```{r analysis-path, results='asis'}
+# Display filter history breadcrumbs if present
+history <- params$obj$meta$filter_history
+
+if (!is.null(history) && length(history) > 0) {
+  # Build breadcrumb HTML
+  first_n <- format(history[[1]]$n_before, big.mark = ",")
+  crumbs <- paste0('<span class="badge bg-secondary">All Data (', first_n, ')</span>')
+  
+
+  for (step in history) {
+    crumbs <- paste0(
+      crumbs,
+      ' <i class="bi bi-arrow-right"></i> ',
+      '<span class="badge bg-primary">', step$description,
+      ' (', format(step$n_after, big.mark = ","), ')</span>'
+    )
+  }
+  
+  cat('<div class="alert alert-info" role="alert">\n')
+  cat('<strong>Analysis Path:</strong><br>\n')
+  cat(crumbs, '\n')
+  cat('</div>\n')
+  
+  cat('\n<div class="alert alert-warning" role="alert">\n')
+  cat('<strong>⚠️ Statistical Scope Notice:</strong> This report was generated on a <em>subset</em> of the original data. ')
+  cat('All statistics and visualizations below reflect only the filtered dataset, not the full import.\n')
+  cat('</div>\n')
+  
+} else {
+  cat('<div class="alert alert-success" role="alert">\n')
+  cat('<strong>Data Scope:</strong> Full dataset (no filters applied). ')
+  cat('N = ', format(nrow(params$obj$data), big.mark = ","), ' entries.\n')
+  cat('</div>\n')
+}
+```
+
+# 1.  Overview & QC
+*Summary of the imported dataset. Note that "Number of Entries" refers to the total count of scored rows (variant-assay combinations), not unique genomic variants.*
+
+```{r scope-note-qc, results='asis'}
+# Add scope reminder for subset reports
+if (!is.null(params$obj$meta$filter_history)) {
+  cat('\n> **Statistical Scope:** Metrics below are computed on the current subset.\n\n')
+}
+```
 
 ```{r}
-# Zugriff auf das Objekt via params$obj
+# Check if object exists
+if(is.null(params$obj)) stop("No AlphaVarSet object provided to the report.")
+
 qc <- av_qc_summary(params$obj)
-DT::datatable(qc, options = list(dom = 't'))
+
+# Display table with corrected terminology for the report
+DT::datatable(qc, 
+              colnames = c("Metric", "Value"),
+              caption = "Dataset Quality Control Metrics",
+              options = list(dom = 't'))
+
+# QC Distribution Plot
 av_plot_qc_dist(params$obj)
 ```
 
-2.  Modality Enrichment
+# 2. Genomic Context
+*Visualizing the spatial distribution of variants for the most heavily burdened gene in this dataset.*
 
-Statistical assessment of variant scores across assays.
+```{r}
+# Logic: Automatically find the gene with the highest number of entries to show as a default example
+# relying on av_aggregate_genes from ARCHITECTURE
+tryCatch({
+  top_gene_stats <- av_aggregate_genes(params$obj, method = "count_hits")
+  
+  if(nrow(top_gene_stats) > 0) {
+    # Get the gene name with the most hits
+    top_gene_name <- top_gene_stats$gene[1]
+    
+    cat(paste0("Top Gene Locus: ", top_gene_name, "\n"))
+    cat("This plot shows the variant scores along the genomic coordinates of the gene with the most entries.\n")
+    
+    p_locus <- av_plot_locus(params$obj, gene_name = top_gene_name)
+    print(p_locus)
+    
+  } else {
+    print("Not enough gene information available to generate a locus plot.")
+  }
+}, error = function(e) {
+  message("Could not generate locus plot: ", e$message)
+})
+```
 
+# 3. Score Distributions
+*Analysis of score saturation and density across different modalities.*
+
+### Cumulative Distribution (ECDF)
+*The ECDF plot helps compare the saturation of scores across assays.*
+```{r}
+p_ecdf <- av_plot_ecdf(params$obj, abs_score = TRUE)
+print(p_ecdf)
+```
+
+### Ridge Plot
+*Density distribution of scores per modality.*
 ```{r}
 p <- av_plot_ridges(params$obj) 
 print(p)
 ```
 
-Statistical Results (Fisher & Wilcoxon)
+# 4.  Statistical Enrichment
+*Statistical assessment of variant scores across assays (Fisher's Exact Test & Wilcoxon Rank Sum).*
 
-```{r}
-
-if (!is.null(params$obj$stats$enrichment)) {
-  res <- params$obj$stats$enrichment %>% select(group, n_hits, log2OR, neg_log10_fdr, class = p_adj) %>% mutate(significance = ifelse(class < 0.05, "Significant", "NS"))
-
-DT::datatable(res, filter = 'top') } else { print("No statistics computed yet.") }
+```{r scope-note-enrichment, results='asis'}
+# Add explicit scope notice for statistics
+if (!is.null(params$obj$meta$filter_history)) {
+  last_step <- tail(params$obj$meta$filter_history, 1)[[1]]
+  cat('\n> **Statistical Scope:** P-values and enrichment statistics below are calculated relative to the **', 
+      last_step$description, '** subset (N = ', format(last_step$n_after, big.mark = ","), ').\n\n', sep = '')
+} else {
+ cat('\n> **Statistical Scope:** P-values calculated on full dataset.\n\n')
+}
 ```
 
-Volcano Plot
+```{r}
+if (!is.null(params$obj$stats$enrichment)) {
+  res <- params$obj$stats$enrichment %>% 
+    select(group, n_hits, log2OR, neg_log10_fdr, class = p_adj) %>% 
+    mutate(significance = ifelse(class < 0.05, "Significant", "NS"))
+
+  DT::datatable(res, filter = 'top', caption = "Enrichment Statistics") 
+} else { 
+  print("No statistics computed yet. Run av_calc_enrichment() first.") 
+}
+```
+
+#### Volcano Plot
 ```{r}
 
 if (!is.null(params$obj$stats$enrichment)) {
@@ -58,22 +163,58 @@ if (!is.null(params$obj$stats$enrichment)) {
   print(plotly::ggplotly(p_vol, tooltip = c("label", "x", "y"))) }
 ```
 
-3.  Gene Burden Analysis
+# 5.  Gene Burden Analysis
+*Which genes are most affected by the variants?*
 
-Which genes are most affected by the variants?
+```{r scope-note-genes, results='asis'}
+if (!is.null(params$obj$meta$filter_history)) {
+  cat('\n> **Statistical Scope:** Gene rankings computed on current subset only.\n\n')
+}
+```
+
 ```{r}
-
-# Top 20 Genes Plot
 genes <- av_aggregate_genes(params$obj, method = "max") 
 top_genes <- head(genes, 20)
 
-ggplot(top_genes, aes(x = reorder(gene, gene_score), y = gene_score)) + geom_col(fill = "steelblue") + coord_flip() + labs(title = "Top 20 Affected Genes (Max Score)", x = NULL, y = "Max Absolute Score") + theme_minimal()
+if(nrow(top_genes) > 0) {
+  p_genes <- ggplot(top_genes, aes(x = reorder(gene, gene_score), y = gene_score)) + 
+    geom_col(fill = "steelblue") + 
+    coord_flip() + 
+    labs(title = "Top 20 Affected Genes (Max Score)", 
+         x = NULL, 
+         y = "Max Absolute Score") + 
+    theme_minimal()
+  
+  print(p_genes)
+}
+
+DT::datatable(genes, filter = 'top', caption = "Full Gene Burden Table")
 ```
 
-Full Gene Table
-```{r}
+---
 
-DT::datatable(genes, filter = 'top')
+# Appendix: Filter History
+
+```{r filter-history-table}
+history <- params$obj$meta$filter_history
+
+if (!is.null(history) && length(history) > 0) {
+  history_df <- dplyr::bind_rows(history) %>%
+    dplyr::select(step, description, n_before, n_after, timestamp) %>%
+    dplyr::mutate(
+      reduction = paste0(round((1 - n_after / n_before) * 100, 1), "%"),
+      timestamp = format(timestamp, "%Y-%m-%d %H:%M:%S")
+    )
+  
+  DT::datatable(history_df,
+                caption = "Complete Filter History (Analysis Breadcrumbs)",
+                options = list(dom = 't', pageLength = 20),
+                colnames = c("Step", "Filter Description", "N Before", "N After", "% Reduced", "Timestamp"))
+} else {
+  cat("No filters applied. Report generated on full dataset.")
+}
 ```
+
+---
 
 Report generated by AlphaVaR

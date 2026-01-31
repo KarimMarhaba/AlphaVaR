@@ -87,7 +87,6 @@ av_calc_enrichment <- function(obj, group_by = "modality", threshold = 0.5, run_
       )
     })
     
-    # --- BUG FIX START ---
     # Bind rows first
     shift_res <- dplyr::bind_rows(wilcox_list)
     
@@ -105,7 +104,6 @@ av_calc_enrichment <- function(obj, group_by = "modality", threshold = 0.5, run_
         p_adj = numeric()
       )
     }
-    # --- BUG FIX END ---
   }
   
   # Store results in object
