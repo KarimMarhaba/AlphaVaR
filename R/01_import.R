@@ -1,15 +1,17 @@
 #' Import AlphaGenome Results
 #'
 #' Reads a CSV file and creates an AlphaVarSet object.
-#' It standardizes column names based on a provided mapping.
+#' It standardizes column names based on a provided mapping while preserving
+#' ALL original columns from the CSV for flexible downstream analysis.
 #'
 #' @param file Path to the CSV file.
 #' @param col_map A named list mapping internal names to CSV headers. 
 #'        Defaults to: list(score = "quantile_score", modality = "output_type", 
-#'        variant_id = "variant_id", gene = "gene_name").
+#'        variant_id = "variant_id", gene = "gene_name", coords = "scored_interval").
+#'        Only `variant_id` and `score` are strictly required; all others are optional.
 #' @param sep Separator for the file (default ",").
 #'
-#' @return An \code{AlphaVarSet} object.
+#' @return An \code{AlphaVarSet} object with ALL columns from the CSV preserved.
 #' @importFrom readr read_delim cols
 #' @importFrom dplyr rename select mutate any_of
 #' @importFrom rlang inform abort warn
@@ -40,12 +42,11 @@ av_import_csv <- function(file, col_map = list(), sep = ",") {
   # 3. Read Data
   raw_data <- readr::read_delim(file, delim = sep, show_col_types = FALSE)
   
-  # 4. Validate Mandatory Columns in CSV
+  # 4. Validate ONLY Mandatory Columns in CSV (flexible architecture)
+  # Only variant_id and score are strictly REQUIRED
   csv_cols <- names(raw_data)
   
-  # We need to flip the map for checking: we look for the CSV names
-  # map: score = "quantile_score" -> we look for "quantile_score"
-  mandatory_internal <- c("score", "modality", "variant_id")
+  mandatory_internal <- c("score", "variant_id")
   mandatory_csv <- unlist(final_map[mandatory_internal])
   
   missing_csv_cols <- setdiff(mandatory_csv, csv_cols)
@@ -58,15 +59,16 @@ av_import_csv <- function(file, col_map = list(), sep = ",") {
     ))
   }
   
-  # 5. Perform Renaming
+  # 5. Perform Renaming (preserving ALL columns)
   # dplyr::rename takes new = old.
   # Our final_map is list(new = old). We convert to named vector.
   rename_vec <- unlist(final_map)
   
   # Robust Renaming: Only rename columns that actually exist in the CSV
-  # This prevents errors if optional columns (like coords) are missing
+  # This prevents errors if optional columns (like coords, modality) are missing
   rename_vec <- rename_vec[rename_vec %in% csv_cols]
   
+  # Use any_of() to handle optional columns gracefully
   clean_data <- raw_data %>%
     dplyr::rename(any_of(rename_vec))
   

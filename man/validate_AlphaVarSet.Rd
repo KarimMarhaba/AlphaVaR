@@ -14,5 +14,8 @@ The object if valid, error otherwise.
 }
 \description{
 Checks if the object is structurally sound.
+Only \code{variant_id} and \code{score} are strictly required. All other columns
+(including \code{modality}, \code{gene}, \code{coords}, etc.) are optional and will be
+preserved if present.
 }
 \keyword{internal}

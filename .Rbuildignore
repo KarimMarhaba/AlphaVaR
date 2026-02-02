@@ -8,3 +8,7 @@
 ^demo_workflow\.R$
 ^roadmap2\.md$
 ^variant_scores_rs7764016(1)\.csv$
+^README\.html$
+^demo\.R$
+^support$
+^\.github$

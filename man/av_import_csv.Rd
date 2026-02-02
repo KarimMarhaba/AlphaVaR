@@ -11,14 +11,16 @@ av_import_csv(file, col_map = list(), sep = ",")
 
 \item{col_map}{A named list mapping internal names to CSV headers.
 Defaults to: list(score = "quantile_score", modality = "output_type",
-variant_id = "variant_id", gene = "gene_name").}
+variant_id = "variant_id", gene = "gene_name", coords = "scored_interval").
+Only \code{variant_id} and \code{score} are strictly required; all others are optional.}
 
 \item{sep}{Separator for the file (default ",").}
 }
 \value{
-An \code{AlphaVarSet} object.
+An \code{AlphaVarSet} object with ALL columns from the CSV preserved.
 }
 \description{
 Reads a CSV file and creates an AlphaVarSet object.
-It standardizes column names based on a provided mapping.
+It standardizes column names based on a provided mapping while preserving
+ALL original columns from the CSV for flexible downstream analysis.
 }

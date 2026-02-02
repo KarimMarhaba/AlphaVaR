@@ -12,7 +12,7 @@
 #' @importFrom dplyr select filter mutate group_by summarise n rowwise ungroup arrange desc bind_rows
 #' @importFrom stats fisher.test wilcox.test p.adjust median
 #' @importFrom tibble tibble
-#' @importFrom rlang sym
+#' @importFrom rlang sym warn
 #' @export
 av_calc_enrichment <- function(obj, group_by = "modality", threshold = 0.5, run_wilcoxon = TRUE) {
   validate_AlphaVarSet(obj)
@@ -20,6 +20,20 @@ av_calc_enrichment <- function(obj, group_by = "modality", threshold = 0.5, run_
   # Check if grouping column exists
   if (!group_by %in% names(obj$data)) {
     stop(paste("Grouping column", group_by, "not found in data."))
+  }
+  
+  # Handle empty data gracefully (e.g., after aggressive subsetting)
+  if (nrow(obj$data) == 0) {
+    rlang::warn("Cannot calculate enrichment on empty data. Returning empty stats.")
+    obj$stats$enrichment <- tibble::tibble(
+      group = character(), n_obs = integer(), n_hits = integer(),
+      or = numeric(), log2OR = numeric(), p_adj = numeric(), neg_log10_fdr = numeric()
+    )
+    obj$stats$wilcoxon <- tibble::tibble(
+      group = character(), median_diff = numeric(), p_val = numeric(), p_adj = numeric()
+    )
+    obj$stats$params <- list(threshold = threshold, group_by = group_by)
+    return(obj)
   }
   
   # Prepare data (using rlang::sym for dynamic grouping)

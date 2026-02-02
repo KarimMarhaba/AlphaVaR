@@ -47,16 +47,36 @@ test_that("Custom mapping works", {
   unlink(dummy_file)
 })
 
-test_that("Import fails gracefully with missing columns", {
-  # CSV without 'output_type' (mandatory)
+test_that("Import fails gracefully with missing REQUIRED columns", {
+  # CSV without 'quantile_score' (required) - only variant_id and score are mandatory
   dummy_file <- tempfile(fileext = ".csv")
   write.csv(data.frame(
     variant_id = c("var1"),
-    quantile_score = c(0.5)
+    output_type = c("Brain")  # has modality but missing score
   ), dummy_file, row.names = FALSE)
   
-  # Wir prüfen nur noch auf das Schlüsselwort "Missing", das ist sicherer
+  # Should error because 'score' (quantile_score) is missing
   expect_error(av_import_csv(dummy_file), "Missing")
+  
+  unlink(dummy_file)
+})
+
+test_that("Import succeeds with only required columns (flexible architecture)", {
+  # CSV with only variant_id and score - modality is now OPTIONAL
+  dummy_file <- tempfile(fileext = ".csv")
+  write.csv(data.frame(
+    variant_id = c("var1", "var2"),
+    quantile_score = c(0.5, 0.8)
+  ), dummy_file, row.names = FALSE)
+  
+  # Should succeed - only variant_id and score are required
+  obj <- av_import_csv(dummy_file)
+  expect_s3_class(obj, "AlphaVarSet")
+  expect_equal(nrow(obj$data), 2)
+  expect_true(is.numeric(obj$data$score))
+  
+  # Modality should NOT be present
+  expect_false("modality" %in% names(obj$data))
   
   unlink(dummy_file)
 })

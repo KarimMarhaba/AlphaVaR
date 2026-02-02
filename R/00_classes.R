@@ -21,6 +21,9 @@ new_AlphaVarSet <- function(data, meta = list()) {
 #' Validator for AlphaVarSet objects
 #'
 #' Checks if the object is structurally sound.
+#' Only `variant_id` and `score` are strictly required. All other columns
+#' (including `modality`, `gene`, `coords`, etc.) are optional and will be
+#' preserved if present.
 #'
 #' @param x An AlphaVarSet object.
 #' @return The object if valid, error otherwise.
@@ -31,16 +34,16 @@ validate_AlphaVarSet <- function(x) {
     stop("Object is not of class 'AlphaVarSet'", call. = FALSE)
   }
   
-  # 2. Check essential internal columns
-  # Whatever the input CSV looked like, INSIDE the package we expect these names:
-  required_cols <- c("variant_id", "score", "modality")
+  # 2. Check essential internal columns (FLEXIBLE ARCHITECTURE)
+  # Only variant_id and score are REQUIRED - all other columns are optional
+  required_cols <- c("variant_id", "score")
   missing_cols <- setdiff(required_cols, names(x$data))
   
   if (length(missing_cols) > 0) {
     stop(
-      "Invalid AlphaVarSet: Missing internal columns: ", 
+      "Invalid AlphaVarSet: Missing required columns: ", 
       paste(missing_cols, collapse = ", "),
-      ". Did the import mapping fail?",
+      ". At minimum, 'variant_id' and 'score' must be present.",
       call. = FALSE
     )
   }
@@ -67,10 +70,21 @@ AlphaVarSet <- function(data, meta = list()) {
 #' @export
 print.AlphaVarSet <- function(x, ...) {
   n_vars <- nrow(x$data)
-  n_mods <- length(unique(x$data$modality))
   cat("=== AlphaVarSet Object ===\n")
   cat("Variants:  ", format(n_vars, big.mark = ","), "\n")
-  cat("Modalities:", n_mods, "\n")
+  
+  # Modality is optional - only show if present
+  if ("modality" %in% names(x$data)) {
+    n_mods <- length(unique(x$data$modality))
+    cat("Modalities:", n_mods, "\n")
+  }
+  
+  # Show additional columns count
+  extra_cols <- setdiff(names(x$data), c("variant_id", "score", "modality", "gene", "coords"))
+  if (length(extra_cols) > 0) {
+    cat("Columns:   ", ncol(x$data), "(incl.", length(extra_cols), "custom)\n")
+  }
+  
   cat("Source:    ", x$meta$filename %||% "Unknown", "\n")
   if (length(x$stats) > 0) {
     cat("Computed:  ", paste(names(x$stats), collapse = ", "), "\n")
