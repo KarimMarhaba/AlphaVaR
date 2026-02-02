@@ -8,7 +8,8 @@ av_create_report(
   obj,
   output_file = "AlphaVariant_Report.html",
   open = TRUE,
-  custom_template = NULL
+  custom_template = NULL,
+  top_n_genes = 5
 )
 }
 \arguments{
@@ -20,6 +21,9 @@ av_create_report(
 
 \item{custom_template}{Optional path to a specific Rmd template.
 Useful for testing or custom branding.}
+
+\item{top_n_genes}{Integer. Number of top genes to include in the
+Gene Deep-Dive section (default 5).}
 }
 \value{
 The path to the created file (invisibly).

@@ -8,12 +8,15 @@
 #' @param open Logical. Open the file in browser after creating?
 #' @param custom_template Optional path to a specific Rmd template.
 #'        Useful for testing or custom branding.
+#' @param top_n_genes Integer. Number of top genes to include in the
+#'        Gene Deep-Dive section (default 5).
 #'
 #' @return The path to the created file (invisibly).
 #' @importFrom rmarkdown render
 #' @importFrom tools file_path_as_absolute
 #' @export
-av_create_report <- function(obj, output_file = "AlphaVariant_Report.html", open = TRUE, custom_template = NULL) {
+av_create_report <- function(obj, output_file = "AlphaVariant_Report.html", 
+                             open = TRUE, custom_template = NULL, top_n_genes = 5) {
   validate_AlphaVarSet(obj)
   
   # 1. Check if Stats are present, if not, compute them on the fly
@@ -55,7 +58,7 @@ av_create_report <- function(obj, output_file = "AlphaVariant_Report.html", open
     input = template_path,
     output_file = basename(output_file), # Render in local dir first
     output_dir = dirname(output_file),
-    params = list(obj = obj),
+    params = list(obj = obj, top_n_genes = top_n_genes),
     quiet = TRUE
   )
   

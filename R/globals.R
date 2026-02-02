@@ -15,5 +15,7 @@ utils::globalVariables(c(
   ".data", "where", "range_part",
   "agg_score",         # Used in av_get_top for arbitrary grouping
   # TASK_02: Comparison variables
-  "item", "diff", "sig_label", "item_label", "max_score"
+  "item", "diff", "sig_label", "item_label", "max_score",
+  # TASK_03: Report/Visualization variables
+  "is_highlighted"
 ))

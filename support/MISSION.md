@@ -1,0 +1,73 @@
+# MISSION: AlphaVaR
+
+## Vision
+R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neuropsychiatry/HARs).
+**Masterpiece** for Dr. med. thesis: 100% robust, publication-ready, scientifically groundbreaking.
+
+## Papers
+1. **The Tool** – AlphaVaR: Making AlphaGenome accessible for non-bioinformaticians
+2. **The Biology** – HAR analysis using AlphaGenome scores
+3. **The Clinic** – Linking HAR-AlphaGenome insights to neuropsychiatric disorders
+
+## Career Target
+- Medical Master: Oxford / Cambridge / École Polytechnique
+- MBA: INSEAD / HEC / LBS / LSE / Imperial
+- Timeline: PJ Completion Oct 2027
+
+---
+
+## Roadmap
+
+### Phase 1: Architecture & Data Schema ✅ COMPLETE (TASK_01 + TASK_02)
+* ✅ **Flexible Data**: Anpassung des `AlphaVarSet`-Objekts, sodass alle Spalten der Input-CSV (inkl. `tissue`, `variant_scorer`, `modality`, `variant_id`, `quantile_score`, `scored_interval`) in `$data` gespeichert werden, nicht nur die Standard-Spalten.
+* ✅ **Subsetting Engine**: Implementierung von `av_subset()` für dynamische Drill-Downs basierend auf beliebigen Spaltenüberschriften aus dem Input.
+* ✅ **Automatic Stats**: Validierung, dass alle statistischen Berechnungen (Fisher, Wilcoxon) und Plots (ECDF, Volcano, Ridge, Boxplot) flexibel auf jede gewählte Spalte angewendet werden können (`group_by = "any_column"`).
+* ✅ **Comparison Logic**: Erstellung von Gruppen-Vergleichen (`av_compare_groups`, `av_get_intersection`, `av_plot_comparison`) für paarweise differentielle Analysen zwischen zwei Gruppen.
+
+### Phase 2: Professional Reporting ✅ COMPLETE (TASK_03)
+* ✅ **Report Layout**: Implementierung eines fixen Report-Designs:
+    1. Genomischer Kontext-Plot (Locus) ganz oben zur Orientierung.
+    2. CSV-Zusammenfassung (Anzahl Elemente pro Spalte, Häufigkeiten, Basis-Statistiken) → "Number of Entries" Terminologie.
+    3. Directionality Plot (Loss/Gain mit rot/grün divergierender Farbskala).
+    4. Gene Deep-Dive: Dynamischer Loop für Top-N Gene mit lokalen Boxplots, Ridges, Volcano-Highlighting.
+    5. Interaktive Varianten-Tabelle mit flexiblen Spalten.
+* ✅ **New Functions**:
+    * `av_plot_directionality()`: Visualisierung von Effektrichtung (Loss vs Gain).
+    * `av_plot_volcano(highlight=)`: Highlighting-Feature für gene-spezifische Analysen.
+    * `av_create_report(top_n_genes=)`: Parametrisierte Gene-Tiefenanalyse.
+
+### Phase 3: Scientific Deep Dive
+* **HAR Prioritization**: Nahtlose Integration von HAR-BED-Dateien zur Priorisierung von Varianten in human-accelerated elements.
+* **Cross-Score Benchmark**: Korrelationsanalyse zwischen AlphaGenome und etablierten Metriken wie CADD, PhyloP oder GERP++.
+* **Mechanism Analysis**: Identifikation gestörter molekularer Mechanismen (Pathway/Motiv) für High-Impact Varianten.
+
+### Phase 4: Deployment & Interoperability
+* **Shiny UI**: Erstellung einer Website/Shiny-App, die alle Core-Funktionen für Nicht-Programmierer flexibel zugänglich macht.
+* **Python/Web Port**: Übersetzung des R-Packages in ein Python PIP-Package und Bereitstellung als Web-Interface.
+* **Bioconductor Readiness**: Vorbereitung der Dokumentation für Top-Tier bioinformatische Einreichungen (Nature Methods/Bioinformatics).
+
+### Phase 5: Testing & Audit
+* **API Validation**: Systematisches Testen des Packages mit allen AlphaGenome-Exporttypen: 
+    * `predict_interval`, `predict_intervals`
+    * `predict_sequence`, `predict_sequences`
+    * `predict_variant`, `predict_variants`
+    * `score_interval`, `score_intervals`
+    * `score_ism_variants`
+    * `score_variant`, `score_variants`
+* **AI Audit**: Abschließende Überprüfung der Code-Integrität und Redundanz-Prüfung aller Projektdateien.
+
+---
+
+## DECISION_LOG: Scientific Rationale
+
+| Date | Decision | Rationale |
+| :--- | :--- | :--- |
+| 2025-12-25 | Standardized Subsetting | Implemented `av_subset()` to ensure statistical validity for gene-specific analysis. |
+| 2025-12-25 | BH-Correction | Balance Power/FDR in large-scale screens |
+| 2025-12-25 | Absolute Scores | Effect magnitude regardless of direction |
+| 2026-02-02 | Wilcoxon for Comparison | Non-parametric, robust to outliers |
+| 2026-02-02 | Min Sample n ≥ 5 | Statistical validity for Wilcoxon |
+| 2026-02-02 | Alphabetical Groups | Reproducible A/B ordering |
+| 2026-02-02 | Gene Deep-Dive Loop | Programmatic RMarkdown loop for Top-N genes (scalable, not hardcoded) |
+| 2026-02-02 | Directionality Plot | Diverging color scale (Loss=red, Gain=green) for biological interpretation |
+| 2026-02-02 | Volcano Highlighting | Allow gene-specific highlighting in enrichment volcano |

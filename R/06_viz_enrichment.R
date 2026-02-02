@@ -5,10 +5,15 @@
 #'
 #' @param obj An \code{AlphaVarSet} object with computed stats.
 #' @param label_top_n Number of top hits to label (default 10).
+#' @param highlight Character vector of group names to highlight (optional).
+#'   When provided, these groups are shown in a distinct color and labeled.
+#' @param highlight_color Color for highlighted points (default "#FF6600").
+#'
 #' @return A ggplot object.
 #' @importFrom ggrepel geom_text_repel
 #' @export
-av_plot_volcano <- function(obj, label_top_n = 10) {
+av_plot_volcano <- function(obj, label_top_n = 10, highlight = NULL, 
+                            highlight_color = "#FF6600") {
   validate_AlphaVarSet(obj)
   
   # 1. Check if stats exist
@@ -23,22 +28,45 @@ av_plot_volcano <- function(obj, label_top_n = 10) {
   plot_dat <- res %>%
     dplyr::mutate(
       class = dplyr::case_when(
+        !is.null(highlight) & group %in% highlight ~ "Highlighted",
         p_adj < 0.05 & log2OR > 1 ~ "Enriched",
         p_adj < 0.05 & log2OR < -1 ~ "Depleted",
         TRUE ~ "NS"
-      )
+      ),
+      is_highlighted = !is.null(highlight) & group %in% highlight
     )
   
-  # 3. Plot
-  ggplot2::ggplot(plot_dat, ggplot2::aes(x = log2OR, y = neg_log10_fdr)) +
-    ggplot2::geom_point(ggplot2::aes(color = class, size = n_obs), alpha = 0.7) +
+  # Determine label set
+  if (!is.null(highlight)) {
+    # Label highlighted groups
+    label_dat <- plot_dat %>% dplyr::filter(is_highlighted)
+  } else {
+    # Default: label top N by significance
+    label_dat <- head(plot_dat, label_top_n)
+  }
+  
+  # 3. Define colors
+  color_values <- c(
+    "Highlighted" = highlight_color,
+    "Enriched" = "#B22222",
+    "Depleted" = "#4682B4",
+    "NS" = "grey80"
+  )
+  
+  # 4. Plot
+  p <- ggplot2::ggplot(plot_dat, ggplot2::aes(x = log2OR, y = neg_log10_fdr)) +
+    ggplot2::geom_point(
+      ggplot2::aes(color = class, size = n_obs, alpha = ifelse(is_highlighted, 1, 0.6))
+    ) +
     ggrepel::geom_text_repel(
-      data = head(plot_dat, label_top_n), 
+      data = label_dat, 
       ggplot2::aes(label = group), 
       size = 3,
-      max.overlaps = 20
+      max.overlaps = 20,
+      fontface = "bold"
     ) +
-    ggplot2::scale_color_manual(values = c("Enriched" = "#B22222", "Depleted" = "#4682B4", "NS" = "grey80")) +
+    ggplot2::scale_color_manual(values = color_values) +
+    ggplot2::scale_alpha_identity() +
     ggplot2::geom_vline(xintercept = c(-1, 1), linetype = "dashed", alpha = 0.4) +
     ggplot2::geom_hline(yintercept = -log10(0.05), linetype = "dashed", alpha = 0.4) +
     ggplot2::labs(
@@ -49,4 +77,12 @@ av_plot_volcano <- function(obj, label_top_n = 10) {
       size = "N Variants"
     ) +
     ggplot2::theme_minimal()
+  
+  # Add subtitle if highlighting
+
+if (!is.null(highlight)) {
+    p <- p + ggplot2::labs(subtitle = paste("Highlighted:", paste(highlight, collapse = ", ")))
+  }
+  
+  p
 }

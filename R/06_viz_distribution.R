@@ -115,6 +115,67 @@ av_plot_ecdf <- function(obj, abs_score = TRUE) {
 }
 
 
+#' Plot Score Directionality
+#'
+#' Creates a visualization of raw scores (not absolute) to show the direction
+#' of variant effects (Loss vs Gain). Uses a diverging color scale.
+#'
+#' @param obj An \code{AlphaVarSet} object.
+#' @param facet_by Column to facet by (default "modality").
+#' @param loss_color Color for loss-of-function effects (default "#B22222" red).
+#' @param gain_color Color for gain-of-function effects (default "#2E8B57" green).
+#'
+#' @return A ggplot object.
+#'
+#' @details
+#' This plot is useful for understanding the balance of activating vs repressing
+#' effects in your dataset. Negative scores indicate loss/repression, positive
+#' scores indicate gain/activation.
+#'
+#' @importFrom ggplot2 ggplot aes geom_histogram scale_fill_gradient2 facet_wrap
+#'   labs theme_minimal theme geom_vline
+#' @export
+av_plot_directionality <- function(obj, facet_by = "modality",
+                                   loss_color = "#B22222", gain_color = "#2E8B57") {
+  validate_AlphaVarSet(obj)
+  dat <- obj$data
+
+  # Check facet column exists
+  if (!facet_by %in% names(dat)) {
+    stop(paste("Column", facet_by, "not found in data."))
+  }
+
+  # Calculate summary stats for subtitle
+  n_loss <- sum(dat$score < 0, na.rm = TRUE)
+  n_gain <- sum(dat$score > 0, na.rm = TRUE)
+  pct_loss <- round(100 * n_loss / (n_loss + n_gain), 1)
+
+  ggplot2::ggplot(dat, ggplot2::aes(x = score, fill = score)) +
+    ggplot2::geom_histogram(bins = 50, color = "white", linewidth = 0.1) +
+    ggplot2::scale_fill_gradient2(
+      low = loss_color,
+      mid = "grey90",
+      high = gain_color,
+      midpoint = 0,
+      name = "Effect"
+    ) +
+    ggplot2::geom_vline(xintercept = 0, linetype = "dashed", color = "black", alpha = 0.5) +
+    ggplot2::facet_wrap(~ .data[[facet_by]], scales = "free_y") +
+    ggplot2::labs(
+      title = "Effect Directionality Distribution",
+      subtitle = paste0("Loss: ", n_loss, " (", pct_loss, "%) | Gain: ", n_gain,
+                        " (", 100 - pct_loss, "%)"),
+      x = "Raw Score (negative = Loss, positive = Gain)",
+      y = "Count"
+    ) +
+    ggplot2::theme_minimal() +
+    ggplot2::theme(
+      legend.position = "bottom",
+      strip.text = ggplot2::element_text(face = "bold")
+    )
+}
+
+
 #' Plot Group Comparison (Differential Analysis)
 #'
 #' Creates a publication-ready visualization of differential effects between

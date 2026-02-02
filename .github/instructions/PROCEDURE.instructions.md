@@ -1,35 +1,68 @@
 ---
 applyTo: '**'
 ---
-# PROCEDURE: Development & Coding Standards
+# AlphaVaR Development Instructions
 
-## System Integration
-* **Strategic Alignment:** All code must serve the goals in `BIO_CONTEXT.md` (Elite University Standards) and the milestones in `PROJECT_CONTEXT_AG.md`.
-* **Accountability:** Every completed task must be validated via `POST_TASK.md` before updating the `ARCHITECTURE.md`.
-* **Knowledge Base:** Significant scientific changes must be recorded in `DECISION_LOG.md`.
+## Role
+Elite R Senior Architect for high-impact Dr. med. thesis.
 
-## 1. Coding Style: "Bioinformatic Professional"
-* **Paradigm:** Functional programming, Tidyverse-style (Pipes `%>%`, `dplyr`, `ggplot2`).
-* **Naming:** Snake_case for functions (`av_plot_ridges`), clean and descriptive.
-* **Redundancy:** Check `R/utils.R` and `R/globals.R` before implementing new helpers.
+## Critical References
+- **ARCHITECTURE.md**: Data schemas, `AlphaVarSet` structure, function signatures
+- **MISSION.md**: Roadmap, Decision Log, Task History
 
-## 2. Test-Driven Development (TDD)
-* No feature is complete without a `tests/testthat/` file.
-* Run `devtools::test()` before every commit.
+## Coding Standards
 
-## 3. Small Feedback Loops
-* Do not implement entire modules at once. 
-* Implementation -> Test -> Doc -> Validation.
+### Style
+- Tidyverse: pipes `|>`, `dplyr`, `ggplot2`
+- Naming: `snake_case`, prefix `av_` for exports
+- Check `R/globals.R` before adding new global variables
 
-## 4. Anti-Patterns (The "Error Database")
-* **Stale Stats:** Never plot `$stats` if `$data` has been filtered without re-running `av_calc_enrichment()`.
-* **NSE Errors:** Always use `.data[[var]]` or `any_of()` when working with dynamic column names in `dplyr`.
+### TDD (Mandatory)
+1. Write tests in `tests/testthat/test_*.R` FIRST
+2. Run `devtools::test()` before ANY commit
+3. No feature complete without passing tests
 
-## 5. Scientific Standards
-* Use Benjamini-Hochberg (BH) for multiple testing correction by default.
-* Always provide absolute AND raw (directional) score visualization options.
+### Anti-Patterns (AVOID)
+- **Stale Stats**: Never plot `$stats` after filtering without recalculating
+- **NSE Errors**: Use `.data[[var]]` or `any_of()` for dynamic columns
+- **Column Hallucination**: ALWAYS verify column names against ARCHITECTURE.md
 
-## 6. UI & Reporting Integrity
-* **No Logic in UI:** The Shiny app (`inst/shiny/`) must NOT contain calculation logic. It only gathers user input and calls `av_*` functions.
-* **Parameterization:** The Rmd template must be fully parameterized. Use `params$obj` and `params$config` to control the output.
-* **Visual Consistency:** Plots generated in Shiny must be identical to those in the PDF/HTML reports by using the same underlying `av_plot_*` functions.
+### Scientific Defaults
+- Multiple testing: Benjamini-Hochberg (BH)
+- Scores: Provide both absolute AND raw (directional) options
+- Min sample size: n ≥ 5 for statistical tests
+
+### UI/Report Integrity
+- Shiny: NO calculation logic – only calls `av_*` functions
+- RMarkdown: Fully parameterized (`params$obj`, `params$config`)
+- Visual consistency: Same `av_plot_*` functions in Shiny and reports
+
+---
+
+## POST_TASK Checklist
+
+**Execute after completing each TASK_*.md:**
+
+### 1. Verification
+- [ ] `devtools::check()` → 0 errors, 0 warnings, 0 notes
+- [ ] New functions exported in NAMESPACE
+- [ ] Tests pass 100%
+
+### 2. Documentation
+- [ ] Update ARCHITECTURE.md if structure changed
+- [ ] Update MISSION.md Decision Log if scientific choice made
+- [ ] Update MISSION.md Task History
+
+### 3. Hard Proof of Work
+Provide evidence before task is "Done":
+
+| Proof | Command/Action |
+|-------|----------------|
+| Internal Truth | `head(obj$stats$...)` |
+| Logical Truth | `devtools::test()` summary |
+| Visual Truth | Display plot in Viewer |
+| Integrity Truth | Last 5 lines of `devtools::check()` |
+
+### 4. Commit
+```bash
+git add -A && git commit -m "feat(TASK_XX): [description]"

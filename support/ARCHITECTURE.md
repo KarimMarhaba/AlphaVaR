@@ -185,9 +185,11 @@ The package follows a strict modular structure in the `R/` directory.
     * `av_plot_ridges(obj, abs_score = TRUE)`: Ridge plot (joyplot). **Smart feature:** Automatically sorts modalities by biological impact (median shift) if Wilcoxon stats exist; otherwise sorts alphabetically.
     * `av_plot_ranking(obj, abs_score = TRUE)`: Boxplots ranked by effect size. Includes a global median reference line.
     * `av_plot_ecdf(obj, abs_score = TRUE)`: Cumulative distribution function (ECDF) to compare score saturation across assays.
+    * `av_plot_directionality(obj, facet_by = "modality", loss_color, gain_color)`: **(TASK_03)** Histogram of raw scores with diverging color scale (red = Loss, green = Gain) to visualize effect directionality balance.
 * **`R/06_viz_enrichment.R`**:
-    * `av_plot_volcano(obj, label_top_n = 10)`: Visualizes Fisher test results (Log2OR vs -Log10 FDR).
+    * `av_plot_volcano(obj, label_top_n = 10, highlight = NULL, highlight_color)`: Visualizes Fisher test results (Log2OR vs -Log10 FDR).
         * **Features:** Color-codes groups as "Enriched"/"Depleted" (FDR < 0.05, |Log2OR| > 1), maps point size to variant count (`n_obs`), and labels top hits via `ggrepel`.
+        * **(TASK_03) Highlight feature:** Optional `highlight` parameter accepts a vector of group names to emphasize in distinct color.
         * **Pre-requisite:** Requires `av_calc_enrichment` results in `$stats`.
 * **`R/07_viz_genome.R`**:
     * `av_plot_locus(obj, gene_name, flank_bp = 0, color_by = "modality")`:
@@ -226,20 +228,31 @@ The package follows a strict modular structure in the `R/` directory.
 
 ### Reporting
 * **`R/09_report.R`**:
-    * `av_create_report(obj, output_file, open = TRUE, custom_template = NULL)`:
+    * `av_create_report(obj, output_file, open = TRUE, custom_template = NULL, top_n_genes = 5)`:
         * Renders a comprehensive HTML report via `rmarkdown`.
         * **Smart feature:** Automatically calculates statistics (`av_calc_enrichment`) if missing.
         * **Template Logic:** Auto-detects `report_master.Rmd` in package installation or dev directories.
         * **Filter History Support:** Displays breadcrumb trail and statistical scope notices when reporting on subsets.
+        * **(TASK_03) Gene Deep-Dive:** `top_n_genes` parameter controls the number of genes analyzed in detail.
     * `av_export_pdf(obj, output_file, open = TRUE)`:
         * Converts the HTML report to a static PDF using headless Chrome.
         * **Dependency:** Requires `pagedown` and a local Chrome/Chromium installation.
         * **Workflow:** Generates a temporary HTML, prints to PDF, and cleans up.
 
-### Report Template (`inst/rmd/report_master.Rmd`)
-* **Analysis Path Section:** Displays filter history breadcrumbs with styled badges.
-* **Statistical Scope Notices:** Warning banners on subset reports; success banner on full data reports.
-* **Appendix: Filter History:** Table showing all filter steps with timestamps and % reduction.
+### Report Template (`inst/rmd/report_master.Rmd`) **(TASK_03 Refactor)**
+* **Structure:**
+    1. **Executive Summary (QC):** "Number of Entries" terminology, metadata table, QC distribution.
+    2. **Global Genomic Context:** `av_plot_locus()` for top gene at the top.
+    3. **Global Score Distributions:** ECDF + Directionality Plot (Loss/Gain) + Ridge Plot.
+    4. **Gene Deep-Dive (Dynamic Loop):** Top N genes with local boxplots, ridge plots, highlighted volcano, variant tables.
+    5. **Statistical Enrichment:** Fisher table + interactive volcano.
+    6. **Gene Burden Analysis:** Top 20 bar chart + full table.
+    7. **Interactive Variant Table:** Searchable DT with flexible columns.
+    8. **Appendix: Filter History:** Breadcrumb table.
+* **Technical Features:**
+    * Programmatic gene loop using `results='asis'` (not copy-pasted sections).
+    * `theme_pub()` custom theme for consistent styling.
+    * `top_n_genes` parameter (default 5) for modularity.
 
 ### Utilities
 * **`R/globals.R`**: 

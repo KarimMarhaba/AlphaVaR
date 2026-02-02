@@ -4,12 +4,22 @@
 \alias{av_plot_volcano}
 \title{Plot Enrichment Volcano}
 \usage{
-av_plot_volcano(obj, label_top_n = 10)
+av_plot_volcano(
+  obj,
+  label_top_n = 10,
+  highlight = NULL,
+  highlight_color = "#FF6600"
+)
 }
 \arguments{
 \item{obj}{An \code{AlphaVarSet} object with computed stats.}
 
 \item{label_top_n}{Number of top hits to label (default 10).}
+
+\item{highlight}{Character vector of group names to highlight (optional).
+When provided, these groups are shown in a distinct color and labeled.}
+
+\item{highlight_color}{Color for highlighted points (default "#FF6600").}
 }
 \value{
 A ggplot object.
