@@ -17,11 +17,11 @@ This project transitioned from an exploratory data science phase to high-end sof
 
 ## 2. Master Task List (Technical Detail Version)
 
-### Phase 1: Architecture & Data Schema
-* **Flexible Data**: Anpassung des `AlphaVarSet`-Objekts, sodass alle Spalten der Input-CSV (inkl. `tissue`, `variant_scorer`, `modality`, `variant_id`, `quantile_score`, `scored_interval`) in `$data` gespeichert werden, nicht nur die Standard-Spalten.
-* **Subsetting Engine**: Implementierung von `av_subset()` für dynamische Drill-Downs basierend auf beliebigen Spaltenüberschriften aus dem Input.
-* **Automatic Stats**: Validierung, dass alle statistischen Berechnungen (Fisher, Wilcoxon) und Plots (ECDF, Volcano, Ridge, Boxplot) flexibel auf jede gewählte Spalte angewendet werden können.
-* **Comparison Logic**: Erstellung von Gruppen-Vergleichen (z. B. Vergleich der Top 50 beeinflussten Gene zwischen zwei verschiedenen Modalitäten).
+### Phase 1: Architecture & Data Schema ✅ COMPLETE (TASK_01)
+* ✅ **Flexible Data**: Anpassung des `AlphaVarSet`-Objekts, sodass alle Spalten der Input-CSV (inkl. `tissue`, `variant_scorer`, `modality`, `variant_id`, `quantile_score`, `scored_interval`) in `$data` gespeichert werden, nicht nur die Standard-Spalten.
+* ✅ **Subsetting Engine**: Implementierung von `av_subset()` für dynamische Drill-Downs basierend auf beliebigen Spaltenüberschriften aus dem Input.
+* ✅ **Automatic Stats**: Validierung, dass alle statistischen Berechnungen (Fisher, Wilcoxon) und Plots (ECDF, Volcano, Ridge, Boxplot) flexibel auf jede gewählte Spalte angewendet werden können (`group_by = "any_column"`).
+* ⬜ **Comparison Logic**: Erstellung von Gruppen-Vergleichen (z. B. Vergleich der Top 50 beeinflussten Gene zwischen zwei verschiedenen Modalitäten).
 
 ### Phase 2: Professional Reporting
 
@@ -53,4 +53,10 @@ This project transitioned from an exploratory data science phase to high-end sof
 * **AI Audit**: Abschließende Überprüfung der Code-Integrität und Redundanz-Prüfung aller Projektdateien.
 
 ## 3. Current Focus
-Refactoring the internal stats logic to support **per-column flexibility** and the new **subsetting engine**.
+**Phase 1 abgeschlossen.** Nächster Schritt: **Comparison Logic** (Gruppen-Vergleiche zwischen Modalitäten) oder **Phase 2: Professional Reporting**.
+
+### TASK_01 Summary (2026-02-02)
+- Validator: Nur `variant_id` + `score` required (modality optional)
+- Import: Alle 25 CSV-Spalten werden erhalten
+- Stats: `av_calc_enrichment(group_by = "any_column")` funktioniert
+- Tests: 138 Tests, 0 errors, 0 warnings, 0 notes
