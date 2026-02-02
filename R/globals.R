@@ -13,5 +13,7 @@ utils::globalVariables(c(
   "gene_score", "n_variants",
   "chrom", "start", "end", "x", "y",
   ".data", "where", "range_part",
-  "agg_score"  # Used in av_get_top for arbitrary grouping
+  "agg_score",         # Used in av_get_top for arbitrary grouping
+  # TASK_02: Comparison variables
+  "item", "diff", "sig_label", "item_label", "max_score"
 ))

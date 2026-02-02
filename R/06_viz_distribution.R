@@ -113,3 +113,153 @@ av_plot_ecdf <- function(obj, abs_score = TRUE) {
     ) +
     ggplot2::theme_minimal()
 }
+
+
+#' Plot Group Comparison (Differential Analysis)
+#'
+#' Creates a publication-ready visualization of differential effects between
+#' two groups. Requires \code{av_compare_groups()} to have been run first.
+#'
+#' @param obj An \code{AlphaVarSet} object with \code{$stats$comparison} populated.
+#' @param label_top_n Integer. Number of top significant items to label (default 10).
+#' @param plot_type Character. One of "boxplot" (default) or "ridges".
+#' @param sig_threshold Numeric. P-adjusted threshold for significance (default 0.05).
+#'
+#' @return A ggplot object.
+#'
+#' @details
+#' The plot shows score distributions side-by-side for the two groups,
+#' highlighting items with the largest significant differences.
+#' Significance stars are added based on adjusted p-values:
+#' \itemize{
+#'   \item *** : p_adj < 0.001
+#'   \item **  : p_adj < 0.01
+#'   \item *   : p_adj < 0.05
+#'   \item ns  : not significant
+#' }
+#'
+#' @examples
+#' \dontrun{
+#' obj <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene")
+#' av_plot_comparison(obj, label_top_n = 5)
+#' }
+#'
+#' @importFrom ggplot2 ggplot aes geom_boxplot geom_text facet_wrap labs
+#'   theme_minimal theme scale_fill_viridis_d element_text coord_flip
+#' @importFrom dplyr filter mutate arrange desc slice_head left_join case_when
+#' @export
+av_plot_comparison <- function(obj, label_top_n = 10, plot_type = c("boxplot", "ridges"),
+                               sig_threshold = 0.05) {
+  validate_AlphaVarSet(obj)
+  plot_type <- match.arg(plot_type)
+
+  # Check that comparison stats exist
+  if (is.null(obj$stats$comparison) || nrow(obj$stats$comparison) == 0) {
+    stop("No comparison statistics found. Run av_compare_groups() first.")
+  }
+
+  comp <- obj$stats$comparison
+  params <- obj$stats$comparison_params
+
+  group_by_col <- params$group_by
+  compare_by_col <- params$compare_by
+  abs_score <- params$abs_score
+
+  # Get top significant items to highlight
+  top_items <- comp |>
+    dplyr::filter(p_adj < sig_threshold) |>
+    dplyr::arrange(p_adj, dplyr::desc(abs(diff))) |>
+    dplyr::slice_head(n = label_top_n)
+
+  # Add significance stars
+  top_items <- top_items |>
+    dplyr::mutate(
+      sig_label = dplyr::case_when(
+        p_adj < 0.001 ~ "***",
+        p_adj < 0.01 ~ "**",
+        p_adj < 0.05 ~ "*",
+        TRUE ~ "ns"
+      )
+    )
+
+  # Prepare data for plotting
+  items_to_plot <- if (nrow(top_items) > 0) top_items$item else head(comp$item, label_top_n)
+
+  plot_dat <- obj$data |>
+    dplyr::filter(.data[[compare_by_col]] %in% items_to_plot) |>
+    dplyr::mutate(
+      val = if (abs_score) abs(score) else score,
+      group = .data[[group_by_col]],
+      item = .data[[compare_by_col]]
+    ) |>
+    dplyr::filter(!is.na(group), !is.na(item))
+
+  # Merge significance info
+  plot_dat <- plot_dat |>
+    dplyr::left_join(
+      top_items |> dplyr::select(item, sig_label, p_adj),
+      by = "item"
+    ) |>
+    dplyr::mutate(
+      sig_label = ifelse(is.na(sig_label), "ns", sig_label),
+      item_label = paste0(item, " (", sig_label, ")")
+    )
+
+  # Order items by effect size
+  item_order <- comp |>
+    dplyr::filter(item %in% items_to_plot) |>
+    dplyr::arrange(diff) |>
+    dplyr::pull(item)
+
+  plot_dat$item_label <- factor(
+    plot_dat$item_label,
+    levels = paste0(item_order, " (", 
+                    sapply(item_order, function(i) {
+                      lbl <- top_items$sig_label[top_items$item == i]
+                      if (length(lbl) == 0) "ns" else lbl
+                    }), ")")
+  )
+
+  # Build plot
+  groups <- params$groups
+  subtitle_text <- paste0(groups[1], " vs ", groups[2])
+
+  if (plot_type == "boxplot") {
+    p <- ggplot2::ggplot(plot_dat, ggplot2::aes(x = item_label, y = val, fill = group)) +
+      ggplot2::geom_boxplot(alpha = 0.8, outlier.size = 0.5) +
+      ggplot2::scale_fill_viridis_d(option = "plasma", begin = 0.2, end = 0.8) +
+      ggplot2::coord_flip() +
+      ggplot2::labs(
+        title = "Differential Score Comparison",
+        subtitle = subtitle_text,
+        x = NULL,
+        y = if (abs_score) "Absolute Score" else "Score",
+        fill = "Group"
+      ) +
+      ggplot2::theme_minimal() +
+      ggplot2::theme(
+        legend.position = "bottom",
+        axis.text.y = ggplot2::element_text(size = 9),
+        plot.title = ggplot2::element_text(face = "bold")
+      )
+  } else {
+    # Ridge plot version
+    p <- ggplot2::ggplot(plot_dat, ggplot2::aes(x = val, y = item_label, fill = group)) +
+      ggridges::geom_density_ridges(alpha = 0.7, scale = 1.5) +
+      ggplot2::scale_fill_viridis_d(option = "plasma", begin = 0.2, end = 0.8) +
+      ggplot2::labs(
+        title = "Differential Score Distributions",
+        subtitle = subtitle_text,
+        x = if (abs_score) "Absolute Score" else "Score",
+        y = NULL,
+        fill = "Group"
+      ) +
+      ggplot2::theme_minimal() +
+      ggplot2::theme(
+        legend.position = "bottom",
+        plot.title = ggplot2::element_text(face = "bold")
+      )
+  }
+
+  p
+}

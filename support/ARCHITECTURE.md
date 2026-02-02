@@ -3,7 +3,7 @@
 ## 1. Project Overview
 **AlphaVaR** is an R package designed to analyze, visualize, and report variant effect scores derived from AlphaGenome (deep learning models).
 **Goal:** Transform raw CSV outputs (variant scores) into biological insights (gene burden, tissue enrichment, genomic context).
-**Status:** Functional. **Phases 1 (Annotation), 2 (Validation), 3 (Accessibility/Viz), 4 (Clinical Integration), and 5 (Dynamic Exploration Engine) are fully implemented.** PDF Export capability added.
+**Status:** Functional. **Phases 1 (Annotation), 2 (Validation), 3 (Accessibility/Viz), 4 (Clinical Integration), 5 (Dynamic Exploration Engine), and 6 (Group Comparison) are fully implemented.** PDF Export capability added.
 
 ### Workflow Pipeline
 1.  **Ingest:** `av_import_csv()` (01) reads raw data -> creates `AlphaVarSet`.
@@ -72,6 +72,8 @@ It includes a custom S3 `print` method for console summaries.
 * **`$stats` (list):** Storage for computed statistics to enable caching.
     * `$enrichment`: Result of Fisher's Exact Test.
     * `$wilcoxon`: Result of Wilcoxon Rank Sum Test.
+    * `$comparison`: Result of `av_compare_groups()` differential analysis (TASK_02).
+    * `$comparison_params`: Parameters used for the comparison.
     * `$params`: Parameters used for calculation.
     * **CRITICAL:** Stats are cleared (set to `list()`) by `av_subset()` and `av_get_top()` to prevent stale statistics on subsets.
 * **`$meta` (list):** Metadata like filename, import timestamp, mapping used.
@@ -109,6 +111,22 @@ The package follows a strict modular structure in the `R/` directory.
         * **Wilcoxon Rank Sum:** Compares distribution of one group vs. all others (Group vs Rest). Includes safety checks (requires >= 5 obs).
         * **Empty Data Handling:** Returns empty tibbles with warning if data has 0 rows (graceful degradation after aggressive subsetting).
         * Stores results in `$stats$enrichment` and `$stats$wilcoxon` (tibbles with FDR adjustments).
+
+### Group Comparison Engine (Phase 6 / TASK_02)
+* **`R/10_comparison.R`**:
+    * `av_compare_groups(obj, group_by, compare_by, abs_score = TRUE, min_n = 5)`:
+        * Performs pairwise differential analysis between exactly 2 groups.
+        * **Algorithm:** Wilcoxon-Mann-Whitney test for each item (e.g., gene) across groups.
+        * **Safety:** Skips items with < `min_n` observations per group (default 5).
+        * **Correction:** Benjamini-Hochberg FDR adjustment.
+        * **Output:** Stores results in `$stats$comparison` (item, group_A, group_B, median_A, median_B, diff, p_val, p_adj).
+    * `av_get_intersection(obj, group_by, compare_by, n = 50, abs_score = TRUE)`:
+        * Identifies shared and unique top-N elements between two groups.
+        * **Output:** Named list with `shared`, `unique_A`, `unique_B`, `top_A`, `top_B`.
+    * `av_plot_comparison(obj, label_top_n = 10, plot_type = "boxplot", sig_threshold = 0.05)`:
+        * Publication-ready visualization of differential effects.
+        * **Features:** Side-by-side boxplots/ridges, significance stars (*/**/***), color-blind friendly palette.
+        * **Pre-requisite:** Requires `av_compare_groups()` results in `$stats$comparison`.
 
 ### Gene Analysis
 * **`R/04_gene_analysis.R`**:
@@ -247,4 +265,6 @@ The package follows a strict modular structure in the `R/` directory.
 ## 7. Test Coverage
 * **`tests/testthat/test_exploration.R`:** 37 tests covering `av_subset`, `av_get_top`, filter history tracking, stats clearing, and breadcrumb utilities.
 * **`tests/testthat/test_subsetting.R`:** 36 tests (TASK_01) covering flexible data ingestion, validator requirements, subsetting with custom columns, stats clearing, and generalized enrichment grouping.
-* **Total:** 138 tests passing (0 failures).
+* **`tests/testthat/test_comparison.R`:** 38 tests (TASK_02) covering `av_compare_groups`, `av_get_intersection`, `av_plot_comparison`, stats clearing integration, and performance benchmarks.
+* **Total:** 176 tests passing (0 failures).
+```
