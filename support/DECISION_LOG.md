@@ -1,3 +1,4 @@
+```markdown
 # DECISION_LOG: Scientific Rationale
 
 | Date | Decision | Rationale |
@@ -8,7 +9,5 @@
 | 2026-02-02 | Wilcoxon for Group Comparison | Wilcoxon-Mann-Whitney test chosen for `av_compare_groups()` as non-parametric method robust to outliers and non-normal distributions (TASK_02). |
 | 2026-02-02 | Minimum Sample Size n >= 5 | Groups with < 5 observations per item are skipped to ensure statistical validity of Wilcoxon test. |
 | 2026-02-02 | Alphabetical Group Ordering | Groups sorted alphabetically (A, B) for consistent, reproducible output across runs. |
-| 2026-02-02 | Wilcoxon for Group Comparison | Wilcoxon-Mann-Whitney test chosen for `av_compare_groups()` as non-parametric method robust to outliers and non-normal distributions. |
-| 2026-02-02 | Minimum Sample Size n >= 5 | Groups with < 5 observations are skipped to ensure statistical validity of Wilcoxon test. |
-| 2026-02-02 | Alphabetical Group Ordering | Groups are sorted alphabetically (A, B) for consistent, reproducible output across runs. |
+``` |
 ```
