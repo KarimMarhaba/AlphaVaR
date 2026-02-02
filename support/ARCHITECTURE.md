@@ -165,6 +165,11 @@ The package follows a strict modular structure in the `R/` directory.
         * Flags variants overlapping with external regions.
         * Inputs: `GRanges` object or path to BED file (requires `rtracklayer`).
         * **Output:** Adds a boolean column named via `label` (e.g., `is_HAR`).
+    * `av_calc_region_enrichment(obj, region_col, abs_score = TRUE)`: **(TASK_04)**
+        * Compares variant scores inside vs outside annotated genomic regions.
+        * **Algorithm:** Wilcoxon Rank Sum Test for statistical comparison.
+        * **Edge Cases:** Gracefully handles all-inside or all-outside scenarios with warnings.
+        * **Output:** Stores results in `$stats$prioritization` (wilcoxon stats, summary counts, region_col name).
 
 ### Scientific Validation (Phase 2)
 * **`R/08_validation.R`**:
@@ -186,6 +191,11 @@ The package follows a strict modular structure in the `R/` directory.
     * `av_plot_ranking(obj, abs_score = TRUE)`: Boxplots ranked by effect size. Includes a global median reference line.
     * `av_plot_ecdf(obj, abs_score = TRUE)`: Cumulative distribution function (ECDF) to compare score saturation across assays.
     * `av_plot_directionality(obj, facet_by = "modality", loss_color, gain_color)`: **(TASK_03)** Histogram of raw scores with diverging color scale (red = Loss, green = Gain) to visualize effect directionality balance.
+    * `av_plot_prioritization(obj, plot_type = "violin", abs_score = TRUE, show_pvalue = TRUE)`: **(TASK_04)**
+        * Visualizes score distribution inside vs outside annotated regions.
+        * **Plot Types:** Violin plot (default) or ECDF.
+        * **Features:** Displays Wilcoxon p-value, median comparison, significance stars.
+        * **Pre-requisite:** Requires `av_calc_region_enrichment()` results in `$stats$prioritization`.
 * **`R/06_viz_enrichment.R`**:
     * `av_plot_volcano(obj, label_top_n = 10, highlight = NULL, highlight_color)`: Visualizes Fisher test results (Log2OR vs -Log10 FDR).
         * **Features:** Color-codes groups as "Enriched"/"Depleted" (FDR < 0.05, |Log2OR| > 1), maps point size to variant count (`n_obs`), and labels top hits via `ggrepel`.

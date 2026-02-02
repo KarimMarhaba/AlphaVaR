@@ -324,3 +324,129 @@ av_plot_comparison <- function(obj, label_top_n = 10, plot_type = c("boxplot", "
 
   p
 }
+
+
+#' Plot Region Prioritization Analysis
+#'
+#' Creates a visualization comparing variant scores inside vs outside annotated
+#' genomic regions. Displays the p-value from the Wilcoxon test.
+#'
+#' @param obj An \code{AlphaVarSet} object with \code{$stats$prioritization} populated
+#'   (from \code{av_calc_region_enrichment}).
+#' @param plot_type Character. One of "violin" (default) or "ecdf".
+#' @param abs_score Logical. If TRUE (default), uses absolute scores.
+#' @param show_pvalue Logical. If TRUE (default), displays p-value on plot.
+#' @param inside_color Color for variants inside the region (default "#E41A1C" red).
+#' @param outside_color Color for variants outside the region (default "#377EB8" blue).
+#'
+#' @return A ggplot object.
+#'
+#' @details
+#' The violin plot shows the full score distribution for both groups, making it
+#' easy to see if variants in the annotated regions have systematically higher
+#' (or lower) impact scores. The ECDF plot shows the cumulative distribution,
+#' useful for detecting shifts at specific score thresholds.
+#'
+#' @examples
+#' \dontrun{
+#' obj <- av_annotate_regions(obj, "HARs.bed", label = "is_HAR")
+#' obj <- av_calc_region_enrichment(obj, region_col = "is_HAR")
+#' av_plot_prioritization(obj, plot_type = "violin")
+#' }
+#'
+#' @importFrom ggplot2 ggplot aes geom_violin geom_boxplot stat_ecdf
+#'   scale_fill_manual scale_color_manual labs theme_minimal theme annotate
+#' @export
+av_plot_prioritization <- function(obj, plot_type = c("violin", "ecdf"),
+                                   abs_score = TRUE, show_pvalue = TRUE,
+                                   inside_color = "#E41A1C", outside_color = "#377EB8") {
+  validate_AlphaVarSet(obj)
+  plot_type <- match.arg(plot_type)
+  
+  # Check that prioritization stats exist
+  if (is.null(obj$stats$prioritization)) {
+    stop("No prioritization statistics found. Run av_calc_region_enrichment() first.")
+  }
+  
+  prior <- obj$stats$prioritization
+  region_col <- prior$region_col
+  
+  # Prepare data
+  dat <- obj$data
+  dat$region_status <- ifelse(
+    dat[[region_col]],
+    "Inside Region",
+    "Outside Region"
+  )
+  dat$val <- if (abs_score) abs(dat$score) else dat$score
+  
+  # Build subtitle with p-value and summary
+  p_val <- prior$wilcoxon$p_value
+  n_in <- prior$summary$n_inside
+  n_out <- prior$summary$n_outside
+  med_in <- round(prior$wilcoxon$median_inside, 3)
+  med_out <- round(prior$wilcoxon$median_outside, 3)
+  
+  if (show_pvalue && !is.na(p_val)) {
+    p_formatted <- if (p_val < 0.001) "p < 0.001" else paste0("p = ", format(p_val, digits = 3))
+    subtitle_text <- paste0(
+      "Wilcoxon: ", p_formatted,
+      " | Median Inside: ", med_in, " vs Outside: ", med_out
+    )
+  } else {
+    subtitle_text <- paste0("n Inside: ", n_in, " | n Outside: ", n_out)
+  }
+  
+  # Define color scale
+  colors <- c("Inside Region" = inside_color, "Outside Region" = outside_color)
+  
+  if (plot_type == "violin") {
+    p <- ggplot2::ggplot(dat, ggplot2::aes(x = region_status, y = val, fill = region_status)) +
+      ggplot2::geom_violin(alpha = 0.7, trim = FALSE) +
+      ggplot2::geom_boxplot(width = 0.15, fill = "white", alpha = 0.8, outlier.size = 0.5) +
+      ggplot2::scale_fill_manual(values = colors) +
+      ggplot2::labs(
+        title = paste0("Score Distribution: ", region_col),
+        subtitle = subtitle_text,
+        x = NULL,
+        y = if (abs_score) "Absolute Score" else "Score",
+        fill = NULL
+      ) +
+      ggplot2::theme_minimal() +
+      ggplot2::theme(
+        legend.position = "none",
+        plot.title = ggplot2::element_text(face = "bold"),
+        axis.text.x = ggplot2::element_text(size = 11, face = "bold")
+      )
+    
+    # Add significance annotation if significant
+    if (show_pvalue && !is.na(p_val) && p_val < 0.05) {
+      sig_label <- if (p_val < 0.001) "***" else if (p_val < 0.01) "**" else "*"
+      y_max <- max(dat$val, na.rm = TRUE) * 1.05
+      p <- p + ggplot2::annotate(
+        "text", x = 1.5, y = y_max, label = sig_label,
+        size = 8, fontface = "bold"
+      )
+    }
+    
+  } else {
+    # ECDF plot
+    p <- ggplot2::ggplot(dat, ggplot2::aes(x = val, color = region_status)) +
+      ggplot2::stat_ecdf(geom = "step", linewidth = 1.2) +
+      ggplot2::scale_color_manual(values = colors) +
+      ggplot2::labs(
+        title = paste0("Cumulative Distribution: ", region_col),
+        subtitle = subtitle_text,
+        x = if (abs_score) "Absolute Score" else "Score",
+        y = "Cumulative Probability",
+        color = NULL
+      ) +
+      ggplot2::theme_minimal() +
+      ggplot2::theme(
+        legend.position = "bottom",
+        plot.title = ggplot2::element_text(face = "bold")
+      )
+  }
+  
+  p
+}

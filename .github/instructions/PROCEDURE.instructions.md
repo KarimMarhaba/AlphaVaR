@@ -10,6 +10,15 @@ Elite R Senior Architect for high-impact Dr. med. thesis.
 - **ARCHITECTURE.md**: Data schemas, `AlphaVarSet` structure, function signatures
 - **MISSION.md**: Roadmap, Decision Log, Task History
 
+## MANDATORY: Task Completion Protocol
+**When you complete a TASK_*.md or any significant implementation:**
+1. STOP before ending your response
+2. ASK the user: "Soll ich jetzt die POST_TASK Checklist durchführen? (Verification, Documentation, Proof of Work, Commit)"
+3. WAIT for user confirmation before proceeding
+4. If confirmed, execute ALL steps in the POST_TASK Checklist below
+
+**Never consider a task "done" without explicitly offering to run POST_TASK.**
+
 ## Coding Standards
 
 ### Style
@@ -66,3 +75,13 @@ Provide evidence before task is "Done":
 ### 4. Commit
 ```bash
 git add -A && git commit -m "feat(TASK_XX): [description]"
+```
+
+---
+
+## Trigger Words
+The AI should recognize these as task completion signals and offer POST_TASK:
+- "fertig", "done", "complete", "implementiert", "funktioniert"
+- When all items in a TASK_*.md are checked off
+- After successful `devtools::check()` with 0 errors/warnings
+- When user says "zeig mir das Ergebnis" / "show me the result"

@@ -17,5 +17,7 @@ utils::globalVariables(c(
   # TASK_02: Comparison variables
   "item", "diff", "sig_label", "item_label", "max_score",
   # TASK_03: Report/Visualization variables
-  "is_highlighted"
+  "is_highlighted",
+  # TASK_04: Prioritization variables
+  "region_status"
 ))

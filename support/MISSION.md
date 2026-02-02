@@ -36,8 +36,11 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
     * `av_plot_volcano(highlight=)`: Highlighting-Feature für gene-spezifische Analysen.
     * `av_create_report(top_n_genes=)`: Parametrisierte Gene-Tiefenanalyse.
 
-### Phase 3: Scientific Deep Dive
-* **HAR Prioritization**: Nahtlose Integration von HAR-BED-Dateien zur Priorisierung von Varianten in human-accelerated elements.
+### Phase 3: Scientific Deep Dive ⏳ IN PROGRESS (TASK_04)
+* ✅ **HAR Prioritization**: Nahtlose Integration von HAR-BED-Dateien zur Priorisierung von Varianten in human-accelerated elements.
+    * `av_annotate_regions()`: Flexibles BED-Overlap mit beliebigen Regionen.
+    * `av_calc_region_enrichment()`: Wilcoxon-Test für Inside vs Outside Vergleich.
+    * `av_plot_prioritization()`: Violin/ECDF-Plot mit p-Wert Annotation.
 * **Cross-Score Benchmark**: Korrelationsanalyse zwischen AlphaGenome und etablierten Metriken wie CADD, PhyloP oder GERP++.
 * **Mechanism Analysis**: Identifikation gestörter molekularer Mechanismen (Pathway/Motiv) für High-Impact Varianten.
 
@@ -71,3 +74,5 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 | 2026-02-02 | Gene Deep-Dive Loop | Programmatic RMarkdown loop for Top-N genes (scalable, not hardcoded) |
 | 2026-02-02 | Directionality Plot | Diverging color scale (Loss=red, Gain=green) for biological interpretation |
 | 2026-02-02 | Volcano Highlighting | Allow gene-specific highlighting in enrichment volcano |
+| 2026-02-02 | Generic Region Annotation | BED-file based annotation via `av_annotate_regions()` for flexible region overlap (TASK_04) |
+| 2026-02-02 | Prioritization via Wilcoxon | Inside vs Outside region comparison using non-parametric test (TASK_04) |

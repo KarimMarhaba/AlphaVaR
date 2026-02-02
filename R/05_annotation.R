@@ -180,17 +180,23 @@ av_annotate_regions <- function(obj, regions, label = "in_region") {
 #' Parse "chr:start-end" strings into GRanges
 #' @noRd
 .parse_coords_to_gr <- function(coord_strings) {
-  # Expected format: "chr1:100-200" or "chr1:100"
+  # Expected formats:
+  # "chr1:100-200" (standard)
+  # "chr1:100" (SNV, no end)
+  # "chr1:100-200:." or "chr1:100-200:+" (with strand info)
+  
+  # First, remove strand information if present (trailing :. or :+ or :-)
+  clean_coords <- stringr::str_replace(coord_strings, ":[.+-]$", "")
   
   # Split string by delimiters ':' and '-'
-  parts <- stringr::str_split_fixed(coord_strings, "[:-]", 3)
+  parts <- stringr::str_split_fixed(clean_coords, "[:-]", 3)
   
   seqnames <- parts[, 1]
   start_pos <- as.numeric(parts[, 2])
   
   # Handle potential SNVs where end coordinate might be omitted implies end = start
   end_pos <- as.numeric(parts[, 3])
-  end_pos[parts[, 3] == ""] <- start_pos[parts[, 3] == ""]
+  end_pos[parts[, 3] == "" | is.na(end_pos)] <- start_pos[parts[, 3] == "" | is.na(end_pos)]
   
   if (any(is.na(start_pos))) {
     stop("Failed to parse coordinates. Ensure format is 'chr:start-end'.")
@@ -200,4 +206,117 @@ av_annotate_regions <- function(obj, regions, label = "in_region") {
     seqnames = seqnames,
     ranges = IRanges::IRanges(start = start_pos, end = end_pos)
   )
+}
+
+
+#' Calculate Region Enrichment Statistics
+#'
+#' Compares variant scores inside vs outside annotated genomic regions.
+#' Runs a Wilcoxon Rank Sum Test to determine if variants within the specified
+#' regions have significantly different scores than the background.
+#'
+#' @param obj An object of class \code{AlphaVarSet} with an annotated region column.
+#' @param region_col Character string. Name of the logical column indicating region membership
+#'   (created by \code{av_annotate_regions}, e.g., "is_HAR").
+#' @param abs_score Logical. If TRUE (default), uses absolute scores for comparison.
+#'
+#' @return The \code{AlphaVarSet} object with results stored in \code{obj$stats$prioritization}.
+#'   The prioritization list contains:
+#'   \itemize{
+#'     \item \code{wilcoxon}: Wilcoxon test results (statistic, p_value, medians).
+#'     \item \code{summary}: Count summary (n_inside, n_outside, pct_inside).
+#'     \item \code{region_col}: Name of the region column used.
+#'   }
+#'
+#' @details
+#' This function is designed for prioritization analysis of variants in biologically
+#' relevant regions (e.g., HARs, enhancers, conserved elements). The Wilcoxon test
+#' is non-parametric and robust to outliers.
+#'
+#' @examples
+#' \dontrun{
+#' # Annotate with HARs
+#' obj <- av_annotate_regions(obj, "path/to/HARs.bed", label = "is_HAR")
+#' # Calculate enrichment
+#' obj <- av_calc_region_enrichment(obj, region_col = "is_HAR")
+#' # View results
+#' obj$stats$prioritization
+#' }
+#'
+#' @importFrom stats wilcox.test median
+#' @importFrom rlang warn
+#' @export
+av_calc_region_enrichment <- function(obj, region_col, abs_score = TRUE) {
+  validate_AlphaVarSet(obj)
+  
+ # Check region column exists
+  if (!region_col %in% names(obj$data)) {
+    stop(paste("Region column '", region_col, "' not found in data.", sep = ""))
+  }
+  
+  # Check region column is logical
+  if (!is.logical(obj$data[[region_col]])) {
+    stop(paste("Region column '", region_col, "' must be a logical (boolean) column.", sep = ""))
+  }
+  
+  # Prepare data
+  dat <- obj$data
+  inside <- dat[[region_col]]
+  scores <- if (abs_score) abs(dat$score) else dat$score
+  
+  # Calculate summary statistics
+  n_inside <- sum(inside, na.rm = TRUE)
+  n_outside <- sum(!inside, na.rm = TRUE)
+  n_total <- n_inside + n_outside
+  pct_inside <- round(100 * n_inside / n_total, 2)
+  
+  # Edge case handling
+  if (n_inside == 0) {
+    rlang::warn("No variants inside the region. Cannot calculate enrichment.")
+    obj$stats$prioritization <- list(
+      wilcoxon = list(statistic = NA, p_value = NA, median_inside = NA, median_outside = NA),
+      summary = list(n_inside = 0, n_outside = n_outside, pct_inside = 0),
+      region_col = region_col
+    )
+    return(obj)
+  }
+  
+  if (n_outside == 0) {
+    rlang::warn("All variants are inside the region. No background for comparison.")
+    obj$stats$prioritization <- list(
+      wilcoxon = list(statistic = NA, p_value = NA, median_inside = NA, median_outside = NA),
+      summary = list(n_inside = n_inside, n_outside = 0, pct_inside = 100),
+      region_col = region_col
+    )
+    return(obj)
+  }
+  
+  # Perform Wilcoxon test
+  scores_inside <- scores[inside]
+  scores_outside <- scores[!inside]
+  
+  wt <- stats::wilcox.test(scores_inside, scores_outside, alternative = "two.sided", exact = FALSE)
+  
+  # Calculate medians
+  median_inside <- stats::median(scores_inside, na.rm = TRUE)
+  median_outside <- stats::median(scores_outside, na.rm = TRUE)
+  
+  # Store results
+  obj$stats$prioritization <- list(
+    wilcoxon = list(
+      statistic = unname(wt$statistic),
+      p_value = wt$p.value,
+      median_inside = median_inside,
+      median_outside = median_outside,
+      effect_direction = if (median_inside > median_outside) "higher_inside" else "higher_outside"
+    ),
+    summary = list(
+      n_inside = n_inside,
+      n_outside = n_outside,
+      pct_inside = pct_inside
+    ),
+    region_col = region_col
+  )
+  
+  return(obj)
 }
