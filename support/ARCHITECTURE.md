@@ -309,6 +309,28 @@ The package follows a strict modular structure in the `R/` directory.
     * `theme_pub()` custom theme for consistent styling.
     * `top_n_genes` parameter (default 5) for modularity.
 
+### Example Data (`inst/extdata/`) **(TASK_08)**
+* **`example_scores.csv`:** 100-row dataset for vignettes and `@examples`.
+    * 30 genes (neurodevelopmental: NPAS3, FOXP2, SHANK3, CHD8, etc.)
+    * 4 modalities (ATAC-seq, H3K27ac, DNase-seq, H3K4me3)
+    * Realistic score distribution (-0.78 to +0.85)
+    * Valid genomic coordinates for `av_plot_locus()` compatibility.
+
+### Vignette (`vignettes/AlphaVaR.Rmd`) **(TASK_08)**
+* **Format:** `rmarkdown::html_vignette` with TOC.
+* **Structure:**
+    1. **Introduction:** What is AlphaGenome? Why AlphaVaR?
+    2. **Quick Start:** 3-line workflow (`import` -> `explore`).
+    3. **Detailed Workflow:** Import → QC → Enrichment → Visualization → Gene Burden → Locus.
+    4. **Dynamic Exploration:** `av_subset()`, `av_get_top()`, breadcrumbs.
+    5. **Reporting:** `av_create_report()`, `av_export_pdf()`.
+    6. **Advanced Features:** Comparison, annotation, mechanism (with `eval=FALSE` guards).
+    7. **Session Info.**
+* **Bioconductor Compliance:**
+    * All chunks executable (uses `system.file()` for example data).
+    * Heavy functions guarded with `eval=FALSE` or `\dontrun{}`.
+    * No T/F shortcuts, safe sequences throughout.
+
 ### Utilities
 * **`R/globals.R`**: 
     * Registers variable names (e.g., `variant_id`, `score`, `gene`) used in non-standard evaluation (NSE) to prevent false positives ("no visible binding") during R CMD Check.
@@ -329,7 +351,12 @@ The package follows a strict modular structure in the `R/` directory.
 1.  **Strict TDD:** Every new feature must have a corresponding test in `tests/testthat/`.
 2.  **No Namespace Pollution:** Never use `library()` in functions. Use `package::function()` or `@importFrom`.
 3.  **Stability:** The `AlphaVarSet` structure is the source of truth.
-4.  **R CMD Check:** Must pass with 0 Errors, 0 Warnings, 0 Notes.
+4.  **R CMD Check:** Must pass with 0 Errors, 0 Warnings. Notes acceptable only for "New submission".
+5.  **Bioconductor Style (TASK_08):**
+    * No `T`/`F` shortcuts - always `TRUE`/`FALSE`.
+    * Safe sequences: `seq_along(x)` instead of `1:length(x)`.
+    * Class checks: `inherits(x, "class")` instead of `class(x) == "class"`.
+    * Every exported function needs `@return` and `@examples`.
 
 ## 7. Test Coverage
 * **`tests/testthat/test_exploration.R`:** 37 tests covering `av_subset`, `av_get_top`, filter history tracking, stats clearing, and breadcrumb utilities.
