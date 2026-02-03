@@ -40,6 +40,13 @@
 #' @export
 #' @importFrom dplyr inner_join
 #' @importFrom stats cor.test sd
+#' @examples
+#' \dontrun{
+#' # Benchmark against external CADD scores
+#' external_data <- data.frame(variant_id = obj$data$variant_id, cadd_score = runif(100))
+#' result <- av_benchmark_scores(obj, external_data, external_score_col = "cadd_score")
+#' result$stats
+#' }
 av_benchmark_scores <- function(
   obj,
   external_df,
@@ -195,6 +202,11 @@ av_benchmark_scores <- function(
 #' @importFrom ggplot2 ggplot aes geom_point geom_hex geom_smooth geom_vline geom_hline
 #' @importFrom ggplot2 labs theme_minimal annotate scale_fill_viridis_c
 #' @importFrom stats quantile
+#' @examples
+#' \dontrun{
+#' result <- av_benchmark_scores(obj, external_df, external_score_col = "cadd")
+#' av_plot_benchmark_scatter(result)
+#' }
 av_plot_benchmark_scatter <- function(benchmark_result, show_quadrants = FALSE,
                                        percentile = 0.9, density_threshold = 1000,
                                        alpha = 0.5) {
@@ -346,6 +358,12 @@ av_plot_benchmark_scatter <- function(benchmark_result, show_quadrants = FALSE,
 #' @export
 #' @importFrom dplyr mutate case_when
 #' @importFrom stats quantile
+#' @examples
+#' \dontrun{
+#' result <- av_benchmark_scores(obj, external_df, external_score_col = "cadd")
+#' discordance <- av_analyze_discordance(result, percentile = 0.9)
+#' discordance$summary
+#' }
 av_analyze_discordance <- function(benchmark_result, percentile = 0.9,
                                     cutoff_internal = NULL, cutoff_external = NULL,
                                     use_percentile = TRUE) {
@@ -421,6 +439,11 @@ av_analyze_discordance <- function(benchmark_result, percentile = 0.9,
 #' @export
 #' @importFrom dplyr inner_join
 #' @importFrom stats cor.test
+#' @examples
+#' \dontrun{
+#' result <- av_compare_scores(obj, external_df, external_score_col = "cadd")
+#' result$correlation
+#' }
 av_compare_scores <- function(obj, external_df, join_by = "variant_id",
                                external_score_col, method = "spearman") {
 
@@ -480,6 +503,11 @@ av_compare_scores <- function(obj, external_df, join_by = "variant_id",
 #' @return A ggplot object.
 #' @export
 #' @importFrom ggplot2 ggplot aes geom_point geom_smooth labs theme_minimal annotate
+#' @examples
+#' \dontrun{
+#' result <- av_compare_scores(obj, external_df, external_score_col = "cadd")
+#' av_plot_compare_scatter(result)
+#' }
 av_plot_compare_scatter <- function(comparison_result, alpha = 0.6) {
   
   data <- comparison_result$joined_data
@@ -527,6 +555,12 @@ av_plot_compare_scatter <- function(comparison_result, alpha = 0.6) {
 #' @return A list with the confusion matrix and overlap counts.
 #' @export
 #' @importFrom stats quantile
+#' @examples
+#' \dontrun{
+#' result <- av_compare_scores(obj, external_df, external_score_col = "cadd")
+#' overlap <- av_analyze_overlap(result, top_percentile = 0.05)
+#' overlap$counts
+#' }
 av_analyze_overlap <- function(comparison_result, top_percentile = 0.05, high_is_good = TRUE) {
   
   df <- comparison_result$joined_data
@@ -581,6 +615,12 @@ av_analyze_overlap <- function(comparison_result, top_percentile = 0.05, high_is
 #' @export
 #' @importFrom ggplot2 ggplot geom_polygon annotate theme_void labs coord_fixed scale_fill_identity aes
 #' @importFrom tibble tibble
+#' @examples
+#' \dontrun{
+#' result <- av_compare_scores(obj, external_df, external_score_col = "cadd")
+#' overlap <- av_analyze_overlap(result)
+#' av_plot_compare_venn(overlap)
+#' }
 av_plot_compare_venn <- function(overlap_result, fill_colors = c("#3498db", "#e74c3c")) {
   
   counts <- overlap_result$counts

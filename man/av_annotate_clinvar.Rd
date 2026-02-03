@@ -31,3 +31,10 @@ It adds the following columns to \code{obj$data}:
 \item \code{is_pathogenic}: Boolean flag. TRUE if significance contains "Pathogenic" (and not "Conflicting").
 }
 }
+\examples{
+\dontrun{
+# Requires local ClinVar VCF file (download from NCBI)
+obj <- av_annotate_clinvar(obj, vcf_file = "clinvar.vcf.gz")
+table(obj$data$is_pathogenic)
+}
+}

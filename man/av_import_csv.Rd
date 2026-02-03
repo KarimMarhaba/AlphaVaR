@@ -24,3 +24,9 @@ Reads a CSV file and creates an AlphaVarSet object.
 It standardizes column names based on a provided mapping while preserving
 ALL original columns from the CSV for flexible downstream analysis.
 }
+\examples{
+# Import the example dataset included with the package
+example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+obj <- av_import_csv(example_file)
+obj
+}

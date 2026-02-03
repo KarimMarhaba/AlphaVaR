@@ -50,14 +50,19 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
     * `av_analyze_motifs()`: TF-Bindestellen-Disruption via motifmatchr/JASPAR.
     * `av_plot_mechanism()`: Dotplot (Pathways) und Barplot (Motifs).
 
-### Phase 4: Deployment & Interoperability ✅ COMPLETE (TASK_07)
+### Phase 4: Deployment & Interoperability ✅ COMPLETE (TASK_07 + TASK_08)
 * ✅ **Shiny UI**: Enterprise-Grade bslib Dashboard (`av_run_shiny()`, `av_explore()`):
     * Modern Bootstrap 5 Interface mit Value Boxes, Cards, Tabs.
     * Dynamic Filter Builder (Column → Type → Value) mit Breadcrumb-Tracking.
     * 5 Module: Dashboard, Deep Dive, Genomic View, Data Explorer, Report Generator.
     * **Strict Separation**: Server enthält NUR `av_*` Funktionen, keine Berechnungslogik.
+* ✅ **Bioconductor Readiness** (TASK_08):
+    * Professional Vignette (`vignettes/AlphaVaR.Rmd`) mit narrativer Struktur.
+    * Example Data (`inst/extdata/example_scores.csv`) für reproduzierbare Demos.
+    * Code Standardization: Keine T/F shortcuts, safe sequences, proper class checks.
+    * Complete `@examples` für alle exportierten Funktionen.
+    * `devtools::check()` → 0 errors, 0 warnings.
 * ⬜ **Python/Web Port**: Übersetzung des R-Packages in ein Python PIP-Package und Bereitstellung als Web-Interface.
-* ⬜ **Bioconductor Readiness**: Vorbereitung der Dokumentation für Top-Tier bioinformatische Einreichungen (Nature Methods/Bioinformatics).
 
 ### Phase 5: Testing & Audit
 * **API Validation**: Systematisches Testen des Packages mit allen AlphaGenome-Exporttypen: 
@@ -94,4 +99,7 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 | 2026-02-03 | JASPAR Core Motifs | Use JASPAR2020 Core vertebrate collection for reasonable memory usage (TASK_06) |
 | 2026-02-03 | bslib Enterprise UI | Bootstrap 5 via bslib for modern SaaS-quality interface (TASK_07) |
 | 2026-02-03 | Strict Separation | Shiny Server uses ONLY av_* functions, zero dplyr/calculation logic (TASK_07) |
+| 2026-02-03 | Bioc Code Standards | No T/F shortcuts, seq_along/seq_len for safe iteration, inherits() for class checks (TASK_08) |
+| 2026-02-03 | Vignette Narrative | Scientific story: Intro → Quick Start → Detailed → Advanced with all chunks executable (TASK_08) |
+| 2026-02-03 | Example Data | 100-row CSV in inst/extdata for reproducible vignette and @examples (TASK_08) |
 | 2026-02-03 | Reactive Chain | Unidirectional flow: Ingest → Filter (av_subset/av_get_top) → Compute (av_calc_enrichment) → Visualize (TASK_07) |

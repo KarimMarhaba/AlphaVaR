@@ -24,3 +24,10 @@ A list with the confusion matrix and overlap counts.
 Calculates the overlap of the top X\% variants between AlphaGenome and external scores.
 Useful for checking if the model prioritizes similar variants ("Venn Diagram logic").
 }
+\examples{
+\dontrun{
+result <- av_compare_scores(obj, external_df, external_score_col = "cadd")
+overlap <- av_analyze_overlap(result, top_percentile = 0.05)
+overlap$counts
+}
+}

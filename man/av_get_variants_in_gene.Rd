@@ -17,3 +17,9 @@ A tibble containing only variants for that gene.
 \description{
 Extracts all variants associated with a specific gene name.
 }
+\examples{
+example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+obj <- av_import_csv(example_file)
+npas3_variants <- av_get_variants_in_gene(obj, "NPAS3")
+npas3_variants
+}

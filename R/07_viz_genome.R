@@ -34,6 +34,10 @@ parse_coords <- function(coord_vec) {
 #' @importFrom ggplot2 ggplot aes geom_segment geom_point facet_wrap labs theme_minimal theme element_blank
 #' @importFrom stringr str_match
 #' @export
+#' @examples
+#' example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
+#' av_plot_locus(obj, gene_name = "NPAS3", flank_bp = 100)
 av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "modality") {
   validate_AlphaVarSet(obj)
   dat <- obj$data

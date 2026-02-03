@@ -15,3 +15,8 @@ A tibble with summary statistics.
 \description{
 Provides a quick overview of the dataset dimensions and missing values.
 }
+\examples{
+example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+obj <- av_import_csv(example_file)
+av_qc_summary(obj)
+}

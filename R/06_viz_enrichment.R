@@ -12,6 +12,11 @@
 #' @return A ggplot object.
 #' @importFrom ggrepel geom_text_repel
 #' @export
+#' @examples
+#' example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
+#' obj <- av_calc_enrichment(obj)
+#' av_plot_volcano(obj, label_top_n = 5)
 av_plot_volcano <- function(obj, label_top_n = 10, highlight = NULL, 
                             highlight_color = "#FF6600") {
   validate_AlphaVarSet(obj)

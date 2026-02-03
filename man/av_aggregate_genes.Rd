@@ -24,3 +24,9 @@ A tibble with one row per gene, sorted by the aggregated score.
 \description{
 Summarizes variant scores at the gene level to identify the most affected genes.
 }
+\examples{
+example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+obj <- av_import_csv(example_file)
+gene_burden <- av_aggregate_genes(obj, method = "max")
+head(gene_burden, 10)
+}

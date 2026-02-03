@@ -14,6 +14,11 @@
 #' @importFrom tibble tibble
 #' @importFrom rlang sym warn
 #' @export
+#' @examples
+#' example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
+#' obj <- av_calc_enrichment(obj, group_by = "modality", threshold = 0.5)
+#' obj$stats$enrichment
 av_calc_enrichment <- function(obj, group_by = "modality", threshold = 0.5, run_wilcoxon = TRUE) {
   validate_AlphaVarSet(obj)
   

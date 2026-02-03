@@ -27,3 +27,9 @@ The updated \code{AlphaVarSet} object with results in \code{obj$stats}.
 Performs Fisher's Exact Test and Wilcoxon Rank Sum Test on the variants.
 Results are stored in the \code{stats} slot of the object.
 }
+\examples{
+example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+obj <- av_import_csv(example_file)
+obj <- av_calc_enrichment(obj, group_by = "modality", threshold = 0.5)
+obj$stats$enrichment
+}

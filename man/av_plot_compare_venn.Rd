@@ -18,3 +18,10 @@ A ggplot object.
 Visualizes the overlap of top-ranked variants between AlphaGenome and external scores
 using a 2-circle Venn diagram.
 }
+\examples{
+\dontrun{
+result <- av_compare_scores(obj, external_df, external_score_col = "cadd")
+overlap <- av_analyze_overlap(result)
+av_plot_compare_venn(overlap)
+}
+}

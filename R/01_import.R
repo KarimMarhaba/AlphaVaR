@@ -18,6 +18,11 @@
 #' @importFrom utils modifyList
 #' @importFrom stats setNames
 #' @export
+#' @examples
+#' # Import the example dataset included with the package
+#' example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
+#' obj
 av_import_csv <- function(file, col_map = list(), sep = ",") {
   
   # 1. Define Default Mapping

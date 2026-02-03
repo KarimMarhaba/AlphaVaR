@@ -17,3 +17,8 @@ A ggplot object.
 \description{
 Visualizes the distribution of raw scores to check for artifacts or skew.
 }
+\examples{
+example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+obj <- av_import_csv(example_file)
+av_plot_qc_dist(obj, type = "density")
+}

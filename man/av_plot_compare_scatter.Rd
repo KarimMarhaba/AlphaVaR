@@ -17,3 +17,9 @@ A ggplot object.
 \description{
 Visualizes the correlation between AlphaGenome scores and an external metric.
 }
+\examples{
+\dontrun{
+result <- av_compare_scores(obj, external_df, external_score_col = "cadd")
+av_plot_compare_scatter(result)
+}
+}

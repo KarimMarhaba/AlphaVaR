@@ -32,3 +32,9 @@ A ggplot object.
 Visualizes the correlation between AlphaGenome scores and an external metric
 with publication-ready formatting.
 }
+\examples{
+\dontrun{
+result <- av_benchmark_scores(obj, external_df, external_score_col = "cadd")
+av_plot_benchmark_scatter(result)
+}
+}

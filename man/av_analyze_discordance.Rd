@@ -48,3 +48,10 @@ Quadrant classifications:
 \item \strong{missed}: Low Alpha, High External (potential false negatives).
 }
 }
+\examples{
+\dontrun{
+result <- av_benchmark_scores(obj, external_df, external_score_col = "cadd")
+discordance <- av_analyze_discordance(result, percentile = 0.9)
+discordance$summary
+}
+}

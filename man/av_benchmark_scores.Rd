@@ -62,3 +62,11 @@ The function performs an inner join, so only variants present in both datasets
 are included. If variant IDs are formatted differently (e.g., "chr1:100-A-G" vs
 "1-100-A-G"), the join will fail silently. A warning is issued if the overlap is 0.
 }
+\examples{
+\dontrun{
+# Benchmark against external CADD scores
+external_data <- data.frame(variant_id = obj$data$variant_id, cadd_score = runif(100))
+result <- av_benchmark_scores(obj, external_data, external_score_col = "cadd_score")
+result$stats
+}
+}

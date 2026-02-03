@@ -11,6 +11,11 @@
 #' @importFrom dplyr group_by summarise arrange desc filter
 #' @importFrom rlang arg_match
 #' @export
+#' @examples
+#' example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
+#' gene_burden <- av_aggregate_genes(obj, method = "max")
+#' head(gene_burden, 10)
 av_aggregate_genes <- function(obj, method = c("max", "mean", "sum", "count_hits"), threshold = 0.5) {
   validate_AlphaVarSet(obj)
   dat <- obj$data
@@ -74,6 +79,11 @@ av_aggregate_genes <- function(obj, method = c("max", "mean", "sum", "count_hits
 #' @return A tibble containing only variants for that gene.
 #' @importFrom dplyr filter arrange desc
 #' @export
+#' @examples
+#' example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
+#' npas3_variants <- av_get_variants_in_gene(obj, "NPAS3")
+#' npas3_variants
 av_get_variants_in_gene <- function(obj, gene_name) {
   validate_AlphaVarSet(obj)
   dat <- obj$data

@@ -34,3 +34,9 @@ A list containing joined data and correlation statistics.
 This function is soft-deprecated in favor of \code{\link{av_benchmark_scores}}.
 It is kept for backwards compatibility.
 }
+\examples{
+\dontrun{
+result <- av_compare_scores(obj, external_df, external_score_col = "cadd")
+result$correlation
+}
+}

@@ -1,0 +1,326 @@
+---
+title: "AlphaVaR: Variant Effect Score Analysis"
+author: "Karim Marhaba"
+date: "`r Sys.Date()`"
+output: 
+  rmarkdown::html_vignette:
+    toc: true
+    toc_depth: 3
+vignette: >
+  %\VignetteIndexEntry{AlphaVaR: Variant Effect Score Analysis}
+
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  fig.width = 6,
+  fig.height = 4,
+  fig.align = "center",
+  message = FALSE,
+  warning = FALSE
+)
+```
+
+## Introduction
+
+### The Challenge of Variant Effect Prediction
+
+Deep learning models like **AlphaGenome** generate millions of variant effect 
+predictions across diverse genomic assays and tissues. While these predictions 
+are powerful, transforming raw scores into actionable biological insights 
+remains challenging.
+
+**AlphaVaR** (Alpha Variant analysis in R) bridges this gap by providing:
+
+- **Standardized import** of AlphaGenome outputs
+- **Statistical enrichment** testing across modalities
+- **Gene-centric aggregation** for burden analysis
+- **Publication-ready visualizations**
+- **Interactive exploration** via Shiny
+
+### Package Design Philosophy
+
+AlphaVaR follows the tidyverse philosophy with a consistent API:
+
+- All core functions are prefixed with `av_`
+- Functions accept and return `AlphaVarSet` objects (piping-friendly)
+- Statistics are stored within the object, enabling reproducible analysis trails
+
+## Quick Start
+
+The fastest way to explore your data:
+```{r quickstart, eval=FALSE}
+library(AlphaVaR)
+
+# One-liner: Import -> Compute Stats -> Launch Interactive App
+av_explore("variant_scores.csv")
+```
+
+For programmatic analysis:
+
+```{r quickstart-programmatic}
+library(AlphaVaR)
+
+# Load example data included with the package
+example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+
+# Import and process
+obj <- av_import_csv(example_file)
+obj <- av_calc_enrichment(obj)
+
+# View object summary
+obj
+```
+
+## Detailed Workflow
+
+### Step 1: Data Import
+
+AlphaVaR imports CSV files with automatic column mapping. The default mapping 
+handles standard AlphaGenome output formats:
+
+| CSV Column | Internal Name | Description |
+|------------|---------------|-------------|
+| `quantile_score` | `score` | The numeric effect prediction |
+| `output_type` | `modality` | Assay/tissue type |
+| `variant_id` | `variant_id` | Unique identifier |
+| `gene_name` | `gene` | Associated gene |
+| `scored_interval` | `coords` | Genomic coordinates |
+
+Only `variant_id` and `score` are required. All other columns are preserved 
+for flexible downstream analysis.
+
+```{r import}
+# Standard import
+obj <- av_import_csv(
+  file = system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+)
+
+# Check what we imported
+av_qc_summary(obj)
+```
+
+### Step 2: Quality Control
+
+Before statistical analysis, verify that the score distribution appears reasonable:
+
+```{r qc-plot, fig.cap="Score distribution should be approximately symmetric for unbiased predictions."}
+av_plot_qc_dist(obj, type = "density")
+```
+
+The distribution should not show extreme skew or multimodality (unless biologically expected).
+
+### Step 3: Statistical Enrichment
+
+The core statistical engine tests whether certain modalities show enriched 
+high-scoring variants:
+
+```{r enrichment}
+# Calculate Fisher's Exact Test and Wilcoxon Rank Sum
+obj <- av_calc_enrichment(obj, group_by = "modality", threshold = 0.5)
+
+# View Fisher test results
+obj$stats$enrichment
+```
+
+The enrichment analysis includes:
+
+- **Fisher's Exact Test**: Tests if the proportion of high-scoring variants 
+  (|score| ≥ threshold) differs from background
+- **Wilcoxon Rank Sum Test**: Tests if the score distribution shifts relative 
+  to all other groups
+- **FDR Correction**: Benjamini-Hochberg adjustment for multiple testing
+
+### Step 4: Visualization
+
+#### Distribution Comparisons
+
+Ridge plots provide an intuitive view of score distributions across modalities:
+
+```{r ridges, fig.cap="Ridge plot showing score distributions. Modalities are sorted by median absolute score."}
+av_plot_ridges(obj)
+```
+
+#### Enrichment Results
+
+The volcano plot displays statistical significance against effect size:
+
+```{r volcano, fig.cap="Volcano plot: Log2 Odds Ratio vs. -Log10 FDR. Points are sized by variant count."}
+av_plot_volcano(obj, label_top_n = 5)
+```
+
+#### Score Directionality
+
+Understand the balance between loss-of-function (negative) and gain-of-function 
+(positive) effects:
+
+```{r directionality, fig.cap="Histogram showing the balance between negative (LOF) and positive (GOF) scores."}
+av_plot_directionality(obj)
+```
+
+### Step 5: Gene Burden Analysis
+
+Aggregate variant scores at the gene level to identify high-burden genes:
+```{r gene-burden}
+# Aggregate by maximum absolute score
+gene_burden <- av_aggregate_genes(obj, method = "max")
+head(gene_burden, 10)
+```
+
+Visualize the top genes:
+
+```{r ranking, fig.cap="Top genes ranked by maximum absolute variant effect score."}
+av_plot_ranking(obj)
+```
+
+### Step 6: Genomic Context
+
+Examine the spatial distribution of variants for a gene of interest:
+
+```{r locus, fig.cap="Locus plot showing variant positions and scores for NPAS3."}
+av_plot_locus(obj, gene_name = "NPAS3", flank_bp = 100)
+```
+
+## Dynamic Exploration
+
+AlphaVaR supports chainable filtering with automatic statistics invalidation 
+and breadcrumb tracking.
+
+### Subsetting Data
+
+```{r subsetting}
+# Filter to high-impact variants
+high_impact <- obj |>
+  av_subset(abs(score) > 0.5)
+
+high_impact
+```
+
+### Top Variant Selection
+
+```{r top-selection}
+# Get top 20 variants by absolute score
+top_variants <- obj |>
+  av_get_top(n = 20)
+
+# Or get variants from top 5 genes
+top_genes <- obj |>
+  av_get_top(n = 5, group_by = "gene", method = "max")
+
+top_genes
+```
+
+### Filter History Tracking
+
+Every filtering operation is recorded:
+
+```{r breadcrumbs}
+# Chain multiple filters
+filtered_obj <- obj |>
+  av_subset(modality == "H3K27ac", .description = "H3K27ac enhancers") |>
+  av_get_top(n = 3, group_by = "gene")
+
+# View the analysis path
+av_print_breadcrumbs(filtered_obj)
+```
+
+## Reporting
+
+Generate comprehensive HTML reports:
+
+```{r reporting, eval=FALSE}
+# Standard report with top 5 genes
+av_create_report(obj, output_file = "alphavar_report.html", top_n_genes = 5)
+
+# Export to PDF (requires Chrome/Chromium)
+av_export_pdf(obj, output_file = "alphavar_report.pdf")
+```
+
+## Interactive Exploration
+
+Launch the Shiny dashboard for interactive analysis:
+
+```{r shiny, eval=FALSE}
+# With pre-loaded data
+av_run_shiny(obj)
+
+# Or directly from file
+av_explore("variant_scores.csv")
+```
+
+The Shiny app provides:
+
+- **Dashboard**: Overview statistics and distribution plots
+- **Deep Dive**: Interactive volcano plots with brushing
+- **Genomic View**: Locus-specific exploration
+- **Data Explorer**: Searchable, filterable data table
+- **Report Builder**: Export customized reports
+
+## Advanced Features
+
+### Custom Column Grouping
+
+Enrichment can be computed for any categorical column:
+
+```{r custom-grouping}
+# If your data has a 'tissue' or 'biosample' column:
+# obj <- av_calc_enrichment(obj, group_by = "tissue")
+```
+
+### Group Comparison
+
+Compare variant effects between two conditions:
+
+```{r comparison, eval=FALSE}
+# Requires 'group' column with exactly 2 levels
+obj <- av_compare_groups(obj, group_by = "gene", compare_by = "group")
+av_plot_comparison(obj)
+```
+
+### Biological Annotation
+
+Annotate variants with genomic context (requires Bioconductor packages):
+
+```{r annotation, eval=FALSE}
+if (requireNamespace("TxDb.Hsapiens.UCSC.hg38.knownGene", quietly = TRUE)) {
+  obj <- av_annotate_genes(obj, txdb_package = "TxDb.Hsapiens.UCSC.hg38.knownGene")
+}
+```
+
+### Mechanism Analysis
+
+Pathway enrichment and motif disruption analysis (requires additional packages):
+
+```{r mechanism, eval=FALSE}
+if (requireNamespace("clusterProfiler", quietly = TRUE)) {
+  obj <- av_calc_pathway_enrichment(obj, threshold = 0.5)
+  av_plot_mechanism(obj, type = "pathway")
+}
+```
+
+## Summary
+
+AlphaVaR provides a complete workflow for variant effect score analysis:
+```
+Import (av_import_csv)
+   ↓
+Quality Control (av_qc_summary, av_plot_qc_dist)
+   ↓
+Statistical Analysis (av_calc_enrichment)
+   ↓
+Visualization (av_plot_volcano, av_plot_ridges, av_plot_locus)
+   ↓
+Gene Prioritization (av_aggregate_genes, av_get_top)
+   ↓
+Reporting (av_create_report) or Interactive (av_run_shiny)
+```
+
+## Session Info
+
+```{r session-info}
+sessionInfo()
+```

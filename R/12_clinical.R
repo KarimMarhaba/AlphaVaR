@@ -28,6 +28,12 @@
 #' @importFrom tidyr separate replace_na
 #' @importFrom stringr str_detect
 #' @export
+#' @examples
+#' \dontrun{
+#' # Requires local ClinVar VCF file (download from NCBI)
+#' obj <- av_annotate_clinvar(obj, vcf_file = "clinvar.vcf.gz")
+#' table(obj$data$is_pathogenic)
+#' }
 av_annotate_clinvar <- function(obj, vcf_file, genome = "hg38") {
 
   # 1. Validation and Checks
