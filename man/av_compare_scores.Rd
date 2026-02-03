@@ -17,22 +17,20 @@ av_compare_scores(
 
 \item{external_df}{A data.frame/tibble containing external scores.}
 
-\item{join_by}{A named vector indicating the join keys, e.g., \code{c("variant_id" = "ID_column_in_external")}.}
+\item{join_by}{A named vector indicating the join keys, e.g.,
+\code{c("variant_id" = "ID_column_in_external")}. Can also be a single
 
-\item{external_score_col}{Character. The name of the column in \code{external_df} containing the numeric scores.}
+column name if identical in both datasets.}
+
+\item{external_score_col}{Character. The name of the column in \code{external_df}
+containing the numeric scores.}
 
 \item{method}{Character. Correlation method: "pearson", "kendall", or "spearman" (default).}
 }
 \value{
-A list containing:
-\itemize{
-\item \code{joined_data}: The merged tibble (inner join).
-\item \code{stats}: The raw result of \code{cor.test}.
-\item \code{correlation}: A simplified list with method, rho/r, and p-value.
-\item \code{labels}: Metadata for plotting.
-}
+A list containing joined data and correlation statistics.
 }
 \description{
-Joins the internal variant data with an external dataframe (e.g., CADD scores)
-and calculates correlation statistics.
+This function is soft-deprecated in favor of \code{\link{av_benchmark_scores}}.
+It is kept for backwards compatibility.
 }

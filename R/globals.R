@@ -19,5 +19,7 @@ utils::globalVariables(c(
   # TASK_03: Report/Visualization variables
   "is_highlighted",
   # TASK_04: Prioritization variables
-  "region_status"
+  "region_status",
+  # TASK_05: Benchmark/Validation variables
+  "external_score", "classification"
 ))
