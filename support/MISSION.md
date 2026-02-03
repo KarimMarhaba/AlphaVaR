@@ -36,7 +36,7 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
     * `av_plot_volcano(highlight=)`: Highlighting-Feature für gene-spezifische Analysen.
     * `av_create_report(top_n_genes=)`: Parametrisierte Gene-Tiefenanalyse.
 
-### Phase 3: Scientific Deep Dive ⏳ IN PROGRESS (TASK_04)
+### Phase 3: Scientific Deep Dive ✅ COMPLETE (TASK_04 + TASK_05 + TASK_06)
 * ✅ **HAR Prioritization**: Nahtlose Integration von HAR-BED-Dateien zur Priorisierung von Varianten in human-accelerated elements.
     * `av_annotate_regions()`: Flexibles BED-Overlap mit beliebigen Regionen.
     * `av_calc_region_enrichment()`: Wilcoxon-Test für Inside vs Outside Vergleich.
@@ -45,7 +45,10 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
     * `av_benchmark_scores()`: Join + Spearman/Pearson-Korrelation mit memory-safe Sampling.
     * `av_plot_benchmark_scatter()`: Density-Hex/Scatter mit Quadrant-Linien.
     * `av_analyze_discordance()`: Klassifikation in consensus_high/low, novelty_candidate, missed.
-* **Mechanism Analysis**: Identifikation gestörter molekularer Mechanismen (Pathway/Motiv) für High-Impact Varianten.
+* ✅ **Mechanism Analysis**: Identifikation gestörter molekularer Mechanismen (Pathway/Motiv) für High-Impact Varianten.
+    * `av_calc_pathway_enrichment()`: GO/KEGG-Anreicherung via clusterProfiler.
+    * `av_analyze_motifs()`: TF-Bindestellen-Disruption via motifmatchr/JASPAR.
+    * `av_plot_mechanism()`: Dotplot (Pathways) und Barplot (Motifs).
 
 ### Phase 4: Deployment & Interoperability
 * **Shiny UI**: Erstellung einer Website/Shiny-App, die alle Core-Funktionen für Nicht-Programmierer flexibel zugänglich macht.
@@ -82,3 +85,6 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 | 2026-02-03 | Memory-Safe Benchmarking | Auto-sampling at max_n=5000 prevents OOM on large datasets (TASK_05) |
 | 2026-02-03 | Dual Correlation Metrics | Spearman (rank-based) + Pearson (linear) for comprehensive assessment (TASK_05) |
 | 2026-02-03 | Quadrant Classification | 4-class system (consensus_high/low, novelty_candidate, missed) via median thresholds (TASK_05) |
+| 2026-02-03 | Conditional Bioc Deps | Heavy packages (clusterProfiler, motifmatchr) in Suggests with requireNamespace() guards (TASK_06) |
+| 2026-02-03 | Pathway Foreground | Genes with abs(score) >= threshold as foreground for GO/KEGG enrichment (TASK_06) |
+| 2026-02-03 | JASPAR Core Motifs | Use JASPAR2020 Core vertebrate collection for reasonable memory usage (TASK_06) |
