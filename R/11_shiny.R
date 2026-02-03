@@ -15,6 +15,7 @@
 #' av_explore("variant_scores.csv")
 #' }
 #' @importFrom shiny runApp shinyOptions
+#' @importFrom bslib bs_theme
 av_explore <- function(file, col_map = list()) {
   # Import data
   message("Importing data...")
