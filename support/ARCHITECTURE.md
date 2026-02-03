@@ -3,7 +3,7 @@
 ## 1. Project Overview
 **AlphaVaR** is an R package designed to analyze, visualize, and report variant effect scores derived from AlphaGenome (deep learning models).
 **Goal:** Transform raw CSV outputs (variant scores) into biological insights (gene burden, tissue enrichment, genomic context).
-**Status:** Functional. **Phases 1 (Annotation), 2 (Validation), 3 (Accessibility/Viz), 4 (Clinical Integration), 5 (Dynamic Exploration Engine), and 6 (Group Comparison) are fully implemented.** PDF Export capability added.
+**Status:** Functional. **Phases 1 (Annotation), 2 (Validation), 3 (Accessibility/Viz + Mechanism Analysis), 4 (Clinical Integration), 5 (Dynamic Exploration Engine), and 6 (Group Comparison) are fully implemented.** PDF Export capability added.
 
 ### Workflow Pipeline
 1.  **Ingest:** `av_import_csv()` (01) reads raw data -> creates `AlphaVarSet`.
@@ -75,6 +75,10 @@ It includes a custom S3 `print` method for console summaries.
     * `$comparison`: Result of `av_compare_groups()` differential analysis (TASK_02).
     * `$comparison_params`: Parameters used for the comparison.
     * `$params`: Parameters used for calculation.
+    * `$mechanism` (list): Pathway enrichment and motif analysis results (TASK_06).
+        * `$pathways` (tibble): GO/KEGG enrichment results (ID, Description, GeneRatio, p.adjust, Count).
+        * `$motifs` (tibble): TF motif disruption results (variant_id, motif_name, delta_score).
+        * `$params` / `$motif_params`: Parameters used for each analysis.
     * **CRITICAL:** Stats are cleared (set to `list()`) by `av_subset()` and `av_get_top()` to prevent stale statistics on subsets.
 * **`$meta` (list):** Metadata like filename, import timestamp, mapping used.
     * `$filter_history` (list): Breadcrumb trail of applied filters (populated by `av_subset`/`av_get_top`).
@@ -250,6 +254,26 @@ The package follows a strict modular structure in the `R/` directory.
         * **Workflow:** Parses `coords` to `GRanges`, overlaps with VCF, and aggregates multiple hits per variant.
         * **Outputs:** Adds `clinvar_id`, `clinical_significance`, `clinvar_trait`, and a calculated `is_pathogenic` boolean flag (strict filter: requires "Pathogenic", excludes "Conflicting").
 
+### Mechanism Analysis (Phase 3 / TASK_06)
+* **`R/14_mechanism.R`**:
+    * `av_calc_pathway_enrichment(obj, threshold = 0.5, abs_score = TRUE, ontology = "BP")`:
+        * Performs GO/KEGG pathway enrichment on genes associated with high-scoring variants.
+        * **Engine:** Uses `clusterProfiler::enrichGO` or `enrichKEGG` (Bioconductor).
+        * **Algorithm:** Foreground = genes with `abs(score) >= threshold`; Background = all genes in dataset.
+        * **Correction:** Benjamini-Hochberg FDR adjustment.
+        * **Output:** Stores results in `$stats$mechanism$pathways` (tidy tibble).
+        * **Dependencies:** `clusterProfiler`, `org.Hs.eg.db` (in Suggests; conditional loading).
+    * `av_analyze_motifs(obj, threshold = 0.5, delta_threshold = 3)`:
+        * Identifies TF motifs disrupted by high-scoring variants.
+        * **Engine:** Uses `motifmatchr` with JASPAR2020 Core motif database.
+        * **Algorithm:** Scans reference sequences around variants, calculates binding score delta.
+        * **Output:** Stores results in `$stats$mechanism$motifs` (tidy tibble).
+        * **Dependencies:** `motifmatchr`, `BSgenome.Hsapiens.UCSC.hg38`, `TFBSTools`, `JASPAR2020` (in Suggests).
+    * `av_plot_mechanism(obj, type = "pathway", top_n = 15)`:
+        * **Pathway Dotplot:** Y-axis = Description, X-axis = GeneRatio, Color = p.adjust, Size = Count.
+        * **Motif Barplot:** TF names ranked by variant count, colored by disruption direction.
+        * **Pre-requisite:** Requires corresponding analysis results in `$stats$mechanism`.
+
 ### Reporting
 * **`R/09_report.R`**:
     * `av_create_report(obj, output_file, open = TRUE, custom_template = NULL, top_n_genes = 5)`:
@@ -290,6 +314,7 @@ The package follows a strict modular structure in the `R/` directory.
 * **Bioinformatics:**
     * *Imports:* `GenomicRanges`, `GenomicFeatures`, `IRanges`, `S4Vectors`, `methods`
     * *Suggests:* `TxDb.Hsapiens.UCSC.hg38.knownGene`, `rtracklayer` (for BED import), `VariantAnnotation` (for ClinVar), `Rsamtools` (for Tabix indexing)
+* **Mechanism Analysis (Suggests):** `clusterProfiler`, `org.Hs.eg.db` (pathway enrichment), `motifmatchr`, `TFBSTools`, `JASPAR2020`, `BSgenome.Hsapiens.UCSC.hg38` (motif analysis)
 * **Reporting:** `rmarkdown`, `DT`, `plotly`, `pagedown` (for PDF export)
 * **Dev:** `testthat`, `devtools`, `roxygen2`
 
@@ -303,5 +328,6 @@ The package follows a strict modular structure in the `R/` directory.
 * **`tests/testthat/test_exploration.R`:** 37 tests covering `av_subset`, `av_get_top`, filter history tracking, stats clearing, and breadcrumb utilities.
 * **`tests/testthat/test_subsetting.R`:** 36 tests (TASK_01) covering flexible data ingestion, validator requirements, subsetting with custom columns, stats clearing, and generalized enrichment grouping.
 * **`tests/testthat/test_comparison.R`:** 38 tests (TASK_02) covering `av_compare_groups`, `av_get_intersection`, `av_plot_comparison`, stats clearing integration, and performance benchmarks.
-* **Total:** 176 tests passing (0 failures).
+* **`tests/testthat/test_mechanism.R`:** 24 tests (TASK_06) covering pathway enrichment, motif analysis, visualization, and mock-based plotting (heavy dependencies skipped in CI).
+* **Total:** 200 tests passing (0 failures).
 ```

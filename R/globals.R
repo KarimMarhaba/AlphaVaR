@@ -21,5 +21,9 @@ utils::globalVariables(c(
   # TASK_04: Prioritization variables
   "region_status",
   # TASK_05: Benchmark/Validation variables
-  "external_score", "classification"
+  "external_score", "classification",
+  # TASK_06: Mechanism analysis variables
+  "nearest_gene", "GeneRatio", "GeneRatio_num", "Description", "Count",
+  "motif_name", "delta_score", "n_variants", "mean_delta", "effect",
+  ".score_val"
 ))

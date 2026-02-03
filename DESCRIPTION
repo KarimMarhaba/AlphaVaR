@@ -11,12 +11,20 @@ Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 RoxygenNote: 7.3.3
 Suggests: 
+    BSgenome.Hsapiens.UCSC.hg38,
+    clusterProfiler,
     DT,
+    GenomeInfoDb,
+    JASPAR2020,
     knitr,
+    motifmatchr,
+    org.Hs.eg.db,
     pagedown,
     plotly,
     Rsamtools,
+    SummarizedExperiment,
     testthat (>= 3.0.0),
+    TFBSTools,
     TxDb.Hsapiens.UCSC.hg38.knownGene,
     VariantAnnotation
 Config/testthat/edition: 3
@@ -47,7 +55,15 @@ Remotes:
     bioc::IRanges,
     bioc::S4Vectors,
     bioc::TxDb.Hsapiens.UCSC.hg38.knownGene,
-    bioc::rtracklayer
+    bioc::rtracklayer,
+    bioc::clusterProfiler,
+    bioc::org.Hs.eg.db,
+    bioc::motifmatchr,
+    bioc::TFBSTools,
+    bioc::JASPAR2020,
+    bioc::BSgenome.Hsapiens.UCSC.hg38,
+    bioc::GenomeInfoDb,
+    bioc::SummarizedExperiment
 VignetteBuilder: knitr
 URL: https://github.com/KarimMarhaba/AlphaVaR
 BugReports: https://github.com/KarimMarhaba/AlphaVaR/issues
