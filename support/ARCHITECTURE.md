@@ -173,7 +173,21 @@ The package follows a strict modular structure in the `R/` directory.
 
 ### Scientific Validation (Phase 2)
 * **`R/08_validation.R`**:
-    * `av_compare_scores(obj, external_df, ...)`: 
+    * `av_benchmark_scores(obj, external_df, join_by, external_score_col, metric_name, max_n, sample_seed)`: **(TASK_05)**
+        * Primary benchmarking function for cross-method validation.
+        * Performs **inner join** with external data (e.g., CADD, PhyloP, GERP++).
+        * Calculates **both Spearman and Pearson** correlation coefficients.
+        * **Memory-safe:** Auto-samples large datasets (>5000 rows) with warning.
+        * **Output:** Returns list with `$joined_data`, `$stats` (rho, R, p_value, n_overlap), `$metric_name`.
+    * `av_plot_benchmark_scatter(benchmark_result, show_quadrants, percentile)`: **(TASK_05)**
+        * Publication-ready scatterplot with correlation annotation.
+        * **Smart density:** Uses `geom_hex()` for N>1000, `geom_point()` otherwise.
+        * **Quadrant lines:** Optional vline/hline at percentile cutoffs to highlight novelty candidates.
+    * `av_analyze_discordance(benchmark_result, percentile, cutoff_internal, cutoff_external)`: **(TASK_05)**
+        * Classifies variants into 4 quadrants: `consensus_high`, `consensus_low`, `novelty_candidate`, `missed`.
+        * Supports percentile-based or absolute cutoffs.
+        * **Output:** Returns list with classified `$data`, `$cutoffs`, `$summary` counts.
+    * `av_compare_scores(obj, external_df, ...)`: *(Legacy, soft-deprecated)*
         * Performs an **inner join** with external data (e.g., CADD, PhyloP).
         * Calculates correlation (Spearman/Pearson) and returns a standalone list result (does not modify the main `AlphaVarSet`).
     * `av_plot_compare_scatter(comparison_result)`: 

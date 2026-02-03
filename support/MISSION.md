@@ -41,7 +41,10 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
     * `av_annotate_regions()`: Flexibles BED-Overlap mit beliebigen Regionen.
     * `av_calc_region_enrichment()`: Wilcoxon-Test für Inside vs Outside Vergleich.
     * `av_plot_prioritization()`: Violin/ECDF-Plot mit p-Wert Annotation.
-* **Cross-Score Benchmark**: Korrelationsanalyse zwischen AlphaGenome und etablierten Metriken wie CADD, PhyloP oder GERP++.
+* ✅ **Cross-Score Benchmark**: Korrelationsanalyse zwischen AlphaGenome und etablierten Metriken wie CADD, PhyloP oder GERP++.
+    * `av_benchmark_scores()`: Join + Spearman/Pearson-Korrelation mit memory-safe Sampling.
+    * `av_plot_benchmark_scatter()`: Density-Hex/Scatter mit Quadrant-Linien.
+    * `av_analyze_discordance()`: Klassifikation in consensus_high/low, novelty_candidate, missed.
 * **Mechanism Analysis**: Identifikation gestörter molekularer Mechanismen (Pathway/Motiv) für High-Impact Varianten.
 
 ### Phase 4: Deployment & Interoperability
@@ -76,3 +79,6 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 | 2026-02-02 | Volcano Highlighting | Allow gene-specific highlighting in enrichment volcano |
 | 2026-02-02 | Generic Region Annotation | BED-file based annotation via `av_annotate_regions()` for flexible region overlap (TASK_04) |
 | 2026-02-02 | Prioritization via Wilcoxon | Inside vs Outside region comparison using non-parametric test (TASK_04) |
+| 2026-02-03 | Memory-Safe Benchmarking | Auto-sampling at max_n=5000 prevents OOM on large datasets (TASK_05) |
+| 2026-02-03 | Dual Correlation Metrics | Spearman (rank-based) + Pearson (linear) for comprehensive assessment (TASK_05) |
+| 2026-02-03 | Quadrant Classification | 4-class system (consensus_high/low, novelty_candidate, missed) via median thresholds (TASK_05) |
