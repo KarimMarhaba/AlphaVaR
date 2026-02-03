@@ -235,15 +235,22 @@ The package follows a strict modular structure in the `R/` directory.
     * `av_run_shiny(obj = NULL)`: Launches the interactive Shiny dashboard ("AlphaVaR Explorer").
         * **Pre-loaded mode:** Pass an `AlphaVarSet` object to skip file upload.
         * **Location:** Runs the app bundle stored in `inst/shiny/AlphaVaR`.
-        * **App Layout:**
-            * **Sidebar:** Dynamic Filter Builder with add/remove filter cards.
-            * **Main Panel:** QC section (top), Statistics tabs (Distributions, Enrichment, Gene Burden, Data Table).
-            * **Breadcrumbs:** Displays analysis path as filters are applied.
-        * **Filter Builder Features:**
-            * Column selector: Auto-detects categorical columns from CSV.
+        * **Framework:** Modern `bslib` Bootstrap 5 interface (TASK_07).
+        * **Strict Separation:** Server contains ONLY `av_*` function calls, zero calculation logic.
+        * **Reactive Chain:** Ingest → Filter (av_subset/av_get_top) → Compute (av_calc_enrichment) → Visualize.
+        * **App Layout (5 Tabs):**
+            1. **Dashboard:** Value Boxes (Variants, Genes, Modalities, Mean Score) + `av_plot_ecdf()` + `av_plot_directionality()`.
+            2. **Deep Dive:** `av_plot_ridges()` + interactive `av_plot_volcano()` (plotly).
+            3. **Genomic View:** `av_plot_locus()` with gene dropdown (sorted by burden score).
+            4. **Data Explorer:** `DT::datatable` with filter and export buttons.
+            5. **Report Generator:** Slider for Top N genes + `av_create_report()` download.
+        * **Sidebar (Filter Builder):**
+            * Dynamic filter cards with add/remove functionality.
+            * Column selector: Auto-detects categorical columns from data.
             * Filter types: Top N / Specific Value / Score Threshold.
             * Aggregation methods: Max, Mean, Sum, Hit Count.
             * Filters chain sequentially via `av_subset()` / `av_get_top()`.
+        * **Breadcrumbs:** Displays analysis path (e.g., "All Data (500) -> Brain (100) -> Top 10 genes (50)").
         * **On-demand stats:** `av_calc_enrichment()` runs automatically after each filter.
 
 ### Clinical Integration (Phase 4)
@@ -310,7 +317,7 @@ The package follows a strict modular structure in the `R/` directory.
 
 ## 5. Dependencies
 * **Core:** `dplyr`, `ggplot2`, `readr`, `rlang`, `stringr`, `tibble`, `tidyr`
-* **Viz & App:** `ggridges`, `ggrepel`, `shiny`
+* **Viz & App:** `ggridges`, `ggrepel`, `shiny`, `bslib` (Bootstrap 5 UI)
 * **Bioinformatics:**
     * *Imports:* `GenomicRanges`, `GenomicFeatures`, `IRanges`, `S4Vectors`, `methods`
     * *Suggests:* `TxDb.Hsapiens.UCSC.hg38.knownGene`, `rtracklayer` (for BED import), `VariantAnnotation` (for ClinVar), `Rsamtools` (for Tabix indexing)
@@ -329,5 +336,6 @@ The package follows a strict modular structure in the `R/` directory.
 * **`tests/testthat/test_subsetting.R`:** 36 tests (TASK_01) covering flexible data ingestion, validator requirements, subsetting with custom columns, stats clearing, and generalized enrichment grouping.
 * **`tests/testthat/test_comparison.R`:** 38 tests (TASK_02) covering `av_compare_groups`, `av_get_intersection`, `av_plot_comparison`, stats clearing integration, and performance benchmarks.
 * **`tests/testthat/test_mechanism.R`:** 24 tests (TASK_06) covering pathway enrichment, motif analysis, visualization, and mock-based plotting (heavy dependencies skipped in CI).
-* **Total:** 200 tests passing (0 failures).
+* **`tests/testthat/test_shiny.R`:** 29 tests (TASK_07) covering `av_run_shiny`, `av_explore`, app directory existence, bslib usage, strict separation (no dplyr in server), and report download handler.
+* **Total:** 285 tests passing (0 failures).
 ```
