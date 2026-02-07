@@ -233,6 +233,13 @@ The package follows a strict modular structure in the `R/` directory.
         * Visualizes spatial distribution of variants along the genome ("Lollipop" or Manhattan-style track).
         * **Mechanism:** Parses `variant_id` (format: `chr6:125749643:T>A`) to extract genomic position, filters by gene, aggregates scores per position/modality, and facets plots.
         * **Requirement:** The `variant_id` column must be in `chr:position:ref>alt` format.
+    * `av_plot_interval(obj, txdb = NULL, show_genes = TRUE, title = NULL)`:
+        * **UCSC-style genome browser view** of the scored genomic interval.
+        * **Tracks:** (1) Scored Interval bar, (2) Transcript annotations (longest per gene), (3) Variant markers with score coloring.
+        * **Gene Annotations:** Optional TxDb integration (`TxDb.Hsapiens.UCSC.hg38.knownGene`) for transcript overlays.
+        * **Gene Symbols:** Converts Entrez IDs to symbols via `org.Hs.eg.db` (with fallback to Entrez ID).
+        * **Variant Display:** Parses `variant_id` to extract positions, colors by absolute score, labels with allele change.
+        * **Automatic Interval Detection:** Extracts scored region from `$data$coords` column.
 * **`R/10_exports.R`**:
     * `av_export_browser_track(obj, output_file, track_name = "AlphaVaR_Scores", description, color)`: 
         * Exports variant scores to **BedGraph format** for UCSC Genome Browser or IGV.
@@ -380,5 +387,5 @@ The package follows a strict modular structure in the `R/` directory.
 * **`tests/testthat/test_comparison.R`:** 38 tests (TASK_02) covering `av_compare_groups`, `av_get_intersection`, `av_plot_comparison`, stats clearing integration, and performance benchmarks.
 * **`tests/testthat/test_mechanism.R`:** 24 tests (TASK_06) covering pathway enrichment, motif analysis, visualization, and mock-based plotting (heavy dependencies skipped in CI).
 * **`tests/testthat/test_shiny.R`:** 29 tests (TASK_07) covering `av_run_shiny`, `av_explore`, app directory existence, bslib usage, strict separation (no dplyr in server), and report download handler.
-* **Total:** 285 tests passing (0 failures).
+* **Total:** 308 tests passing (0 failures).
 ```
