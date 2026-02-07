@@ -20,6 +20,116 @@ test_that("Visualization functions return ggplots", {
   expect_true(inherits(p3, "ggplot"))
 })
 
+test_that("av_plot_ecdf supports group_by parameter", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:30),
+    score = runif(30, -1, 1),
+    modality = rep(c("ATAC", "DNase", "H3K27ac"), 10),
+    gene = rep(c("NPAS3", "FOXP2", "SHANK3"), each = 10)
+  )
+  obj <- AlphaVarSet(dat)
+  
+  # Default grouping by modality
+  p1 <- av_plot_ecdf(obj)
+  expect_true(inherits(p1, "ggplot"))
+  
+  # Group by gene
+  p2 <- av_plot_ecdf(obj, group_by = "gene")
+  expect_true(inherits(p2, "ggplot"))
+  expect_true(grepl("gene", p2$labels$subtitle))
+  
+  # Invalid column should error
+
+  expect_error(av_plot_ecdf(obj, group_by = "nonexistent"), "not found")
+})
+
+test_that("av_plot_ecdf supports filter_groups parameter", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:30),
+    score = runif(30, -1, 1),
+    modality = rep(c("ATAC", "DNase", "H3K27ac"), 10),
+    gene = rep(c("NPAS3", "FOXP2", "SHANK3"), each = 10)
+  )
+  obj <- AlphaVarSet(dat)
+  
+  # Filter to specific groups
+  p <- av_plot_ecdf(obj, group_by = "gene", filter_groups = c("NPAS3", "FOXP2"))
+  expect_true(inherits(p, "ggplot"))
+  
+  # Check that only filtered groups are in the plot data
+  plot_data <- ggplot2::ggplot_build(p)$data[[1]]
+  # Should have 2 groups (NPAS3, FOXP2)
+  expect_equal(length(unique(plot_data$colour)), 2)
+  
+  # Empty filter should warn
+  expect_warning(
+    av_plot_ecdf(obj, group_by = "gene", filter_groups = c("NONEXISTENT")),
+    "No data remaining"
+  )
+})
+
+test_that("av_plot_ridges supports group_by and filter_groups", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:40),
+    score = runif(40, -1, 1),
+    modality = rep(c("ATAC", "DNase"), 20),
+    tissue = rep(c("Brain", "Liver", "Heart", "Kidney"), each = 10)
+  )
+  obj <- AlphaVarSet(dat)
+  
+  # Group by tissue
+  p1 <- av_plot_ridges(obj, group_by = "tissue")
+  expect_true(inherits(p1, "ggplot"))
+  
+  # Filter to specific tissues
+  p2 <- av_plot_ridges(obj, group_by = "tissue", filter_groups = c("Brain", "Liver"))
+  expect_true(inherits(p2, "ggplot"))
+  
+  # Invalid column should error
+  expect_error(av_plot_ridges(obj, group_by = "nonexistent"), "not found")
+})
+
+test_that("av_plot_ranking supports group_by and filter_groups", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:30),
+    score = runif(30, -1, 1),
+    modality = rep(c("A", "B", "C"), 10),
+    category = rep(c("X", "Y", "Z"), each = 10)
+  )
+  obj <- AlphaVarSet(dat)
+  
+  # Group by category
+  p1 <- av_plot_ranking(obj, group_by = "category")
+  expect_true(inherits(p1, "ggplot"))
+  
+  # Filter groups
+  p2 <- av_plot_ranking(obj, group_by = "category", filter_groups = c("X", "Y"))
+  expect_true(inherits(p2, "ggplot"))
+})
+
+test_that("av_plot_directionality supports filter_groups", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:40),
+    score = runif(40, -1, 1),
+    modality = rep(c("A", "B", "C", "D"), 10)
+  )
+  obj <- AlphaVarSet(dat)
+  
+  # Default
+  p1 <- av_plot_directionality(obj)
+  expect_true(inherits(p1, "ggplot"))
+  
+  # Filter to specific modalities
+  p2 <- av_plot_directionality(obj, facet_by = "modality", filter_groups = c("A", "B"))
+  expect_true(inherits(p2, "ggplot"))
+  
+  # Empty filter should warn
+  expect_warning(
+    av_plot_directionality(obj, filter_groups = c("NONEXISTENT")),
+    "No data remaining"
+  )
+})
+
 test_that("Volcano plot handles missing stats", {
   dat <- dplyr::tibble(
     variant_id = 1:10, score = 0.5, modality = "A"

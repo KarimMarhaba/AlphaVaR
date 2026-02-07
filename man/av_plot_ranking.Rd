@@ -4,16 +4,30 @@
 \alias{av_plot_ranking}
 \title{Plot Ranked Boxplots}
 \usage{
-av_plot_ranking(obj, abs_score = TRUE)
+av_plot_ranking(
+  obj,
+  abs_score = TRUE,
+  group_by = "modality",
+  filter_groups = NULL
+)
 }
 \arguments{
 \item{obj}{An \code{AlphaVarSet} object.}
 
 \item{abs_score}{Logical. Use absolute scores?}
+
+\item{group_by}{Character. Column name to group by (default "modality").}
+
+\item{filter_groups}{Character vector. Optional subset of groups to display.}
 }
 \value{
 A ggplot object.
 }
 \description{
 Displays boxplots of scores, sorted by median value or Wilcoxon shift.
+}
+\examples{
+example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+obj <- av_import_csv(example_file)
+av_plot_ranking(obj)
 }

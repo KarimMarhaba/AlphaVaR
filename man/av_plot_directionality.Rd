@@ -7,6 +7,7 @@
 av_plot_directionality(
   obj,
   facet_by = "modality",
+  filter_groups = NULL,
   loss_color = "#B22222",
   gain_color = "#2E8B57"
 )
@@ -15,6 +16,9 @@ av_plot_directionality(
 \item{obj}{An \code{AlphaVarSet} object.}
 
 \item{facet_by}{Column to facet by (default "modality").}
+
+\item{filter_groups}{Character vector. Optional subset of groups to display.
+If NULL (default), all groups are shown.}
 
 \item{loss_color}{Color for loss-of-function effects (default "#B22222" red).}
 
@@ -31,4 +35,9 @@ of variant effects (Loss vs Gain). Uses a diverging color scale.
 This plot is useful for understanding the balance of activating vs repressing
 effects in your dataset. Negative scores indicate loss/repression, positive
 scores indicate gain/activation.
+}
+\examples{
+example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+obj <- av_import_csv(example_file)
+av_plot_directionality(obj)
 }

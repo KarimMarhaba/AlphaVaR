@@ -5,6 +5,7 @@ library(shiny)
 library(bslib)
 library(DT)
 library(plotly)
+library(rlang)
 library(AlphaVaR)
 
 # ============================================================================
@@ -86,19 +87,25 @@ ui <- page_sidebar(
       
       # Value Boxes Row
       layout_column_wrap(
-        width = 1/4,
+        width = 1/5,
         fill = FALSE,
         value_box(
-          title = "Total Variants",
+          title = "Total Entries",
+          value = textOutput("vb_entries"),
+          showcase = icon("table"),
+          theme = "primary"
+        ),
+        value_box(
+          title = "Unique Variants",
           value = textOutput("vb_variants"),
           showcase = icon("dna"),
-          theme = "primary"
+          theme = "purple"
         ),
         value_box(
           title = "Genes",
           value = textOutput("vb_genes"),
           showcase = icon("sitemap"),
-          theme = "secondary"
+          theme = "orange"
         ),
         value_box(
           title = "Modalities",
@@ -119,11 +126,33 @@ ui <- page_sidebar(
         width = 1/2,
         card(
           card_header("Cumulative Distribution (ECDF)"),
-          plotOutput("dashboard_ecdf", height = "350px")
+          layout_sidebar(
+            sidebar = sidebar(
+              width = 220,
+              open = FALSE,
+              position = "right",
+              selectInput("ecdf_group_by", "Group by:", choices = NULL),
+              checkboxGroupInput("ecdf_filter_groups", "Show groups:", choices = NULL),
+              actionButton("ecdf_select_all", "Select All", class = "btn-sm btn-outline-secondary mb-1"),
+              actionButton("ecdf_select_none", "Select None", class = "btn-sm btn-outline-secondary")
+            ),
+            plotOutput("dashboard_ecdf", height = "350px")
+          )
         ),
         card(
           card_header("Effect Directionality"),
-          plotOutput("dashboard_directionality", height = "350px")
+          layout_sidebar(
+            sidebar = sidebar(
+              width = 220,
+              open = FALSE,
+              position = "right",
+              selectInput("dir_facet_by", "Facet by:", choices = NULL),
+              checkboxGroupInput("dir_filter_groups", "Show groups:", choices = NULL),
+              actionButton("dir_select_all", "Select All", class = "btn-sm btn-outline-secondary mb-1"),
+              actionButton("dir_select_none", "Select None", class = "btn-sm btn-outline-secondary")
+            ),
+            plotOutput("dashboard_directionality", height = "350px")
+          )
         )
       )
     ),
@@ -137,7 +166,18 @@ ui <- page_sidebar(
         width = 1/2,
         card(
           card_header("Score Distributions (Ridge Plot)"),
-          plotOutput("ridge_plot", height = "500px")
+          layout_sidebar(
+            sidebar = sidebar(
+              width = 220,
+              open = FALSE,
+              position = "right",
+              selectInput("ridge_group_by", "Group by:", choices = NULL),
+              checkboxGroupInput("ridge_filter_groups", "Show groups:", choices = NULL),
+              actionButton("ridge_select_all", "Select All", class = "btn-sm btn-outline-secondary mb-1"),
+              actionButton("ridge_select_none", "Select None", class = "btn-sm btn-outline-secondary")
+            ),
+            plotOutput("ridge_plot", height = "500px")
+          )
         ),
         card(
           card_header("Enrichment Volcano"),
@@ -295,6 +335,13 @@ server <- function(input, output, session) {
     }
     
     lapply(current_filters, function(f) {
+      # Preserve current input values if they exist (prevents reset on re-render)
+      current_column <- isolate(input[[paste0(f$id, "_column")]]) %||% f$column
+      current_type <- isolate(input[[paste0(f$id, "_type")]]) %||% f$type
+      current_n <- isolate(input[[paste0(f$id, "_n")]]) %||% f$n
+      current_method <- isolate(input[[paste0(f$id, "_method")]]) %||% f$method
+      current_threshold <- isolate(input[[paste0(f$id, "_threshold")]]) %||% f$threshold
+      
       tags$div(
         class = "card mb-2",
         tags$div(
@@ -313,7 +360,7 @@ server <- function(input, output, session) {
             paste0(f$id, "_column"), 
             "Column:", 
             choices = c("Select..." = "", cols), 
-            selected = f$column, 
+            selected = current_column, 
             width = "100%"
           ),
           selectInput(
@@ -324,19 +371,19 @@ server <- function(input, output, session) {
               "Specific Value" = "specific", 
               "Score Threshold" = "threshold"
             ),
-            selected = f$type, 
+            selected = current_type, 
             width = "100%"
           ),
           conditionalPanel(
             sprintf("input['%s_type'] == 'top_n'", f$id),
             layout_column_wrap(
               width = 1/2,
-              numericInput(paste0(f$id, "_n"), "N:", value = f$n, min = 1, max = 1000, width = "100%"),
+              numericInput(paste0(f$id, "_n"), "N:", value = current_n, min = 1, max = 1000, width = "100%"),
               selectInput(
                 paste0(f$id, "_method"), 
                 "Method:",
                 choices = c("Max" = "max", "Mean" = "mean", "Sum" = "sum", "Hits" = "count_hits"),
-                selected = f$method, 
+                selected = current_method, 
                 width = "100%"
               )
             )
@@ -350,7 +397,7 @@ server <- function(input, output, session) {
             numericInput(
               paste0(f$id, "_threshold"), 
               "Min Absolute Score:", 
-              value = f$threshold, 
+              value = current_threshold, 
               min = 0, 
               max = 1, 
               step = 0.05, 
@@ -464,37 +511,108 @@ server <- function(input, output, session) {
     av_qc_summary(obj)
   })
   
-  output$vb_variants <- renderText({
+  output$vb_entries <- renderText({
     qc <- qc_data()
-    format(as.numeric(qc$value[qc$metric == "n_variants"]), big.mark = ",")
+    format(qc$n_variants, big.mark = ",")
+  })
+  
+  output$vb_variants <- renderText({
+    obj <- current_obj()
+    req(obj)
+    if (!"variant_id" %in% names(obj$data)) return("N/A")
+    n_unique <- dplyr::n_distinct(obj$data$variant_id, na.rm = TRUE)
+    format(n_unique, big.mark = ",")
   })
   
   output$vb_genes <- renderText({
     qc <- qc_data()
-    val <- qc$value[qc$metric == "n_genes"]
-    if (length(val) == 0 || is.na(val)) return("N/A")
-    format(as.numeric(val), big.mark = ",")
+    val <- qc$n_genes
+    if (length(val) == 0 || is.na(val) || val == 0) return("N/A")
+    format(val, big.mark = ",")
   })
   
   output$vb_modalities <- renderText({
     qc <- qc_data()
-    val <- qc$value[qc$metric == "n_modalities"]
+    val <- qc$n_modalities
     if (length(val) == 0 || is.na(val)) return("N/A")
     as.character(val)
   })
   
   output$vb_mean_score <- renderText({
     qc <- qc_data()
-    val <- qc$value[qc$metric == "mean_score"]
+    val <- qc$mean_score
     if (length(val) == 0 || is.na(val)) return("N/A")
-    round(as.numeric(val), 3)
+    round(val, 3)
+  })
+  
+  # --- Available Categorical Columns for Plot Grouping ---
+  categorical_columns <- reactive({
+    obj <- current_obj()
+    if (is.null(obj)) return(character(0))
+    
+    col_names <- names(obj$data)
+    categorical <- col_names[vapply(obj$data, function(x) {
+      is.character(x) || is.factor(x)
+    }, logical(1))]
+    
+    categorical
+  })
+  
+  # --- ECDF Plot Controls ---
+  observe({
+    cols <- categorical_columns()
+    req(length(cols) > 0)
+    
+    # Set default to modality if available
+    default_col <- if ("modality" %in% cols) "modality" else cols[1]
+    updateSelectInput(session, "ecdf_group_by", choices = cols, selected = default_col)
+  })
+  
+  observe({
+    obj <- current_obj()
+    col <- input$ecdf_group_by
+    req(obj, col, col %in% names(obj$data))
+    
+    groups <- sort(unique(obj$data[[col]]))
+    groups <- groups[!is.na(groups)]
+    
+    # Select all by default, but limit to first 20 for performance
+    selected <- if (length(groups) <= 20) groups else groups[seq_len(20)]
+    
+    updateCheckboxGroupInput(session, "ecdf_filter_groups", 
+                             choices = groups, selected = selected)
+  })
+  
+  observeEvent(input$ecdf_select_all, {
+    obj <- current_obj()
+    col <- input$ecdf_group_by
+    req(obj, col, col %in% names(obj$data))
+    groups <- sort(unique(obj$data[[col]]))
+    groups <- groups[!is.na(groups)]
+    updateCheckboxGroupInput(session, "ecdf_filter_groups", selected = groups)
+  })
+  
+  observeEvent(input$ecdf_select_none, {
+    updateCheckboxGroupInput(session, "ecdf_filter_groups", selected = character(0))
   })
   
   output$dashboard_ecdf <- renderPlot({
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
+    
+    group_by <- input$ecdf_group_by
+    filter_groups <- input$ecdf_filter_groups
+    
+    # Use defaults if inputs not yet initialized
+    if (is.null(group_by) || group_by == "") {
+      group_by <- if ("modality" %in% names(obj$data)) "modality" else names(obj$data)[1]
+    }
+    if (is.null(filter_groups) || length(filter_groups) == 0) {
+      filter_groups <- NULL
+    }
+    
     tryCatch(
-      av_plot_ecdf(obj, abs_score = TRUE),
+      av_plot_ecdf(obj, abs_score = TRUE, group_by = group_by, filter_groups = filter_groups),
       error = function(e) {
         plot.new()
         text(0.5, 0.5, paste("Error:", e$message), col = "red")
@@ -502,35 +620,115 @@ server <- function(input, output, session) {
     )
   })
   
+  # --- Directionality Plot Controls ---
+  observe({
+    cols <- categorical_columns()
+    req(length(cols) > 0)
+    default_col <- if ("modality" %in% cols) "modality" else cols[1]
+    updateSelectInput(session, "dir_facet_by", choices = cols, selected = default_col)
+  })
+  
+  observe({
+    obj <- current_obj()
+    col <- input$dir_facet_by
+    req(obj, col, col %in% names(obj$data))
+    
+    groups <- sort(unique(obj$data[[col]]))
+    groups <- groups[!is.na(groups)]
+    selected <- if (length(groups) <= 20) groups else groups[seq_len(20)]
+    updateCheckboxGroupInput(session, "dir_filter_groups", 
+                             choices = groups, selected = selected)
+  })
+  
+  observeEvent(input$dir_select_all, {
+    obj <- current_obj()
+    col <- input$dir_facet_by
+    req(obj, col, col %in% names(obj$data))
+    groups <- sort(unique(obj$data[[col]]))
+    groups <- groups[!is.na(groups)]
+    updateCheckboxGroupInput(session, "dir_filter_groups", selected = groups)
+  })
+  
+  observeEvent(input$dir_select_none, {
+    updateCheckboxGroupInput(session, "dir_filter_groups", selected = character(0))
+  })
+  
   output$dashboard_directionality <- renderPlot({
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
     
-    # Check if modality column exists
-    facet_col <- if ("modality" %in% names(obj$data)) "modality" else NULL
+    facet_by <- input$dir_facet_by
+    filter_groups <- input$dir_filter_groups
     
-    tryCatch({
-      if (!is.null(facet_col)) {
-        av_plot_directionality(obj, facet_by = facet_col)
-      } else {
-        # Fallback: simple histogram without faceting
-        av_plot_qc_dist(obj, type = "histogram")
+    if (is.null(facet_by) || facet_by == "") {
+      facet_by <- if ("modality" %in% names(obj$data)) "modality" else names(obj$data)[1]
+    }
+    if (is.null(filter_groups) || length(filter_groups) == 0) {
+      filter_groups <- NULL
+    }
+    
+    tryCatch(
+      av_plot_directionality(obj, facet_by = facet_by, filter_groups = filter_groups),
+      error = function(e) {
+        plot.new()
+        text(0.5, 0.5, paste("Error:", e$message), col = "red")
       }
-    }, error = function(e) {
-      plot.new()
-      text(0.5, 0.5, paste("Error:", e$message), col = "red")
-    })
+    )
   })
   
   # =========================================================================
   # Tab 2: DEEP DIVE - Ridge Plot & Volcano
   # =========================================================================
   
+  # --- Ridge Plot Controls ---
+  observe({
+    cols <- categorical_columns()
+    req(length(cols) > 0)
+    default_col <- if ("modality" %in% cols) "modality" else cols[1]
+    updateSelectInput(session, "ridge_group_by", choices = cols, selected = default_col)
+  })
+  
+  observe({
+    obj <- current_obj()
+    col <- input$ridge_group_by
+    req(obj, col, col %in% names(obj$data))
+    
+    groups <- sort(unique(obj$data[[col]]))
+    groups <- groups[!is.na(groups)]
+    selected <- if (length(groups) <= 20) groups else groups[seq_len(20)]
+    updateCheckboxGroupInput(session, "ridge_filter_groups", 
+                             choices = groups, selected = selected)
+  })
+  
+  observeEvent(input$ridge_select_all, {
+    obj <- current_obj()
+    col <- input$ridge_group_by
+    req(obj, col, col %in% names(obj$data))
+    groups <- sort(unique(obj$data[[col]]))
+    groups <- groups[!is.na(groups)]
+    updateCheckboxGroupInput(session, "ridge_filter_groups", selected = groups)
+  })
+  
+  observeEvent(input$ridge_select_none, {
+    updateCheckboxGroupInput(session, "ridge_filter_groups", selected = character(0))
+  })
+  
   output$ridge_plot <- renderPlot({
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
+    
+    group_by <- input$ridge_group_by
+    filter_groups <- input$ridge_filter_groups
+    
+    if (is.null(group_by) || group_by == "") {
+      group_by <- if ("modality" %in% names(obj$data)) "modality" else names(obj$data)[1]
+    }
+    if (is.null(filter_groups) || length(filter_groups) == 0) {
+      filter_groups <- NULL
+    }
+    
     tryCatch(
-      av_plot_ridges(obj, abs_score = TRUE),
+      av_plot_ridges(obj, abs_score = TRUE, group_by = group_by, filter_groups = filter_groups),
       error = function(e) {
         plot.new()
         text(0.5, 0.5, paste("Error:", e$message), col = "red")

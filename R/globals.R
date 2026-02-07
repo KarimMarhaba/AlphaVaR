@@ -14,6 +14,7 @@ utils::globalVariables(c(
   "chrom", "start", "end", "x", "y",
   ".data", "where", "range_part",
   "agg_score",         # Used in av_get_top for arbitrary grouping
+  "group_var",         # Used in av_plot_* for flexible grouping
   # TASK_02: Comparison variables
   "item", "diff", "sig_label", "item_label", "max_score",
   # TASK_03: Report/Visualization variables

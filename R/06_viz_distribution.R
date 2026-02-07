@@ -1,46 +1,82 @@
 #' Plot Score Distributions (Ridge Plot)
 #'
-#' Creates a ridge plot (joyplot) of variant scores per modality.
-#' Automatically sorts modalities by median shift if \code{av_calc_enrichment} was run.
+#' Creates a ridge plot (joyplot) of variant scores per group.
+#' Automatically sorts groups by median shift if \code{av_calc_enrichment} was run.
 #'
 #' @param obj An \code{AlphaVarSet} object.
 #' @param abs_score Logical. If TRUE (default), uses absolute scores.
+#' @param group_by Character. Column name to group by (default "modality").
+#'   Can be any categorical column in the data (e.g., "gene", "tissue").
+#' @param filter_groups Character vector. Optional subset of groups to display.
+#'   If NULL (default), all groups are shown.
 #' @return A ggplot object.
 #' @importFrom ggplot2 ggplot aes labs theme_minimal geom_vline scale_fill_viridis_c
 #' @importFrom ggridges geom_density_ridges_gradient
-#' @importFrom dplyr mutate arrange
+#' @importFrom dplyr mutate arrange filter
 #' @importFrom forcats fct_reorder
 #' @export
-av_plot_ridges <- function(obj, abs_score = TRUE) {
+#' @examples
+#' example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
+#' av_plot_ridges(obj)
+#' av_plot_ridges(obj, group_by = "gene", filter_groups = c("NPAS3", "FOXP2", "SHANK3"))
+av_plot_ridges <- function(obj, abs_score = TRUE, group_by = "modality", filter_groups = NULL) {
   validate_AlphaVarSet(obj)
   
   dat <- obj$data
   
+  # Validate group_by column exists
+  if (!group_by %in% names(dat)) {
+    stop(paste0("Column '", group_by, "' not found in data. ",
+                "Available columns: ", paste(names(dat), collapse = ", ")))
+  }
+  
   # Prepare Data
-  plot_dat <- dat %>%
-    dplyr::mutate(val = if(abs_score) abs(score) else score)
+  plot_dat <- dat |>
+    dplyr::mutate(
+      val = if (abs_score) abs(score) else score,
+      group_var = as.character(.data[[group_by]])
+    )
   
-  # Sorting Logic: Use Wilcoxon results if available
-  subtitle_text <- "Sorted alphabetically"
+  # Filter to selected groups if specified
+  if (!is.null(filter_groups)) {
+    plot_dat <- plot_dat |>
+      dplyr::filter(group_var %in% filter_groups)
+    
+    if (nrow(plot_dat) == 0) {
+      warning("No data remaining after filtering. Check filter_groups values.")
+    }
+  }
   
-  if (!is.null(obj$stats$wilcoxon)) {
+  # Sorting Logic: Use Wilcoxon results if available and grouping by modality
+  subtitle_text <- paste0("Grouped by: ", group_by, " (sorted alphabetically)")
+  
+  if (!is.null(obj$stats$wilcoxon) && group_by == "modality") {
     # Extract order from stats
-    order_levels <- obj$stats$wilcoxon %>%
-      dplyr::arrange(median_diff) %>%
+    order_levels <- obj$stats$wilcoxon |>
+      dplyr::arrange(median_diff) |>
       dplyr::pull(group)
     
-    plot_dat$modality <- factor(plot_dat$modality, levels = order_levels)
-    subtitle_text <- "Sorted by median shift (Wilcoxon)"
+    # Only use levels that exist in filtered data
+    available_levels <- unique(plot_dat$group_var)
+    order_levels <- order_levels[order_levels %in% available_levels]
+    
+    plot_dat$group_var <- factor(plot_dat$group_var, levels = order_levels)
+    subtitle_text <- paste0("Grouped by: ", group_by, " (sorted by median shift)")
+  } else {
+    # Sort by median score for other groupings
+    plot_dat$group_var <- forcats::fct_reorder(plot_dat$group_var, plot_dat$val, .fun = median)
+    subtitle_text <- paste0("Grouped by: ", group_by, " (sorted by median)")
   }
   
   # Plot
-  p <- ggplot2::ggplot(plot_dat, ggplot2::aes(x = val, y = modality, fill = ggplot2::after_stat(x))) +
+  p <- ggplot2::ggplot(plot_dat, ggplot2::aes(x = val, y = group_var, fill = ggplot2::after_stat(x))) +
     ggridges::geom_density_ridges_gradient(scale = 2.0, rel_min_height = 0.01) +
     ggplot2::scale_fill_viridis_c(name = "Score", option = "magma") +
     ggplot2::labs(
-      title = "Score Distributions by Modality",
+      title = "Score Distributions",
       subtitle = subtitle_text,
-      x = if(abs_score) "Absolute Score" else "Raw Score",
+      x = if (abs_score) "Absolute Score" else "Raw Score",
       y = NULL
     ) +
     ggplot2::theme_minimal() +
@@ -55,35 +91,57 @@ av_plot_ridges <- function(obj, abs_score = TRUE) {
 #'
 #' @param obj An \code{AlphaVarSet} object.
 #' @param abs_score Logical. Use absolute scores?
+#' @param group_by Character. Column name to group by (default "modality").
+#' @param filter_groups Character vector. Optional subset of groups to display.
 #' @return A ggplot object.
 #' @export
-av_plot_ranking <- function(obj, abs_score = TRUE) {
+#' @examples
+#' example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
+#' av_plot_ranking(obj)
+av_plot_ranking <- function(obj, abs_score = TRUE, group_by = "modality", filter_groups = NULL) {
   validate_AlphaVarSet(obj)
   dat <- obj$data
   
-  plot_dat <- dat %>%
-    dplyr::mutate(val = if(abs_score) abs(score) else score)
+  # Validate group_by column exists
+  if (!group_by %in% names(dat)) {
+    stop(paste0("Column '", group_by, "' not found in data."))
+  }
   
-  # Default sorting by median if no stats present
-  if (!is.null(obj$stats$wilcoxon)) {
-    order_levels <- obj$stats$wilcoxon %>% dplyr::arrange(median_diff) %>% dplyr::pull(group)
-    plot_dat$modality <- factor(plot_dat$modality, levels = order_levels)
+  plot_dat <- dat |>
+    dplyr::mutate(
+      val = if (abs_score) abs(score) else score,
+      group_var = as.character(.data[[group_by]])
+    )
+  
+  # Filter to selected groups if specified
+  if (!is.null(filter_groups)) {
+    plot_dat <- plot_dat |>
+      dplyr::filter(group_var %in% filter_groups)
+  }
+  
+  # Sorting logic
+  if (!is.null(obj$stats$wilcoxon) && group_by == "modality") {
+    order_levels <- obj$stats$wilcoxon |> dplyr::arrange(median_diff) |> dplyr::pull(group)
+    available_levels <- unique(plot_dat$group_var)
+    order_levels <- order_levels[order_levels %in% available_levels]
+    plot_dat$group_var <- factor(plot_dat$group_var, levels = order_levels)
   } else {
-    plot_dat$modality <- forcats::fct_reorder(plot_dat$modality, plot_dat$val, .fun = median)
+    plot_dat$group_var <- forcats::fct_reorder(plot_dat$group_var, plot_dat$val, .fun = median)
   }
   
   global_med <- median(plot_dat$val, na.rm = TRUE)
   
-  ggplot2::ggplot(plot_dat, ggplot2::aes(x = modality, y = val, fill = modality)) +
-    ggplot2::geom_boxplot(outlier.size = 0.3, alpha = 0.8, size = 0.4) +
+  ggplot2::ggplot(plot_dat, ggplot2::aes(x = group_var, y = val, fill = group_var)) +
+    ggplot2::geom_boxplot(outlier.size = 0.3, alpha = 0.8, linewidth = 0.4) +
     ggplot2::geom_hline(yintercept = global_med, linetype = "dashed", color = "firebrick") +
     ggplot2::scale_fill_viridis_d(option = "cividis") +
     ggplot2::coord_flip() +
     ggplot2::labs(
       title = "Effect Size Ranking",
-      subtitle = "Red line = Global Median",
+      subtitle = paste0("Grouped by: ", group_by, " | Red line = Global Median"),
       x = NULL,
-      y = if(abs_score) "Absolute Score" else "Raw Score"
+      y = if (abs_score) "Absolute Score" else "Raw Score"
     ) +
     ggplot2::theme_minimal() +
     ggplot2::theme(legend.position = "none")
@@ -91,25 +149,59 @@ av_plot_ranking <- function(obj, abs_score = TRUE) {
 
 #' Plot Cumulative Distribution (ECDF)
 #'
+#' Creates an empirical cumulative distribution function (ECDF) plot to compare
+#' score distributions across groups. Useful for detecting shifts in score saturation.
+#'
 #' @param obj An \code{AlphaVarSet} object.
-#' @param abs_score Logical.
+#' @param abs_score Logical. If TRUE (default), uses absolute scores.
+#' @param group_by Character. Column name to group/color by (default "modality").
+#'   Can be any categorical column in the data (e.g., "gene", "tissue", "biosample_name").
+#' @param filter_groups Character vector. Optional subset of groups to display.
+#'   If NULL (default), all groups are shown.
 #' @return A ggplot object.
 #' @export
-av_plot_ecdf <- function(obj, abs_score = TRUE) {
+#' @examples
+#' example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
+#' av_plot_ecdf(obj)
+#' av_plot_ecdf(obj, group_by = "gene", filter_groups = c("NPAS3", "FOXP2"))
+av_plot_ecdf <- function(obj, abs_score = TRUE, group_by = "modality", filter_groups = NULL) {
   validate_AlphaVarSet(obj)
   dat <- obj$data
+
   
-  plot_dat <- dat %>%
-    dplyr::mutate(val = if(abs_score) abs(score) else score)
+  # Validate group_by column exists
+
+  if (!group_by %in% names(dat)) {
+    stop(paste0("Column '", group_by, "' not found in data. ",
+                "Available columns: ", paste(names(dat), collapse = ", ")))
+  }
   
-  ggplot2::ggplot(plot_dat, ggplot2::aes(x = val, color = modality)) +
+  plot_dat <- dat |>
+    dplyr::mutate(
+      val = if (abs_score) abs(score) else score,
+      group_var = as.character(.data[[group_by]])
+    )
+  
+  # Filter to selected groups if specified
+  if (!is.null(filter_groups)) {
+    plot_dat <- plot_dat |>
+      dplyr::filter(group_var %in% filter_groups)
+    
+    if (nrow(plot_dat) == 0) {
+      warning("No data remaining after filtering. Check filter_groups values.")
+    }
+  }
+  
+  ggplot2::ggplot(plot_dat, ggplot2::aes(x = val, color = group_var)) +
     ggplot2::stat_ecdf(geom = "step", linewidth = 0.8, alpha = 0.8) +
     ggplot2::scale_color_viridis_d() +
     ggplot2::labs(
       title = "Cumulative Score Distribution",
-      x = if(abs_score) "Absolute Score" else "Raw Score",
+      subtitle = paste0("Grouped by: ", group_by),
+      x = if (abs_score) "Absolute Score" else "Raw Score",
       y = "Cumulative Probability",
-      color = "Assay"
+      color = group_by
     ) +
     ggplot2::theme_minimal()
 }
@@ -122,6 +214,8 @@ av_plot_ecdf <- function(obj, abs_score = TRUE) {
 #'
 #' @param obj An \code{AlphaVarSet} object.
 #' @param facet_by Column to facet by (default "modality").
+#' @param filter_groups Character vector. Optional subset of groups to display.
+#'   If NULL (default), all groups are shown.
 #' @param loss_color Color for loss-of-function effects (default "#B22222" red).
 #' @param gain_color Color for gain-of-function effects (default "#2E8B57" green).
 #'
@@ -135,7 +229,11 @@ av_plot_ecdf <- function(obj, abs_score = TRUE) {
 #' @importFrom ggplot2 ggplot aes geom_histogram scale_fill_gradient2 facet_wrap
 #'   labs theme_minimal theme geom_vline
 #' @export
-av_plot_directionality <- function(obj, facet_by = "modality",
+#' @examples
+#' example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
+#' av_plot_directionality(obj)
+av_plot_directionality <- function(obj, facet_by = "modality", filter_groups = NULL,
                                    loss_color = "#B22222", gain_color = "#2E8B57") {
   validate_AlphaVarSet(obj)
   dat <- obj$data
@@ -143,6 +241,16 @@ av_plot_directionality <- function(obj, facet_by = "modality",
   # Check facet column exists
   if (!facet_by %in% names(dat)) {
     stop(paste("Column", facet_by, "not found in data."))
+  }
+  
+  # Filter to selected groups if specified
+  if (!is.null(filter_groups)) {
+    dat <- dat |>
+      dplyr::filter(.data[[facet_by]] %in% filter_groups)
+    
+    if (nrow(dat) == 0) {
+      warning("No data remaining after filtering. Check filter_groups values.")
+    }
   }
 
   # Calculate summary stats for subtitle

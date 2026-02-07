@@ -205,10 +205,17 @@ The package follows a strict modular structure in the `R/` directory.
 
 ### Visualization & Exports (Phase 3)
 * **`R/06_viz_distributions.R`**:
-    * `av_plot_ridges(obj, abs_score = TRUE)`: Ridge plot (joyplot). **Smart feature:** Automatically sorts modalities by biological impact (median shift) if Wilcoxon stats exist; otherwise sorts alphabetically.
-    * `av_plot_ranking(obj, abs_score = TRUE)`: Boxplots ranked by effect size. Includes a global median reference line.
-    * `av_plot_ecdf(obj, abs_score = TRUE)`: Cumulative distribution function (ECDF) to compare score saturation across assays.
-    * `av_plot_directionality(obj, facet_by = "modality", loss_color, gain_color)`: **(TASK_03)** Histogram of raw scores with diverging color scale (red = Loss, green = Gain) to visualize effect directionality balance.
+    * `av_plot_ridges(obj, abs_score = TRUE, group_by = "modality", filter_groups = NULL)`: Ridge plot (joyplot). 
+        * **Flexible Grouping:** `group_by` accepts any categorical column; `filter_groups` limits display to selected groups.
+        * **Smart feature:** Automatically sorts by median shift if Wilcoxon stats exist.
+    * `av_plot_ranking(obj, abs_score = TRUE, group_by = "modality", filter_groups = NULL)`: Boxplots ranked by effect size. 
+        * **Flexible Grouping:** Same `group_by`/`filter_groups` parameters as other viz functions.
+        * Includes a global median reference line.
+    * `av_plot_ecdf(obj, abs_score = TRUE, group_by = "modality", filter_groups = NULL)`: Cumulative distribution function (ECDF).
+        * **Flexible Grouping:** `group_by` accepts any categorical column (e.g., `"gene"`, `"tissue"`).
+        * **Selective Display:** `filter_groups` limits curves to specified groups.
+    * `av_plot_directionality(obj, facet_by = "modality", filter_groups = NULL, loss_color, gain_color)`: **(TASK_03)** Histogram of raw scores with diverging color scale (red = Loss, green = Gain) to visualize effect directionality balance.
+        * **Selective Display:** `filter_groups` limits facets to specified groups.
     * `av_plot_prioritization(obj, plot_type = "violin", abs_score = TRUE, show_pvalue = TRUE)`: **(TASK_04)**
         * Visualizes score distribution inside vs outside annotated regions.
         * **Plot Types:** Violin plot (default) or ECDF.
@@ -239,7 +246,7 @@ The package follows a strict modular structure in the `R/` directory.
         * **Strict Separation:** Server contains ONLY `av_*` function calls, zero calculation logic.
         * **Reactive Chain:** Ingest → Filter (av_subset/av_get_top) → Compute (av_calc_enrichment) → Visualize.
         * **App Layout (5 Tabs):**
-            1. **Dashboard:** Value Boxes (Variants, Genes, Modalities, Mean Score) + `av_plot_ecdf()` + `av_plot_directionality()`.
+            1. **Dashboard:** Value Boxes (Total Entries, Unique Variants, Genes, Modalities, Mean Score) + `av_plot_ecdf()` + `av_plot_directionality()`.
             2. **Deep Dive:** `av_plot_ridges()` + interactive `av_plot_volcano()` (plotly).
             3. **Genomic View:** `av_plot_locus()` with gene dropdown (sorted by burden score).
             4. **Data Explorer:** `DT::datatable` with filter and export buttons.
@@ -250,6 +257,13 @@ The package follows a strict modular structure in the `R/` directory.
             * Filter types: Top N / Specific Value / Score Threshold.
             * Aggregation methods: Max, Mean, Sum, Hit Count.
             * Filters chain sequentially via `av_subset()` / `av_get_top()`.
+            * **Persistent UI:** Filter card values are preserved when adding new filters.
+        * **Interactive Plot Controls:**
+            * Each distribution plot has a collapsible sidebar with:
+              - **Group By dropdown:** Select any categorical column for grouping/coloring.
+              - **Checkbox group:** Select which groups/curves to display.
+              - **Select All / Select None buttons** for quick selection.
+            * Applies to: ECDF, Directionality, Ridge plots.
         * **Breadcrumbs:** Displays analysis path (e.g., "All Data (500) -> Brain (100) -> Top 10 genes (50)").
         * **On-demand stats:** `av_calc_enrichment()` runs automatically after each filter.
 

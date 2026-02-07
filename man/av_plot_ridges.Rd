@@ -4,17 +4,34 @@
 \alias{av_plot_ridges}
 \title{Plot Score Distributions (Ridge Plot)}
 \usage{
-av_plot_ridges(obj, abs_score = TRUE)
+av_plot_ridges(
+  obj,
+  abs_score = TRUE,
+  group_by = "modality",
+  filter_groups = NULL
+)
 }
 \arguments{
 \item{obj}{An \code{AlphaVarSet} object.}
 
 \item{abs_score}{Logical. If TRUE (default), uses absolute scores.}
+
+\item{group_by}{Character. Column name to group by (default "modality").
+Can be any categorical column in the data (e.g., "gene", "tissue").}
+
+\item{filter_groups}{Character vector. Optional subset of groups to display.
+If NULL (default), all groups are shown.}
 }
 \value{
 A ggplot object.
 }
 \description{
-Creates a ridge plot (joyplot) of variant scores per modality.
-Automatically sorts modalities by median shift if \code{av_calc_enrichment} was run.
+Creates a ridge plot (joyplot) of variant scores per group.
+Automatically sorts groups by median shift if \code{av_calc_enrichment} was run.
+}
+\examples{
+example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+obj <- av_import_csv(example_file)
+av_plot_ridges(obj)
+av_plot_ridges(obj, group_by = "gene", filter_groups = c("NPAS3", "FOXP2", "SHANK3"))
 }

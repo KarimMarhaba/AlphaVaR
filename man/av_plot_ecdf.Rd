@@ -4,16 +4,34 @@
 \alias{av_plot_ecdf}
 \title{Plot Cumulative Distribution (ECDF)}
 \usage{
-av_plot_ecdf(obj, abs_score = TRUE)
+av_plot_ecdf(
+  obj,
+  abs_score = TRUE,
+  group_by = "modality",
+  filter_groups = NULL
+)
 }
 \arguments{
 \item{obj}{An \code{AlphaVarSet} object.}
 
-\item{abs_score}{Logical.}
+\item{abs_score}{Logical. If TRUE (default), uses absolute scores.}
+
+\item{group_by}{Character. Column name to group/color by (default "modality").
+Can be any categorical column in the data (e.g., "gene", "tissue", "biosample_name").}
+
+\item{filter_groups}{Character vector. Optional subset of groups to display.
+If NULL (default), all groups are shown.}
 }
 \value{
 A ggplot object.
 }
 \description{
-Plot Cumulative Distribution (ECDF)
+Creates an empirical cumulative distribution function (ECDF) plot to compare
+score distributions across groups. Useful for detecting shifts in score saturation.
+}
+\examples{
+example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+obj <- av_import_csv(example_file)
+av_plot_ecdf(obj)
+av_plot_ecdf(obj, group_by = "gene", filter_groups = c("NPAS3", "FOXP2"))
 }
