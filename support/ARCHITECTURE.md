@@ -222,9 +222,10 @@ The package follows a strict modular structure in the `R/` directory.
         * **Features:** Displays Wilcoxon p-value, median comparison, significance stars.
         * **Pre-requisite:** Requires `av_calc_region_enrichment()` results in `$stats$prioritization`.
 * **`R/06_viz_enrichment.R`**:
-    * `av_plot_volcano(obj, label_top_n = 10, highlight = NULL, highlight_color)`: Visualizes Fisher test results (Log2OR vs -Log10 FDR).
-        * **Features:** Color-codes groups as "Enriched"/"Depleted" (FDR < 0.05, |Log2OR| > 1), maps point size to variant count (`n_obs`), and labels top hits via `ggrepel`.
+    * `av_plot_volcano(obj, label_top_n = 10, highlight = NULL, highlight_color, fdr_threshold = 0.05)`: Visualizes Fisher test results (Log2OR vs -Log10 FDR).
+        * **Features:** Color-codes groups as "Enriched"/"Depleted" (FDR < `fdr_threshold`, |Log2OR| > 1), maps point size to variant count (`n_obs`), and labels top hits via `ggrepel`.
         * **(TASK_03) Highlight feature:** Optional `highlight` parameter accepts a vector of group names to emphasize in distinct color.
+        * **`fdr_threshold` parameter:** Allows dynamic adjustment of significance cutoff for coloring.
         * **Pre-requisite:** Requires `av_calc_enrichment` results in `$stats`.
 * **`R/07_viz_genome.R`**:
     * `parse_coords(coord_vec)`: Internal helper to parse coordinate strings with optional strand (format: `chr:start-end` or `chr:start-end:strand`).
@@ -272,7 +273,8 @@ The package follows a strict modular structure in the `R/` directory.
               - **Group By dropdown:** Select any categorical column for grouping/coloring.
               - **Checkbox group:** Select which groups/curves to display.
               - **Select All / Select None buttons** for quick selection.
-            * Applies to: ECDF, Directionality, Ridge plots.
+            * Applies to: ECDF, Directionality, Ridge plots, Volcano plot.
+            * **Volcano Plot Controls:** Additional sliders for Score Threshold (recalculates enrichment) and FDR Cutoff (significance coloring).
         * **Breadcrumbs:** Displays analysis path (e.g., "All Data (500) -> Brain (100) -> Top 10 genes (50)").
         * **On-demand stats:** `av_calc_enrichment()` runs automatically after each filter.
 
