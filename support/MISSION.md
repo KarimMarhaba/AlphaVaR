@@ -103,3 +103,4 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 | 2026-02-03 | Vignette Narrative | Scientific story: Intro → Quick Start → Detailed → Advanced with all chunks executable (TASK_08) |
 | 2026-02-03 | Example Data | 100-row CSV in inst/extdata for reproducible vignette and @examples (TASK_08) |
 | 2026-02-03 | Reactive Chain | Unidirectional flow: Ingest → Filter (av_subset/av_get_top) → Compute (av_calc_enrichment) → Visualize (TASK_07) |
+| 2026-02-07 | UCSC-style Interval Plot | `av_plot_interval()` for genome browser view with TxDb transcript annotations and variant markers |
