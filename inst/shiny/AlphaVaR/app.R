@@ -125,6 +125,12 @@ ui <- page_sidebar(
       layout_column_wrap(
         width = 1/2,
         card(
+          card_header("Scored Genomic Interval"),
+          card_body(
+            plotOutput("dashboard_interval", height = "350px")
+          )
+        ),
+        card(
           card_header("Cumulative Distribution (ECDF)"),
           layout_sidebar(
             sidebar = sidebar(
@@ -138,7 +144,10 @@ ui <- page_sidebar(
             ),
             plotOutput("dashboard_ecdf", height = "350px")
           )
-        ),
+        )
+      ),
+      layout_column_wrap(
+        width = 1,
         card(
           card_header("Effect Directionality"),
           layout_sidebar(
@@ -151,7 +160,7 @@ ui <- page_sidebar(
               actionButton("dir_select_all", "Select All", class = "btn-sm btn-outline-secondary mb-1"),
               actionButton("dir_select_none", "Select None", class = "btn-sm btn-outline-secondary")
             ),
-            plotOutput("dashboard_directionality", height = "350px")
+            plotOutput("dashboard_directionality", height = "300px")
           )
         )
       )
@@ -543,6 +552,36 @@ server <- function(input, output, session) {
     val <- qc$mean_score
     if (length(val) == 0 || is.na(val)) return("N/A")
     round(val, 3)
+  })
+  
+  # --- Interval Plot (UCSC-style genome browser view) ---
+  output$dashboard_interval <- renderPlot({
+    obj <- current_obj()
+    req(obj, nrow(obj$data) > 0)
+    
+    # Check if we have the required columns
+    has_interval <- "scored_interval" %in% names(obj$data) || "coords" %in% names(obj$data)
+    has_variant <- "variant_id" %in% names(obj$data)
+    
+    if (!has_interval || !has_variant) {
+      plot.new()
+      text(0.5, 0.5, "Interval view requires 'scored_interval'/'coords' and 'variant_id' columns", 
+           col = "grey50", cex = 1.1)
+      return()
+    }
+    
+    tryCatch({
+      # Try to load TxDb if available
+      txdb <- NULL
+      if (requireNamespace("TxDb.Hsapiens.UCSC.hg38.knownGene", quietly = TRUE)) {
+        txdb <- TxDb.Hsapiens.UCSC.hg38.knownGene::TxDb.Hsapiens.UCSC.hg38.knownGene
+      }
+      
+      av_plot_interval(obj, txdb = txdb, show_all_transcripts = FALSE)
+    }, error = function(e) {
+      plot.new()
+      text(0.5, 0.5, paste("Error:", e$message), col = "red")
+    })
   })
   
   # --- Available Categorical Columns for Plot Grouping ---

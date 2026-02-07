@@ -156,7 +156,48 @@ av_plot_qc_dist(params$obj)
 
 ---
 
-# 2. Global Genomic Context
+# 2. Scored Genomic Interval (Genome Browser View)
+
+*UCSC-style visualization of the genomic region analyzed by AlphaGenome, showing gene transcripts and variant positions.*
+
+```{r interval-view, fig.height=5, fig.width=12}
+tryCatch({
+  # Check if required columns exist
+  has_interval <- "scored_interval" %in% names(params$obj$data) || "coords" %in% names(params$obj$data)
+  has_variant <- "variant_id" %in% names(params$obj$data)
+  
+  if (has_interval && has_variant) {
+    # Try to load TxDb if available
+    txdb <- NULL
+    if (requireNamespace("TxDb.Hsapiens.UCSC.hg38.knownGene", quietly = TRUE)) {
+      txdb <- TxDb.Hsapiens.UCSC.hg38.knownGene::TxDb.Hsapiens.UCSC.hg38.knownGene
+    }
+    
+    p_interval <- av_plot_interval(params$obj, txdb = txdb, show_all_transcripts = FALSE)
+    print(p_interval)
+    
+    # Display interval info
+    interval_col <- if ("scored_interval" %in% names(params$obj$data)) "scored_interval" else "coords"
+    unique_intervals <- unique(params$obj$data[[interval_col]])
+    
+    cat("\n\n**Scored Interval(s):**\n\n")
+    for (iv in head(unique_intervals, 5)) {
+      cat(paste0("- `", iv, "`\n"))
+    }
+    if (length(unique_intervals) > 5) {
+      cat(paste0("- ... and ", length(unique_intervals) - 5, " more\n"))
+    }
+  } else {
+    cat("*Interval view not available. Requires 'scored_interval' or 'coords' column and 'variant_id' column.*\n")
+  }
+}, error = function(e) {
+  cat(paste("Could not generate interval view:", e$message, "\n"))
+})
+```
+
+---
+
+# 3. Global Genomic Context
 
 *Visualizing the spatial distribution of variants for the entire scored region.*
 
@@ -183,7 +224,7 @@ tryCatch({
 
 ---
 
-# 3. Global Score Distributions (Quality Control) {.tabset}
+# 4. Global Score Distributions (Quality Control) {.tabset}
 
 *Analysis of score saturation and directionality across the dataset.*
 
@@ -216,7 +257,7 @@ print(p_ridge)
 
 ---
 
-# 4. Gene Deep-Dive {.tabset .tabset-pills}
+# 5. Gene Deep-Dive {.tabset .tabset-pills}
 
 *Detailed analysis of the top `r params$top_n_genes` most affected genes (ranked by mean absolute score).*
 
@@ -331,7 +372,7 @@ for (i in seq_along(top_gene_names)) {
 
 ---
 
-# 5. Statistical Enrichment {.tabset}
+# 6. Statistical Enrichment {.tabset}
 
 *Statistical assessment of variant scores across assays (Fisher's Exact Test & Wilcoxon Rank Sum).*
 
@@ -377,7 +418,7 @@ if (!is.null(params$obj$stats$enrichment)) {
 
 ---
 
-# 6. Gene Burden Analysis
+# 7. Gene Burden Analysis
 
 *Which genes are most affected by the variants?*
 
@@ -417,7 +458,7 @@ DT::datatable(
 
 ---
 
-# 7. Interactive Variant Table
+# 8. Interactive Variant Table
 
 *Searchable table with all variant data. Use the filters to explore the dataset.*
  
