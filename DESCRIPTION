@@ -44,6 +44,7 @@ Imports:
     rmarkdown,
     rtracklayer,
     S4Vectors,
+    scales,
     shiny,
     stats,
     stringr,

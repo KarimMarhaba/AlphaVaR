@@ -227,10 +227,12 @@ The package follows a strict modular structure in the `R/` directory.
         * **(TASK_03) Highlight feature:** Optional `highlight` parameter accepts a vector of group names to emphasize in distinct color.
         * **Pre-requisite:** Requires `av_calc_enrichment` results in `$stats`.
 * **`R/07_viz_genome.R`**:
+    * `parse_coords(coord_vec)`: Internal helper to parse coordinate strings with optional strand (format: `chr:start-end` or `chr:start-end:strand`).
+    * `parse_variant_position(variant_id_vec)`: Internal helper to extract genomic position from variant_id (format: `chr:position:ref>alt`).
     * `av_plot_locus(obj, gene_name, flank_bp = 0, color_by = "modality")`:
         * Visualizes spatial distribution of variants along the genome ("Lollipop" or Manhattan-style track).
-        * **Mechanism:** Internally parses `coords` string (e.g., "chr1:100-200") via regex, filters by gene, and facets plots by modality.
-        * **Requirement:** The `coords` column must exist (mapped during import).
+        * **Mechanism:** Parses `variant_id` (format: `chr6:125749643:T>A`) to extract genomic position, filters by gene, aggregates scores per position/modality, and facets plots.
+        * **Requirement:** The `variant_id` column must be in `chr:position:ref>alt` format.
 * **`R/10_exports.R`**:
     * `av_export_browser_track(obj, output_file, track_name = "AlphaVaR_Scores", description, color)`: 
         * Exports variant scores to **BedGraph format** for UCSC Genome Browser or IGV.

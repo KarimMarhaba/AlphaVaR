@@ -7,6 +7,7 @@
 parse_coords(coord_vec)
 }
 \description{
-Converts strings like "chr1:100-200" into a tibble with chrom, start, end.
+Converts strings like "chr1:100-200" or "chr1:100-200:+" into a tibble
+with chrom, start, end, and optionally strand.
 }
 \keyword{internal}

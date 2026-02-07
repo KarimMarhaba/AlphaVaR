@@ -20,9 +20,5 @@ A ggplot object.
 }
 \description{
 Visualizes variants along genomic coordinates for a specific gene or region.
-}
-\examples{
-example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
-obj <- av_import_csv(example_file)
-av_plot_locus(obj, gene_name = "NPAS3", flank_bp = 100)
+Uses the variant position from \code{variant_id} (format: chr:pos:ref>alt).
 }

@@ -26,5 +26,8 @@ utils::globalVariables(c(
   # TASK_06: Mechanism analysis variables
   "nearest_gene", "GeneRatio", "GeneRatio_num", "Description", "Count",
   "motif_name", "delta_score", "n_variants", "mean_delta", "effect",
-  ".score_val"
+  ".score_val",
+  # Genomic locus plot variables
+
+  "var_pos", "var_chrom", "n_entries"
 ))

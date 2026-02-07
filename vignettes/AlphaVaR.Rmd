@@ -179,10 +179,12 @@ av_plot_ranking(obj)
 
 ### Step 6: Genomic Context
 
-Examine the spatial distribution of variants for a gene of interest:
+Examine the spatial distribution of variants for a gene of interest.
+This requires variant_id in the format `chr:position:ref>alt`:
 
-```{r locus, fig.cap="Locus plot showing variant positions and scores for NPAS3."}
-av_plot_locus(obj, gene_name = "NPAS3", flank_bp = 100)
+```{r locus, eval=FALSE}
+# Note: Requires variant_id format like "chr6:125749643:T>A"
+av_plot_locus(obj, gene_name = "HEY2", flank_bp = 100)
 ```
 
 ## Dynamic Exploration
