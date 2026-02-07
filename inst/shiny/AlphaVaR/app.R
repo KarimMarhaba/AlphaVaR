@@ -190,7 +190,24 @@ ui <- page_sidebar(
         ),
         card(
           card_header("Enrichment Volcano"),
-          plotlyOutput("volcano_plot", height = "500px")
+          layout_sidebar(
+            sidebar = sidebar(
+              width = 220,
+              open = FALSE,
+              position = "right",
+              selectInput("volcano_group_by", "Group by:", choices = NULL),
+              checkboxGroupInput("volcano_filter_groups", "Show groups:", choices = NULL),
+              actionButton("volcano_select_all", "Select All", class = "btn-sm btn-outline-secondary mb-1"),
+              actionButton("volcano_select_none", "Select None", class = "btn-sm btn-outline-secondary"),
+              hr(),
+              sliderInput("volcano_threshold", "Score Threshold:", 
+                          min = 0, max = 1, value = 0.5, step = 0.05),
+              sliderInput("volcano_fdr", "FDR Cutoff:", 
+                          min = 0.01, max = 0.2, value = 0.05, step = 0.01),
+              helpText("Threshold: defines 'high-scoring' variants for Fisher test.")
+            ),
+            plotlyOutput("volcano_plot", height = "500px")
+          )
         )
       )
     ),
@@ -270,6 +287,13 @@ server <- function(input, output, session) {
   observe({
     preload <- getShinyOption("alphavar_preload")
     if (!is.null(preload) && is.null(original_obj())) {
+      # Calculate enrichment if not already present
+      if (is.null(preload$stats$enrichment)) {
+        preload <- tryCatch(
+          av_calc_enrichment(preload, run_wilcoxon = FALSE),
+          error = function(e) preload
+        )
+      }
       original_obj(preload)
       current_obj(preload)
     }
@@ -775,11 +799,81 @@ server <- function(input, output, session) {
     )
   })
   
-  output$volcano_plot <- renderPlotly({
+  # --- Volcano Plot Controls ---
+  # Update group_by dropdown
+  observe({
+    cols <- categorical_columns()
+    req(length(cols) > 0)
+    updateSelectInput(session, "volcano_group_by", choices = cols, selected = cols[1])
+  })
+  
+  # Update checkbox group when column changes
+  observe({
     obj <- current_obj()
-    req(obj, !is.null(obj$stats$enrichment))
+    group_by <- input$volcano_group_by
+    req(obj, group_by, group_by %in% names(obj$data))
+    
+    groups <- sort(unique(obj$data[[group_by]]))
+    groups <- groups[!is.na(groups)]
+    updateCheckboxGroupInput(session, "volcano_filter_groups", 
+                             choices = groups, selected = groups)
+  })
+  
+  # Select All / Select None buttons
+  observeEvent(input$volcano_select_all, {
+    obj <- current_obj()
+    group_by <- input$volcano_group_by
+    req(obj, group_by)
+    groups <- sort(unique(obj$data[[group_by]]))
+    groups <- groups[!is.na(groups)]
+    updateCheckboxGroupInput(session, "volcano_filter_groups", selected = groups)
+  })
+  
+  observeEvent(input$volcano_select_none, {
+    updateCheckboxGroupInput(session, "volcano_filter_groups", selected = character(0))
+  })
+  
+  # Reactive: Recalculate enrichment when threshold or group_by changes
+  volcano_enrichment_obj <- reactive({
+    obj <- current_obj()
+    req(obj, nrow(obj$data) > 0)
+    
+    threshold <- input$volcano_threshold
+    if (is.null(threshold)) threshold <- 0.5
+    
+    group_by <- input$volcano_group_by
+    if (is.null(group_by) || group_by == "") group_by <- "modality"
+    
+    # Recalculate enrichment with new threshold and group_by
     tryCatch(
-      plotly::ggplotly(av_plot_volcano(obj)),
+      av_calc_enrichment(obj, group_by = group_by, threshold = threshold, run_wilcoxon = FALSE),
+      error = function(e) obj
+    )
+  })
+  
+  output$volcano_plot <- renderPlotly({
+    obj <- volcano_enrichment_obj()
+    req(obj, !is.null(obj$stats$enrichment))
+    
+    fdr_cutoff <- input$volcano_fdr
+    if (is.null(fdr_cutoff)) fdr_cutoff <- 0.05
+    
+    # Get selected groups to highlight/filter
+    selected_groups <- input$volcano_filter_groups
+    
+    # Filter enrichment results to selected groups only
+    if (!is.null(selected_groups) && length(selected_groups) > 0) {
+      obj$stats$enrichment <- obj$stats$enrichment %>%
+        dplyr::filter(group %in% selected_groups)
+    }
+    
+    if (is.null(obj$stats$enrichment) || nrow(obj$stats$enrichment) == 0) {
+      return(plotly::plotly_empty() %>% 
+               plotly::layout(title = "No groups selected"))
+    }
+    
+    tryCatch(
+      plotly::ggplotly(av_plot_volcano(obj, fdr_threshold = fdr_cutoff)),
       error = function(e) plotly::plotly_empty()
     )
   })

@@ -8,7 +8,8 @@ av_plot_volcano(
   obj,
   label_top_n = 10,
   highlight = NULL,
-  highlight_color = "#FF6600"
+  highlight_color = "#FF6600",
+  fdr_threshold = 0.05
 )
 }
 \arguments{
@@ -20,6 +21,8 @@ av_plot_volcano(
 When provided, these groups are shown in a distinct color and labeled.}
 
 \item{highlight_color}{Color for highlighted points (default "#FF6600").}
+
+\item{fdr_threshold}{FDR cutoff for significance coloring (default 0.05).}
 }
 \value{
 A ggplot object.

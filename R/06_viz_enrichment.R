@@ -8,6 +8,7 @@
 #' @param highlight Character vector of group names to highlight (optional).
 #'   When provided, these groups are shown in a distinct color and labeled.
 #' @param highlight_color Color for highlighted points (default "#FF6600").
+#' @param fdr_threshold FDR cutoff for significance coloring (default 0.05).
 #'
 #' @return A ggplot object.
 #' @importFrom ggrepel geom_text_repel
@@ -18,7 +19,7 @@
 #' obj <- av_calc_enrichment(obj)
 #' av_plot_volcano(obj, label_top_n = 5)
 av_plot_volcano <- function(obj, label_top_n = 10, highlight = NULL, 
-                            highlight_color = "#FF6600") {
+                            highlight_color = "#FF6600", fdr_threshold = 0.05) {
   validate_AlphaVarSet(obj)
   
   # 1. Check if stats exist
@@ -34,8 +35,8 @@ av_plot_volcano <- function(obj, label_top_n = 10, highlight = NULL,
     dplyr::mutate(
       class = dplyr::case_when(
         !is.null(highlight) & group %in% highlight ~ "Highlighted",
-        p_adj < 0.05 & log2OR > 1 ~ "Enriched",
-        p_adj < 0.05 & log2OR < -1 ~ "Depleted",
+        p_adj < fdr_threshold & log2OR > 1 ~ "Enriched",
+        p_adj < fdr_threshold & log2OR < -1 ~ "Depleted",
         TRUE ~ "NS"
       ),
       is_highlighted = !is.null(highlight) & group %in% highlight
