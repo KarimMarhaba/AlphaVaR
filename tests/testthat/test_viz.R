@@ -144,3 +144,25 @@ test_that("Volcano plot handles missing stats", {
   p <- av_plot_volcano(obj)
   expect_true(inherits(p, "ggplot"))
 })
+
+test_that("Volcano plot includes hover text for plotly", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:100),
+    score = c(runif(50, 0.8, 1), runif(50, -1, -0.8)),
+    modality = rep(c("ATAC", "DNase"), 50)
+  )
+  obj <- AlphaVarSet(dat)
+  obj <- av_calc_enrichment(obj, group_by = "modality", threshold = 0.5)
+  
+  p <- av_plot_volcano(obj)
+  expect_true(inherits(p, "ggplot"))
+  
+  # Check that hover_text is in the plot data
+  expect_true("hover_text" %in% names(p$data))
+  
+  # Verify hover text contains expected elements
+  hover_samples <- head(p$data$hover_text, 1)
+  expect_true(grepl("Log2 OR:", hover_samples))
+  expect_true(grepl("FDR:", hover_samples))
+  expect_true(grepl("N variants:", hover_samples))
+})

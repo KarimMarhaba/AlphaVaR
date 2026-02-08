@@ -1012,7 +1012,7 @@ server <- function(input, output, session) {
     }
     
     tryCatch(
-      plotly::ggplotly(av_plot_volcano(obj, fdr_threshold = fdr_cutoff)),
+      plotly::ggplotly(av_plot_volcano(obj, fdr_threshold = fdr_cutoff), tooltip = "text"),
       error = function(e) plotly::plotly_empty()
     )
   })

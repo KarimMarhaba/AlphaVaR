@@ -9,7 +9,7 @@ utils::globalVariables(c(
   "raw_score", "active_score", "is_extreme",  # TASK_09: Score switching
   "group", "val", "is_hit", "n_hits", "n_obs",
   "a", "b", "c", "d", "ft", "p_raw", "p_adj",
-  "log2OR", "neg_log10_fdr", "class", "or", 
+  "log2OR", "neg_log10_fdr", "class", "or", "hover_text",
   "p_val", "median_diff",
   "gene_score", "n_variants",
   "chrom", "start", "end", "x", "y",

@@ -118,4 +118,5 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 | 2026-02-08 | get_sc() Helper | Central accessor for active score column with legacy fallback to "score" (TASK_09) |
 | 2026-02-08 | Shiny App Polish | Integrated Global Score Switcher, Saturation QC Plot, and Mechanism Analysis Tab for production-ready UI (TASK_10) |
 | 2026-02-08 | Lazy Mechanism Loading | Heavy pathway/motif analysis only runs on user demand with dependency guards for graceful degradation (TASK_10) |
+| 2026-02-08 | Volcano Plot Hover Text | Added `hover_text` aesthetic with group, Log2 OR, FDR, and N variants for plotly tooltips in interactive Shiny UI |
 ```

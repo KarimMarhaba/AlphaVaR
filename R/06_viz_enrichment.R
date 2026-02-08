@@ -34,7 +34,7 @@ av_plot_volcano <- function(obj, label_top_n = 10, highlight = NULL,
   score_col <- get_sc(obj)
   score_mode <- if (score_col == "raw_score") "Raw Score" else "Quantile Score"
   
-  # 2. Classify for coloring
+  # 2. Classify for coloring and add hover text
   plot_dat <- res %>%
     dplyr::mutate(
       class = dplyr::case_when(
@@ -43,7 +43,14 @@ av_plot_volcano <- function(obj, label_top_n = 10, highlight = NULL,
         p_adj < fdr_threshold & log2OR < -1 ~ "Depleted",
         TRUE ~ "NS"
       ),
-      is_highlighted = !is.null(highlight) & group %in% highlight
+      is_highlighted = !is.null(highlight) & group %in% highlight,
+      # Hover text for plotly
+      hover_text = paste0(
+        group, "\n",
+        "Log2 OR: ", round(log2OR, 2), "\n",
+        "FDR: ", format(p_adj, digits = 3, scientific = TRUE), "\n",
+        "N variants: ", n_obs
+      )
     )
   
   # Determine label set
@@ -64,7 +71,7 @@ av_plot_volcano <- function(obj, label_top_n = 10, highlight = NULL,
   )
   
   # 4. Plot
-  p <- ggplot2::ggplot(plot_dat, ggplot2::aes(x = log2OR, y = neg_log10_fdr)) +
+  p <- ggplot2::ggplot(plot_dat, ggplot2::aes(x = log2OR, y = neg_log10_fdr, text = hover_text)) +
     ggplot2::geom_point(
       ggplot2::aes(color = class, size = n_obs, alpha = ifelse(is_highlighted, 1, 0.6))
     ) +
