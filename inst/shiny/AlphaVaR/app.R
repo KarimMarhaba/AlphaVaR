@@ -715,7 +715,7 @@ server <- function(input, output, session) {
         txdb <- TxDb.Hsapiens.UCSC.hg38.knownGene::TxDb.Hsapiens.UCSC.hg38.knownGene
       }
       
-      av_plot_interval(obj, txdb = txdb, show_all_transcripts = FALSE)
+      suppressMessages(suppressWarnings(av_plot_interval(obj, txdb = txdb, show_all_transcripts = FALSE)))
     }, error = function(e) {
       plot.new()
       text(0.5, 0.5, paste("Error:", e$message), col = "red")
@@ -739,7 +739,7 @@ server <- function(input, output, session) {
     }
     
     tryCatch(
-      av_plot_score_hybrid(obj),
+      suppressMessages(suppressWarnings(av_plot_score_hybrid(obj))),
       error = function(e) {
         plot.new()
         text(0.5, 0.5, paste("Error:", e$message), col = "red")
