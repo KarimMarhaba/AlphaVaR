@@ -77,7 +77,7 @@ av_plot_ridges <- function(obj, abs_score = TRUE, group_by = "modality", filter_
   score_mode <- if (score_col == "raw_score") "Raw Score" else "Quantile Score"
   
   # Plot
-  p <- ggplot2::ggplot(plot_dat, ggplot2::aes(x = val, y = group_var, fill = ggplot2::after_stat(x))) +
+  p <- ggplot2::ggplot(plot_dat, ggplot2::aes(x = val, y = group_var, group = group_var, fill = ggplot2::after_stat(x))) +
     ggridges::geom_density_ridges_gradient(scale = 2.0, rel_min_height = 0.01) +
     ggplot2::scale_fill_viridis_c(name = "Score", option = "magma") +
     ggplot2::labs(
