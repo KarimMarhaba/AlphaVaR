@@ -267,13 +267,15 @@ The package follows a strict modular structure in the `R/` directory.
         * **Framework:** Modern `bslib` Bootstrap 5 interface (TASK_07).
         * **Strict Separation:** Server contains ONLY `av_*` function calls, zero calculation logic.
         * **Reactive Chain:** Ingest → Filter (av_subset/av_get_top) → Compute (av_calc_enrichment) → Visualize.
-        * **App Layout (5 Tabs):**
-            1. **Dashboard:** Value Boxes (Total Entries, Unique Variants, Genes, Modalities, Mean Score) + `av_plot_ecdf()` + `av_plot_directionality()`.
+        * **App Layout (6 Tabs - TASK_10):**
+            1. **Dashboard:** Value Boxes (Total Entries, Unique Variants, Genes, Modalities, Mean Score) + `av_plot_interval()` + `av_plot_ecdf()` + `av_plot_score_hybrid()` (TASK_10) + `av_plot_directionality()`.
             2. **Deep Dive:** `av_plot_ridges()` + interactive `av_plot_volcano()` (plotly).
             3. **Genomic View:** `av_plot_locus()` with gene dropdown (sorted by burden score).
             4. **Data Explorer:** `DT::datatable` with filter and export buttons.
             5. **Report Generator:** Slider for Top N genes + `av_create_report()` download.
+            6. **Mechanism Analysis (TASK_10):** Lazy-loading tab with `actionButton` to trigger `av_calc_pathway_enrichment()` + `av_analyze_motifs()`. Displays pathway dotplot and motif barplot with dependency guards.
         * **Sidebar (Filter Builder):**
+            * **Global Score Switcher (TASK_10):** Dropdown at top for Quantile ↔ Raw score toggle via `av_set_active_score()`.
             * Dynamic filter cards with add/remove functionality.
             * Column selector: Auto-detects categorical columns from data.
             * Filter types: Top N / Specific Value / Score Threshold.
@@ -401,7 +403,7 @@ The package follows a strict modular structure in the `R/` directory.
 * **`tests/testthat/test_subsetting.R`:** 36 tests (TASK_01) covering flexible data ingestion, validator requirements, subsetting with custom columns, stats clearing, and generalized enrichment grouping.
 * **`tests/testthat/test_comparison.R`:** 38 tests (TASK_02) covering `av_compare_groups`, `av_get_intersection`, `av_plot_comparison`, stats clearing integration, and performance benchmarks.
 * **`tests/testthat/test_mechanism.R`:** 24 tests (TASK_06) covering pathway enrichment, motif analysis, visualization, and mock-based plotting (heavy dependencies skipped in CI).
-* **`tests/testthat/test_shiny.R`:** 29 tests (TASK_07) covering `av_run_shiny`, `av_explore`, app directory existence, bslib usage, strict separation (no dplyr in server), and report download handler.
+* **`tests/testthat/test_shiny.R`:** 29 tests (TASK_07 + TASK_10) covering `av_run_shiny`, `av_explore`, app directory existence, bslib usage, strict separation (no dplyr in server), mechanism tab presence, score switcher UI, and report download handler.
 * **`tests/testthat/test_score_switching.R`:** 21 tests (TASK_09) covering `av_set_active_score`, `get_sc` fallback, stats clearing on switch, enrichment recalculation with different modes, and `av_plot_score_hybrid`.
 * **Total:** 329 tests passing (0 failures).
 ```
