@@ -50,18 +50,21 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
     * `av_analyze_motifs()`: TF-Bindestellen-Disruption via motifmatchr/JASPAR.
     * `av_plot_mechanism()`: Dotplot (Pathways) und Barplot (Motifs).
 
-### Phase 4: Deployment & Interoperability ✅ COMPLETE (TASK_07 + TASK_08 + TASK_09)
+### Phase 4: Deployment & Interoperability ✅ COMPLETE (TASK_07 + TASK_08 + TASK_09 + TASK_10)
 * ✅ **Shiny UI**: Enterprise-Grade bslib Dashboard (`av_run_shiny()`, `av_explore()`):
     * Modern Bootstrap 5 Interface mit Value Boxes, Cards, Tabs.
     * Dynamic Filter Builder (Column → Type → Value) mit Breadcrumb-Tracking.
-    * 5 Module: Dashboard, Deep Dive, Genomic View, Data Explorer, Report Generator.
+    * **6 Module** (TASK_10): Dashboard, Deep Dive, Genomic View, Data Explorer, Report Generator, **Mechanism Analysis**.
+    * **Global Score Switcher** (TASK_10): Sidebar-Dropdown für Quantile ↔ Raw Score Toggle mit automatischer Stats-Neuberechnung.
+    * **Saturation QC Plot** (TASK_10): Dashboard-Card zeigt `av_plot_score_hybrid()` zur Erkennung von Quantile-Sättigung.
+    * **Mechanism Tab** (TASK_10): Lazy-Loading für `av_calc_pathway_enrichment()` und `av_analyze_motifs()` mit dependency guards.
     * **Strict Separation**: Server enthält NUR `av_*` Funktionen, keine Berechnungslogik.
 * ✅ **Bioconductor Readiness** (TASK_08):
     * Professional Vignette (`vignettes/AlphaVaR.Rmd`) mit narrativer Struktur.
     * Example Data (`inst/extdata/example_scores.csv`) für reproduzierbare Demos.
     * Code Standardization: Keine T/F shortcuts, safe sequences, proper class checks.
     * Complete `@examples` für alle exportierten Funktionen.
-    * `devtools::check()` → 0 errors, 0 warnings.
+    * `devtools::check()` → 0 errors, 0 warnings, 0 notes.
 * ✅ **Smart Score Switch** (TASK_09):
     * State-based architecture via `meta$active_score` pointer (quantile vs raw).
     * `av_set_active_score()` toggles mode with automatic stats invalidation.
@@ -113,3 +116,6 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 | 2026-02-08 | Smart Score Switch | State-based `av_set_active_score()` for quantile↔raw toggle with automatic stats invalidation (TASK_09) |
 | 2026-02-08 | Hybrid Score Plot | `av_plot_score_hybrid()` reveals saturation artifacts by comparing quantile (Y) vs raw (X) scores (TASK_09) |
 | 2026-02-08 | get_sc() Helper | Central accessor for active score column with legacy fallback to "score" (TASK_09) |
+| 2026-02-08 | Shiny App Polish | Integrated Global Score Switcher, Saturation QC Plot, and Mechanism Analysis Tab for production-ready UI (TASK_10) |
+| 2026-02-08 | Lazy Mechanism Loading | Heavy pathway/motif analysis only runs on user demand with dependency guards for graceful degradation (TASK_10) |
+```

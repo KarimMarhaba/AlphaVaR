@@ -40,6 +40,23 @@ ui <- page_sidebar(
       )
     ),
     
+    # TASK_10: Global Score Switcher
+    card(
+      card_header("Score Metric", class = "bg-info text-white"),
+      selectInput(
+        "metric_type",
+        "Active Score:",
+        choices = c(
+          "Quantile Score (Rarity)" = "quantile",
+          "Raw Score (Magnitude)" = "raw"
+        ),
+        selected = "quantile"
+      ),
+      helpText("Switch between quantile (bounded) and raw (directional) scores. Stats will be recalculated.")
+    ),
+    
+    hr(),
+    
     # Dynamic Filter Cards
     card(
       card_header("Active Filters", class = "bg-secondary text-white"),
@@ -147,7 +164,20 @@ ui <- page_sidebar(
         )
       ),
       layout_column_wrap(
+        width = 1/2,
+        card(
+          card_header("Score Saturation Check"),
+          card_body(
+            plotOutput("dashboard_saturation", height = "350px")
+          ),
+          card_footer(
+            tags$small(class = "text-muted", 
+              "Reveals quantile saturation artifacts. Points at Y=1 (red) may have diverging raw scores.")
+          )
+        ),
+      layout_column_wrap(
         width = 1,
+        ),
         card(
           card_header("Effect Directionality"),
           layout_sidebar(
@@ -268,6 +298,61 @@ ui <- page_sidebar(
                          class = "btn-success btn-lg w-100")
         )
       )
+    ),
+    
+    # --- Tab 6: Mechanism Analysis (TASK_10) ---
+    nav_panel(
+      title = "Mechanism",
+      icon = icon("microscope"),
+      
+      card(
+        card_header("Molecular Mechanism Analysis", class = "bg-primary text-white"),
+        card_body(
+          div(
+            class = "alert alert-info",
+            icon("info-circle"), " ",
+            tags$strong("Heavy Analysis:"),
+            " Pathway enrichment and motif disruption require Bioconductor packages.",
+            tags$br(),
+            "Click 'Run Analysis' to start (may take 1-2 minutes)."
+          ),
+          actionButton("run_mechanism", "Run Mechanism Analysis", 
+                       class = "btn-success btn-lg w-100 mb-3",
+                       icon = icon("play")),
+          hr(),
+          layout_column_wrap(
+            width = 1/2,
+            card(
+              card_header("Pathway Enrichment"),
+              conditionalPanel(
+                condition = "output.mechanism_ready",
+                plotOutput("mechanism_pathway", height = "500px")
+              ),
+              conditionalPanel(
+                condition = "!output.mechanism_ready",
+                card_body(
+                  tags$p("No analysis results yet. Click 'Run Analysis' above.", 
+                         class = "text-muted text-center")
+                )
+              )
+            ),
+            card(
+              card_header("TF Motif Disruption"),
+              conditionalPanel(
+                condition = "output.mechanism_ready",
+                plotOutput("mechanism_motif", height = "500px")
+              ),
+              conditionalPanel(
+                condition = "!output.mechanism_ready",
+                card_body(
+                  tags$p("No analysis results yet. Click 'Run Analysis' above.", 
+                         class = "text-muted text-center")
+                )
+              )
+            )
+          )
+        )
+      )
     )
   )
 )
@@ -282,6 +367,35 @@ server <- function(input, output, session) {
   current_obj <- reactiveVal(NULL)
   filters <- reactiveVal(list())
   filter_counter <- reactiveVal(0)
+  mechanism_results <- reactiveVal(NULL)
+  
+  # --- TASK_10: Score Switcher Observer ---
+  observeEvent(input$metric_type, {
+    obj <- current_obj()
+    req(obj)
+    
+    tryCatch({
+      # Switch score type using av_set_active_score
+      score_type <- input$metric_type
+      obj <- av_set_active_score(obj, score_type = score_type)
+      
+      # Stats are cleared automatically by av_set_active_score
+      # Recalculate enrichment with new score
+      if (nrow(obj$data) > 0) {
+        obj <- av_calc_enrichment(obj, run_wilcoxon = FALSE)
+      }
+      
+      current_obj(obj)
+      
+      score_label <- if (score_type == "quantile") "Quantile Score" else "Raw Score"
+      showNotification(
+        paste0("Switched to ", score_label, ". Statistics recalculated."),
+        type = "message"
+      )
+    }, error = function(e) {
+      showNotification(paste("Score switch error:", e$message), type = "error")
+    })
+  })
   
   # --- Initialize from preload ---
   observe({
@@ -606,6 +720,31 @@ server <- function(input, output, session) {
       plot.new()
       text(0.5, 0.5, paste("Error:", e$message), col = "red")
     })
+  })
+  
+  # --- TASK_10: Saturation QC Plot ---
+  output$dashboard_saturation <- renderPlot({
+    obj <- current_obj()
+    req(obj, nrow(obj$data) > 0)
+    
+    # Check if both score and raw_score columns exist
+    has_both_scores <- all(c("score", "raw_score") %in% names(obj$data))
+    
+    if (!has_both_scores) {
+      plot.new()
+      text(0.5, 0.5, 
+           "Saturation check requires both 'score' and 'raw_score' columns.\nNot available in this dataset.", 
+           col = "grey50", cex = 1.1)
+      return()
+    }
+    
+    tryCatch(
+      av_plot_score_hybrid(obj, sat_threshold = 0.99),
+      error = function(e) {
+        plot.new()
+        text(0.5, 0.5, paste("Error:", e$message), col = "red")
+      }
+    )
   })
   
   # --- Available Categorical Columns for Plot Grouping ---
@@ -984,6 +1123,96 @@ server <- function(input, output, session) {
       write.csv(obj$data, file, row.names = FALSE)
     }
   )
+  
+  # =========================================================================
+  # Tab 6: MECHANISM ANALYSIS (TASK_10)
+  # =========================================================================
+  
+  # Output flag for conditional UI
+  output$mechanism_ready <- reactive({
+    !is.null(mechanism_results())
+  })
+  outputOptions(output, "mechanism_ready", suspendWhenHidden = FALSE)
+  
+  # Run mechanism analysis on button click
+  observeEvent(input$run_mechanism, {
+    obj <- current_obj()
+    req(obj, nrow(obj$data) > 0)
+    
+    # Check dependencies
+    has_pathway_deps <- requireNamespace("clusterProfiler", quietly = TRUE) &&
+                        requireNamespace("org.Hs.eg.db", quietly = TRUE)
+    has_motif_deps <- requireNamespace("motifmatchr", quietly = TRUE) &&
+                      requireNamespace("BSgenome.Hsapiens.UCSC.hg38", quietly = TRUE) &&
+                      requireNamespace("JASPAR2020", quietly = TRUE)
+    
+    if (!has_pathway_deps && !has_motif_deps) {
+      showNotification(
+        "Missing dependencies: clusterProfiler, motifmatchr, or related packages.\nInstall Bioconductor packages to enable mechanism analysis.",
+        type = "error",
+        duration = 10
+      )
+      return()
+    }
+    
+    withProgress(message = "Running mechanism analysis...", {
+      tryCatch({
+        # Pathway enrichment
+        if (has_pathway_deps) {
+          incProgress(0.3, detail = "Pathway enrichment...")
+          obj <- av_calc_pathway_enrichment(obj, threshold = 0.5, abs_score = TRUE)
+        }
+        
+        # Motif analysis
+        if (has_motif_deps) {
+          incProgress(0.5, detail = "Motif disruption...")
+          obj <- av_analyze_motifs(obj, threshold = 0.5)
+        }
+        
+        incProgress(0.9, detail = "Finalizing...")
+        current_obj(obj)
+        mechanism_results(obj$stats$mechanism)
+        
+        showNotification("Mechanism analysis complete!", type = "message")
+      }, error = function(e) {
+        showNotification(paste("Analysis error:", e$message), type = "error", duration = 10)
+      })
+    })
+  })
+  
+  # Pathway plot
+  output$mechanism_pathway <- renderPlot({
+    results <- mechanism_results()
+    req(results, !is.null(results$pathways))
+    
+    obj <- current_obj()
+    req(obj)
+    
+    tryCatch(
+      av_plot_mechanism(obj, type = "pathway", top_n = 15),
+      error = function(e) {
+        plot.new()
+        text(0.5, 0.5, paste("Error:", e$message), col = "red")
+      }
+    )
+  })
+  
+  # Motif plot
+  output$mechanism_motif <- renderPlot({
+    results <- mechanism_results()
+    req(results, !is.null(results$motifs))
+    
+    obj <- current_obj()
+    req(obj)
+    
+    tryCatch(
+      av_plot_mechanism(obj, type = "motif", top_n = 15),
+      error = function(e) {
+        plot.new()
+        text(0.5, 0.5, paste("Error:", e$message), col = "red")
+      }
+    )
+  })
 }
 
 # ============================================================================
