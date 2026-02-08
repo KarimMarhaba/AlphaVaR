@@ -28,6 +28,7 @@ A ggplot object.
 \description{
 Creates a ridge plot (joyplot) of variant scores per group.
 Automatically sorts groups by median shift if \code{av_calc_enrichment} was run.
+Uses the active score column (quantile or raw) set via av_set_active_score().
 }
 \examples{
 example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")

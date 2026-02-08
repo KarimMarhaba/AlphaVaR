@@ -85,10 +85,139 @@ av_plot_volcano <- function(obj, label_top_n = 10, highlight = NULL,
     ggplot2::theme_minimal()
   
   # Add subtitle if highlighting
-
-if (!is.null(highlight)) {
+  if (!is.null(highlight)) {
     p <- p + ggplot2::labs(subtitle = paste("Highlighted:", paste(highlight, collapse = ", ")))
   }
+  
+  p
+}
+
+
+#' Plot Hybrid Score Comparison (Quantile vs Raw)
+#'
+#' Creates a scatterplot comparing quantile scores (Y-axis) against raw scores
+#' (X-axis). This reveals "super-extreme" variants that are compressed at the
+#' quantile cap (±0.99999) but have varying magnitudes in raw score space.
+#'
+#' @param obj An \code{AlphaVarSet} object with both \code{score} (quantile) and
+#'   \code{raw_score} columns.
+#' @param color_by Column name for coloring points (default NULL for no coloring).
+#' @param highlight_extreme Logical. If TRUE (default), highlights points at
+#'   quantile saturation (|score| > 0.99).
+#' @param extreme_color Color for extreme quantile variants (default "#E41A1C").
+#' @param max_points Maximum points to plot (default 10000). Samples if exceeded.
+#'
+#' @return A ggplot object.
+#'
+#' @details
+#' The quantile score from AlphaGenome saturates at ±0.999990, making it
+#' impossible to distinguish between "strong" and "catastrophic" variants.
+#' The raw score (log-fold-change) is unbounded and reveals the true magnitude.
+#'
+#' This plot is essential for identifying high-impact variants that are
+#' "hidden" in the saturated region of the quantile distribution.
+#'
+#' @examples
+#' \dontrun{
+#' obj <- av_import_csv("variant_scores.csv")
+#' av_plot_score_hybrid(obj)
+#' av_plot_score_hybrid(obj, color_by = "modality")
+#' }
+#'
+#' @importFrom ggplot2 ggplot aes geom_point geom_hex geom_vline geom_hline
+#'   scale_color_viridis_d scale_fill_viridis_c labs theme_minimal annotate
+#' @export
+av_plot_score_hybrid <- function(obj, color_by = NULL, highlight_extreme = TRUE,
+                                  extreme_color = "#E41A1C", max_points = 10000) {
+  validate_AlphaVarSet(obj)
+  
+  dat <- obj$data
+  
+  # Check that both score types exist
+  if (!"raw_score" %in% names(dat)) {
+    stop(
+      "Cannot create hybrid plot: 'raw_score' column not found in data.\n",
+      "This plot requires both 'score' (quantile) and 'raw_score' columns."
+    )
+  }
+  
+  if (!"score" %in% names(dat)) {
+    stop("Cannot create hybrid plot: 'score' (quantile) column not found in data.")
+  }
+  
+  # Prepare data
+  plot_dat <- dat |>
+    dplyr::filter(!is.na(score), !is.na(raw_score)) |>
+    dplyr::mutate(
+      is_extreme = abs(score) > 0.99
+    )
+  
+  # Sample if too many points
+  n_total <- nrow(plot_dat)
+  if (n_total > max_points) {
+    set.seed(42)
+    plot_dat <- plot_dat[sample(seq_len(n_total), max_points), ]
+    rlang::inform(paste0("Sampled ", max_points, " of ", n_total, " variants for plotting."))
+  }
+  
+  # Count extremes for subtitle
+  n_extreme <- sum(plot_dat$is_extreme)
+  pct_extreme <- round(100 * n_extreme / nrow(plot_dat), 1)
+  
+  # Base plot
+  if (!is.null(color_by) && color_by %in% names(plot_dat)) {
+    # Colored by grouping variable
+    p <- ggplot2::ggplot(plot_dat, ggplot2::aes(x = raw_score, y = score)) +
+      ggplot2::geom_point(
+        ggplot2::aes(color = .data[[color_by]]),
+        alpha = 0.6, size = 1
+      ) +
+      ggplot2::scale_color_viridis_d()
+  } else {
+    # Use hex binning for density if no color_by
+    if (nrow(plot_dat) > 1000) {
+      p <- ggplot2::ggplot(plot_dat, ggplot2::aes(x = raw_score, y = score)) +
+        ggplot2::geom_hex(bins = 50) +
+        ggplot2::scale_fill_viridis_c(name = "Count", option = "plasma")
+    } else {
+      p <- ggplot2::ggplot(plot_dat, ggplot2::aes(x = raw_score, y = score)) +
+        ggplot2::geom_point(alpha = 0.5, size = 1.5, color = "steelblue")
+    }
+  }
+  
+  # Add reference lines at saturation thresholds
+  p <- p +
+    ggplot2::geom_hline(yintercept = c(-0.99, 0.99), linetype = "dashed", 
+                        color = extreme_color, alpha = 0.5) +
+    ggplot2::geom_vline(xintercept = 0, linetype = "dotted", alpha = 0.3)
+  
+  # Highlight extreme variants if requested
+  if (highlight_extreme && n_extreme > 0) {
+    extreme_dat <- plot_dat |> dplyr::filter(is_extreme)
+    p <- p +
+      ggplot2::geom_point(
+        data = extreme_dat,
+        ggplot2::aes(x = raw_score, y = score),
+        color = extreme_color, alpha = 0.7, size = 1.2, shape = 1
+      )
+  }
+  
+  # Labels and theme
+  p <- p +
+    ggplot2::labs(
+      title = "Hybrid Score Comparison: Quantile vs Raw",
+      subtitle = paste0(
+        "Extreme (|quantile| > 0.99): ", n_extreme, " variants (", pct_extreme, "%)",
+        " | Dashed lines = saturation threshold"
+      ),
+      x = "Raw Score (Effect Magnitude)",
+      y = "Quantile Score (Rank-based)"
+    ) +
+    ggplot2::theme_minimal() +
+    ggplot2::theme(
+      plot.title = ggplot2::element_text(face = "bold"),
+      legend.position = "right"
+    )
   
   p
 }

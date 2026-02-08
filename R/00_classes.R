@@ -8,6 +8,12 @@
 #' @return An object of class AlphaVarSet.
 #' @keywords internal
 new_AlphaVarSet <- function(data, meta = list()) {
+  # Set default active_score if not provided
+
+  if (is.null(meta$active_score)) {
+    meta$active_score <- "score"
+  }
+  
   structure(
     list(
       data = data,
@@ -85,9 +91,69 @@ print.AlphaVarSet <- function(x, ...) {
     cat("Columns:   ", ncol(x$data), "(incl.", length(extra_cols), "custom)\n")
   }
   
+  # Show active score mode
+  active <- x$meta$active_score %||% "score"
+  if (active != "score") {
+    cat("Score Mode:", active, "\n")
+  }
+  
   cat("Source:    ", x$meta$filename %||% "Unknown", "\n")
   if (length(x$stats) > 0) {
     cat("Computed:  ", paste(names(x$stats), collapse = ", "), "\n")
   }
+
   invisible(x)
+}
+
+#' Set Active Score Type
+#'
+#' Switch between quantile score and raw score for all downstream analyses.
+#' Changing the active score clears cached statistics to prevent stale results.
+#'
+#' @param obj An AlphaVarSet object.
+#' @param score_type Character: "quantile" (default) or "raw".
+#'
+#' @return The modified AlphaVarSet object with updated meta$active_score.
+#' @export
+#' @examples
+#' example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
+#' # Check current active score
+#' obj$meta$active_score
+#' # Switching to raw only works if raw_score column exists
+#' \dontrun{
+#' obj <- av_set_active_score(obj, "raw")
+#' }
+av_set_active_score <- function(obj, score_type = c("quantile", "raw")) {
+  validate_AlphaVarSet(obj)
+  
+  score_type <- match.arg(score_type)
+  
+  # Map user-friendly names to internal column names
+  new_col <- if (score_type == "raw") "raw_score" else "score"
+  
+
+  # Check if raw_score exists when switching to raw mode
+  if (new_col == "raw_score" && !("raw_score" %in% names(obj$data))) {
+    stop(
+      "Cannot switch to raw score mode: 'raw_score' column not found in data.\n",
+      "Available columns: ", paste(head(names(obj$data), 10), collapse = ", "),
+      call. = FALSE
+    )
+  }
+  
+  # Check if we're actually changing
+  old_col <- obj$meta$active_score %||% "score
+"
+  if (new_col != old_col) {
+    # Clear stats to prevent stale calculations
+    obj$stats <- list()
+    rlang::inform(paste0(
+      "Switched active score: ", old_col, " -> ", new_col, ". ",
+      "Statistics cleared."
+    ))
+  }
+  
+  obj$meta$active_score <- new_col
+  return(obj)
 }

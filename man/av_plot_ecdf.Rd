@@ -28,6 +28,7 @@ A ggplot object.
 \description{
 Creates an empirical cumulative distribution function (ECDF) plot to compare
 score distributions across groups. Useful for detecting shifts in score saturation.
+Uses the active score column (quantile or raw) set via av_set_active_score().
 }
 \examples{
 example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")

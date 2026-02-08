@@ -23,6 +23,7 @@ A tibble with one row per gene, sorted by the aggregated score.
 }
 \description{
 Summarizes variant scores at the gene level to identify the most affected genes.
+Uses the active score column (quantile or raw) set via av_set_active_score().
 }
 \examples{
 example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")

@@ -238,8 +238,9 @@ av_plot_interval <- function(obj,
   
   # --- Helper: Convert Entrez IDs to Gene Symbols ---
   entrez_to_symbol <- function(entrez_ids) {
-    if (!requireNamespace("org.Hs.eg.db", quietly = TRUE)) {
-      return(entrez_ids)  # Return as-is if package not available
+    if (!requireNamespace("org.Hs.eg.db", quietly = TRUE) ||
+        !requireNamespace("AnnotationDbi", quietly = TRUE)) {
+      return(entrez_ids)  # Return as-is if packages not available
     }
     
     tryCatch({

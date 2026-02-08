@@ -10,8 +10,9 @@ av_import_csv(file, col_map = list(), sep = ",")
 \item{file}{Path to the CSV file.}
 
 \item{col_map}{A named list mapping internal names to CSV headers.
-Defaults to: list(score = "quantile_score", modality = "output_type",
-variant_id = "variant_id", gene = "gene_name", coords = "scored_interval").
+Defaults to: list(score = "quantile_score", raw_score = "raw_score",
+modality = "output_type", variant_id = "variant_id",
+gene = "gene_name", coords = "scored_interval").
 Only \code{variant_id} and \code{score} are strictly required; all others are optional.}
 
 \item{sep}{Separator for the file (default ",").}

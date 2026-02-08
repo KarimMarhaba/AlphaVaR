@@ -2,6 +2,7 @@
 #'
 #' Creates a ridge plot (joyplot) of variant scores per group.
 #' Automatically sorts groups by median shift if \code{av_calc_enrichment} was run.
+#' Uses the active score column (quantile or raw) set via av_set_active_score().
 #'
 #' @param obj An \code{AlphaVarSet} object.
 #' @param abs_score Logical. If TRUE (default), uses absolute scores.
@@ -24,6 +25,7 @@ av_plot_ridges <- function(obj, abs_score = TRUE, group_by = "modality", filter_
   validate_AlphaVarSet(obj)
   
   dat <- obj$data
+  score_col <- get_sc(obj)
   
   # Validate group_by column exists
   if (!group_by %in% names(dat)) {
@@ -34,7 +36,8 @@ av_plot_ridges <- function(obj, abs_score = TRUE, group_by = "modality", filter_
   # Prepare Data
   plot_dat <- dat |>
     dplyr::mutate(
-      val = if (abs_score) abs(score) else score,
+      .score_val = .data[[score_col]],
+      val = if (abs_score) abs(.score_val) else .score_val,
       group_var = as.character(.data[[group_by]])
     )
   
@@ -88,6 +91,7 @@ av_plot_ridges <- function(obj, abs_score = TRUE, group_by = "modality", filter_
 #' Plot Ranked Boxplots
 #'
 #' Displays boxplots of scores, sorted by median value or Wilcoxon shift.
+#' Uses the active score column (quantile or raw) set via av_set_active_score().
 #'
 #' @param obj An \code{AlphaVarSet} object.
 #' @param abs_score Logical. Use absolute scores?
@@ -102,6 +106,7 @@ av_plot_ridges <- function(obj, abs_score = TRUE, group_by = "modality", filter_
 av_plot_ranking <- function(obj, abs_score = TRUE, group_by = "modality", filter_groups = NULL) {
   validate_AlphaVarSet(obj)
   dat <- obj$data
+  score_col <- get_sc(obj)
   
   # Validate group_by column exists
   if (!group_by %in% names(dat)) {
@@ -110,7 +115,8 @@ av_plot_ranking <- function(obj, abs_score = TRUE, group_by = "modality", filter
   
   plot_dat <- dat |>
     dplyr::mutate(
-      val = if (abs_score) abs(score) else score,
+      .score_val = .data[[score_col]],
+      val = if (abs_score) abs(.score_val) else .score_val,
       group_var = as.character(.data[[group_by]])
     )
   
@@ -151,6 +157,7 @@ av_plot_ranking <- function(obj, abs_score = TRUE, group_by = "modality", filter
 #'
 #' Creates an empirical cumulative distribution function (ECDF) plot to compare
 #' score distributions across groups. Useful for detecting shifts in score saturation.
+#' Uses the active score column (quantile or raw) set via av_set_active_score().
 #'
 #' @param obj An \code{AlphaVarSet} object.
 #' @param abs_score Logical. If TRUE (default), uses absolute scores.
@@ -168,10 +175,9 @@ av_plot_ranking <- function(obj, abs_score = TRUE, group_by = "modality", filter
 av_plot_ecdf <- function(obj, abs_score = TRUE, group_by = "modality", filter_groups = NULL) {
   validate_AlphaVarSet(obj)
   dat <- obj$data
-
+  score_col <- get_sc(obj)
   
   # Validate group_by column exists
-
   if (!group_by %in% names(dat)) {
     stop(paste0("Column '", group_by, "' not found in data. ",
                 "Available columns: ", paste(names(dat), collapse = ", ")))
@@ -179,7 +185,8 @@ av_plot_ecdf <- function(obj, abs_score = TRUE, group_by = "modality", filter_gr
   
   plot_dat <- dat |>
     dplyr::mutate(
-      val = if (abs_score) abs(score) else score,
+      .score_val = .data[[score_col]],
+      val = if (abs_score) abs(.score_val) else .score_val,
       group_var = as.character(.data[[group_by]])
     )
   
@@ -211,6 +218,7 @@ av_plot_ecdf <- function(obj, abs_score = TRUE, group_by = "modality", filter_gr
 #'
 #' Creates a visualization of raw scores (not absolute) to show the direction
 #' of variant effects (Loss vs Gain). Uses a diverging color scale.
+#' Uses the active score column (quantile or raw) set via av_set_active_score().
 #'
 #' @param obj An \code{AlphaVarSet} object.
 #' @param facet_by Column to facet by (default "modality").
@@ -237,11 +245,16 @@ av_plot_directionality <- function(obj, facet_by = "modality", filter_groups = N
                                    loss_color = "#B22222", gain_color = "#2E8B57") {
   validate_AlphaVarSet(obj)
   dat <- obj$data
+  score_col <- get_sc(obj)
 
   # Check facet column exists
   if (!facet_by %in% names(dat)) {
     stop(paste("Column", facet_by, "not found in data."))
   }
+  
+  # Create score value column
+  dat <- dat |>
+    dplyr::mutate(.score_val = .data[[score_col]])
   
   # Filter to selected groups if specified
   if (!is.null(filter_groups)) {
@@ -254,11 +267,11 @@ av_plot_directionality <- function(obj, facet_by = "modality", filter_groups = N
   }
 
   # Calculate summary stats for subtitle
-  n_loss <- sum(dat$score < 0, na.rm = TRUE)
-  n_gain <- sum(dat$score > 0, na.rm = TRUE)
+  n_loss <- sum(dat$.score_val < 0, na.rm = TRUE)
+  n_gain <- sum(dat$.score_val > 0, na.rm = TRUE)
   pct_loss <- round(100 * n_loss / (n_loss + n_gain), 1)
 
-  ggplot2::ggplot(dat, ggplot2::aes(x = score, fill = score)) +
+  ggplot2::ggplot(dat, ggplot2::aes(x = .score_val, fill = .score_val)) +
     ggplot2::geom_histogram(bins = 50, color = "white", linewidth = 0.1) +
     ggplot2::scale_fill_gradient2(
       low = loss_color,
@@ -354,10 +367,14 @@ av_plot_comparison <- function(obj, label_top_n = 10, plot_type = c("boxplot", "
   # Prepare data for plotting
   items_to_plot <- if (nrow(top_items) > 0) top_items$item else head(comp$item, label_top_n)
 
+  # Get active score column
+  score_col <- get_sc(obj)
+
   plot_dat <- obj$data |>
     dplyr::filter(.data[[compare_by_col]] %in% items_to_plot) |>
     dplyr::mutate(
-      val = if (abs_score) abs(score) else score,
+      .score_val = .data[[score_col]],
+      val = if (abs_score) abs(.score_val) else .score_val,
       group = .data[[group_by_col]],
       item = .data[[compare_by_col]]
     ) |>
@@ -479,6 +496,9 @@ av_plot_prioritization <- function(obj, plot_type = c("violin", "ecdf"),
   prior <- obj$stats$prioritization
   region_col <- prior$region_col
   
+  # Get active score column
+  score_col <- get_sc(obj)
+  
   # Prepare data
   dat <- obj$data
   dat$region_status <- ifelse(
@@ -486,7 +506,7 @@ av_plot_prioritization <- function(obj, plot_type = c("violin", "ecdf"),
     "Inside Region",
     "Outside Region"
   )
-  dat$val <- if (abs_score) abs(dat$score) else dat$score
+  dat$val <- if (abs_score) abs(dat[[score_col]]) else dat[[score_col]]
   
   # Build subtitle with p-value and summary
   p_val <- prior$wilcoxon$p_value

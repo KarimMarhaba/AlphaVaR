@@ -1,6 +1,7 @@
 #' Calculate Enrichment Statistics
 #'
 #' Performs Fisher's Exact Test and Wilcoxon Rank Sum Test on the variants.
+#' Uses the active score column (quantile or raw) set via av_set_active_score().
 #' Results are stored in the \code{stats} slot of the object.
 #'
 #' @param obj An object of class \code{AlphaVarSet}.
@@ -22,9 +23,18 @@
 av_calc_enrichment <- function(obj, group_by = "modality", threshold = 0.5, run_wilcoxon = TRUE) {
   validate_AlphaVarSet(obj)
   
+  # Get active score column
+  score_col <- get_sc(obj)
+  
   # Check if grouping column exists
   if (!group_by %in% names(obj$data)) {
     stop(paste("Grouping column", group_by, "not found in data."))
+  }
+  
+  # Check if active score column exists
+  if (!score_col %in% names(obj$data)) {
+    stop(paste("Active score column", score_col, "not found in data.",
+               "Available columns:", paste(head(names(obj$data), 5), collapse = ", ")))
   }
   
   # Handle empty data gracefully (e.g., after aggressive subsetting)
@@ -37,7 +47,7 @@ av_calc_enrichment <- function(obj, group_by = "modality", threshold = 0.5, run_
     obj$stats$wilcoxon <- tibble::tibble(
       group = character(), median_diff = numeric(), p_val = numeric(), p_adj = numeric()
     )
-    obj$stats$params <- list(threshold = threshold, group_by = group_by)
+    obj$stats$params <- list(threshold = threshold, group_by = group_by, score_col = score_col)
     return(obj)
   }
   
@@ -45,12 +55,13 @@ av_calc_enrichment <- function(obj, group_by = "modality", threshold = 0.5, run_
   dat <- obj$data
   grp_sym <- rlang::sym(group_by)
   
-  # Use absolute scores for stats as defined in logic
+  # Use active score column for stats
   df_proc <- dat %>%
-    dplyr::select(group = !!grp_sym, score) %>%
-    dplyr::filter(!is.na(group), !is.na(score)) %>%
+    dplyr::mutate(.score_val = .data[[score_col]]) %>%
+    dplyr::select(group = !!grp_sym, .score_val) %>%
+    dplyr::filter(!is.na(group), !is.na(.score_val)) %>%
     dplyr::mutate(
-      val = abs(score),
+      val = abs(.score_val),
       is_hit = val >= threshold
     )
   
@@ -128,7 +139,7 @@ av_calc_enrichment <- function(obj, group_by = "modality", threshold = 0.5, run_
   # Store results in object
   obj$stats$enrichment <- enrichment
   obj$stats$wilcoxon <- shift
-  obj$stats$params <- list(threshold = threshold, group_by = group_by)
+  obj$stats$params <- list(threshold = threshold, group_by = group_by, score_col = score_col)
   
   return(obj)
 }

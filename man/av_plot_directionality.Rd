@@ -30,6 +30,7 @@ A ggplot object.
 \description{
 Creates a visualization of raw scores (not absolute) to show the direction
 of variant effects (Loss vs Gain). Uses a diverging color scale.
+Uses the active score column (quantile or raw) set via av_set_active_score().
 }
 \details{
 This plot is useful for understanding the balance of activating vs repressing

@@ -50,7 +50,7 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
     * `av_analyze_motifs()`: TF-Bindestellen-Disruption via motifmatchr/JASPAR.
     * `av_plot_mechanism()`: Dotplot (Pathways) und Barplot (Motifs).
 
-### Phase 4: Deployment & Interoperability ✅ COMPLETE (TASK_07 + TASK_08)
+### Phase 4: Deployment & Interoperability ✅ COMPLETE (TASK_07 + TASK_08 + TASK_09)
 * ✅ **Shiny UI**: Enterprise-Grade bslib Dashboard (`av_run_shiny()`, `av_explore()`):
     * Modern Bootstrap 5 Interface mit Value Boxes, Cards, Tabs.
     * Dynamic Filter Builder (Column → Type → Value) mit Breadcrumb-Tracking.
@@ -62,6 +62,11 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
     * Code Standardization: Keine T/F shortcuts, safe sequences, proper class checks.
     * Complete `@examples` für alle exportierten Funktionen.
     * `devtools::check()` → 0 errors, 0 warnings.
+* ✅ **Smart Score Switch** (TASK_09):
+    * State-based architecture via `meta$active_score` pointer (quantile vs raw).
+    * `av_set_active_score()` toggles mode with automatic stats invalidation.
+    * `get_sc()` helper for dynamic score column access in all functions.
+    * `av_plot_score_hybrid()` for visual diagnostic of saturation artifacts.
 * ⬜ **Python/Web Port**: Übersetzung des R-Packages in ein Python PIP-Package und Bereitstellung als Web-Interface.
 
 ### Phase 5: Testing & Audit
@@ -105,3 +110,6 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 | 2026-02-03 | Reactive Chain | Unidirectional flow: Ingest → Filter (av_subset/av_get_top) → Compute (av_calc_enrichment) → Visualize (TASK_07) |
 | 2026-02-07 | UCSC-style Interval Plot | `av_plot_interval()` for genome browser view with TxDb transcript annotations and variant markers |
 | 2026-02-07 | Dynamic Volcano Controls | Volcano plot sidebar with group_by, filter, threshold & FDR sliders for interactive enrichment analysis |
+| 2026-02-08 | Smart Score Switch | State-based `av_set_active_score()` for quantile↔raw toggle with automatic stats invalidation (TASK_09) |
+| 2026-02-08 | Hybrid Score Plot | `av_plot_score_hybrid()` reveals saturation artifacts by comparing quantile (Y) vs raw (X) scores (TASK_09) |
+| 2026-02-08 | get_sc() Helper | Central accessor for active score column with legacy fallback to "score" (TASK_09) |

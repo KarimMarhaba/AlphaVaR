@@ -1,6 +1,7 @@
 #' Aggregate Scores by Gene
 #'
 #' Summarizes variant scores at the gene level to identify the most affected genes.
+#' Uses the active score column (quantile or raw) set via av_set_active_score().
 #'
 #' @param obj An \code{AlphaVarSet} object.
 #' @param method Aggregation method: "max" (highest single score), "mean" (average burden), 
@@ -27,9 +28,13 @@ av_aggregate_genes <- function(obj, method = c("max", "mean", "sum", "count_hits
   
   method <- rlang::arg_match(method)
   
+  # Get active score column
+  score_col <- get_sc(obj)
+  
   # Filter out NAs in gene names
   clean_dat <- dat %>%
-    dplyr::filter(!is.na(gene))
+    dplyr::filter(!is.na(gene)) %>%
+    dplyr::mutate(.score_val = .data[[score_col]])
   
   # Aggregation Logic
   res <- clean_dat %>%
@@ -38,32 +43,35 @@ av_aggregate_genes <- function(obj, method = c("max", "mean", "sum", "count_hits
   if (method == "max") {
     res <- res %>% 
       dplyr::summarise(
-        gene_score = max(abs(score), na.rm = TRUE),
-        n_variants = dplyr::n()
+        gene_score = max(abs(.score_val), na.rm = TRUE),
+        n_variants = dplyr::n(),
+        .groups = "drop"
       )
   } else if (method == "mean") {
     res <- res %>% 
       dplyr::summarise(
-        gene_score = mean(abs(score), na.rm = TRUE),
-        n_variants = dplyr::n()
+        gene_score = mean(abs(.score_val), na.rm = TRUE),
+        n_variants = dplyr::n(),
+        .groups = "drop"
       )
   } else if (method == "sum") {
     res <- res %>% 
       dplyr::summarise(
-        gene_score = sum(abs(score), na.rm = TRUE),
-        n_variants = dplyr::n()
+        gene_score = sum(abs(.score_val), na.rm = TRUE),
+        n_variants = dplyr::n(),
+        .groups = "drop"
       )
   } else if (method == "count_hits") {
     res <- res %>% 
       dplyr::summarise(
-        gene_score = sum(abs(score) >= threshold, na.rm = TRUE),
-        n_variants = dplyr::n()
+        gene_score = sum(abs(.score_val) >= threshold, na.rm = TRUE),
+        n_variants = dplyr::n(),
+        .groups = "drop"
       )
   }
   
   # Final Formatting
   res <- res %>%
-    dplyr::ungroup() %>%
     dplyr::arrange(dplyr::desc(gene_score))
     
   return(res)
@@ -72,6 +80,7 @@ av_aggregate_genes <- function(obj, method = c("max", "mean", "sum", "count_hits
 #' Get Variants for a Specific Gene
 #'
 #' Extracts all variants associated with a specific gene name.
+#' Uses the active score column (quantile or raw) for sorting.
 #'
 #' @param obj An \code{AlphaVarSet} object.
 #' @param gene_name Name of the gene to inspect (case sensitive).
@@ -90,9 +99,14 @@ av_get_variants_in_gene <- function(obj, gene_name) {
   
   if (!"gene" %in% names(dat)) stop("No 'gene' column found.")
   
+  # Get active score column
+  score_col <- get_sc(obj)
+  
   res <- dat %>%
     dplyr::filter(gene == gene_name) %>%
-    dplyr::arrange(dplyr::desc(abs(score)))
+    dplyr::mutate(.score_val = .data[[score_col]]) %>%
+    dplyr::arrange(dplyr::desc(abs(.score_val))) %>%
+    dplyr::select(-".score_val")
     
   if (nrow(res) == 0) {
     warning(paste("No variants found for gene:", gene_name))

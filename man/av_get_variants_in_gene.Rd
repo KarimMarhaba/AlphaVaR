@@ -16,6 +16,7 @@ A tibble containing only variants for that gene.
 }
 \description{
 Extracts all variants associated with a specific gene name.
+Uses the active score column (quantile or raw) for sorting.
 }
 \examples{
 example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")

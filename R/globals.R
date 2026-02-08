@@ -6,6 +6,7 @@
 utils::globalVariables(c(
   "variant_id", "score", "modality", "gene", "gene_name", "coords",
   "quantile_score", "output_type", "scored_interval",
+  "raw_score", "active_score", "is_extreme",  # TASK_09: Score switching
   "group", "val", "is_hit", "n_hits", "n_obs",
   "a", "b", "c", "d", "ft", "p_raw", "p_adj",
   "log2OR", "neg_log10_fdr", "class", "or", 
@@ -28,6 +29,8 @@ utils::globalVariables(c(
   "motif_name", "delta_score", "n_variants", "mean_delta", "effect",
   ".score_val",
   # Genomic locus plot variables
-
-  "var_pos", "var_chrom", "n_entries"
+  "var_pos", "var_chrom", "n_entries",
+  # av_plot_interval variables
+  "tx_name", "gene_id", "tx_width", "gene_symbol", "tx_start", "tx_end",
+  "y_pos", "strand", "exon_start", "exon_end", "label", "label_x", "ref", "alt"
 ))

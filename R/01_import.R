@@ -6,8 +6,9 @@
 #'
 #' @param file Path to the CSV file.
 #' @param col_map A named list mapping internal names to CSV headers. 
-#'        Defaults to: list(score = "quantile_score", modality = "output_type", 
-#'        variant_id = "variant_id", gene = "gene_name", coords = "scored_interval").
+#'        Defaults to: list(score = "quantile_score", raw_score = "raw_score",
+#'        modality = "output_type", variant_id = "variant_id", 
+#'        gene = "gene_name", coords = "scored_interval").
 #'        Only `variant_id` and `score` are strictly required; all others are optional.
 #' @param sep Separator for the file (default ",").
 #'
@@ -28,6 +29,7 @@ av_import_csv <- function(file, col_map = list(), sep = ",") {
   # 1. Define Default Mapping
   default_map <- list(
     score      = "quantile_score",
+    raw_score  = "raw_score",
     modality   = "output_type",
     variant_id = "variant_id",
     gene       = "gene_name",
@@ -89,6 +91,12 @@ av_import_csv <- function(file, col_map = list(), sep = ",") {
   if (any(is.na(clean_data$score))) {
     n_na <- sum(is.na(clean_data$score))
     rlang::warn(paste(n_na, "scores became NA. Check if score column is numeric."))
+  }
+  
+  # Also convert raw_score if present
+  if ("raw_score" %in% names(clean_data)) {
+    clean_data <- clean_data %>%
+      dplyr::mutate(raw_score = as.numeric(raw_score))
   }
   
   # 7. Create Object

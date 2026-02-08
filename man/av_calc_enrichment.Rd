@@ -25,6 +25,7 @@ The updated \code{AlphaVarSet} object with results in \code{obj$stats}.
 }
 \description{
 Performs Fisher's Exact Test and Wilcoxon Rank Sum Test on the variants.
+Uses the active score column (quantile or raw) set via av_set_active_score().
 Results are stored in the \code{stats} slot of the object.
 }
 \examples{

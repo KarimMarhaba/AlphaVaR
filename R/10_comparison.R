@@ -85,10 +85,14 @@ av_compare_groups <- function(obj, group_by, compare_by, abs_score = TRUE, min_n
   group_A <- groups[1]
   group_B <- groups[2]
 
+  # Get active score column
+  score_col <- get_sc(obj)
+
   # --- Prepare data ---
   dat <- obj$data |>
-    dplyr::filter(!is.na(.data[[group_by]]), !is.na(.data[[compare_by]]), !is.na(score)) |>
-    dplyr::mutate(val = if (abs_score) abs(score) else score)
+    dplyr::filter(!is.na(.data[[group_by]]), !is.na(.data[[compare_by]]), !is.na(.data[[score_col]])) |>
+    dplyr::mutate(.score_val = .data[[score_col]]) |>
+    dplyr::mutate(val = if (abs_score) abs(.score_val) else .score_val)
 
   # Get unique items to compare
   items <- unique(dat[[compare_by]])
@@ -214,11 +218,15 @@ av_get_intersection <- function(obj, group_by, compare_by, n = 50, abs_score = T
   group_A <- groups[1]
   group_B <- groups[2]
 
+  # Get active score column
+  score_col <- get_sc(obj)
+
   # Helper function to get top N items for a group
-  get_top_items <- function(data, group_val, n) {
+  get_top_items <- function(data, group_val, n, sc_col) {
     data |>
       dplyr::filter(.data[[group_by]] == group_val, !is.na(.data[[compare_by]])) |>
-      dplyr::mutate(val = if (abs_score) abs(score) else score) |>
+      dplyr::mutate(.score_val = .data[[sc_col]]) |>
+      dplyr::mutate(val = if (abs_score) abs(.score_val) else .score_val) |>
       dplyr::group_by(.data[[compare_by]]) |>
       dplyr::summarise(max_score = max(val, na.rm = TRUE), .groups = "drop") |>
       dplyr::arrange(dplyr::desc(max_score)) |>
@@ -226,8 +234,8 @@ av_get_intersection <- function(obj, group_by, compare_by, n = 50, abs_score = T
       dplyr::pull(.data[[compare_by]])
   }
 
-  top_A <- get_top_items(obj$data, group_A, n)
-  top_B <- get_top_items(obj$data, group_B, n)
+  top_A <- get_top_items(obj$data, group_A, n, score_col)
+  top_B <- get_top_items(obj$data, group_B, n, score_col)
 
   # Calculate intersections
   shared <- intersect(top_A, top_B)

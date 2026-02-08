@@ -81,6 +81,7 @@ It includes a custom S3 `print` method for console summaries.
         * `$params` / `$motif_params`: Parameters used for each analysis.
     * **CRITICAL:** Stats are cleared (set to `list()`) by `av_subset()` and `av_get_top()` to prevent stale statistics on subsets.
 * **`$meta` (list):** Metadata like filename, import timestamp, mapping used.
+    * `$active_score` (chr): The currently active score column - `"score"` (quantile) or `"raw_score"` (directional). Default: `"score"`. **(TASK_09)**
     * `$filter_history` (list): Breadcrumb trail of applied filters (populated by `av_subset`/`av_get_top`).
         * Each entry contains: `step`, `description`, `n_before`, `n_after`, `timestamp`.
 
@@ -92,6 +93,11 @@ The package follows a strict modular structure in the `R/` directory.
     * `AlphaVarSet(data, meta)`: Constructor helper that ensures valid structure.
     * `validate_AlphaVarSet(x)`: Enforces schema integrity (checks for required columns and numeric scores).
     * `print.AlphaVarSet(x)`: S3 method to display variant counts, modalities, and source metadata in the console.
+    * `av_set_active_score(obj, score_type = c("quantile", "raw"))`: **(TASK_09)**
+        * Switches between quantile (`score`) and raw (`raw_score`) modes.
+        * **Critical Behavior:** Clears `$stats` to prevent stale statistics calculated on previous score column.
+        * **Mapping:** `"quantile"` → `"score"`, `"raw"` → `"raw_score"`.
+        * **Validation:** Throws error if `raw_score` column not present when switching to raw mode.
 
 ### Data Ingestion
 * **`R/01_import.R`**:
@@ -99,7 +105,8 @@ The package follows a strict modular structure in the `R/` directory.
         * **Flexible Architecture (TASK_01):** Preserves ALL columns from the input CSV.
         * Merges user `col_map` with defaults using `utils::modifyList`.
         * Only `variant_id` and `score` are mandatory; `modality`, `gene`, `coords` are optional.
-        * Safely converts `score` to numeric (warns on NAs).
+        * **Default Mapping includes `raw_score`** for Smart Switch support (TASK_09).
+        * Safely converts `score` and `raw_score` to numeric (warns on NAs).
         * Stores metadata: filename, timestamp (`imported_at`), and mapping used (`col_map_used`).
 
 ### Quality Control
@@ -227,6 +234,11 @@ The package follows a strict modular structure in the `R/` directory.
         * **(TASK_03) Highlight feature:** Optional `highlight` parameter accepts a vector of group names to emphasize in distinct color.
         * **`fdr_threshold` parameter:** Allows dynamic adjustment of significance cutoff for coloring.
         * **Pre-requisite:** Requires `av_calc_enrichment` results in `$stats`.
+    * `av_plot_score_hybrid(obj, sat_threshold = 0.99, title = NULL)`: **(TASK_09)**
+        * **Diagnostic Scatterplot:** X-axis = raw_score (unbounded), Y-axis = quantile score (bounded).
+        * **Saturation Highlighting:** Points with `abs(score) > sat_threshold` are flagged as "At Saturation" (red).
+        * **Use Case:** Reveals saturation artifacts where quantile scores plateau but raw scores diverge.
+        * **Dependencies:** Requires both `score` and `raw_score` columns in `$data`.
 * **`R/07_viz_genome.R`**:
     * `parse_coords(coord_vec)`: Internal helper to parse coordinate strings with optional strand (format: `chr:start-end` or `chr:start-end:strand`).
     * `parse_variant_position(variant_id_vec)`: Internal helper to extract genomic position from variant_id (format: `chr:position:ref>alt`).
@@ -358,9 +370,10 @@ The package follows a strict modular structure in the `R/` directory.
 
 ### Utilities
 * **`R/globals.R`**: 
-    * Registers variable names (e.g., `variant_id`, `score`, `gene`) used in non-standard evaluation (NSE) to prevent false positives ("no visible binding") during R CMD Check.
+    * Registers variable names (e.g., `variant_id`, `score`, `gene`, `raw_score`, `active_score`) used in non-standard evaluation (NSE) to prevent false positives ("no visible binding") during R CMD Check.
 * **`R/99_utils.R`**: 
     * Central import hub (especially for the magrittr pipe `%>%` via `dplyr`) to ensure operators are available package-wide without namespace collisions.
+    * `get_sc(obj)`: **(TASK_09)** Internal helper to retrieve the active score column name from `obj$meta$active_score`. Falls back to `"score"` for legacy objects or when not set.
 
 ## 5. Dependencies
 * **Core:** `dplyr`, `ggplot2`, `readr`, `rlang`, `stringr`, `tibble`, `tidyr`
@@ -389,5 +402,6 @@ The package follows a strict modular structure in the `R/` directory.
 * **`tests/testthat/test_comparison.R`:** 38 tests (TASK_02) covering `av_compare_groups`, `av_get_intersection`, `av_plot_comparison`, stats clearing integration, and performance benchmarks.
 * **`tests/testthat/test_mechanism.R`:** 24 tests (TASK_06) covering pathway enrichment, motif analysis, visualization, and mock-based plotting (heavy dependencies skipped in CI).
 * **`tests/testthat/test_shiny.R`:** 29 tests (TASK_07) covering `av_run_shiny`, `av_explore`, app directory existence, bslib usage, strict separation (no dplyr in server), and report download handler.
-* **Total:** 308 tests passing (0 failures).
+* **`tests/testthat/test_score_switching.R`:** 21 tests (TASK_09) covering `av_set_active_score`, `get_sc` fallback, stats clearing on switch, enrichment recalculation with different modes, and `av_plot_score_hybrid`.
+* **Total:** 329 tests passing (0 failures).
 ```
