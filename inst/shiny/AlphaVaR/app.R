@@ -739,7 +739,7 @@ server <- function(input, output, session) {
     }
     
     tryCatch(
-      av_plot_score_hybrid(obj, sat_threshold = 0.99),
+      av_plot_score_hybrid(obj),
       error = function(e) {
         plot.new()
         text(0.5, 0.5, paste("Error:", e$message), col = "red")
