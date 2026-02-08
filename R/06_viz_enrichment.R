@@ -30,6 +30,10 @@ av_plot_volcano <- function(obj, label_top_n = 10, highlight = NULL,
   res <- obj$stats$enrichment
   params <- obj$stats$params
   
+  # Determine score mode label
+  score_col <- get_sc(obj)
+  score_mode <- if (score_col == "raw_score") "Raw Score" else "Quantile Score"
+  
   # 2. Classify for coloring
   plot_dat <- res %>%
     dplyr::mutate(
@@ -80,7 +84,8 @@ av_plot_volcano <- function(obj, label_top_n = 10, highlight = NULL,
       x = "Log2 Odds Ratio",
       y = "-Log10 FDR",
       color = "Status",
-      size = "N Variants"
+      size = "N Variants",
+      caption = paste0("Metric: ", score_mode)
     ) +
     ggplot2::theme_minimal()
   

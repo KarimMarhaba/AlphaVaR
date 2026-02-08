@@ -72,6 +72,10 @@ av_plot_ridges <- function(obj, abs_score = TRUE, group_by = "modality", filter_
     subtitle_text <- paste0("Grouped by: ", group_by, " (sorted by median)")
   }
   
+  # Determine score mode label
+
+  score_mode <- if (score_col == "raw_score") "Raw Score" else "Quantile Score"
+  
   # Plot
   p <- ggplot2::ggplot(plot_dat, ggplot2::aes(x = val, y = group_var, fill = ggplot2::after_stat(x))) +
     ggridges::geom_density_ridges_gradient(scale = 2.0, rel_min_height = 0.01) +
@@ -80,7 +84,8 @@ av_plot_ridges <- function(obj, abs_score = TRUE, group_by = "modality", filter_
       title = "Score Distributions",
       subtitle = subtitle_text,
       x = if (abs_score) "Absolute Score" else "Raw Score",
-      y = NULL
+      y = NULL,
+      caption = paste0("Metric: ", score_mode)
     ) +
     ggplot2::theme_minimal() +
     ggplot2::theme(legend.position = "right")
@@ -138,6 +143,9 @@ av_plot_ranking <- function(obj, abs_score = TRUE, group_by = "modality", filter
   
   global_med <- median(plot_dat$val, na.rm = TRUE)
   
+  # Determine score mode label
+  score_mode <- if (score_col == "raw_score") "Raw Score" else "Quantile Score"
+  
   ggplot2::ggplot(plot_dat, ggplot2::aes(x = group_var, y = val, fill = group_var)) +
     ggplot2::geom_boxplot(outlier.size = 0.3, alpha = 0.8, linewidth = 0.4) +
     ggplot2::geom_hline(yintercept = global_med, linetype = "dashed", color = "firebrick") +
@@ -147,7 +155,8 @@ av_plot_ranking <- function(obj, abs_score = TRUE, group_by = "modality", filter
       title = "Effect Size Ranking",
       subtitle = paste0("Grouped by: ", group_by, " | Red line = Global Median"),
       x = NULL,
-      y = if (abs_score) "Absolute Score" else "Raw Score"
+      y = if (abs_score) "Absolute Score" else "Raw Score",
+      caption = paste0("Metric: ", score_mode)
     ) +
     ggplot2::theme_minimal() +
     ggplot2::theme(legend.position = "none")
@@ -200,6 +209,9 @@ av_plot_ecdf <- function(obj, abs_score = TRUE, group_by = "modality", filter_gr
     }
   }
   
+  # Determine score mode label
+  score_mode <- if (score_col == "raw_score") "Raw Score" else "Quantile Score"
+  
   ggplot2::ggplot(plot_dat, ggplot2::aes(x = val, color = group_var)) +
     ggplot2::stat_ecdf(geom = "step", linewidth = 0.8, alpha = 0.8) +
     ggplot2::scale_color_viridis_d() +
@@ -208,7 +220,8 @@ av_plot_ecdf <- function(obj, abs_score = TRUE, group_by = "modality", filter_gr
       subtitle = paste0("Grouped by: ", group_by),
       x = if (abs_score) "Absolute Score" else "Raw Score",
       y = "Cumulative Probability",
-      color = group_by
+      color = group_by,
+      caption = paste0("Metric: ", score_mode)
     ) +
     ggplot2::theme_minimal()
 }
