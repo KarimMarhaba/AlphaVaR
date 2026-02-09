@@ -21,7 +21,7 @@
 #' @export
 #' @examples
 #' # Import the example dataset included with the package
-#' example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+#' example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 #' obj <- av_import_csv(example_file)
 #' obj
 av_import_csv <- function(file, col_map = list(), sep = ",") {

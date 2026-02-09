@@ -31,7 +31,7 @@ Automatically sorts groups by median shift if \code{av_calc_enrichment} was run.
 Uses the active score column (quantile or raw) set via av_set_active_score().
 }
 \examples{
-example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 obj <- av_import_csv(example_file)
 av_plot_ridges(obj)
 av_plot_ridges(obj, group_by = "gene", filter_groups = c("NPAS3", "FOXP2", "SHANK3"))

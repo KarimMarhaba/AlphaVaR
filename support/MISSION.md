@@ -119,4 +119,6 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 | 2026-02-08 | Shiny App Polish | Integrated Global Score Switcher, Saturation QC Plot, and Mechanism Analysis Tab for production-ready UI (TASK_10) |
 | 2026-02-08 | Lazy Mechanism Loading | Heavy pathway/motif analysis only runs on user demand with dependency guards for graceful degradation (TASK_10) |
 | 2026-02-08 | Volcano Plot Hover Text | Added `hover_text` aesthetic with group, Log2 OR, FDR, and N variants for plotly tooltips in interactive Shiny UI |
+| 2026-02-09 | Namespace Collision Fix | Replaced all bare `%>%` with `|>` and ensured explicit `dplyr::` prefix in viz modules + Shiny app to prevent `AnnotationDbi::select` masking (RESOLVE_NAMESPACE) |
+| 2026-02-09 | Example Data Rename | Unified all references from `example_scores.csv` to `example_scores_adjusted.csv` across R/, vignettes/, tests/ — fixed vignette build failure |
 ```

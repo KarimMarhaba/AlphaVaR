@@ -150,7 +150,7 @@ test_that("av_calc_enrichment uses active score column", {
 
 test_that("av_import_csv imports raw_score when present", {
   # Use the actual test file that has raw_score
-  test_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+  test_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
   skip_if(!file.exists(test_file), "Example file not found")
   
   obj <- av_import_csv(test_file)

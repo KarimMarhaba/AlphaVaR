@@ -19,7 +19,7 @@ Extracts all variants associated with a specific gene name.
 Uses the active score column (quantile or raw) for sorting.
 }
 \examples{
-example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 obj <- av_import_csv(example_file)
 npas3_variants <- av_get_variants_in_gene(obj, "NPAS3")
 npas3_variants

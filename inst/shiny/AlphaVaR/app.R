@@ -24,6 +24,7 @@ ui <- page_sidebar(
     warning = "#F39C12",
     danger = "#E74C3C"
   ),
+  fillable = FALSE,
   
   # --- Sidebar: Filter Builder ---
   sidebar = sidebar(
@@ -361,6 +362,11 @@ ui <- page_sidebar(
 # SERVER - Strict: Only av_* function calls, NO dplyr/calculation logic
 # ============================================================================
 server <- function(input, output, session) {
+  
+  # Suppress ggplot2 rendering warnings (scale range, dropped aesthetics, etc.)
+  old_warn <- getOption("warn")
+  options(warn = -1)
+  session$onSessionEnded(function() options(warn = old_warn))
   
   # --- Reactive Values ---
   original_obj <- reactiveVal(NULL)
@@ -715,7 +721,7 @@ server <- function(input, output, session) {
         txdb <- TxDb.Hsapiens.UCSC.hg38.knownGene::TxDb.Hsapiens.UCSC.hg38.knownGene
       }
       
-      suppressMessages(suppressWarnings(av_plot_interval(obj, txdb = txdb, show_all_transcripts = FALSE)))
+      av_plot_interval(obj, txdb = txdb, show_all_transcripts = FALSE)
     }, error = function(e) {
       plot.new()
       text(0.5, 0.5, paste("Error:", e$message), col = "red")
@@ -739,7 +745,7 @@ server <- function(input, output, session) {
     }
     
     tryCatch(
-      suppressMessages(suppressWarnings(av_plot_score_hybrid(obj))),
+      av_plot_score_hybrid(obj),
       error = function(e) {
         plot.new()
         text(0.5, 0.5, paste("Error:", e$message), col = "red")
@@ -1002,12 +1008,12 @@ server <- function(input, output, session) {
     
     # Filter enrichment results to selected groups only
     if (!is.null(selected_groups) && length(selected_groups) > 0) {
-      obj$stats$enrichment <- obj$stats$enrichment %>%
+      obj$stats$enrichment <- obj$stats$enrichment |>
         dplyr::filter(group %in% selected_groups)
     }
     
     if (is.null(obj$stats$enrichment) || nrow(obj$stats$enrichment) == 0) {
-      return(plotly::plotly_empty() %>% 
+      return(plotly::plotly_empty() |>
                plotly::layout(title = "No groups selected"))
     }
     

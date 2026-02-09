@@ -8,7 +8,7 @@
 #' @importFrom tibble tibble
 #' @export
 #' @examples
-#' example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+#' example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 #' obj <- av_import_csv(example_file)
 #' av_qc_summary(obj)
 av_qc_summary <- function(obj) {
@@ -37,7 +37,7 @@ av_qc_summary <- function(obj) {
 #' @importFrom ggplot2 ggplot aes geom_histogram geom_density labs theme_minimal
 #' @export
 #' @examples
-#' example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+#' example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 #' obj <- av_import_csv(example_file)
 #' av_plot_qc_dist(obj, type = "density")
 av_plot_qc_dist <- function(obj, type = "histogram") {

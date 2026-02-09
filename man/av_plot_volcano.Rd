@@ -32,7 +32,7 @@ Visualizes Fisher's Exact Test results (Log2 Odds Ratio vs -Log10 FDR).
 Requires \code{av_calc_enrichment()} to be run first.
 }
 \examples{
-example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 obj <- av_import_csv(example_file)
 obj <- av_calc_enrichment(obj)
 av_plot_volcano(obj, label_top_n = 5)

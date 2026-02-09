@@ -116,7 +116,7 @@ print.AlphaVarSet <- function(x, ...) {
 #' @return The modified AlphaVarSet object with updated meta$active_score.
 #' @export
 #' @examples
-#' example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+#' example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 #' obj <- av_import_csv(example_file)
 #' # Check current active score
 #' obj$meta$active_score

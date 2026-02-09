@@ -28,7 +28,7 @@ Displays boxplots of scores, sorted by median value or Wilcoxon shift.
 Uses the active score column (quantile or raw) set via av_set_active_score().
 }
 \examples{
-example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 obj <- av_import_csv(example_file)
 av_plot_ranking(obj)
 }

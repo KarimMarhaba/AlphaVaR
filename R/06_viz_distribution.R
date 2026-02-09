@@ -17,7 +17,7 @@
 #' @importFrom forcats fct_reorder
 #' @export
 #' @examples
-#' example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+#' example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 #' obj <- av_import_csv(example_file)
 #' av_plot_ridges(obj)
 #' av_plot_ridges(obj, group_by = "gene", filter_groups = c("NPAS3", "FOXP2", "SHANK3"))
@@ -105,7 +105,7 @@ av_plot_ridges <- function(obj, abs_score = TRUE, group_by = "modality", filter_
 #' @return A ggplot object.
 #' @export
 #' @examples
-#' example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+#' example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 #' obj <- av_import_csv(example_file)
 #' av_plot_ranking(obj)
 av_plot_ranking <- function(obj, abs_score = TRUE, group_by = "modality", filter_groups = NULL) {
@@ -177,7 +177,7 @@ av_plot_ranking <- function(obj, abs_score = TRUE, group_by = "modality", filter
 #' @return A ggplot object.
 #' @export
 #' @examples
-#' example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+#' example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 #' obj <- av_import_csv(example_file)
 #' av_plot_ecdf(obj)
 #' av_plot_ecdf(obj, group_by = "gene", filter_groups = c("NPAS3", "FOXP2"))
@@ -251,7 +251,7 @@ av_plot_ecdf <- function(obj, abs_score = TRUE, group_by = "modality", filter_gr
 #'   labs theme_minimal theme geom_vline
 #' @export
 #' @examples
-#' example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+#' example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 #' obj <- av_import_csv(example_file)
 #' av_plot_directionality(obj)
 av_plot_directionality <- function(obj, facet_by = "modality", filter_groups = NULL,

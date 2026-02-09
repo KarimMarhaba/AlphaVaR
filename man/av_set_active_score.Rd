@@ -19,7 +19,7 @@ Switch between quantile score and raw score for all downstream analyses.
 Changing the active score clears cached statistics to prevent stale results.
 }
 \examples{
-example_file <- system.file("extdata", "example_scores.csv", package = "AlphaVaR")
+example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 obj <- av_import_csv(example_file)
 # Check current active score
 obj$meta$active_score
