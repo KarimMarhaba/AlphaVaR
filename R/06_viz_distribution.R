@@ -284,8 +284,11 @@ av_plot_directionality <- function(obj, facet_by = "modality", filter_groups = N
   n_gain <- sum(dat$.score_val > 0, na.rm = TRUE)
   pct_loss <- round(100 * n_loss / (n_loss + n_gain), 1)
 
-  ggplot2::ggplot(dat, ggplot2::aes(x = .score_val, fill = .score_val)) +
-    ggplot2::geom_histogram(bins = 50, color = "white", linewidth = 0.1) +
+  ggplot2::ggplot(dat, ggplot2::aes(x = .score_val)) +
+    ggplot2::geom_histogram(
+      ggplot2::aes(fill = ggplot2::after_stat(x)),
+      bins = 50, color = "white", linewidth = 0.1
+    ) +
     ggplot2::scale_fill_gradient2(
       low = loss_color,
       mid = "grey90",

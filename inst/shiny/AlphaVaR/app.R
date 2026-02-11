@@ -139,15 +139,10 @@ ui <- page_sidebar(
         )
       ),
       
-      # Global Plots
+      # --- QC Zone: Technical Health ---
+      tags$h6(class = "text-muted mt-3 mb-2", icon("stethoscope"), " Quality Control"),
       layout_column_wrap(
         width = 1/2,
-        card(
-          card_header("Scored Genomic Interval"),
-          card_body(
-            plotOutput("dashboard_interval", height = "350px")
-          )
-        ),
         card(
           card_header("Cumulative Distribution (ECDF)"),
           layout_sidebar(
@@ -162,10 +157,7 @@ ui <- page_sidebar(
             ),
             plotOutput("dashboard_ecdf", height = "350px")
           )
-        )
-      ),
-      layout_column_wrap(
-        width = 1/2,
+        ),
         card(
           card_header("Score Saturation Check"),
           card_body(
@@ -175,9 +167,18 @@ ui <- page_sidebar(
             tags$small(class = "text-muted", 
               "Reveals quantile saturation artifacts. Points at Y=1 (red) may have diverging raw scores.")
           )
-        ),
+        )
+      ),
+      
+      # --- Biology Zone: Biological Signal ---
+      tags$h6(class = "text-muted mt-3 mb-2", icon("dna"), " Biological Signal"),
       layout_column_wrap(
-        width = 1,
+        width = 1/2,
+        card(
+          card_header("Scored Genomic Interval"),
+          card_body(
+            plotOutput("dashboard_interval", height = "350px")
+          )
         ),
         card(
           card_header("Effect Directionality"),
@@ -191,7 +192,7 @@ ui <- page_sidebar(
               actionButton("dir_select_all", "Select All", class = "btn-sm btn-outline-secondary mb-1"),
               actionButton("dir_select_none", "Select None", class = "btn-sm btn-outline-secondary")
             ),
-            plotOutput("dashboard_directionality", height = "300px")
+            plotOutput("dashboard_directionality", height = "350px")
           )
         )
       )
@@ -362,11 +363,6 @@ ui <- page_sidebar(
 # SERVER - Strict: Only av_* function calls, NO dplyr/calculation logic
 # ============================================================================
 server <- function(input, output, session) {
-  
-  # Suppress ggplot2 rendering warnings (scale range, dropped aesthetics, etc.)
-  old_warn <- getOption("warn")
-  options(warn = -1)
-  session$onSessionEnded(function() options(warn = old_warn))
   
   # --- Reactive Values ---
   original_obj <- reactiveVal(NULL)
@@ -936,7 +932,7 @@ server <- function(input, output, session) {
     }
     
     tryCatch(
-      av_plot_ridges(obj, abs_score = TRUE, group_by = group_by, filter_groups = filter_groups),
+      suppressMessages(av_plot_ridges(obj, abs_score = TRUE, group_by = group_by, filter_groups = filter_groups)),
       error = function(e) {
         plot.new()
         text(0.5, 0.5, paste("Error:", e$message), col = "red")
@@ -1165,6 +1161,11 @@ server <- function(input, output, session) {
       tryCatch({
         # Pathway enrichment
         if (has_pathway_deps) {
+          # Ensure gene annotation exists
+          if (!"nearest_gene" %in% colnames(obj$data)) {
+            incProgress(0.1, detail = "Annotating genes...")
+            obj <- av_annotate_genes(obj)
+          }
           incProgress(0.3, detail = "Pathway enrichment...")
           obj <- av_calc_pathway_enrichment(obj, threshold = 0.5, abs_score = TRUE)
         }

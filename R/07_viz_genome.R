@@ -244,13 +244,13 @@ av_plot_interval <- function(obj,
     }
     
     tryCatch({
-      symbols <- AnnotationDbi::mapIds(
+      symbols <- suppressMessages(AnnotationDbi::mapIds(
         org.Hs.eg.db::org.Hs.eg.db,
         keys = as.character(entrez_ids),
         column = "SYMBOL",
         keytype = "ENTREZID",
         multiVals = "first"
-      )
+      ))
       # Replace NAs with original IDs
       symbols[is.na(symbols)] <- entrez_ids[is.na(symbols)]
       symbols
@@ -314,6 +314,10 @@ av_plot_interval <- function(obj,
           })
           
           gene_data <- dplyr::bind_rows(tx_data_list)
+          
+          # Remove transcripts without gene_id (orphan transcripts)
+          gene_data <- gene_data |>
+            dplyr::filter(!is.na(gene_id))
           
           # Convert Entrez IDs to Gene Symbols
           if (nrow(gene_data) > 0) {
@@ -419,8 +423,16 @@ av_plot_interval <- function(obj,
     gene_data$y_pos <- gene_y_map[gene_data$gene_id]
     
     # Draw intron lines (thin line spanning full transcript)
+    # Clip to plot range to avoid "removed rows" warnings
+    x_range_min <- plot_xmin - plot_width * 0.05
+    x_range_max <- plot_xmax + plot_width * 0.08
+    
     intron_data <- gene_data |>
-      dplyr::distinct(tx_name, gene_id, gene_symbol, tx_start, tx_end, y_pos, strand)
+      dplyr::distinct(tx_name, gene_id, gene_symbol, tx_start, tx_end, y_pos, strand) |>
+      dplyr::mutate(
+        tx_start = pmax(tx_start, x_range_min),
+        tx_end = pmin(tx_end, x_range_max)
+      )
     
     p <- p + 
       ggplot2::geom_segment(
@@ -430,11 +442,18 @@ av_plot_interval <- function(obj,
         linewidth = 0.5
       )
     
-    # Draw exons (thick rectangles)
+    # Draw exons (thick rectangles) - clip to plot range
     exon_height <- 0.3
+    exon_draw_data <- gene_data |>
+      dplyr::filter(exon_end >= x_range_min, exon_start <= x_range_max) |>
+      dplyr::mutate(
+        exon_start = pmax(exon_start, x_range_min),
+        exon_end = pmin(exon_end, x_range_max)
+      )
+    
     p <- p + 
       ggplot2::geom_rect(
-        data = gene_data,
+        data = exon_draw_data,
         ggplot2::aes(
           xmin = exon_start, xmax = exon_end,
           ymin = y_pos - exon_height, ymax = y_pos + exon_height
@@ -478,7 +497,8 @@ av_plot_interval <- function(obj,
     if (label_genes) {
       label_data <- gene_data |>
         dplyr::distinct(gene_id, gene_symbol, tx_start, tx_end, y_pos) |>
-        dplyr::mutate(label_x = tx_end + plot_width * 0.01)
+        dplyr::mutate(label_x = pmin(tx_end, x_range_max) + plot_width * 0.01) |>
+        dplyr::filter(label_x <= x_range_max + plot_width * 0.06)
       
       p <- p + 
         ggplot2::geom_text(
@@ -494,9 +514,12 @@ av_plot_interval <- function(obj,
   # --- 5c. Draw variant markers ---
   variant_y <- current_y
   
-  # Check if variants are within interval
+  # Filter variants within the visible plot range
+  plot_xmin_vis <- plot_xmin - plot_width * 0.05
+  plot_xmax_vis <- plot_xmax + plot_width * 0.08
+  
   variants_in_range <- variant_positions |>
-    dplyr::filter(var_pos >= interval_start & var_pos <= interval_end)
+    dplyr::filter(var_pos >= plot_xmin_vis & var_pos <= plot_xmax_vis)
   
   if (nrow(variants_in_range) > 0) {
     # Draw vertical lines from bottom to variant position

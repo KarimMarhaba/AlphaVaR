@@ -121,4 +121,5 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 | 2026-02-08 | Volcano Plot Hover Text | Added `hover_text` aesthetic with group, Log2 OR, FDR, and N variants for plotly tooltips in interactive Shiny UI |
 | 2026-02-09 | Namespace Collision Fix | Replaced all bare `%>%` with `|>` and ensured explicit `dplyr::` prefix in viz modules + Shiny app to prevent `AnnotationDbi::select` masking (RESOLVE_NAMESPACE) |
 | 2026-02-09 | Example Data Rename | Unified all references from `example_scores.csv` to `example_scores_adjusted.csv` across R/, vignettes/, tests/ — fixed vignette build failure |
+| 2026-02-11 | Warning Hygiene | Removed global `options(warn=-1)` from Shiny app. Fixed all warnings at source: directionality `fill` aesthetic bug (`after_stat(x)`), interval orphan transcripts (NA gene_id filter + data clipping), sampling message moved to plot subtitle, ggridges bandwidth suppressed per-call. |
 ```

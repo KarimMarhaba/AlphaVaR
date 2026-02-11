@@ -166,10 +166,11 @@ av_plot_score_hybrid <- function(obj, color_by = NULL, highlight_extreme = TRUE,
   
   # Sample if too many points
   n_total <- nrow(plot_dat)
+  sampled <- FALSE
   if (n_total > max_points) {
     set.seed(42)
     plot_dat <- plot_dat[sample(seq_len(n_total), max_points), ]
-    rlang::inform(paste0("Sampled ", max_points, " of ", n_total, " variants for plotting."))
+    sampled <- TRUE
   }
   
   # Count extremes for subtitle
@@ -215,12 +216,15 @@ av_plot_score_hybrid <- function(obj, color_by = NULL, highlight_extreme = TRUE,
   }
   
   # Labels and theme
+  sample_note <- if (sampled) paste0(" | Showing ", scales::comma(max_points), " of ", scales::comma(n_total)) else ""
+  
   p <- p +
     ggplot2::labs(
       title = "Hybrid Score Comparison: Quantile vs Raw",
       subtitle = paste0(
         "Extreme (|quantile| > 0.99): ", n_extreme, " variants (", pct_extreme, "%)",
-        " | Dashed lines = saturation threshold"
+        " | Dashed lines = saturation threshold",
+        sample_note
       ),
       x = "Raw Score (Effect Magnitude)",
       y = "Quantile Score (Rank-based)"
