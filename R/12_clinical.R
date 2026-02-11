@@ -55,7 +55,7 @@ av_annotate_clinvar <- function(obj, vcf_file, genome = "hg38") {
 
   # Helper to parse coord string into BED-like columns for GRanges
   coords_df <- obj$data %>%
-    dplyr::select(.data$variant_id, .data$coords) %>%
+    dplyr::select("variant_id", "coords") %>%
     tidyr::separate(.data$coords, into = c("chr", "range"), sep = ":") %>%
     tidyr::separate(.data$range, into = c("start", "end"), sep = "-", fill = "right") %>%
     dplyr::mutate(end = ifelse(is.na(.data$end), .data$start, .data$end))

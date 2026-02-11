@@ -156,7 +156,9 @@ av_benchmark_scores <- function(
   }
 
   # Calculate Spearman correlation (primary)
-  cor_spearman <- stats::cor.test(vec_internal, vec_external, method = "spearman")
+  # exact = FALSE avoids "cannot compute exact p-value with ties" warning;
+  # the asymptotic approximation is appropriate for real-world score data
+  cor_spearman <- stats::cor.test(vec_internal, vec_external, method = "spearman", exact = FALSE)
 
   # Calculate Pearson correlation (secondary)
   cor_pearson <- stats::cor.test(vec_internal, vec_external, method = "pearson")

@@ -492,7 +492,7 @@ av_analyze_motifs <- function(obj,
       )
       
       # Extract scores matrix
-      scores_matrix <- SummarizedExperiment::assay(motif_matches, "scores")
+      scores_matrix <- SummarizedExperiment::assay(motif_matches, "motifScores")
       
       # For each variant, find motifs with high scores (potential disruptions)
       # This is simplified - full analysis would compare ref vs alt

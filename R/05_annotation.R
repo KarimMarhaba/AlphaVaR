@@ -48,10 +48,19 @@ av_annotate_genes <- function(obj,
   message("Extracting gene information from annotation database...")
   genes_gr <- GenomicFeatures::genes(txdb)
   
+  # Keep only standard chromosomes (chr1-22, chrX, chrY, chrM).
+  # Alt/random scaffolds can produce out-of-bound promoter ranges and are
+
+  # irrelevant for variant-level annotation.
+  genes_gr <- GenomeInfoDb::keepStandardChromosomes(genes_gr, pruning.mode = "coarse")
+  
   # Define promoters based on the TSS of the extracted genes
-  promoters_gr <- GenomicRanges::promoters(genes_gr, 
-                                           upstream = promoter_upstream, 
-                                           downstream = promoter_downstream)
+  # trim() clamps any remaining edge-of-chromosome promoters to valid bounds
+  promoters_gr <- GenomicRanges::trim(
+    GenomicRanges::promoters(genes_gr, 
+                             upstream = promoter_upstream, 
+                             downstream = promoter_downstream)
+  )
   
   # 4. Calculate Nearest Gene (Distance to TSS)
   message("Calculating distances to nearest TSS...")
@@ -142,6 +151,17 @@ av_annotate_regions <- function(obj, regions, label = "in_region") {
   variants_gr <- .parse_coords_to_gr(obj$data$coords)
   
   # 4. Find Overlaps
+  # If no sequence levels in common (e.g., regions on different chromosomes),
+  # no overlap is possible — return early with all-FALSE vector
+  common_seqs <- intersect(
+    GenomeInfoDb::seqlevelsInUse(variants_gr),
+    GenomeInfoDb::seqlevelsInUse(region_gr)
+  )
+  if (length(common_seqs) == 0) {
+    obj$data[[label]] <- rep(FALSE, nrow(obj$data))
+    return(obj)
+  }
+  
   # minoverlap=1 is standard. strict overlap.
   ov <- GenomicRanges::findOverlaps(variants_gr, region_gr)
   

@@ -22,8 +22,8 @@ create_mock_mechanism_obj <- function() {
     ), 10),
     coords = paste0(
       "chr", rep(1:5, 20), ":",
-      seq(100000, 1000000, length.out = 100), "-",
-      seq(100100, 1000100, length.out = 100)
+      as.integer(seq(100000, 1000000, length.out = 100)), "-",
+      as.integer(seq(100100, 1000100, length.out = 100))
     )
   )
   
@@ -364,8 +364,11 @@ test_that("Full mechanism workflow: enrichment -> plot", {
   # Run enrichment
   obj <- av_calc_pathway_enrichment(obj, threshold = 0.5)
   
-  # Create plot
-  p <- av_plot_mechanism(obj, type = "pathway")
+  # Create plot (mock data yields no significant pathways → expected warning)
+  expect_warning(
+    p <- av_plot_mechanism(obj, type = "pathway"),
+    "No significant"
+  )
   
   expect_s3_class(p, "ggplot")
 })
