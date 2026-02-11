@@ -97,19 +97,31 @@ av_plot_ridges <- function(obj, abs_score = TRUE, group_by = "modality", filter_
 #'
 #' Displays boxplots of scores, sorted by median value or Wilcoxon shift.
 #' Uses the active score column (quantile or raw) set via av_set_active_score().
+#' Supports customizable orientation and optional jitter overlay.
 #'
 #' @param obj An \code{AlphaVarSet} object.
 #' @param abs_score Logical. Use absolute scores?
 #' @param group_by Character. Column name to group by (default "modality").
 #' @param filter_groups Character vector. Optional subset of groups to display.
+#' @param orientation Character. One of "horizontal" (default, coord_flip) or "vertical".
+#' @param add_jitter Logical. If TRUE, overlay jittered points on boxplots (default FALSE).
 #' @return A ggplot object.
+#' @importFrom ggplot2 ggplot aes geom_boxplot geom_jitter geom_hline coord_flip
+#'   scale_fill_viridis_d labs theme_minimal theme element_text
+#' @importFrom dplyr mutate filter
+#' @importFrom forcats fct_reorder
 #' @export
 #' @examples
 #' example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 #' obj <- av_import_csv(example_file)
 #' av_plot_ranking(obj)
-av_plot_ranking <- function(obj, abs_score = TRUE, group_by = "modality", filter_groups = NULL) {
+#' av_plot_ranking(obj, orientation = "vertical", add_jitter = TRUE)
+av_plot_ranking <- function(obj, abs_score = TRUE, group_by = "modality",
+                            filter_groups = NULL,
+                            orientation = c("horizontal", "vertical"),
+                            add_jitter = FALSE) {
   validate_AlphaVarSet(obj)
+  orientation <- match.arg(orientation)
   dat <- obj$data
   score_col <- get_sc(obj)
   
@@ -146,11 +158,11 @@ av_plot_ranking <- function(obj, abs_score = TRUE, group_by = "modality", filter
   # Determine score mode label
   score_mode <- if (score_col == "raw_score") "Raw Score" else "Quantile Score"
   
-  ggplot2::ggplot(plot_dat, ggplot2::aes(x = group_var, y = val, fill = group_var)) +
-    ggplot2::geom_boxplot(outlier.size = 0.3, alpha = 0.8, linewidth = 0.4) +
+  p <- ggplot2::ggplot(plot_dat, ggplot2::aes(x = group_var, y = val, fill = group_var)) +
+    ggplot2::geom_boxplot(outlier.shape = if (add_jitter) NA else 16,
+                          outlier.size = 0.3, alpha = 0.8, linewidth = 0.4) +
     ggplot2::geom_hline(yintercept = global_med, linetype = "dashed", color = "firebrick") +
     ggplot2::scale_fill_viridis_d(option = "cividis") +
-    ggplot2::coord_flip() +
     ggplot2::labs(
       title = "Effect Size Ranking",
       subtitle = paste0("Grouped by: ", group_by, " | Red line = Global Median"),
@@ -160,6 +172,21 @@ av_plot_ranking <- function(obj, abs_score = TRUE, group_by = "modality", filter
     ) +
     ggplot2::theme_minimal() +
     ggplot2::theme(legend.position = "none")
+
+  # Optional jitter overlay
+  if (add_jitter) {
+    p <- p + ggplot2::geom_jitter(width = 0.2, alpha = 0.3, size = 0.8)
+  }
+
+  # Orientation
+  if (orientation == "horizontal") {
+    p <- p + ggplot2::coord_flip()
+  } else {
+    # Vertical: rotate x-axis labels for readability
+    p <- p + ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 45, hjust = 1))
+  }
+
+  p
 }
 
 #' Plot Cumulative Distribution (ECDF)

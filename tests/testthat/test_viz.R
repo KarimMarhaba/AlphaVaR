@@ -107,6 +107,69 @@ test_that("av_plot_ranking supports group_by and filter_groups", {
   expect_true(inherits(p2, "ggplot"))
 })
 
+test_that("av_plot_ranking supports orientation parameter", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:30),
+    score = runif(30, -1, 1),
+    modality = rep(c("A", "B", "C"), 10)
+  )
+  obj <- AlphaVarSet(dat)
+
+  # Default = horizontal (backwards compatible with existing coord_flip)
+  p_h <- av_plot_ranking(obj, orientation = "horizontal")
+  expect_true(inherits(p_h, "ggplot"))
+
+  # Vertical orientation
+  p_v <- av_plot_ranking(obj, orientation = "vertical")
+  expect_true(inherits(p_v, "ggplot"))
+
+  # Invalid orientation errors
+  expect_error(av_plot_ranking(obj, orientation = "diagonal"), "should be one of")
+})
+
+test_that("av_plot_ranking supports add_jitter parameter", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:30),
+    score = runif(30, -1, 1),
+    modality = rep(c("A", "B", "C"), 10)
+  )
+  obj <- AlphaVarSet(dat)
+
+  # With jitter (default FALSE for backwards compat)
+  p_jitter <- av_plot_ranking(obj, add_jitter = TRUE)
+  expect_true(inherits(p_jitter, "ggplot"))
+
+  # Without jitter
+  p_no_jitter <- av_plot_ranking(obj, add_jitter = FALSE)
+  expect_true(inherits(p_no_jitter, "ggplot"))
+
+  # Check that jitter layer is present when enabled (geom_jitter uses GeomPoint)
+  layers_jitter <- sapply(p_jitter$layers, function(l) class(l$geom)[1])
+  expect_true("GeomPoint" %in% layers_jitter)
+
+  # Check that no GeomPoint layer exists when jitter disabled
+  layers_no <- sapply(p_no_jitter$layers, function(l) class(l$geom)[1])
+  expect_false("GeomPoint" %in% layers_no)
+})
+
+test_that("av_plot_ranking backwards compatible with old signature", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:20),
+    score = runif(20, 0, 1),
+    modality = rep(c("A", "B"), 10)
+  )
+  obj <- AlphaVarSet(dat)
+
+  # Old-style call (no orientation, no jitter) still works
+
+  p <- av_plot_ranking(obj)
+  expect_true(inherits(p, "ggplot"))
+
+  # Old-style with abs_score
+  p2 <- av_plot_ranking(obj, abs_score = FALSE)
+  expect_true(inherits(p2, "ggplot"))
+})
+
 test_that("av_plot_directionality supports filter_groups", {
   dat <- dplyr::tibble(
     variant_id = paste0("v", 1:40),

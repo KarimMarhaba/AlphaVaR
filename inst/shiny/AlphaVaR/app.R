@@ -241,6 +241,30 @@ ui <- page_sidebar(
             plotlyOutput("volcano_plot", height = "500px")
           )
         )
+      ),
+
+      # Group Comparison Boxplot (TASK_11)
+      card(
+        card_header("Group Comparison (Boxplot)"),
+        layout_sidebar(
+          sidebar = sidebar(
+            width = 250,
+            open = TRUE,
+            position = "right",
+            selectInput("bp_group", "Group by:",
+                        choices = NULL),
+            selectizeInput("bp_filter", "Filter groups:",
+                           choices = NULL, multiple = TRUE,
+                           options = list(placeholder = "All groups shown")),
+            radioButtons("bp_orient", "Orientation:",
+                         choices = c("Horizontal" = "horizontal",
+                                     "Vertical" = "vertical"),
+                         inline = TRUE),
+            checkboxInput("bp_jitter", "Show data points", value = FALSE),
+            checkboxInput("bp_abs_score", "Absolute scores", value = TRUE)
+          ),
+          plotOutput("bp_plot", height = "500px")
+        )
       )
     ),
     
@@ -1019,6 +1043,61 @@ server <- function(input, output, session) {
     )
   })
   
+  # =========================================================================
+  # Tab 2: DEEP DIVE - Boxplot (TASK_11)
+  # =========================================================================
+
+  # Update group_by dropdown for boxplot
+  observe({
+    cols <- categorical_columns()
+    req(length(cols) > 0)
+    default_col <- if ("modality" %in% cols) "modality" else cols[1]
+    updateSelectInput(session, "bp_group", choices = cols, selected = default_col)
+  })
+
+  # Update filter choices when group column changes
+  observe({
+    obj <- current_obj()
+    col <- input$bp_group
+    req(obj, col, col %in% names(obj$data))
+
+    groups <- sort(unique(obj$data[[col]]))
+    groups <- groups[!is.na(groups)]
+    updateSelectizeInput(session, "bp_filter", choices = groups, selected = NULL)
+  })
+
+  output$bp_plot <- renderPlot({
+    obj <- current_obj()
+    req(obj, nrow(obj$data) > 0)
+
+    group_by <- input$bp_group
+    if (is.null(group_by) || group_by == "") {
+      group_by <- if ("modality" %in% names(obj$data)) "modality" else names(obj$data)[1]
+    }
+
+    filter_groups <- input$bp_filter
+    if (is.null(filter_groups) || length(filter_groups) == 0) {
+      filter_groups <- NULL
+    }
+
+    orientation <- input$bp_orient %||% "horizontal"
+    add_jitter <- isTRUE(input$bp_jitter)
+    abs_score <- isTRUE(input$bp_abs_score)
+
+    tryCatch(
+      av_plot_ranking(obj,
+                      abs_score = abs_score,
+                      group_by = group_by,
+                      filter_groups = filter_groups,
+                      orientation = orientation,
+                      add_jitter = add_jitter),
+      error = function(e) {
+        plot.new()
+        text(0.5, 0.5, paste("Error:", e$message), col = "red")
+      }
+    )
+  })
+
   # =========================================================================
   # Tab 3: GENOMIC VIEW - Locus Plot
   # =========================================================================

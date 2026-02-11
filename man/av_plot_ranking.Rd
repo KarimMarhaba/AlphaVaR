@@ -8,7 +8,9 @@ av_plot_ranking(
   obj,
   abs_score = TRUE,
   group_by = "modality",
-  filter_groups = NULL
+  filter_groups = NULL,
+  orientation = c("horizontal", "vertical"),
+  add_jitter = FALSE
 )
 }
 \arguments{
@@ -19,6 +21,10 @@ av_plot_ranking(
 \item{group_by}{Character. Column name to group by (default "modality").}
 
 \item{filter_groups}{Character vector. Optional subset of groups to display.}
+
+\item{orientation}{Character. One of "horizontal" (default, coord_flip) or "vertical".}
+
+\item{add_jitter}{Logical. If TRUE, overlay jittered points on boxplots (default FALSE).}
 }
 \value{
 A ggplot object.
@@ -26,9 +32,11 @@ A ggplot object.
 \description{
 Displays boxplots of scores, sorted by median value or Wilcoxon shift.
 Uses the active score column (quantile or raw) set via av_set_active_score().
+Supports customizable orientation and optional jitter overlay.
 }
 \examples{
 example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 obj <- av_import_csv(example_file)
 av_plot_ranking(obj)
+av_plot_ranking(obj, orientation = "vertical", add_jitter = TRUE)
 }

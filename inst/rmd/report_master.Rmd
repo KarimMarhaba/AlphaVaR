@@ -301,21 +301,13 @@ for (i in seq_along(top_gene_names)) {
   
   cat("### Local Distribution {.tabset}\n\n")
   
-  # Local boxplot by modality
+  # Local boxplot by modality (using av_plot_ranking)
   cat("#### Score by Modality\n\n")
   
-  p_box <- ggplot(gene_dat, aes(x = modality, y = abs(score), fill = modality)) +
-    geom_boxplot(alpha = 0.8, outlier.size = 0.5) +
-    geom_jitter(width = 0.2, alpha = 0.3, size = 1) +
-    scale_fill_viridis_d(option = "plasma") +
-    coord_flip() +
-    labs(
-      title = paste("Score Distribution:", current_gene),
-      x = NULL,
-      y = "Absolute Score"
-    ) +
-    theme_pub() +
-    theme(legend.position = "none")
+  p_box <- av_plot_ranking(gene_subset,
+                           group_by = "modality",
+                           orientation = "horizontal",
+                           add_jitter = TRUE)
   
   print(p_box)
   cat("\n\n")

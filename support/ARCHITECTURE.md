@@ -215,9 +215,12 @@ The package follows a strict modular structure in the `R/` directory.
     * `av_plot_ridges(obj, abs_score = TRUE, group_by = "modality", filter_groups = NULL)`: Ridge plot (joyplot). 
         * **Flexible Grouping:** `group_by` accepts any categorical column; `filter_groups` limits display to selected groups.
         * **Smart feature:** Automatically sorts by median shift if Wilcoxon stats exist.
-    * `av_plot_ranking(obj, abs_score = TRUE, group_by = "modality", filter_groups = NULL)`: Boxplots ranked by effect size. 
+    * `av_plot_ranking(obj, abs_score = TRUE, group_by = "modality", filter_groups = NULL, orientation = "horizontal", add_jitter = FALSE)`: Boxplots ranked by effect size. **(TASK_11 Refactor)**
         * **Flexible Grouping:** Same `group_by`/`filter_groups` parameters as other viz functions.
+        * **Orientation:** `"horizontal"` (default, `coord_flip`) or `"vertical"` (rotated x-labels).
+        * **Jitter Overlay:** `add_jitter = TRUE` overlays data points; suppresses boxplot outliers to avoid duplication.
         * Includes a global median reference line.
+        * Powers both Shiny Deep Dive tab and Report Gene Deep-Dive boxplots.
     * `av_plot_ecdf(obj, abs_score = TRUE, group_by = "modality", filter_groups = NULL)`: Cumulative distribution function (ECDF).
         * **Flexible Grouping:** `group_by` accepts any categorical column (e.g., `"gene"`, `"tissue"`).
         * **Selective Display:** `filter_groups` limits curves to specified groups.
@@ -269,7 +272,7 @@ The package follows a strict modular structure in the `R/` directory.
         * **Reactive Chain:** Ingest → Filter (av_subset/av_get_top) → Compute (av_calc_enrichment) → Visualize.
         * **App Layout (6 Tabs - TASK_10):**
             1. **Dashboard:** Value Boxes (Total Entries, Unique Variants, Genes, Modalities, Mean Score) + `av_plot_interval()` + `av_plot_ecdf()` + `av_plot_score_hybrid()` (TASK_10) + `av_plot_directionality()`.
-            2. **Deep Dive:** `av_plot_ridges()` + interactive `av_plot_volcano()` (plotly).
+            2. **Deep Dive:** `av_plot_ridges()` + interactive `av_plot_volcano()` (plotly) + `av_plot_ranking()` Group Comparison Boxplot (TASK_11).
             3. **Genomic View:** `av_plot_locus()` with gene dropdown (sorted by burden score).
             4. **Data Explorer:** `DT::datatable` with filter and export buttons.
             5. **Report Generator:** Slider for Top N genes + `av_create_report()` download.
