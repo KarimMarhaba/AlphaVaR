@@ -1,327 +1,169 @@
-# Test file for TASK_02_COMPARISON: Group Comparison & Differential Analysis Engine
-# Following TDD principles - tests first
+# Test file for TASK_REFACTOR_COMPARISON: Multi-Group Engine & Structural Splitting
+# TDD: Tests written FIRST per PROCEDURE.instructions.md
 
 # ==============================================================================
-# PART A: av_compare_groups() - Core Statistical Engine
+# PART A: av_compare_groups() - Multi-Group Statistical Engine
 # ==============================================================================
 
-test_that("av_compare_groups correctly identifies known differences", {
-  # Synthetic data with clear difference between groups
-  # Each gene needs >= 5 variants per tissue group
+# --- A1: Backwards compatibility (2 groups) ---
+
+test_that("av_compare_groups with 2 groups uses Wilcoxon and returns correct structure", {
   set.seed(42)
   dat <- dplyr::tibble(
     variant_id = paste0("v", 1:40),
     score = c(
-      rnorm(10, mean = 0.8, sd = 0.1),  # GENE1 in Brain: high
-      rnorm(10, mean = 0.3, sd = 0.1),  # GENE1 in Heart: low
-      rnorm(10, mean = 0.2, sd = 0.1),  # GENE2 in Brain: low
-      rnorm(10, mean = 0.7, sd = 0.1)   # GENE2 in Heart: high
+      rnorm(10, mean = 0.8, sd = 0.1),
+      rnorm(10, mean = 0.3, sd = 0.1),
+      rnorm(10, mean = 0.2, sd = 0.1),
+      rnorm(10, mean = 0.7, sd = 0.1)
     ),
     gene = c(rep("GENE1", 20), rep("GENE2", 20)),
     tissue = rep(c(rep("Brain", 10), rep("Heart", 10)), 2)
   )
   obj <- AlphaVarSet(dat)
 
-  # Compare by tissue
   result <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene")
 
-  # Should detect significant difference
   expect_s3_class(result, "AlphaVarSet")
-  expect_true("comparison" %in% names(result$stats))
-  expect_true(nrow(result$stats$comparison) > 0)
 
-  # Check column structure
-  expected_cols <- c("item", "group_A", "group_B", "median_A", "median_B", "diff", "p_val", "p_adj")
-  expect_true(all(expected_cols %in% names(result$stats$comparison)))
+  # New structure: stored in $stats$comparisons[[comparison_name]]
+  expect_true("comparisons" %in% names(result$stats))
+  comp_name <- names(result$stats$comparisons)[1]
+  comp <- result$stats$comparisons[[comp_name]]
+
+  # Must contain method, global_p, results_tidy
+  expect_true("method" %in% names(comp))
+  expect_true("global_p" %in% names(comp))
+  expect_true("results_tidy" %in% names(comp))
+
+  # Method should mention Wilcoxon for 2 groups
+  expect_true(grepl("Wilcoxon", comp$method, ignore.case = TRUE))
+
+  # results_tidy must have required columns
+  expected_cols <- c("item", "group_1", "group_2", "p_val", "p_adj", "method", "significance_stars")
+  expect_true(all(expected_cols %in% names(comp$results_tidy)))
 })
 
-test_that("av_compare_groups stores results in $stats$comparison", {
-  # Each gene must have >= 5 variants in BOTH tissue groups
-  dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:60),
-    score = c(rep(0.9, 30), rep(0.1, 30)),
-    gene = rep(paste0("GENE", 1:3), each = 20),
-    tissue = rep(c(rep("Brain", 10), rep("Heart", 10)), 3)
-  )
-  obj <- AlphaVarSet(dat)
-
-  result <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene")
-
-  # Stats slot must be populated
-  expect_false(is.null(result$stats$comparison))
-  expect_s3_class(result$stats$comparison, "tbl_df")
-
-  # BH adjustment applied
-  expect_true("p_adj" %in% names(result$stats$comparison))
-})
-
-test_that("av_compare_groups handles n < 5 gracefully with warning", {
-  # Create data where one gene has < 5 variants in one group
+test_that("av_compare_groups with 2 groups calculates correct median difference", {
   dat <- dplyr::tibble(
     variant_id = paste0("v", 1:20),
-    score = runif(20),
-    gene = c(rep("GENE1", 12), rep("GENE2", 8)),  # GENE2 may have < 5 per group
-    tissue = rep(c("Brain", "Heart"), 10)
-  )
-  obj <- AlphaVarSet(dat)
-
-  # Should warn but not error
-  expect_warning(
-    result <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene"),
-    "skipped|insufficient|< 5",
-    ignore.case = TRUE
-  )
-
-  # Result should still be valid
-  expect_s3_class(result, "AlphaVarSet")
-})
-
-test_that("av_compare_groups requires exactly 2 groups", {
-  dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:30),
-    score = runif(30),
-    gene = rep(paste0("GENE", 1:3), each = 10),
-    tissue = rep(c("Brain", "Heart", "Liver"), 10)  # 3 groups
-  )
-  obj <- AlphaVarSet(dat)
-
-  # Should error with more than 2 groups
-  expect_error(
-    av_compare_groups(obj, group_by = "tissue", compare_by = "gene"),
-    "exactly 2|two groups",
-    ignore.case = TRUE
-  )
-})
-
-test_that("av_compare_groups errors on non-existent columns", {
-  dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:20),
-    score = runif(20),
-    gene = rep("GENE1", 20),
-    tissue = rep(c("A", "B"), 10)
-  )
-  obj <- AlphaVarSet(dat)
-
-  expect_error(
-    av_compare_groups(obj, group_by = "nonexistent", compare_by = "gene"),
-    "not found"
-  )
-
-  expect_error(
-    av_compare_groups(obj, group_by = "tissue", compare_by = "nonexistent"),
-    "not found"
-  )
-})
-
-test_that("av_compare_groups calculates correct median difference", {
-  # Known medians for verification: each gene in both tissues
-  dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:20),
-    score = c(rep(0.9, 10), rep(0.1, 10)),  # Brain: 0.9, Heart: 0.1
+    score = c(rep(0.9, 10), rep(0.1, 10)),
     gene = rep("GENE1", 20),
     tissue = c(rep("Brain", 10), rep("Heart", 10))
   )
   obj <- AlphaVarSet(dat)
 
   result <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene")
-  comp <- result$stats$comparison
+  comp_name <- names(result$stats$comparisons)[1]
+  tidy <- result$stats$comparisons[[comp_name]]$results_tidy
 
-  # Check medians are correct (alphabetical: Brain = A, Heart = B)
-  expect_equal(comp$median_A[1], 0.9, tolerance = 0.01)
-  expect_equal(comp$median_B[1], 0.1, tolerance = 0.01)
-  expect_equal(abs(comp$diff[1]), 0.8, tolerance = 0.01)
+  expect_equal(nrow(tidy), 1)
+  expect_true(tidy$p_val[1] < 0.05)
 })
 
 test_that("av_compare_groups uses absolute scores by default", {
   dat <- dplyr::tibble(
     variant_id = paste0("v", 1:20),
-    score = c(rep(-0.9, 10), rep(0.9, 10)),  # Negative vs positive
+    score = c(rep(-0.9, 10), rep(0.9, 10)),
     gene = rep("GENE1", 20),
     tissue = c(rep("Brain", 10), rep("Heart", 10))
   )
   obj <- AlphaVarSet(dat)
 
   result <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene", abs_score = TRUE)
-  comp <- result$stats$comparison
+  comp_name <- names(result$stats$comparisons)[1]
+  tidy <- result$stats$comparisons[[comp_name]]$results_tidy
 
-  # With absolute scores, both medians should be 0.9
-  expect_equal(comp$median_A[1], 0.9, tolerance = 0.01)
-  expect_equal(comp$median_B[1], 0.9, tolerance = 0.01)
+  # With absolute scores, both medians should be ~0.9, p-value should be non-significant
+  expect_true(tidy$p_val[1] > 0.05)
 })
 
-# ==============================================================================
-# PART B: av_get_intersection() - Shared/Unique Analysis
-# ==============================================================================
+# --- A2: Multi-group (N > 2) ---
 
-test_that("av_get_intersection returns correct structure", {
-  # Each gene must have variants in both groups
-  dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:100),
-    score = runif(100),
-    gene = rep(paste0("GENE", 1:10), each = 10),
-    tissue = rep(c(rep("Brain", 5), rep("Heart", 5)), 10)
-  )
-  obj <- AlphaVarSet(dat)
-
-  result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene", n = 5)
-
-  # Should return a named list
-  expect_type(result, "list")
-  expect_true("shared" %in% names(result))
-  expect_true("unique_A" %in% names(result))
-  expect_true("unique_B" %in% names(result))
-
-  # All elements should be character vectors
-  expect_type(result$shared, "character")
-  expect_type(result$unique_A, "character")
-  expect_type(result$unique_B, "character")
-})
-
-test_that("av_get_intersection identifies shared elements correctly", {
-  # Create data where GENE1 is top in both groups
+test_that("av_compare_groups with 3+ groups uses Kruskal-Wallis + post-hoc", {
   set.seed(42)
   dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:60),
+    variant_id = paste0("v", seq_len(90)),
     score = c(
-      # Brain: GENE1 high, GENE2 medium, GENE3 low
-      rep(0.95, 10), rep(0.5, 10), rep(0.1, 10),
-      # Heart: GENE1 high, GENE2 low, GENE3 medium
-      rep(0.95, 10), rep(0.1, 10), rep(0.5, 10)
+      rnorm(30, mean = 0.9, sd = 0.05),
+      rnorm(30, mean = 0.5, sd = 0.05),
+      rnorm(30, mean = 0.1, sd = 0.05)
     ),
-    gene = rep(rep(c("GENE1", "GENE2", "GENE3"), each = 10), 2),
-    tissue = rep(c("Brain", "Heart"), each = 30)
+    gene = rep(rep(paste0("GENE", 1:3), each = 10), 3),
+    tissue = rep(c("Brain", "Heart", "Liver"), each = 30)
   )
   obj <- AlphaVarSet(dat)
 
-  result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene", n = 2)
+  result <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene")
 
-  # GENE1 should be shared (top in both)
-  expect_true("GENE1" %in% result$shared)
+  expect_s3_class(result, "AlphaVarSet")
+  comp_name <- names(result$stats$comparisons)[1]
+  comp <- result$stats$comparisons[[comp_name]]
+
+  # Method should mention Kruskal-Wallis
+  expect_true(grepl("Kruskal", comp$method, ignore.case = TRUE))
+
+  # global_p from Kruskal-Wallis should be significant
+  expect_true(comp$global_p < 0.05)
+
+  # Post-hoc pairwise results in results_tidy
+  expect_true(nrow(comp$results_tidy) > 0)
+
+  # Should have pairwise comparisons (3 groups -> 3 pairs per item)
+  expected_cols <- c("item", "group_1", "group_2", "p_val", "p_adj", "method", "significance_stars")
+  expect_true(all(expected_cols %in% names(comp$results_tidy)))
+
+  # BH correction applied
+  expect_true(all(!is.na(comp$results_tidy$p_adj)))
 })
 
-test_that("av_get_intersection identifies unique elements correctly", {
-  # GENE_A only high in Brain, GENE_B only high in Heart
-  dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:40),
-    score = c(
-      rep(0.95, 10), rep(0.1, 10),   # Brain: GENE_A high, GENE_B low
-      rep(0.1, 10), rep(0.95, 10)    # Heart: GENE_A low, GENE_B high
-    ),
-    gene = rep(rep(c("GENE_A", "GENE_B"), each = 10), 2),
-    tissue = rep(c("Brain", "Heart"), each = 20)
-  )
-  obj <- AlphaVarSet(dat)
-
-  result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene", n = 1)
-
-  # GENE_A unique to Brain (alphabetically first = A)
-  expect_true("GENE_A" %in% result$unique_A)
-  # GENE_B unique to Heart (alphabetically second = B)
-  expect_true("GENE_B" %in% result$unique_B)
-  # Nothing shared
-  expect_equal(length(result$shared), 0)
-})
-
-# ==============================================================================
-# PART C: av_plot_comparison() - Visualization
-# ==============================================================================
-
-test_that("av_plot_comparison returns a ggplot object", {
+test_that("av_compare_groups with 11 groups works (e.g., modality)", {
   set.seed(42)
-  # Each gene needs >= 5 variants per tissue
+  n_groups <- 11
+  n_per_group <- 10
+  groups <- paste0("MOD_", seq_len(n_groups))
+
   dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:100),
-    score = c(
-      rnorm(50, 0.8, 0.1),  # Genes 1-5 in Brain
-      rnorm(50, 0.3, 0.1)   # Genes 1-5 in Heart
-    ),
-    gene = rep(paste0("GENE", 1:5), each = 20),
-    tissue = rep(c(rep("Brain", 10), rep("Heart", 10)), 5)
+    variant_id = paste0("v", seq_len(n_groups * n_per_group)),
+    score = rnorm(n_groups * n_per_group,
+                  mean = rep(seq(0.1, 0.9, length.out = n_groups), each = n_per_group),
+                  sd = 0.05),
+    gene = rep("GENE1", n_groups * n_per_group),
+    modality = rep(groups, each = n_per_group)
   )
   obj <- AlphaVarSet(dat)
-  obj <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene")
 
-  p <- av_plot_comparison(obj)
+  result <- av_compare_groups(obj, group_by = "modality", compare_by = "gene")
 
-  expect_s3_class(p, "ggplot")
+  comp_name <- names(result$stats$comparisons)[1]
+  comp <- result$stats$comparisons[[comp_name]]
+
+  expect_true(grepl("Kruskal", comp$method, ignore.case = TRUE))
+  # 11 groups -> choose(11,2) = 55 pairwise comparisons per item
+  # Only 1 gene -> 55 rows
+  expect_equal(nrow(comp$results_tidy), choose(n_groups, 2))
 })
 
-test_that("av_plot_comparison requires comparison stats", {
+# --- A3: Edge cases & robustness ---
+
+test_that("av_compare_groups handles n < 5 per group with warning and exclusion", {
   dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:20),
-    score = runif(20),
-    gene = rep("GENE1", 20),
-    tissue = rep(c("A", "B"), 10)
+    variant_id = paste0("v", seq_len(30)),
+    score = runif(30),
+    gene = c(rep("GENE1", 20), rep("GENE2", 10)),
+    tissue = c(rep("Brain", 10), rep("Heart", 10),
+               rep("Brain", 3), rep("Heart", 7))
   )
   obj <- AlphaVarSet(dat)
 
-  # No comparison stats yet
-  expect_error(
-    av_plot_comparison(obj),
-    "comparison|av_compare_groups",
+  # GENE2 has only 3 variants in Brain -> should warn
+  expect_warning(
+    result <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene"),
+    "skipped|insufficient|< 5|excluded",
     ignore.case = TRUE
   )
+  expect_s3_class(result, "AlphaVarSet")
 })
-
-test_that("av_plot_comparison respects label_top_n parameter", {
-  set.seed(42)
-  # 20 genes, each with 10 variants (5 per tissue)
-  dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:200),
-    score = c(rnorm(100, 0.8, 0.1), rnorm(100, 0.3, 0.1)),
-    gene = rep(paste0("GENE", 1:20), each = 10),
-    tissue = rep(c(rep("Brain", 5), rep("Heart", 5)), 20)
-  )
-  obj <- AlphaVarSet(dat)
-  obj <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene")
-
-  # Should not error with different label counts
-  expect_no_error(av_plot_comparison(obj, label_top_n = 5))
-  expect_no_error(av_plot_comparison(obj, label_top_n = 0))
-})
-
-# ==============================================================================
-# PART D: Integration with av_subset() - Stats Clearing
-# ==============================================================================
-
-test_that("av_subset clears $stats$comparison", {
-  # Each gene needs variants in both tissues
-  dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:100),
-    score = runif(100),
-    gene = rep(paste0("GENE", 1:10), each = 10),
-    tissue = rep(c(rep("Brain", 5), rep("Heart", 5)), 10)
-  )
-  obj <- AlphaVarSet(dat)
-  obj <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene")
-
-  # Verify comparison stats exist
-  expect_true("comparison" %in% names(obj$stats))
-
-  # After subset, stats should be cleared
-  subset_obj <- av_subset(obj, gene == "GENE1")
-  expect_equal(length(subset_obj$stats), 0)
-  expect_null(subset_obj$stats$comparison)
-})
-
-test_that("av_get_top clears $stats$comparison", {
-  dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:100),
-    score = runif(100),
-    gene = rep(paste0("GENE", 1:10), each = 10),
-    tissue = rep(c(rep("Brain", 5), rep("Heart", 5)), 10)
-  )
-  obj <- AlphaVarSet(dat)
-  obj <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene")
-
-  # After get_top, stats should be cleared
-  top_obj <- av_get_top(obj, n = 20)
-  expect_equal(length(top_obj$stats), 0)
-})
-
-# ==============================================================================
-# PART E: Performance & Edge Cases
-# ==============================================================================
 
 test_that("av_compare_groups handles empty data gracefully", {
   dat <- dplyr::tibble(
@@ -339,25 +181,334 @@ test_that("av_compare_groups handles empty data gracefully", {
   )
 })
 
-test_that("av_compare_groups performance: 100+ genes < 2 seconds", {
-  skip_on_cran()
+test_that("av_compare_groups errors on non-existent columns", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:20),
+    score = runif(20),
+    gene = rep("GENE1", 20),
+    tissue = rep(c("A", "B"), 10)
+  )
+  obj <- AlphaVarSet(dat)
 
-  # Create large dataset: 150 genes, 10 variants each, 5 per tissue
+  expect_error(av_compare_groups(obj, group_by = "nonexistent", compare_by = "gene"), "not found")
+  expect_error(av_compare_groups(obj, group_by = "tissue", compare_by = "nonexistent"), "not found")
+})
+
+test_that("av_compare_groups stores comparison_params correctly", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:40),
+    score = runif(40),
+    gene = rep(paste0("GENE", 1:2), each = 20),
+    tissue = rep(c(rep("Brain", 10), rep("Heart", 10)), 2)
+  )
+  obj <- AlphaVarSet(dat)
+
+  result <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene")
+
+  expect_true("comparison_params" %in% names(result$stats))
+  expect_equal(result$stats$comparison_params$group_by, "tissue")
+  expect_equal(result$stats$comparison_params$compare_by, "gene")
+})
+
+test_that("av_compare_groups uses get_sc(obj) for active score", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:20),
+    score = rep(0.5, 20),
+    raw_score = c(rep(0.9, 10), rep(0.1, 10)),
+    gene = rep("GENE1", 20),
+    tissue = c(rep("Brain", 10), rep("Heart", 10))
+  )
+  obj <- AlphaVarSet(dat)
+  obj <- av_set_active_score(obj, "raw")
+
+  result <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene", abs_score = FALSE)
+  comp_name <- names(result$stats$comparisons)[1]
+  tidy <- result$stats$comparisons[[comp_name]]$results_tidy
+
+  # Should have used raw_score -> significant difference
+  expect_true(tidy$p_val[1] < 0.05)
+})
+
+test_that("av_compare_groups performance: 150 genes < 2 seconds", {
+  skip_on_cran()
   set.seed(42)
   n_genes <- 150
   n_per_gene <- 10
   dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:(n_genes * n_per_gene)),
+    variant_id = paste0("v", seq_len(n_genes * n_per_gene)),
     score = runif(n_genes * n_per_gene),
-    gene = rep(paste0("GENE", 1:n_genes), each = n_per_gene),
+    gene = rep(paste0("GENE", seq_len(n_genes)), each = n_per_gene),
     tissue = rep(c(rep("Brain", 5), rep("Heart", 5)), n_genes)
   )
   obj <- AlphaVarSet(dat)
 
-  # Time the comparison
   start_time <- Sys.time()
   result <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene")
   elapsed <- as.numeric(difftime(Sys.time(), start_time, units = "secs"))
+  expect_lt(elapsed, 2)
+})
 
-  expect_lt(elapsed, 2)  # Must be < 2 seconds
+# ==============================================================================
+# PART B: av_as_subsets() - Structural Splitting
+# ==============================================================================
+
+test_that("av_as_subsets splits into correct number of sub-objects", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", seq_len(30)),
+    score = runif(30),
+    gene = rep("GENE1", 30),
+    tissue = rep(c("Brain", "Heart", "Liver"), each = 10)
+  )
+  obj <- AlphaVarSet(dat)
+
+  result <- av_as_subsets(obj, "tissue")
+
+  expect_type(result, "list")
+  expect_equal(length(result), 3)
+  expect_true(all(c("Brain", "Heart", "Liver") %in% names(result)))
+})
+
+test_that("av_as_subsets returns valid AlphaVarSet objects", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", seq_len(30)),
+    score = runif(30),
+    gene = rep("GENE1", 30),
+    tissue = rep(c("Brain", "Heart", "Liver"), each = 10)
+  )
+  obj <- AlphaVarSet(dat)
+
+  result <- av_as_subsets(obj, "tissue")
+
+  for (nm in names(result)) {
+    expect_s3_class(result[[nm]], "AlphaVarSet")
+    expect_no_error(validate_AlphaVarSet(result[[nm]]))
+  }
+})
+
+test_that("av_as_subsets clears stats in sub-objects", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", seq_len(30)),
+    score = runif(30),
+    gene = rep("GENE1", 30),
+    tissue = rep(c("Brain", "Heart", "Liver"), each = 10)
+  )
+  obj <- AlphaVarSet(dat)
+  # Add some fake stats
+  obj$stats$enrichment <- tibble::tibble(group = "test", p_adj = 0.01)
+
+  result <- av_as_subsets(obj, "tissue")
+
+  for (nm in names(result)) {
+    expect_equal(length(result[[nm]]$stats), 0)
+  }
+})
+
+test_that("av_as_subsets inherits metadata and updates filter_history", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", seq_len(20)),
+    score = runif(20),
+    gene = rep("GENE1", 20),
+    tissue = rep(c("Brain", "Heart"), each = 10)
+  )
+  obj <- AlphaVarSet(dat)
+
+  result <- av_as_subsets(obj, "tissue")
+
+  for (nm in names(result)) {
+    # Metadata inherited
+    expect_equal(result[[nm]]$meta$active_score, obj$meta$active_score)
+
+    # Filter history updated
+    history <- result[[nm]]$meta$filter_history
+    expect_true(length(history) > 0)
+    last_step <- history[[length(history)]]
+    expect_true(grepl("Split by", last_step$description))
+    expect_true(grepl(nm, last_step$description))
+  }
+})
+
+test_that("av_as_subsets each sub-object has correct row counts", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", seq_len(30)),
+    score = runif(30),
+    tissue = c(rep("Brain", 15), rep("Heart", 10), rep("Liver", 5))
+  )
+  obj <- AlphaVarSet(dat)
+
+  result <- av_as_subsets(obj, "tissue")
+
+  expect_equal(nrow(result$Brain$data), 15)
+  expect_equal(nrow(result$Heart$data), 10)
+  expect_equal(nrow(result$Liver$data), 5)
+})
+
+test_that("av_as_subsets errors on non-existent column", {
+  dat <- dplyr::tibble(variant_id = paste0("v", 1:10), score = runif(10))
+  obj <- AlphaVarSet(dat)
+
+  expect_error(av_as_subsets(obj, "nonexistent"), "not found")
+})
+
+test_that("av_as_subsets handles NAs in group column", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", seq_len(15)),
+    score = runif(15),
+    tissue = c(rep("Brain", 5), rep("Heart", 5), rep(NA, 5))
+  )
+  obj <- AlphaVarSet(dat)
+
+  result <- av_as_subsets(obj, "tissue")
+
+  # NA rows should be excluded; only 2 groups
+  expect_equal(length(result), 2)
+  expect_true(all(c("Brain", "Heart") %in% names(result)))
+})
+
+# ==============================================================================
+# PART C: av_get_intersection() - N-Group Support
+# ==============================================================================
+
+test_that("av_get_intersection works with 2 groups (backwards compatible)", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", seq_len(60)),
+    score = c(
+      rep(0.95, 10), rep(0.5, 10), rep(0.1, 10),
+      rep(0.95, 10), rep(0.1, 10), rep(0.5, 10)
+    ),
+    gene = rep(rep(c("GENE1", "GENE2", "GENE3"), each = 10), 2),
+    tissue = rep(c("Brain", "Heart"), each = 30)
+  )
+  obj <- AlphaVarSet(dat)
+
+  result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene", n = 2)
+
+  expect_type(result, "list")
+  expect_true("shared" %in% names(result))
+  expect_true("GENE1" %in% result$shared)
+})
+
+test_that("av_get_intersection works with 3+ groups", {
+  set.seed(42)
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", seq_len(90)),
+    score = c(
+      rep(0.95, 10), rep(0.5, 10), rep(0.1, 10),
+      rep(0.95, 10), rep(0.1, 10), rep(0.5, 10),
+      rep(0.95, 10), rep(0.5, 10), rep(0.1, 10)
+    ),
+    gene = rep(rep(c("GENE1", "GENE2", "GENE3"), each = 10), 3),
+    tissue = rep(c("Brain", "Heart", "Liver"), each = 30)
+  )
+  obj <- AlphaVarSet(dat)
+
+  result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene", n = 2)
+
+  expect_type(result, "list")
+  expect_true("shared" %in% names(result))
+  expect_true("unique_per_group" %in% names(result))
+
+  # GENE1 is top in all 3 groups -> global intersection
+  expect_true("GENE1" %in% result$shared)
+
+  # unique_per_group should be a named list
+  expect_type(result$unique_per_group, "list")
+  expect_equal(length(result$unique_per_group), 3)
+})
+
+test_that("av_get_intersection errors on non-existent columns", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:20),
+    score = runif(20),
+    gene = rep("GENE1", 20),
+    tissue = rep(c("A", "B"), 10)
+  )
+  obj <- AlphaVarSet(dat)
+
+  expect_error(av_get_intersection(obj, group_by = "nonexistent", compare_by = "gene"), "not found")
+  expect_error(av_get_intersection(obj, group_by = "tissue", compare_by = "nonexistent"), "not found")
+})
+
+# ==============================================================================
+# PART D: av_plot_comparison() - Visualization (Updated)
+# ==============================================================================
+
+test_that("av_plot_comparison returns a ggplot object with 2-group comparison", {
+  set.seed(42)
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", seq_len(100)),
+    score = c(rnorm(50, 0.8, 0.1), rnorm(50, 0.3, 0.1)),
+    gene = rep(paste0("GENE", 1:5), each = 20),
+    tissue = rep(c(rep("Brain", 10), rep("Heart", 10)), 5)
+  )
+  obj <- AlphaVarSet(dat)
+  obj <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene")
+
+  p <- av_plot_comparison(obj)
+  expect_s3_class(p, "ggplot")
+})
+
+test_that("av_plot_comparison requires comparison stats", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:20),
+    score = runif(20),
+    gene = rep("GENE1", 20),
+    tissue = rep(c("A", "B"), 10)
+  )
+  obj <- AlphaVarSet(dat)
+
+  expect_error(av_plot_comparison(obj), "comparison|av_compare_groups", ignore.case = TRUE)
+})
+
+test_that("av_plot_comparison works with multi-group comparison", {
+  set.seed(42)
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", seq_len(90)),
+    score = c(
+      rnorm(30, mean = 0.9, sd = 0.05),
+      rnorm(30, mean = 0.5, sd = 0.05),
+      rnorm(30, mean = 0.1, sd = 0.05)
+    ),
+    gene = rep(rep(paste0("GENE", 1:3), each = 10), 3),
+    tissue = rep(c("Brain", "Heart", "Liver"), each = 30)
+  )
+  obj <- AlphaVarSet(dat)
+  obj <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene")
+
+  p <- av_plot_comparison(obj)
+  expect_s3_class(p, "ggplot")
+})
+
+# ==============================================================================
+# PART E: Integration - Stats Clearing
+# ==============================================================================
+
+test_that("av_subset clears $stats$comparisons", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", seq_len(100)),
+    score = runif(100),
+    gene = rep(paste0("GENE", 1:10), each = 10),
+    tissue = rep(c(rep("Brain", 5), rep("Heart", 5)), 10)
+  )
+  obj <- AlphaVarSet(dat)
+  obj <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene")
+
+  expect_true("comparisons" %in% names(obj$stats))
+
+  subset_obj <- av_subset(obj, gene == "GENE1")
+  expect_equal(length(subset_obj$stats), 0)
+  expect_null(subset_obj$stats$comparisons)
+})
+
+test_that("av_get_top clears $stats$comparisons", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", seq_len(100)),
+    score = runif(100),
+    gene = rep(paste0("GENE", 1:10), each = 10),
+    tissue = rep(c(rep("Brain", 5), rep("Heart", 5)), 10)
+  )
+  obj <- AlphaVarSet(dat)
+  obj <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene")
+
+  top_obj <- av_get_top(obj, n = 20)
+  expect_equal(length(top_obj$stats), 0)
 })

@@ -6,7 +6,7 @@ applyTo: '**'
 ## Role
 Elite R Senior Architect for high-impact Dr. med. thesis.
 
-## Critical References
+## Critical References (**ALWAYS** check first before conceptualising and coding)
 - **ARCHITECTURE.md**: Data schemas, `AlphaVarSet` structure, function signatures
 - **MISSION.md**: Roadmap, Decision Log, Task History
 

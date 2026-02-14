@@ -18,6 +18,9 @@ utils::globalVariables(c(
   "group_var",         # Used in av_plot_* for flexible grouping
   # TASK_02: Comparison variables
   "item", "diff", "sig_label", "item_label", "max_score",
+  # TASK_REFACTOR_COMPARISON: Multi-group comparison variables
+  "group_1", "group_2", "median_1", "median_2", "significance_stars",
+  "best_p_adj", "best_diff", "best_stars", "comparisons",
   # TASK_03: Report/Visualization variables
   "is_highlighted",
   # TASK_04: Prioritization variables

@@ -2,56 +2,64 @@
 % Please edit documentation in R/10_comparison.R
 \name{av_compare_groups}
 \alias{av_compare_groups}
-\title{Compare Groups: Differential Analysis Engine}
+\title{Compare Groups: Multi-Group Differential Analysis Engine}
 \usage{
 av_compare_groups(obj, group_by, compare_by, abs_score = TRUE, min_n = 5)
 }
 \arguments{
 \item{obj}{An \code{AlphaVarSet} object.}
 
-\item{group_by}{Column name defining the two groups to compare (e.g., "tissue").
-Must contain exactly 2 unique values.}
+\item{group_by}{Column name defining the groups to compare (e.g., "tissue").
+Supports 2 or more groups.}
 
 \item{compare_by}{Column name defining the items to compare (e.g., "gene").}
 
 \item{abs_score}{Logical. If TRUE (default), uses absolute scores.}
 
 \item{min_n}{Minimum sample size per group per item (default 5).
-Items with fewer observations are skipped with a warning}
+Items with fewer observations in any group are excluded with a warning.}
 }
 \value{
-The updated \code{AlphaVarSet} object with results in
-\code{obj$stats$comparison} as a tibble with columns:
-\itemize{
-\item \code{item}: The compared item (e.g., gene name)
-\item \code{group_A}, \code{group_B}: Group labels (alphabetical order)
-\item \code{median_A}, \code{median_B}: Median scores per group
-\item \code{diff}: Difference in medians (A - B)
-\item \code{p_val}: Raw Wilcoxon test p-value
-\item \code{p_adj}: BH-adjusted p-value
+The updated \code{AlphaVarSet} object with results stored in
+\code{obj$stats$comparisons[[comparison_name]]} as a list containing:
+\describe{
+\item{method}{Character. e.g., "Wilcoxon-Mann-Whitney (BH)" or
+"Kruskal-Wallis + Pairwise Wilcoxon (BH)".}
+\item{global_p}{Numeric. Global p-value (Wilcoxon for 2 groups,
+Kruskal-Wallis for 3+).}
+\item{results_tidy}{A tibble with columns: \code{item}, \code{group_1},
+\code{group_2}, \code{p_val}, \code{p_adj}, \code{method},
+\code{significance_stars}.}
 }
+Also stores \code{obj$stats$comparison_params}.
 }
 \description{
-Performs pairwise differential analysis between two groups using the
-Wilcoxon-Mann-Whitney test. Compares score distributions for each item
-(e.g., gene) across groups.
+Performs differential analysis across N groups. For 2 groups, uses the
+Wilcoxon-Mann-Whitney test. For 3+ groups, uses Kruskal-Wallis for global
+significance followed by pairwise Wilcoxon post-hoc tests with
+Benjamini-Hochberg (BH/FDR) correction.
 }
 \details{
-This function implements the differential analysis engine for comparing
-variant effects across biological or technical dimensions.
+This function implements the multi-group differential analysis engine for
+comparing variant effects across biological or technical dimensions.
 
-\strong{Statistical Choices (see DECISION_LOG.md):}
+\strong{Statistical Strategy:}
 \itemize{
-\item Wilcoxon-Mann-Whitney: Non-parametric, robust to outliers
-\item Benjamini-Hochberg: Balances power and FDR for multiple testing
-\item Absolute scores: Effect magnitude regardless of direction
+\item \strong{2 groups:} Wilcoxon-Mann-Whitney (non-parametric, robust to outliers).
+\item \strong{3+ groups:} Kruskal-Wallis for omnibus test, followed by
+pairwise Wilcoxon tests as post-hoc comparisons.
+\item \strong{Correction:} Benjamini-Hochberg FDR across all pairwise tests.
+\item \strong{Scores:} Uses the active score via \code{get_sc(obj)}.
 }
 }
 \examples{
 \dontrun{
-# Compare gene scores between Brain and Heart tissues
+# 2-group comparison
 obj <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene")
-head(obj$stats$comparison)
+
+# Multi-group comparison (3+ groups)
+obj <- av_compare_groups(obj, group_by = "modality", compare_by = "gene")
+names(obj$stats$comparisons)
 }
 
 }

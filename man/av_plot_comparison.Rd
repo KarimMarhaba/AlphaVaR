@@ -8,27 +8,32 @@ av_plot_comparison(
   obj,
   label_top_n = 10,
   plot_type = c("boxplot", "ridges"),
-  sig_threshold = 0.05
+  sig_threshold = 0.05,
+  comparison_name = NULL
 )
 }
 \arguments{
-\item{obj}{An \code{AlphaVarSet} object with \code{$stats$comparison} populated.}
+\item{obj}{An \code{AlphaVarSet} object with \code{$stats$comparisons} populated.}
 
 \item{label_top_n}{Integer. Number of top significant items to label (default 10).}
 
 \item{plot_type}{Character. One of "boxplot" (default) or "ridges".}
 
 \item{sig_threshold}{Numeric. P-adjusted threshold for significance (default 0.05).}
+
+\item{comparison_name}{Character. Name of the comparison to plot. If NULL
+(default), uses the first available comparison.}
 }
 \value{
 A ggplot object.
 }
 \description{
-Creates a publication-ready visualization of differential effects between
-two groups. Requires \code{av_compare_groups()} to have been run first.
+Creates a publication-ready visualization of differential effects across
+groups. Requires \code{av_compare_groups()} to have been run first.
+Supports both 2-group and multi-group comparisons.
 }
 \details{
-The plot shows score distributions side-by-side for the two groups,
+The plot shows score distributions side-by-side for the groups,
 highlighting items with the largest significant differences.
 Significance stars are added based on adjusted p-values:
 \itemize{

@@ -2,14 +2,15 @@
 % Please edit documentation in R/10_comparison.R
 \name{av_get_intersection}
 \alias{av_get_intersection}
-\title{Get Intersection of Top Elements Between Groups}
+\title{Get Intersection of Top Elements Across N Groups}
 \usage{
 av_get_intersection(obj, group_by, compare_by, n = 50, abs_score = TRUE)
 }
 \arguments{
 \item{obj}{An \code{AlphaVarSet} object.}
 
-\item{group_by}{Column name defining the two groups (e.g., "tissue").}
+\item{group_by}{Column name defining the groups (e.g., "tissue").
+Supports 2 or more groups.}
 
 \item{compare_by}{Column name for the items to compare (e.g., "gene").}
 
@@ -19,22 +20,24 @@ av_get_intersection(obj, group_by, compare_by, n = 50, abs_score = TRUE)
 }
 \value{
 A named list with:
-\itemize{
-\item \code{shared}: Items in both groups' top N
-\item \code{unique_A}: Items only in group A's top N
-\item \code{unique_B}: Items only in group B's top N
-\item \code{top_A}: Full top N list for group A
-\item \code{top_B}: Full top N list for group B
+\describe{
+\item{shared}{Character vector. Items in the top N of ALL groups (global intersection).}
+\item{unique_per_group}{Named list. Items unique to each group's top N.}
+\item{top_per_group}{Named list. Full top N list for each group.}
+\item{groups}{Character vector. The group names (sorted).}
 }
+For backwards compatibility with 2 groups, also includes
+\code{unique_A}, \code{unique_B}, \code{top_A}, \code{top_B}.
 }
 \description{
-Identifies shared and unique high-impact elements (e.g., genes) between
-two groups based on their top-ranked items.
+Identifies the global intersection (items present in the top N of ALL groups)
+and unique elements per group.
 }
 \examples{
 \dontrun{
-intersection <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene", n = 20)
-intersection$shared
+result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene", n = 20)
+result$shared
+result$unique_per_group
 }
 
 }

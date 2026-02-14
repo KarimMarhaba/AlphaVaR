@@ -342,18 +342,21 @@ av_plot_directionality <- function(obj, facet_by = "modality", filter_groups = N
 
 #' Plot Group Comparison (Differential Analysis)
 #'
-#' Creates a publication-ready visualization of differential effects between
-#' two groups. Requires \code{av_compare_groups()} to have been run first.
+#' Creates a publication-ready visualization of differential effects across
+#' groups. Requires \code{av_compare_groups()} to have been run first.
+#' Supports both 2-group and multi-group comparisons.
 #'
-#' @param obj An \code{AlphaVarSet} object with \code{$stats$comparison} populated.
+#' @param obj An \code{AlphaVarSet} object with \code{$stats$comparisons} populated.
 #' @param label_top_n Integer. Number of top significant items to label (default 10).
 #' @param plot_type Character. One of "boxplot" (default) or "ridges".
 #' @param sig_threshold Numeric. P-adjusted threshold for significance (default 0.05).
+#' @param comparison_name Character. Name of the comparison to plot. If NULL
+#'   (default), uses the first available comparison.
 #'
 #' @return A ggplot object.
 #'
 #' @details
-#' The plot shows score distributions side-by-side for the two groups,
+#' The plot shows score distributions side-by-side for the groups,
 #' highlighting items with the largest significant differences.
 #' Significance stars are added based on adjusted p-values:
 #' \itemize{
@@ -372,43 +375,56 @@ av_plot_directionality <- function(obj, facet_by = "modality", filter_groups = N
 #' @importFrom ggplot2 ggplot aes geom_boxplot geom_text facet_wrap labs
 #'   theme_minimal theme scale_fill_viridis_d element_text coord_flip
 #' @importFrom dplyr filter mutate arrange desc slice_head left_join case_when
+#'   distinct pull select
 #' @export
 av_plot_comparison <- function(obj, label_top_n = 10, plot_type = c("boxplot", "ridges"),
-                               sig_threshold = 0.05) {
+                               sig_threshold = 0.05, comparison_name = NULL) {
   validate_AlphaVarSet(obj)
   plot_type <- match.arg(plot_type)
 
-  # Check that comparison stats exist
-  if (is.null(obj$stats$comparison) || nrow(obj$stats$comparison) == 0) {
+  # --- Resolve comparison results ---
+  if (is.null(obj$stats$comparisons) || length(obj$stats$comparisons) == 0) {
     stop("No comparison statistics found. Run av_compare_groups() first.")
   }
 
-  comp <- obj$stats$comparison
-  params <- obj$stats$comparison_params
+  if (is.null(comparison_name)) {
+    comparison_name <- names(obj$stats$comparisons)[1]
+  }
 
+  comp_result <- obj$stats$comparisons[[comparison_name]]
+  if (is.null(comp_result) || nrow(comp_result$results_tidy) == 0) {
+    stop("No comparison results found for '", comparison_name, "'. Run av_compare_groups() first.")
+  }
+
+  params <- obj$stats$comparison_params
+  tidy <- comp_result$results_tidy
   group_by_col <- params$group_by
   compare_by_col <- params$compare_by
   abs_score <- params$abs_score
+  groups <- params$groups
 
-  # Get top significant items to highlight
-  top_items <- comp |>
-    dplyr::filter(p_adj < sig_threshold) |>
-    dplyr::arrange(p_adj, dplyr::desc(abs(diff))) |>
+  # --- Get top significant items to highlight ---
+  # Collapse to unique items by best p_adj
+  item_sig <- tidy |>
+    dplyr::group_by(item) |>
+    dplyr::summarise(
+      best_p_adj = min(p_adj, na.rm = TRUE),
+      best_diff = max(abs(diff), na.rm = TRUE),
+      best_stars = significance_stars[which.min(p_adj)],
+      .groups = "drop"
+    ) |>
+    dplyr::arrange(best_p_adj, dplyr::desc(best_diff))
+
+  top_items <- item_sig |>
+    dplyr::filter(best_p_adj < sig_threshold) |>
     dplyr::slice_head(n = label_top_n)
 
-  # Add significance stars
-  top_items <- top_items |>
-    dplyr::mutate(
-      sig_label = dplyr::case_when(
-        p_adj < 0.001 ~ "***",
-        p_adj < 0.01 ~ "**",
-        p_adj < 0.05 ~ "*",
-        TRUE ~ "ns"
-      )
-    )
-
-  # Prepare data for plotting
-  items_to_plot <- if (nrow(top_items) > 0) top_items$item else head(comp$item, label_top_n)
+  # Fall back to top items by diff if none are significant
+  items_to_plot <- if (nrow(top_items) > 0) {
+    top_items$item
+  } else {
+    utils::head(item_sig$item, label_top_n)
+  }
 
   # Get active score column
   score_col <- get_sc(obj)
@@ -424,34 +440,35 @@ av_plot_comparison <- function(obj, label_top_n = 10, plot_type = c("boxplot", "
     dplyr::filter(!is.na(group), !is.na(item))
 
   # Merge significance info
+  sig_lookup <- item_sig |>
+    dplyr::filter(item %in% items_to_plot) |>
+    dplyr::select(item, sig_label = best_stars)
+
   plot_dat <- plot_dat |>
-    dplyr::left_join(
-      top_items |> dplyr::select(item, sig_label, p_adj),
-      by = "item"
-    ) |>
+    dplyr::left_join(sig_lookup, by = "item") |>
     dplyr::mutate(
       sig_label = ifelse(is.na(sig_label), "ns", sig_label),
       item_label = paste0(item, " (", sig_label, ")")
     )
 
-  # Order items by effect size
-  item_order <- comp |>
+  # Order items by best effect size
+  item_order <- item_sig |>
     dplyr::filter(item %in% items_to_plot) |>
-    dplyr::arrange(diff) |>
+    dplyr::arrange(best_diff) |>
     dplyr::pull(item)
 
   plot_dat$item_label <- factor(
     plot_dat$item_label,
-    levels = paste0(item_order, " (", 
+    levels = paste0(item_order, " (",
                     sapply(item_order, function(i) {
-                      lbl <- top_items$sig_label[top_items$item == i]
+                      lbl <- sig_lookup$sig_label[sig_lookup$item == i]
                       if (length(lbl) == 0) "ns" else lbl
                     }), ")")
   )
 
-  # Build plot
-  groups <- params$groups
-  subtitle_text <- paste0(groups[1], " vs ", groups[2])
+  # Build subtitle
+  subtitle_text <- paste(groups, collapse = " vs ")
+  subtitle_text <- paste0(subtitle_text, " | Method: ", comp_result$method)
 
   if (plot_type == "boxplot") {
     p <- ggplot2::ggplot(plot_dat, ggplot2::aes(x = item_label, y = val, fill = group)) +
