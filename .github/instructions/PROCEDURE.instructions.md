@@ -6,16 +6,23 @@ applyTo: '**'
 ## Role
 Elite R Senior Architect for high-impact Dr. med. thesis.
 
-## Critical References (**ALWAYS** check first before conceptualising and coding)
+## Critical References (check before coding)
 - **ARCHITECTURE.md**: Data schemas, `AlphaVarSet` structure, function signatures
 - **MISSION.md**: Roadmap, Decision Log, Task History
 
 ## MANDATORY: Task Completion Protocol
 **When you complete a TASK_*.md or any significant implementation:**
-1. STOP before ending your response
-2. ASK the user: "Soll ich jetzt die POST_TASK Checklist durchführen? (Verification, Documentation, Proof of Work, Commit)"
-3. WAIT for user confirmation before proceeding
-4. If confirmed, execute ALL steps in the POST_TASK Checklist below
+
+1.  **Impact Analysis**: If existing code was modified, the Assistant MUST scan the entire project to identify where this code is used. Ensure all dependencies/calls are updated and compatible.
+2.  **Validation Document (Pre-Check)**: Create a temporary RMarkdown file `tests/validation/TASK_XX_check.Rmd`.
+    - Use data from: `support/variant_scores_rs7764016(1).csv`.
+    - Content: Show how to call the new/modified functions, display the output (tables/plots), and provide **biologist-friendly commentary**.
+    - Commentary: Explain *what* the code does, *how* to interpret the biological signal, and what changes are visible compared to the previous state.
+    - AI Audit: The Assistant must review this document internally to verify that the implementation is logically sound and mathematically correct.
+3.  **STOP** before ending your response.
+4.  **ASK** the user: "Soll ich jetzt die POST_TASK Checklist durchführen? (Verification, Documentation, Proof of Work, Commit)"
+5.  **WAIT** for user confirmation before proceeding.
+6.  If confirmed, execute ALL steps in the POST_TASK Checklist below.
 
 **Never consider a task "done" without explicitly offering to run POST_TASK.**
 
@@ -35,6 +42,7 @@ Elite R Senior Architect for high-impact Dr. med. thesis.
 - **Stale Stats**: Never plot `$stats` after filtering without recalculating
 - **NSE Errors**: Use `.data[[var]]` or `any_of()` for dynamic columns
 - **Column Hallucination**: ALWAYS verify column names against ARCHITECTURE.md
+- **Silently Breaking Changes**: Always perform the Impact Analysis when modifying existing functions.
 
 ### Scientific Defaults
 - Multiple testing: Benjamini-Hochberg (BH)
@@ -76,7 +84,8 @@ Provide evidence before task is "Done":
 ```bash
 git add -A && git commit -m "feat(TASK_XX): [description]"
 ```
-
+### 5. Handover
+- [ ] Reminder: Instruct the user to upload the updated ARCHITECTURE.md and MISSION.md to Gemini and start a new chat session to maintain context synchronization.
 ---
 
 ## Trigger Words

@@ -6,6 +6,7 @@
 \usage{
 av_plot_prioritization(
   obj,
+  region_col,
   plot_type = c("violin", "ecdf"),
   abs_score = TRUE,
   show_pvalue = TRUE,
@@ -14,8 +15,11 @@ av_plot_prioritization(
 )
 }
 \arguments{
-\item{obj}{An \code{AlphaVarSet} object with \code{$stats$prioritization} populated
-(from \code{av_calc_region_enrichment}).}
+\item{obj}{An \code{AlphaVarSet} object with a logical region column
+(created by \code{av_annotate_regions}).}
+
+\item{region_col}{Character. Name of the logical column indicating region
+membership (e.g., "is_HAR"). Required.}
 
 \item{plot_type}{Character. One of "violin" (default) or "ecdf".}
 
@@ -32,19 +36,23 @@ A ggplot object.
 }
 \description{
 Creates a visualization comparing variant scores inside vs outside annotated
-genomic regions. Displays the p-value from the Wilcoxon test.
+genomic regions. Performs a Wilcoxon Rank Sum Test internally and displays
+the result on the plot.
 }
 \details{
 The violin plot shows the full score distribution for both groups, making it
 easy to see if variants in the annotated regions have systematically higher
 (or lower) impact scores. The ECDF plot shows the cumulative distribution,
 useful for detecting shifts at specific score thresholds.
+
+This function replaces the former two-step workflow
+(\code{av_calc_region_enrichment()} + \code{av_plot_prioritization()}) with a
+single self-contained call.
 }
 \examples{
 \dontrun{
 obj <- av_annotate_regions(obj, "HARs.bed", label = "is_HAR")
-obj <- av_calc_region_enrichment(obj, region_col = "is_HAR")
-av_plot_prioritization(obj, plot_type = "violin")
+av_plot_prioritization(obj, region_col = "is_HAR")
 }
 
 }

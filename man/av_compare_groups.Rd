@@ -27,9 +27,13 @@ The updated \code{AlphaVarSet} object with results stored in
 "Kruskal-Wallis + Pairwise Wilcoxon (BH)".}
 \item{global_p}{Numeric. Global p-value (Wilcoxon for 2 groups,
 Kruskal-Wallis for 3+).}
+\item{epsilon_squared}{Numeric. Omnibus effect size (Kruskal-Wallis only).
+Median epsilon-squared across items. NA for 2-group comparisons.}
 \item{results_tidy}{A tibble with columns: \code{item}, \code{group_1},
-\code{group_2}, \code{p_val}, \code{p_adj}, \code{method},
-\code{significance_stars}.}
+\code{group_2}, \code{p_val}, \code{p_adj}, \code{effect_size},
+\code{effect_type}, \code{method}, \code{significance_stars}.
+The \code{effect_size} column contains Rank-Biserial Correlation (r)
+for each pairwise Wilcoxon comparison (bounded from -1 to 1).}
 }
 Also stores \code{obj$stats$comparison_params}.
 }
@@ -49,7 +53,10 @@ comparing variant effects across biological or technical dimensions.
 \item \strong{3+ groups:} Kruskal-Wallis for omnibus test, followed by
 pairwise Wilcoxon tests as post-hoc comparisons.
 \item \strong{Correction:} Benjamini-Hochberg FDR across all pairwise tests.
+\item \strong{Effect Sizes:} Rank-Biserial Correlation (r) for each pairwise
+Wilcoxon test; Epsilon-squared for Kruskal-Wallis omnibus tests.
 \item \strong{Scores:} Uses the active score via \code{get_sc(obj)}.
+Switch with \code{av_set_active_score(obj, "raw")} before calling.
 }
 }
 \examples{

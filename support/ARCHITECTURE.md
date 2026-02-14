@@ -1,0 +1,425 @@
+# PACKAGE ARCHITECTURE: AlphaVaR (R Package)
+
+## 1. Project Overview
+**AlphaVaR** is an R package designed to analyze, visualize, and report variant effect scores derived from AlphaGenome (deep learning model).
+**Goal:** Transform raw CSV outputs (variant scores) into biological insights (gene burden, tissue enrichment, genomic context).
+**Status:** Functional and in development. Aiming for high-impact publication.
+
+### Workflow Pipeline
+1.  **Ingest:** `av_import_csv()` reads raw data -> creates `AlphaVarSet`.
+2.  **Process:** `av_calc_enrichment()` adds stats -> `av_annotate_*` adds biology.
+3.  **Validate:** `av_qc_summary()` & `av_compare_scores()` check quality.
+4.  **Explore:** `av_subset()` / `av_get_top()` enable dynamic drill-down with filter history tracking.
+5.  **Output:** User generates insights via `av_create_report()`, `av_explore()` / `av_run_shiny()`, or plots.
+
+### Recommended Entry Point
+```r
+library(AlphaVaR)
+av_explore("variant_scores.csv")  # One-liner: import -> stats -> interactive app
+```
+## . Interface Architecture (Unified Usage)
+
+### A. Professional Console (R/Positron)
+* Direct access to all `av_*` functions for custom pipelines.
+* Support for `magrittr` pipes for flexible data exploration.
+
+### B. Shiny Explorer (Interactive UI)
+* **Modular UI:** Each tab corresponds to a Phase (02-07).
+* **Code-Sync:** Every interactive setting in Shiny (e.g., threshold slider) maps directly to a function argument in the Core.
+* **Report Builder:** Users can toggle "Modules" (Checkboxes) to select which sections of the individual report should be rendered.
+
+### C. Reporting Engine (RMarkdown)
+* **Standard Report:** Pre-configured call to `av_create_report(obj, type = "standard")`.
+* **Custom/Individual Report:** Parameterized rendering. Shiny (or the R-User) passes a `config` list to the Rmd, which then conditionally includes specific analyses.
+
+
+## 3. Core Data Structure (The "Contract")
+The package relies on a central S3 class object: `AlphaVarSet`.
+All analysis functions take this object as input and return it.
+
+### Class: `AlphaVarSet`
+Constructed via `R/00_classes.R` (structure/validation) and `R/01_import.R` (population).
+It includes a custom S3 `print` method for console summaries.
+
+* **`$data` (tibble):** The main data storage.
+    * **Default Mapping (CSV Header -> Internal Name):**
+        * `"quantile_score"` -> `score` (num)
+        * `"output_type"` -> `modality` (chr)
+        * `"variant_id"` -> `variant_id` (chr)
+        * `"gene_name"` -> `gene` (chr, optional)
+        * `"scored_interval"` -> `coords` (chr, optional)
+    * **Strictly Required Columns (by `validate_AlphaVarSet`):**
+        * `variant_id` (chr): Unique ID.
+        * `score` (num): The numeric effect score.
+    * **Optional Standard Columns (Populated by Import if present):**
+        * `modality` (chr): The assay or tissue type. *(Now optional as of TASK_01)*
+        * `gene` (chr): Target gene name.
+        * `coords` (chr): Genomic interval string.
+    * **Flexible Architecture :**
+        * **ALL columns from the input CSV are preserved in `$data`.**
+        * Users can filter/group by ANY column (e.g., `tissue`, `biosample_name`, `variant_scorer`).
+        * `av_calc_enrichment(group_by = "any_column")` supports arbitrary grouping.
+    * **Annotation Columns (created by `av_annotate_*`):**
+        * `nearest_gene` (chr): Entrez ID or Symbol of the nearest gene.
+        * `dist_to_tss` (num): Distance to the nearest Transcription Start Site.
+        * `region_type` (chr): Classification ('promoter', 'gene_body', 'intergenic').
+        * *Dynamic columns:* Boolean flags for custom regions (e.g., `is_HAR`, `in_peak`).
+    * **Clinical Columns (created by `av_annotate_clinvar`):**
+        * `clinvar_id` (chr): The ClinVar variation ID.
+        * `clinical_significance` (chr): Raw significance string (e.g., "Pathogenic|Likely pathogenic").
+        * `clinvar_trait` (chr): Associated disease/trait name.
+        * `is_pathogenic` (lgl): Boolean flag for pathogenic variants (excluding conflicting/benign).
+* **`$stats` (list):** Storage for computed statistics to enable caching.
+    * `$enrichment`: Result of Fisher's Exact Test.
+    * `$wilcoxon`: Result of Wilcoxon Rank Sum Test.
+    * `$comparisons` (named list): Results of `av_compare_groups()`. Each entry is named `"<group_by>_by_<compare_by>"` and contains `list(method, global_p, results_tidy)`. **(TASK_REFACTOR_COMPARISON)**
+    * `$params`: Parameters used for calculation.
+    * `$mechanism` (list): Pathway enrichment and motif analysis results (TASK_06).
+        * `$pathways` (tibble): GO/KEGG enrichment results (ID, Description, GeneRatio, p.adjust, Count).
+        * `$motifs` (tibble): TF motif disruption results (variant_id, motif_name, delta_score).
+        * `$params` / `$motif_params`: Parameters used for each analysis.
+    * **CRITICAL:** Stats are cleared (set to `list()`) by `av_subset()` and `av_get_top()` to prevent stale statistics on subsets.
+* **`$meta` (list):** Metadata like filename, import timestamp, mapping used.
+    * `$active_score` (chr): The currently active score column - `"score"` (quantile) or `"raw_score"` (directional). Default: `"score"`. **(TASK_09)**
+    * `$filter_history` (list): Breadcrumb trail of applied filters (populated by `av_subset`/`av_get_top`).
+        * Each entry contains: `step`, `description`, `n_before`, `n_after`, `timestamp`.
+
+## 4. File Architecture & Key Functions
+The package follows a strict modular structure in the `R/` directory.
+
+### Infrastructure & Classes
+* **`R/00_classes.R`**:
+    * `AlphaVarSet(data, meta)`: Constructor helper that ensures valid structure.
+    * `validate_AlphaVarSet(x)`: Enforces schema integrity (checks for required columns and numeric scores).
+    * `print.AlphaVarSet(x)`: S3 method to display variant counts, modalities, and source metadata in the console.
+    * `av_set_active_score(obj, score_type = c("quantile", "raw"))`: **(TASK_09)**
+        * Switches between quantile (`score`) and raw (`raw_score`) modes.
+        * **Critical Behavior:** Clears `$stats` to prevent stale statistics calculated on previous score column.
+        * **Mapping:** `"quantile"` → `"score"`, `"raw"` → `"raw_score"`.
+        * **Validation:** Throws error if `raw_score` column not present when switching to raw mode.
+
+### Data Ingestion
+* **`R/01_import.R`**:
+    * `av_import_csv(file, col_map = list(), sep = ",")`: 
+        * **Flexible Architecture (TASK_01):** Preserves ALL columns from the input CSV.
+        * Merges user `col_map` with defaults using `utils::modifyList`.
+        * Only `variant_id` and `score` are mandatory; `modality`, `gene`, `coords` are optional.
+        * **Default Mapping includes `raw_score`** for Smart Switch support (TASK_09).
+        * Safely converts `score` and `raw_score` to numeric (warns on NAs).
+        * Stores metadata: filename, timestamp (`imported_at`), and mapping used (`col_map_used`).
+
+### Quality Control
+* **`R/02_qc.R`**:
+    * `av_qc_summary(obj)`: Returns basic metrics (variant count, modalities, genes, mean score, missing values) as a tibble to verify import health.
+    * `av_plot_qc_dist(obj, type = "histogram")`: Visualizes raw score distribution (histogram or density) to spot artifacts or skew.
+
+### Statistics (The Engine)
+* **`R/03_core_stats.R`**:
+    * `av_calc_enrichment(obj, group_by = "modality", threshold = 0.5, run_wilcoxon = TRUE)`:
+        * **Flexible Grouping (TASK_01):** `group_by` accepts ANY column name in `$data` (e.g., `"tissue"`, `"biosample_name"`, `"variant_scorer"`).
+        * **Fisher's Exact Test:** Computes enrichment of high scores (`abs(score) >= threshold`) vs background. Includes Haldane correction for Log2 Odds Ratio to handle zeros.
+        * **Wilcoxon Rank Sum:** Compares distribution of one group vs. all others (Group vs Rest). Includes safety checks (requires >= 5 obs).
+        * **Empty Data Handling:** Returns empty tibbles with warning if data has 0 rows (graceful degradation after aggressive subsetting).
+        * Stores results in `$stats$enrichment` and `$stats$wilcoxon` (tibbles with FDR adjustments).
+
+### Group Comparison Engine (Multi-Group, TASK_REFACTOR_COMPARISON)
+* **`R/10_comparison.R`**:
+    * `av_compare_groups(obj, group_by, compare_by, abs_score = TRUE, min_n = 5)`:
+        * **Multi-Group Engine:** Supports N ≥ 2 groups (no upper limit).
+        * **Inference Strategy (Auto-Dispatch):**
+            * If groups = 2: `stats::wilcox.test` (Wilcoxon-Mann-Whitney).
+            * If groups > 2: `stats::kruskal.test` (omnibus) + `stats::pairwise.wilcox.test` (post-hoc).
+        * **Correction:** Benjamini-Hochberg FDR adjustment across all pairwise tests.
+        * **Safety:** Skips items with < `min_n` observations per group (default 5). Issues `rlang::warn`.
+        * **Edge Case:** Identical distributions → p = 1.0 (not NA).
+        * **Output:** Stores results in `obj$stats$comparisons[[comparison_name]]` as a list:
+            * `method` (chr): e.g., "Kruskal-Wallis + Pairwise Wilcoxon (BH)" or "Wilcoxon-Mann-Whitney (BH)".
+            * `global_p` (num): Global p-value (KW omnibus or single Wilcoxon minimum).
+            * `results_tidy` (tibble): Columns: `item`, `group_1`, `group_2`, `median_1`, `median_2`, `diff`, `p_val`, `p_adj`, `method`, `significance_stars`, `effect_size`, `effect_type`.
+            * `epsilon_squared` (num, only for KW): Global effect size Epsilon-squared = H/(N-1).
+        * **Effect Sizes (TASK_REFACTOR_05):**
+            * **Rank-Biserial Correlation** (r = 1 − 2U/(n₁·n₂)) for each pairwise Wilcoxon test. Bounded from -1 to 1.
+            * **Epsilon-squared** (ε² = H/(N−1)) for Kruskal-Wallis omnibus tests.
+        * **Comparison Name Convention:** `paste0(group_by, "_by_", compare_by)` (e.g., `"biosample_type_by_gene"`).
+    * `av_recode_groups(obj, source_col, new_col, mapping)`: **(TASK_REFACTOR_05)**
+        * Recodes categorical group labels into broader biological categories.
+        * **Use Case:** e.g., merging 5 biosample types into 2 classes ("in_vivo" vs "in_vitro") for cleaner 2-group comparisons.
+        * **Mapping:** Named character vector (`c("cell_line" = "in_vitro", "tissue" = "in_vivo", ...)`). Unmatched levels become `NA` (with warning).
+        * **Metadata:** Stores mapping in `obj$meta$group_definitions[[new_col]]` for reproducibility.
+        * **Integration:** Output column can be directly passed to `av_compare_groups(compare_by = new_col)`.
+    * `av_as_subsets(obj, group_col)`: **(NEW)**
+        * Splits an `AlphaVarSet` into a named list of valid sub-objects by `group_col` levels.
+        * **Integrity Laws:** Each sub-object:
+            1. Inherits all metadata from parent (including `active_score`).
+            2. Appends filter history entry: "Split by [group_col] == [level]".
+            3. Clears `$stats` slot (preventing stale statistics).
+            4. Passes `validate_AlphaVarSet()`.
+    * `av_get_intersection(obj, group_by, compare_by, n = 50, abs_score = TRUE)`:
+        * **N-Group Set Theory:** Identifies global intersection (items in Top N of ALL groups).
+        * **Output:** Named list with `shared`, `unique_per_group` (named list), `top_per_group` (named list), `n`.
+        * **Backwards Compatibility:** 2-group calls still produce `unique_A`/`unique_B`/`top_A`/`top_B` aliases.
+    * `av_plot_comparison(obj, label_top_n = 10, plot_type = "boxplot", sig_threshold = 0.05, comparison_name = NULL)`:
+        * Publication-ready visualization of differential effects.
+        * **Features:** Side-by-side boxplots/ridges, significance stars (*/**/***), color-blind friendly palette.
+        * **Pre-requisite:** Requires `av_compare_groups()` results in `$stats$comparisons`.
+        * **comparison_name:** If NULL, uses the first available comparison.
+
+### Gene Analysis
+* **`R/04_gene_analysis.R`**:
+    * `av_aggregate_genes(obj, method = "max", threshold = 0.5)`: 
+        * Aggregates variant scores per gene using absolute values.
+        * Supports methods: `"max"` (single highest impact), `"mean"` (average burden), `"sum"` (total burden), and `"count_hits"` (count of variants >= threshold).
+    * `av_get_variants_in_gene(obj, gene_name)`: Drill-down accessor that returns all variants for a specific gene, sorted by absolute score (descending).
+
+### Dynamic Exploration Engine 
+* **`R/13_exploration.R`**:
+    * `av_subset(obj, ..., .description = NULL)`:
+        * Wrapper around `dplyr::filter()` for subsetting `AlphaVarSet` objects.
+        * **Key Behavior:** Clears `$stats` to prevent stale statistics on subsets.
+        * **Breadcrumbs:** Appends filter step to `$meta$filter_history` for analysis tracking.
+        * **Auto-description:** If `.description` is NULL, auto-generates from filter expression.
+    * `av_get_top(obj, n = 10, by = "score", group_by = NULL, method = "max", threshold = 0.5)`:
+        * Smart ranking function for top entries or groups.
+        * **Modes:** 
+            * `group_by = NULL`: Returns top N individual entries by absolute score.
+            * `group_by = "gene"`: Aggregates via `av_aggregate_genes()`, returns entries from top N genes.
+            * `group_by = <column>`: Aggregates by any categorical column.
+        * **Aggregation Methods:** `"max"`, `"mean"`, `"sum"`, `"count_hits"` (same as `av_aggregate_genes`).
+        * **Clears stats and updates filter history** (same behavior as `av_subset`).
+    * `av_get_filter_history(obj)`: Returns filter breadcrumbs as a tibble (step, description, n_before, n_after, timestamp).
+    * `av_print_breadcrumbs(obj)`: Prints human-readable analysis path to console.
+        * **Example output:** `All Data (43,952) -> Brain (12,000) -> Top 10 genes (850)`
+
+### Biological Annotation 
+* **`R/05_annotation.R`**:
+    * `av_annotate_genes(obj, txdb_package, promoter_upstream = 2000, promoter_downstream = 200)`: 
+        * Maps variants to nearest gene using `GenomicFeatures` (TxDb).
+        * **Hierarchy:** Promoter > Gene Body > Intergenic.
+        * **Outputs:** Adds `nearest_gene` (ID), `dist_to_tss` (numeric), and `region_type`.
+        * Internally parses "chr:start-end" coordinate strings.
+    * `av_annotate_regions(obj, regions, label)`: 
+        * Flags variants overlapping with external regions.
+        * Inputs: `GRanges` object or path to BED file (requires `rtracklayer`).
+        * **Output:** Adds a boolean column named via `label` (e.g., `is_HAR`).
+    * ~~`av_calc_region_enrichment`~~: **REMOVED** (TASK_REFACTOR_05). Region enrichment is now handled via `av_compare_groups()` + `av_plot_prioritization(region_col = ...)` inline Wilcoxon.
+
+### Scientific Validation 
+* **`R/08_validation.R`**:
+    * `av_benchmark_scores(obj, external_df, join_by, external_score_col, metric_name, max_n, sample_seed)`: **(TASK_05)**
+        * Primary benchmarking function for cross-method validation.
+        * Performs **inner join** with external data (e.g., CADD, PhyloP, GERP++).
+        * Calculates **both Spearman and Pearson** correlation coefficients.
+        * **Memory-safe:** Auto-samples large datasets (>5000 rows) with warning.
+        * **Output:** Returns list with `$joined_data`, `$stats` (rho, R, p_value, n_overlap), `$metric_name`.
+    * `av_plot_benchmark_scatter(benchmark_result, show_quadrants, percentile)`: **(TASK_05)**
+        * Publication-ready scatterplot with correlation annotation.
+        * **Smart density:** Uses `geom_hex()` for N>1000, `geom_point()` otherwise.
+        * **Quadrant lines:** Optional vline/hline at percentile cutoffs to highlight novelty candidates.
+    * `av_analyze_discordance(benchmark_result, percentile, cutoff_internal, cutoff_external)`: **(TASK_05)**
+        * Classifies variants into 4 quadrants: `consensus_high`, `consensus_low`, `novelty_candidate`, `missed`.
+        * Supports percentile-based or absolute cutoffs.
+        * **Output:** Returns list with classified `$data`, `$cutoffs`, `$summary` counts.
+    * `av_compare_scores(obj, external_df, ...)`: *(Legacy, soft-deprecated)*
+        * Performs an **inner join** with external data (e.g., CADD, PhyloP).
+        * Calculates correlation (Spearman/Pearson) and returns a standalone list result (does not modify the main `AlphaVarSet`).
+    * `av_plot_compare_scatter(comparison_result)`: 
+        * Scatterplot with linear regression line (`geom_smooth`). 
+        * Automatically annotates the plot with correlation stats (rho, p-value).
+    * `av_analyze_overlap(comparison_result, top_percentile, high_is_good)`: 
+        * Calculates intersection of top hits to check for model agreement.
+        * **Smart feature:** `high_is_good` parameter handles metrics where low values indicate high impact (e.g., p-values vs. raw scores).
+    * `av_plot_compare_venn(overlap_result)`: 
+        * Draws a 2-circle Venn diagram using `ggplot2::geom_polygon` (custom implementation to avoid heavy external dependencies).
+
+### Visualization & Exports 
+* **`R/06_viz_distributions.R`**:
+    * `av_plot_ridges(obj, abs_score = TRUE, group_by = "modality", filter_groups = NULL)`: Ridge plot (joyplot). 
+        * **Flexible Grouping:** `group_by` accepts any categorical column; `filter_groups` limits display to selected groups.
+        * **Smart feature:** Automatically sorts by median shift if Wilcoxon stats exist.
+    * `av_plot_ranking(obj, abs_score = TRUE, group_by = "modality", filter_groups = NULL, orientation = "horizontal", add_jitter = FALSE)`: Boxplots ranked by effect size. **(TASK_11 Refactor)**
+        * **Flexible Grouping:** Same `group_by`/`filter_groups` parameters as other viz functions.
+        * **Orientation:** `"horizontal"` (default, `coord_flip`) or `"vertical"` (rotated x-labels).
+        * **Jitter Overlay:** `add_jitter = TRUE` overlays data points; suppresses boxplot outliers to avoid duplication.
+        * Includes a global median reference line.
+        * Powers both Shiny Deep Dive tab and Report Gene Deep-Dive boxplots.
+    * `av_plot_ecdf(obj, abs_score = TRUE, group_by = "modality", filter_groups = NULL)`: Cumulative distribution function (ECDF).
+        * **Flexible Grouping:** `group_by` accepts any categorical column (e.g., `"gene"`, `"tissue"`).
+        * **Selective Display:** `filter_groups` limits curves to specified groups.
+    * `av_plot_directionality(obj, facet_by = "modality", filter_groups = NULL, loss_color, gain_color)`: **(TASK_03)** Histogram of raw scores with diverging color scale (red = Loss, green = Gain) to visualize effect directionality balance.
+        * **Selective Display:** `filter_groups` limits facets to specified groups.
+    * `av_plot_prioritization(obj, region_col, plot_type = "violin", abs_score = TRUE, show_pvalue = TRUE)`: **(TASK_04, Refactored TASK_REFACTOR_05)**
+        * Visualizes score distribution inside vs outside annotated regions.
+        * **Plot Types:** Violin plot (default) or ECDF.
+        * **Features:** Displays Wilcoxon p-value (computed inline), median comparison, significance stars.
+        * **Self-contained:** Computes Wilcoxon test internally from `region_col` — no pre-requisite stats needed.
+* **`R/06_viz_enrichment.R`**:
+    * `av_plot_volcano(obj, label_top_n = 10, highlight = NULL, highlight_color, fdr_threshold = 0.05)`: Visualizes Fisher test results (Log2OR vs -Log10 FDR).
+        * **Features:** Color-codes groups as "Enriched"/"Depleted" (FDR < `fdr_threshold`, |Log2OR| > 1), maps point size to variant count (`n_obs`), and labels top hits via `ggrepel`.
+        * **(TASK_03) Highlight feature:** Optional `highlight` parameter accepts a vector of group names to emphasize in distinct color.
+        * **`fdr_threshold` parameter:** Allows dynamic adjustment of significance cutoff for coloring.
+        * **Pre-requisite:** Requires `av_calc_enrichment` results in `$stats`.
+    * `av_plot_score_hybrid(obj, sat_threshold = 0.99, title = NULL)`: **(TASK_09)**
+        * **Diagnostic Scatterplot:** X-axis = raw_score (unbounded), Y-axis = quantile score (bounded).
+        * **Saturation Highlighting:** Points with `abs(score) > sat_threshold` are flagged as "At Saturation" (red).
+        * **Use Case:** Reveals saturation artifacts where quantile scores plateau but raw scores diverge.
+        * **Dependencies:** Requires both `score` and `raw_score` columns in `$data`.
+* **`R/07_viz_genome.R`**:
+    * `parse_coords(coord_vec)`: Internal helper to parse coordinate strings with optional strand (format: `chr:start-end` or `chr:start-end:strand`).
+    * `parse_variant_position(variant_id_vec)`: Internal helper to extract genomic position from variant_id (format: `chr:position:ref>alt`).
+    * `av_plot_locus(obj, gene_name, flank_bp = 0, color_by = "modality")`:
+        * Visualizes spatial distribution of variants along the genome ("Lollipop" or Manhattan-style track).
+        * **Mechanism:** Parses `variant_id` (format: `chr6:125749643:T>A`) to extract genomic position, filters by gene, aggregates scores per position/modality, and facets plots.
+        * **Requirement:** The `variant_id` column must be in `chr:position:ref>alt` format.
+    * `av_plot_interval(obj, txdb = NULL, show_genes = TRUE, title = NULL)`:
+        * **UCSC-style genome browser view** of the scored genomic interval.
+        * **Tracks:** (1) Scored Interval bar, (2) Transcript annotations (longest per gene), (3) Variant markers with score coloring.
+        * **Gene Annotations:** Optional TxDb integration (`TxDb.Hsapiens.UCSC.hg38.knownGene`) for transcript overlays.
+        * **Gene Symbols:** Converts Entrez IDs to symbols via `org.Hs.eg.db` (with fallback to Entrez ID).
+        * **Variant Display:** Parses `variant_id` to extract positions, colors by absolute score, labels with allele change.
+        * **Automatic Interval Detection:** Extracts scored region from `$data$coords` column.
+* **`R/10_exports.R`**:
+    * `av_export_browser_track(obj, output_file, track_name = "AlphaVaR_Scores", description, color)`: 
+        * Exports variant scores to **BedGraph format** for UCSC Genome Browser or IGV.
+        * **Process:** Parses `coords` string to extract chrom/start/end, generates a custom track header (visibility, color), and writes tab-separated values.
+* **`R/11_shiny.R`**:
+    * `av_explore(file, col_map = list())`: **Main entry point for interactive analysis.**
+        * **Workflow:** Imports CSV -> computes enrichment stats -> launches Shiny app.
+        * **Usage:** `av_explore("variant_scores.csv")` (one-liner for full workflow).
+    * `av_run_shiny(obj = NULL)`: Launches the interactive Shiny dashboard ("AlphaVaR Explorer").
+        * **Pre-loaded mode:** Pass an `AlphaVarSet` object to skip file upload.
+        * **Location:** Runs the app bundle stored in `inst/shiny/AlphaVaR`.
+        * **Framework:** Modern `bslib` Bootstrap 5 interface (TASK_07).
+        * **Strict Separation:** Server contains ONLY `av_*` function calls, zero calculation logic.
+        * **Reactive Chain:** Ingest → Filter (av_subset/av_get_top) → Compute (av_calc_enrichment) → Visualize.
+        * **App Layout (6 Tabs - TASK_10):**
+            1. **Dashboard:** Value Boxes (Total Entries, Unique Variants, Genes, Modalities, Mean Score) + `av_plot_interval()` + `av_plot_ecdf()` + `av_plot_score_hybrid()` (TASK_10) + `av_plot_directionality()`.
+            2. **Deep Dive:** `av_plot_ridges()` + interactive `av_plot_volcano()` (plotly) + `av_plot_ranking()` Group Comparison Boxplot (TASK_11).
+            3. **Genomic View:** `av_plot_locus()` with gene dropdown (sorted by burden score).
+            4. **Data Explorer:** `DT::datatable` with filter and export buttons.
+            5. **Report Generator:** Slider for Top N genes + `av_create_report()` download.
+            6. **Mechanism Analysis (TASK_10):** Lazy-loading tab with `actionButton` to trigger `av_calc_pathway_enrichment()` + `av_analyze_motifs()`. Displays pathway dotplot and motif barplot with dependency guards.
+        * **Sidebar (Filter Builder):**
+            * **Global Score Switcher (TASK_10):** Dropdown at top for Quantile ↔ Raw score toggle via `av_set_active_score()`.
+            * Dynamic filter cards with add/remove functionality.
+            * Column selector: Auto-detects categorical columns from data.
+            * Filter types: Top N / Specific Value / Score Threshold.
+            * Aggregation methods: Max, Mean, Sum, Hit Count.
+            * Filters chain sequentially via `av_subset()` / `av_get_top()`.
+            * **Persistent UI:** Filter card values are preserved when adding new filters.
+        * **Interactive Plot Controls:**
+            * Each distribution plot has a collapsible sidebar with:
+              - **Group By dropdown:** Select any categorical column for grouping/coloring.
+              - **Checkbox group:** Select which groups/curves to display.
+              - **Select All / Select None buttons** for quick selection.
+            * Applies to: ECDF, Directionality, Ridge plots, Volcano plot.
+            * **Volcano Plot Controls:** Additional sliders for Score Threshold (recalculates enrichment) and FDR Cutoff (significance coloring).
+        * **Breadcrumbs:** Displays analysis path (e.g., "All Data (500) -> Brain (100) -> Top 10 genes (50)").
+        * **On-demand stats:** `av_calc_enrichment()` runs automatically after each filter.
+
+### Clinical Integration
+* **`R/12_clinical.R`**:
+    * `av_annotate_clinvar(obj, vcf_file, genome = "hg38")`:
+        * Annotates variants using a local ClinVar VCF.
+        * **Performance:** Detects `.tbi` index to use `Rsamtools::TabixFile` for fast, targeted queries; falls back to full scan if missing.
+        * **Workflow:** Parses `coords` to `GRanges`, overlaps with VCF, and aggregates multiple hits per variant.
+        * **Outputs:** Adds `clinvar_id`, `clinical_significance`, `clinvar_trait`, and a calculated `is_pathogenic` boolean flag (strict filter: requires "Pathogenic", excludes "Conflicting").
+
+### Mechanism Analysis 
+* **`R/14_mechanism.R`**:
+    * `av_calc_pathway_enrichment(obj, threshold = 0.5, abs_score = TRUE, ontology = "BP")`:
+        * Performs GO/KEGG pathway enrichment on genes associated with high-scoring variants.
+        * **Engine:** Uses `clusterProfiler::enrichGO` or `enrichKEGG` (Bioconductor).
+        * **Algorithm:** Foreground = genes with `abs(score) >= threshold`; Background = all genes in dataset.
+        * **Correction:** Benjamini-Hochberg FDR adjustment.
+        * **Output:** Stores results in `$stats$mechanism$pathways` (tidy tibble).
+        * **Dependencies:** `clusterProfiler`, `org.Hs.eg.db` (in Suggests; conditional loading).
+    * `av_analyze_motifs(obj, threshold = 0.5, delta_threshold = 3)`:
+        * Identifies TF motifs disrupted by high-scoring variants.
+        * **Engine:** Uses `motifmatchr` with JASPAR2020 Core motif database.
+        * **Algorithm:** Scans reference sequences around variants, calculates binding score delta.
+        * **Output:** Stores results in `$stats$mechanism$motifs` (tidy tibble).
+        * **Dependencies:** `motifmatchr`, `BSgenome.Hsapiens.UCSC.hg38`, `TFBSTools`, `JASPAR2020` (in Suggests).
+    * `av_plot_mechanism(obj, type = "pathway", top_n = 15)`:
+        * **Pathway Dotplot:** Y-axis = Description, X-axis = GeneRatio, Color = p.adjust, Size = Count.
+        * **Motif Barplot:** TF names ranked by variant count, colored by disruption direction.
+        * **Pre-requisite:** Requires corresponding analysis results in `$stats$mechanism`.
+
+### Reporting
+* **`R/09_report.R`**:
+    * `av_create_report(obj, output_file, open = TRUE, custom_template = NULL, top_n_genes = 5)`:
+        * Renders a comprehensive HTML report via `rmarkdown`.
+        * **Smart feature:** Automatically calculates statistics (`av_calc_enrichment`) if missing.
+        * **Template Logic:** Auto-detects `report_master.Rmd` in package installation or dev directories.
+        * **Filter History Support:** Displays breadcrumb trail and statistical scope notices when reporting on subsets.
+        * **(TASK_03) Gene Deep-Dive:** `top_n_genes` parameter controls the number of genes analyzed in detail.
+    * `av_export_pdf(obj, output_file, open = TRUE)`:
+        * Converts the HTML report to a static PDF using headless Chrome.
+        * **Dependency:** Requires `pagedown` and a local Chrome/Chromium installation.
+        * **Workflow:** Generates a temporary HTML, prints to PDF, and cleans up.
+
+### Report Template (`inst/rmd/report_master.Rmd`) 
+* **Structure:**
+    1. **Executive Summary (QC):** "Number of Entries" terminology, metadata table, QC distribution.
+    2. **Global Genomic Context:** `av_plot_locus()` for top gene at the top.
+    3. **Global Score Distributions:** ECDF + Directionality Plot (Loss/Gain) + Ridge Plot.
+    4. **Gene Deep-Dive (Dynamic Loop):** Top N genes with local boxplots, ridge plots, highlighted volcano, variant tables.
+    5. **Statistical Enrichment:** Fisher table + interactive volcano.
+    6. **Gene Burden Analysis:** Top 20 bar chart + full table.
+    7. **Interactive Variant Table:** Searchable DT with flexible columns.
+    8. **Appendix: Filter History:** Breadcrumb table.
+* **Technical Features:**
+    * Programmatic gene loop using `results='asis'` (not copy-pasted sections).
+    * `theme_pub()` custom theme for consistent styling.
+    * `top_n_genes` parameter (default 5) for modularity.
+
+### Example Data (`inst/extdata/`) 
+* **`example_scores_adjusted.csv`:** 100-row dataset for vignettes and `@examples`.
+    * 30 genes (neurodevelopmental: NPAS3, FOXP2, SHANK3, CHD8, etc.)
+    * 4 modalities (ATAC-seq, H3K27ac, DNase-seq, H3K4me3)
+    * Realistic score distribution (-0.78 to +0.85)
+    * Valid genomic coordinates for `av_plot_locus()` compatibility.
+
+### Vignette (`vignettes/AlphaVaR.Rmd`) 
+* **Format:** `rmarkdown::html_vignette` with TOC.
+* **Structure:**
+    1. **Introduction:** What is AlphaGenome? Why AlphaVaR?
+    2. **Quick Start:** 3-line workflow (`import` -> `explore`).
+    3. **Detailed Workflow:** Import → QC → Enrichment → Visualization → Gene Burden → Locus.
+    4. **Dynamic Exploration:** `av_subset()`, `av_get_top()`, breadcrumbs.
+    5. **Reporting:** `av_create_report()`, `av_export_pdf()`.
+    6. **Advanced Features:** Comparison, annotation, mechanism (with `eval=FALSE` guards).
+    7. **Session Info.**
+* **Bioconductor Compliance:**
+    * All chunks executable (uses `system.file()` for example data).
+    * Heavy functions guarded with `eval=FALSE` or `\dontrun{}`.
+    * No T/F shortcuts, safe sequences throughout.
+
+### Utilities
+* **`R/globals.R`**: 
+    * Registers variable names (e.g., `variant_id`, `score`, `gene`, `raw_score`, `active_score`) used in non-standard evaluation (NSE) to prevent false positives ("no visible binding") during R CMD Check.
+* **`R/99_utils.R`**: 
+    * Central import hub (especially for the magrittr pipe `%>%` via `dplyr`) to ensure operators are available package-wide without namespace collisions.
+    * `get_sc(obj)`: **(TASK_09)** Internal helper to retrieve the active score column name from `obj$meta$active_score`. Falls back to `"score"` for legacy objects or when not set.
+
+## 5. Dependencies
+* **Core:** `dplyr`, `ggplot2`, `readr`, `rlang`, `stringr`, `tibble`, `tidyr`
+* **Viz & App:** `ggridges`, `ggrepel`, `shiny`, `bslib` (Bootstrap 5 UI)
+* **Bioinformatics:**
+    * *Imports:* `GenomicRanges`, `GenomicFeatures`, `IRanges`, `S4Vectors`, `methods`
+    * *Suggests:* `TxDb.Hsapiens.UCSC.hg38.knownGene`, `rtracklayer` (for BED import), `VariantAnnotation` (for ClinVar), `Rsamtools` (for Tabix indexing)
+* **Mechanism Analysis (Suggests):** `clusterProfiler`, `org.Hs.eg.db` (pathway enrichment), `motifmatchr`, `TFBSTools`, `JASPAR2020`, `BSgenome.Hsapiens.UCSC.hg38` (motif analysis)
+* **Reporting:** `rmarkdown`, `DT`, `plotly`, `pagedown` (for PDF export)
+* **Dev:** `testthat`, `devtools`, `roxygen2`
+
+## 6. Development Guidelines
+1.  **Strict TDD:** Every new feature must have a corresponding test in `tests/testthat/`.
+2.  **No Namespace Pollution:** Never use `library()` in functions. Use `package::function()` or `@importFrom`.
+3.  **Stability:** The `AlphaVarSet` structure is the source of truth.
+4.  **R CMD Check:** Must pass with 0 Errors, 0 Warnings. Notes acceptable only for "New submission".
+5.  **Bioconductor Style (TASK_08):**
+    * No `T`/`F` shortcuts - always `TRUE`/`FALSE`.
+    * Safe sequences: `seq_along(x)` instead of `1:length(x)`.
+    * Class checks: `inherits(x, "class")` instead of `class(x) == "class"`.
+    * Every exported function needs `@return` and `@examples`.
+
+```

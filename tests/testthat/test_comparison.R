@@ -512,3 +512,100 @@ test_that("av_get_top clears $stats$comparisons", {
   top_obj <- av_get_top(obj, n = 20)
   expect_equal(length(top_obj$stats), 0)
 })
+
+# ==============================================================================
+# PART F: av_recode_groups() - Group Recoding Engine
+# ==============================================================================
+
+test_that("av_recode_groups creates new column with correct recoding", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:12),
+    score = runif(12),
+    region_type = c(rep("promoter", 4), rep("gene_body", 4), rep("intergenic", 4))
+  )
+  obj <- AlphaVarSet(dat)
+
+  result <- av_recode_groups(obj, "region_type", "region_class",
+    mapping = list(
+      Regulatory = c("promoter"),
+      Background = c("gene_body", "intergenic")
+    )
+  )
+
+  expect_true("region_class" %in% names(result$data))
+  expect_equal(sum(result$data$region_class == "Regulatory"), 4)
+  expect_equal(sum(result$data$region_class == "Background"), 8)
+})
+
+test_that("av_recode_groups stores mapping in meta$group_definitions", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:6),
+    score = runif(6),
+    type = c("A", "A", "B", "B", "C", "C")
+  )
+  obj <- AlphaVarSet(dat)
+
+  mapping <- list(Group1 = c("A", "B"), Group2 = c("C"))
+  result <- av_recode_groups(obj, "type", "new_type", mapping)
+
+  expect_true("group_definitions" %in% names(result$meta))
+  expect_true("new_type" %in% names(result$meta$group_definitions))
+  expect_equal(result$meta$group_definitions$new_type, mapping)
+})
+
+test_that("av_recode_groups sets unmatched values to NA", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:6),
+    score = runif(6),
+    type = c("A", "B", "C", "D", "E", "F")
+  )
+  obj <- AlphaVarSet(dat)
+
+  result <- av_recode_groups(obj, "type", "recoded",
+    mapping = list(Known = c("A", "B"))
+  )
+
+  expect_equal(sum(result$data$recoded == "Known", na.rm = TRUE), 2)
+  expect_equal(sum(is.na(result$data$recoded)), 4)
+})
+
+test_that("av_recode_groups errors on missing source column", {
+  dat <- dplyr::tibble(variant_id = "v1", score = 0.5)
+  obj <- AlphaVarSet(dat)
+
+  expect_error(
+    av_recode_groups(obj, "nonexistent", "new", mapping = list(A = "x")),
+    "not found"
+  )
+})
+
+test_that("av_recode_groups errors on invalid mapping", {
+  dat <- dplyr::tibble(variant_id = "v1", score = 0.5, type = "A")
+  obj <- AlphaVarSet(dat)
+
+  expect_error(
+    av_recode_groups(obj, "type", "new", mapping = c("A", "B")),
+    "named list"
+  )
+})
+
+test_that("av_recode_groups integrates with av_compare_groups", {
+  set.seed(42)
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:30),
+    score = c(rnorm(10, 0.8, 0.1), rnorm(10, 0.3, 0.1), rnorm(10, 0.5, 0.1)),
+    gene = rep("GENE1", 30),
+    region = c(rep("promoter", 10), rep("gene_body", 10), rep("intergenic", 10))
+  )
+  obj <- AlphaVarSet(dat)
+
+  obj <- av_recode_groups(obj, "region", "region_class",
+    mapping = list(Regulatory = "promoter", Background = c("gene_body", "intergenic"))
+  )
+
+  result <- av_compare_groups(obj, group_by = "region_class", compare_by = "gene")
+  comp <- result$stats$comparisons[[1]]
+
+  expect_true(grepl("Wilcoxon", comp$method))
+  expect_true(nrow(comp$results_tidy) > 0)
+})
