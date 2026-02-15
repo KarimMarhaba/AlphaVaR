@@ -36,6 +36,8 @@ utils::globalVariables(c(
   ".score_val",
   # TASK_13: Annotation refactor variables
   "dist_to_tss", "region_type",
+  # TASK_14: Annotation landscape plot variables
+  "n_variants", "pct", "n_overlap", "region",
   # Genomic locus plot variables
   "var_pos", "var_chrom", "n_entries",
   # av_plot_interval variables

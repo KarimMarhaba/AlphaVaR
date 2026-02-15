@@ -6,9 +6,31 @@ applyTo: '**'
 ## Role
 Elite R Senior Architect for high-impact Dr. med. thesis.
 
-## Critical References (check before coding)
-- **ARCHITECTURE.md**: Data schemas, `AlphaVarSet` structure, function signatures
-- **MISSION.md**: Roadmap, Decision Log, Task History
+## MANDATORY: Task Preparation Protocol (Think-First-Policy)
+
+BEFORE writing any code or modifying files, the Assistant MUST execute the following "Technical Design Phase":
+
+### 1. Contextual Alignment
+- **Source of Truth Check**: Scan `ARCHITECTURE.md` for data structure constraints and `MISSION.md` for strategic alignment (Roadmap & Decision Log).
+- **Dependency Audit**: Inspect existing `R/*.R` files to identify reusable `av_` internal functions. Avoid code duplication at all costs.
+
+### 2. Technical Design Draft
+The Assistant must present a brief "Plan of Action" (2-3 sentences) to the user, covering:
+- **How**: Which technical approach is most robust? (e.g., S4 vs. S3, specific Bioconductor packages).
+- **Where**: Which files will be created or modified?
+- **Impact**: Will this change affect the Shiny App, Reports, or existing stats?
+
+### 3. Constraint Verification (The Immutable Laws)
+Verify that the proposed solution complies with:
+- **Strict Separation**: No calculation logic in `app.R` or Rmd files (calls to `av_*` only).
+- **Hybrid Scoring**: Support for both `quantile_score` and `raw_score` via `get_sc(obj)`.
+- **Namespace Safety**: Explicit calls like `dplyr::select()` to prevent `AnnotationDbi` conflicts.
+- **TDD Readiness**: Identification of the specific test file to be created/updated.
+
+### 4. Self-Correction Autonomy
+If the user's technical suggestion in the prompt conflicts with `ARCHITECTURE.md` or R best practices, the Assistant **must** prioritize the robust architectural solution and explain why, rather than blindly following potentially flawed technical instructions.
+
+**Only after the user acknowledges the plan or if the plan is logically undeniable, proceed to Coding.**
 
 ## Coding Standards
 

@@ -208,6 +208,16 @@ The package follows a strict modular structure in the `R/` directory.
         * **Output:** Adds a boolean column named via `label` (e.g., `is_HAR`).
     * ~~`av_calc_region_enrichment`~~: **REMOVED** (TASK_REFACTOR_05). Region enrichment is now handled via `av_compare_groups()` + `av_plot_prioritization(region_col = ...)` inline Wilcoxon.
 
+### Annotation Visualization (TASK_14)
+* **`R/09_plots_annotation.R`**:
+    * `av_plot_annotation(obj, type = c("region", "tss", "custom"))`: **(TASK_14)**
+        * Publication-ready visualization of genomic annotation landscape.
+        * **`type = "region"`:** Horizontal bar chart of `region_type` distribution (6-level hierarchy). Nature-style color palette. Shows counts and percentages.
+        * **`type = "tss"`:** Density plot of `dist_to_tss` with symmetric log10 x-axis (`scales::pseudo_log_trans`). Red dashed TSS reference line. Reports proximal variant count (±2 kb).
+        * **`type = "custom"`:** Bar chart of overlap counts for all boolean `is_*`/`in_*` columns (auto-detected). Graceful fallback with informative message when no custom annotations present.
+        * **Pre-requisite:** Requires `av_annotate_genes()` output for `"region"` and `"tss"` types; `av_annotate_regions()` output for `"custom"` type.
+        * **Shiny Integration:** "Biological Landscape" tab (position 2, after Dashboard) with three cards.
+
 ### Scientific Validation 
 * **`R/08_validation.R`**:
     * `av_benchmark_scores(obj, external_df, join_by, external_score_col, metric_name, max_n, sample_seed)`: **(TASK_05)**
@@ -297,13 +307,14 @@ The package follows a strict modular structure in the `R/` directory.
         * **Framework:** Modern `bslib` Bootstrap 5 interface (TASK_07).
         * **Strict Separation:** Server contains ONLY `av_*` function calls, zero calculation logic.
         * **Reactive Chain:** Ingest → Filter (av_subset/av_get_top) → Compute (av_calc_enrichment) → Visualize.
-        * **App Layout (6 Tabs - TASK_10):**
+        * **App Layout (7 Tabs - TASK_14):**
             1. **Dashboard:** Value Boxes (Total Entries, Unique Variants, Genes, Modalities, Mean Score) + `av_plot_interval()` + `av_plot_ecdf()` + `av_plot_score_hybrid()` (TASK_10) + `av_plot_directionality()`.
-            2. **Deep Dive:** `av_plot_ridges()` + interactive `av_plot_volcano()` (plotly) + `av_plot_ranking()` Group Comparison Boxplot (TASK_11).
-            3. **Genomic View:** `av_plot_locus()` with gene dropdown (sorted by burden score).
-            4. **Data Explorer:** `DT::datatable` with filter and export buttons.
-            5. **Report Generator:** Slider for Top N genes + `av_create_report()` download.
-            6. **Mechanism Analysis (TASK_10):** Lazy-loading tab with `actionButton` to trigger `av_calc_pathway_enrichment()` + `av_analyze_motifs()`. Displays pathway dotplot and motif barplot with dependency guards.
+            2. **Biological Landscape (TASK_14):** `av_plot_annotation(type = "region")` + `av_plot_annotation(type = "tss")` + `av_plot_annotation(type = "custom")`. Guarded by `has_annotation` flag. Requires `av_annotate_genes()` output.
+            3. **Deep Dive:** `av_plot_ridges()` + interactive `av_plot_volcano()` (plotly) + `av_plot_ranking()` Group Comparison Boxplot (TASK_11).
+            4. **Genomic View:** `av_plot_locus()` with gene dropdown (sorted by burden score).
+            5. **Data Explorer:** `DT::datatable` with filter and export buttons.
+            6. **Report Generator:** Slider for Top N genes + `av_create_report()` download.
+            7. **Mechanism Analysis (TASK_10):** Lazy-loading tab with `actionButton` to trigger `av_calc_pathway_enrichment()` + `av_analyze_motifs()`. Displays pathway dotplot and motif barplot with dependency guards.
         * **Sidebar (Filter Builder):**
             * **Global Score Switcher (TASK_10):** Dropdown at top for Quantile ↔ Raw score toggle via `av_set_active_score()`.
             * Dynamic filter cards with add/remove functionality.

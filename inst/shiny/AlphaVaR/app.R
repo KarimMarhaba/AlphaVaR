@@ -13,7 +13,7 @@ library(AlphaVaR)
 # ============================================================================
 ui <- page_sidebar(
 
-  title = "AlphaVaR Explorer",
+  title = "AlphaVaR Explorer: Interactive Analysis of AlphaGenome Variant Effect Predictions",
   theme = bs_theme(
     version = 5,
     bootswatch = "flatly",
@@ -198,7 +198,68 @@ ui <- page_sidebar(
       )
     ),
     
-    # --- Tab 2: Deep Dive (Distributions) ---
+    # --- Tab 2: Biological Landscape (TASK_14) ---
+    nav_panel(
+      title = "Biological Landscape",
+      icon = icon("map"),
+      
+      # Annotation Guard
+      conditionalPanel(
+        condition = "!output.has_annotation",
+        card(
+          card_body(
+            class = "text-center py-5",
+            tags$h5(class = "text-muted", icon("triangle-exclamation"), " No Annotation Data"),
+            tags$p("Run ", tags$code("av_annotate_genes(obj)"), " first to annotate variants with genomic context."),
+            tags$p(class = "text-muted", "The Biological Landscape tab requires columns: ",
+                   tags$code("region_type"), ", ", tags$code("dist_to_tss"), ".")
+          )
+        )
+      ),
+      
+      conditionalPanel(
+        condition = "output.has_annotation",
+        
+        # Row 1: Region + TSS
+        layout_column_wrap(
+          width = 1/2,
+          card(
+            card_header("Genomic Region Distribution"),
+            card_body(
+              plotOutput("landscape_region", height = "420px")
+            ),
+            card_footer(
+              tags$small(class = "text-muted",
+                "Hierarchical classification: CDS > 5'UTR > 3'UTR > Intron > Promoter > Intergenic.")
+            )
+          ),
+          card(
+            card_header("Distance to Nearest TSS"),
+            card_body(
+              plotOutput("landscape_tss", height = "420px")
+            ),
+            card_footer(
+              tags$small(class = "text-muted",
+                "Symmetric log10 scale. Dashed red line marks TSS position (distance = 0).")
+            )
+          )
+        ),
+        
+        # Row 2: Custom regions
+        card(
+          card_header("Custom Region Overlap"),
+          card_body(
+            plotOutput("landscape_custom", height = "380px")
+          ),
+          card_footer(
+            tags$small(class = "text-muted",
+              "Shows overlap with user-defined regions added via av_annotate_regions().")
+          )
+        )
+      )
+    ),
+    
+    # --- Tab 3: Deep Dive (Distributions) ---
     nav_panel(
       title = "Deep Dive",
       icon = icon("chart-area"),
@@ -905,7 +966,55 @@ server <- function(input, output, session) {
   })
   
   # =========================================================================
-  # Tab 2: DEEP DIVE - Ridge Plot & Volcano
+  # Tab 2: BIOLOGICAL LANDSCAPE (TASK_14)
+  # =========================================================================
+  
+  # Output flag: does annotation data exist?
+  output$has_annotation <- reactive({
+    obj <- current_obj()
+    if (is.null(obj)) return(FALSE)
+    "region_type" %in% names(obj$data) && "dist_to_tss" %in% names(obj$data)
+  })
+  outputOptions(output, "has_annotation", suspendWhenHidden = FALSE)
+  
+  output$landscape_region <- renderPlot({
+    obj <- current_obj()
+    req(obj, "region_type" %in% names(obj$data))
+    tryCatch(
+      av_plot_annotation(obj, type = "region"),
+      error = function(e) {
+        plot.new()
+        text(0.5, 0.5, paste("Error:", e$message), col = "red")
+      }
+    )
+  })
+  
+  output$landscape_tss <- renderPlot({
+    obj <- current_obj()
+    req(obj, "dist_to_tss" %in% names(obj$data))
+    tryCatch(
+      av_plot_annotation(obj, type = "tss"),
+      error = function(e) {
+        plot.new()
+        text(0.5, 0.5, paste("Error:", e$message), col = "red")
+      }
+    )
+  })
+  
+  output$landscape_custom <- renderPlot({
+    obj <- current_obj()
+    req(obj, nrow(obj$data) > 0)
+    tryCatch(
+      av_plot_annotation(obj, type = "custom"),
+      error = function(e) {
+        plot.new()
+        text(0.5, 0.5, paste("Error:", e$message), col = "red")
+      }
+    )
+  })
+  
+  # =========================================================================
+  # Tab 3: DEEP DIVE - Ridge Plot & Volcano
   # =========================================================================
   
   # --- Ridge Plot Controls ---
