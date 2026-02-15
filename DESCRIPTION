@@ -15,7 +15,6 @@ Suggests:
     BSgenome.Hsapiens.UCSC.hg38,
     clusterProfiler,
     DT,
-    GenomeInfoDb,
     JASPAR2020,
     knitr,
     motifmatchr,
@@ -30,9 +29,11 @@ Suggests:
     VariantAnnotation
 Config/testthat/edition: 3
 Imports: 
+    BiocGenerics,
     bslib,
     dplyr,
     forcats,
+    GenomeInfoDb,
     GenomicFeatures,
     GenomicRanges,
     ggplot2,

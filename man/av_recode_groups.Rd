@@ -41,8 +41,8 @@ obj <- av_recode_groups(
   source_col = "region_type",
   new_col = "region_class",
   mapping = list(
-    Regulatory = c("promoter", "enhancer"),
-    Background = c("intergenic", "gene_body")
+    Regulatory = c("promoter", "5utr"),
+    Background = c("intergenic", "intron")
   )
 )
 # Then compare:

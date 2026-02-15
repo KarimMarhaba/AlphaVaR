@@ -34,6 +34,8 @@ utils::globalVariables(c(
   "nearest_gene", "GeneRatio", "GeneRatio_num", "Description", "Count",
   "motif_name", "delta_score", "n_variants", "mean_delta", "effect",
   ".score_val",
+  # TASK_13: Annotation refactor variables
+  "dist_to_tss", "region_type",
   # Genomic locus plot variables
   "var_pos", "var_chrom", "n_entries",
   # av_plot_interval variables

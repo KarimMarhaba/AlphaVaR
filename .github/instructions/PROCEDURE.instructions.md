@@ -41,7 +41,7 @@ Elite R Senior Architect for high-impact Dr. med. thesis.
 ## MANDATORY: Task Completion Protocol
 **When you complete a TASK_*.md or any significant implementation:**
 
-1.  **Validation Document**: Create a RMarkdown file `support/validation_reports/validation/TASK_XX_check.Rmd`.
+1.  **Validation Document**: Create a RMarkdown file `support/validation_reports/validation_report_TASK_XX.Rmd`.
     - Use data from: `support/variant_scores_rs7764016(1).csv`.
     - Content: Show how to call the new/modified functions, display the output (tables/plots), and provide **biologist-friendly commentary**.
     - Commentary: Explain *what* the code does, *how* to interpret the biological signal, and what changes are visible compared to the previous state.
@@ -59,7 +59,8 @@ Elite R Senior Architect for high-impact Dr. med. thesis.
 ```bash
 git add -A && git commit -m "feat(TASK_XX): [description]"
 ```
-6. **Handover**
+6. **System Hygiene**: Move .prompt.md to `support/ARCHIVE/`
+7. **Handover**
     - Reminder: Instruct the user to upload the updated ARCHITECTURE.md and MISSION.md to Gemini and start a new chat session to maintain context synchronization.
 
 **Never consider a task "done" without explicitly offering to run POST_TASK.**

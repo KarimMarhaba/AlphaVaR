@@ -84,7 +84,7 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 * **pip Pacakge / R Wrapper**
 * **AI analysis in plot or hard-coded**
 * **compatibilty with other variant scoring tools**
-* **reaname package**
+* **rename package**
 * **new "combined Score"**
 
 ---
@@ -93,6 +93,14 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 ## 5. Decision Log (Scientific & Strategic)
 *Only critical scientific or architectural decisions. Implementation details are omitted.*
 
+* **2026-02-15: High-Resolution Annotation Refactoring (TASK_13)**
+    * *Decision 1:* Expanded `region_type` from 3-level (`promoter`, `gene_body`, `intergenic`) to 6-level hierarchical classification (`cds` > `5utr` > `3utr` > `intron` > `promoter` > `intergenic`).
+    * *Reason:* `gene_body` is too coarse for publication. A variant in a coding exon (CDS) has fundamentally different functional impact than one in an intron. Fine-grained classification enables precise variant prioritization.
+    * *Decision 2:* Added `gene_symbol` column via `org.Hs.eg.db` Entrez→HGNC mapping with graceful fallback.
+    * *Reason:* Entrez IDs are opaque to clinicians. HGNC symbols (e.g., "FOXP2") are the standard in clinical reporting. Keeping `nearest_gene` as Entrez ID preserves `clusterProfiler` compatibility.
+    * *Decision 3:* TSS distance now calculated from exact 1-bp TSS coordinate with strand awareness (+ strand: start, - strand: end).
+    * *Reason:* Previous implementation measured distance to the promoter *region*, not the TSS *point*. For minus-strand genes, the old approach could be off by the entire gene length.
+    * *Breaking Change:* `region_type` value `"gene_body"` no longer exists. Updated `av_recode_groups()` example accordingly. Downstream code referencing `"gene_body"` must use `"intron"`, `"cds"`, `"5utr"`, or `"3utr"`.
 * **2026-02-15: Viz Consistency Refactor**
     * *Decision:* Moved Wilcoxon from `av_plot_prioritization()` (viz file) to `.compute_region_comparison()` (R/10_comparison.R). Stats cached in `$stats$region_comparisons[[region_col]]`, auto-computed on first call.
     * *Reason:* Coding standard requires no calculation logic in viz functions. All other plot functions (`av_plot_volcano`, `av_plot_comparison`, `av_plot_mechanism`) read from `$stats` — `av_plot_prioritization` was the only exception.

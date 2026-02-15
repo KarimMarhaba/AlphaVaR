@@ -2,7 +2,7 @@
 % Please edit documentation in R/05_annotation.R
 \name{av_annotate_genes}
 \alias{av_annotate_genes}
-\title{Annotate Variants with Nearest Gene and Genomic Context}
+\title{Annotate Variants with Nearest Gene and High-Resolution Genomic Context}
 \usage{
 av_annotate_genes(
   obj,
@@ -15,27 +15,46 @@ av_annotate_genes(
 \item{obj}{An object of class \code{AlphaVarSet}.}
 
 \item{txdb_package}{Character string. Name of the TxDb package to use
-(default: "TxDb.Hsapiens.UCSC.hg38.knownGene").
+(default: \code{"TxDb.Hsapiens.UCSC.hg38.knownGene"}).
 Can also be a \code{TxDb} object directly.}
 
-\item{promoter_upstream}{Numeric. Distance upstream of the TSS to define the promoter region (default: 2000).}
+\item{promoter_upstream}{Numeric. Distance upstream of the TSS to define the
+promoter region (default: 2000).}
 
-\item{promoter_downstream}{Numeric. Distance downstream of the TSS to define the promoter region (default: 200).}
+\item{promoter_downstream}{Numeric. Distance downstream of the TSS to define
+the promoter region (default: 200).}
 }
 \value{
-An \code{AlphaVarSet} object with updated metadata columns.
+An \code{AlphaVarSet} object with columns \code{nearest_gene},
+\code{gene_symbol}, \code{dist_to_tss}, and \code{region_type} appended
+to \code{$data}.
 }
 \description{
 This function maps genomic coordinates from the \code{AlphaVarSet} to a reference
-transcript database (TxDb). It appends three columns to the \verb{$data} slot:
+transcript database (TxDb). It appends four columns to the \verb{$data} slot:
 \itemize{
-\item \code{nearest_gene}: The Entrez ID (or identifier) of the closest gene.
-\item \code{dist_to_tss}: The distance in base pairs to the nearest TSS.
-\item \code{region_type}: Classification into "promoter", "gene_body", or "intergenic".
+\item \code{nearest_gene}: The Entrez ID of the closest gene.
+\item \code{gene_symbol}: The HGNC symbol (resolved via \code{org.Hs.eg.db}).
+Falls back to Entrez ID if the annotation package is unavailable.
+\item \code{dist_to_tss}: The distance in base pairs to the nearest TSS,
+calculated from the exact 1-bp TSS coordinate respecting strand
+orientation (+ strand: gene start; - strand: gene end).
+\item \code{region_type}: Hierarchical classification using winner-takes-all
+logic: \code{"cds"} > \code{"5utr"} > \code{"3utr"} > \code{"intron"} >
+\code{"promoter"} > \code{"intergenic"}.
 }
 }
 \details{
 Assigns biological context to variants by identifying the nearest gene (TSS),
-calculating the distance to the Transcription Start Site (TSS), and classifying
-the genomic region.
+resolving gene symbols, calculating the strand-aware distance to the
+Transcription Start Site (TSS), and classifying the genomic region using a
+fine-grained hierarchical scheme.
+}
+\examples{
+\dontrun{
+obj <- av_import_csv("variant_scores.csv")
+obj <- av_annotate_genes(obj, txdb_package = "TxDb.Hsapiens.UCSC.hg38.knownGene")
+table(obj$data$region_type)
+head(obj$data[, c("nearest_gene", "gene_symbol", "dist_to_tss", "region_type")])
+}
 }

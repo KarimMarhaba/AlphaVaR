@@ -60,9 +60,10 @@ It includes a custom S3 `print` method for console summaries.
         * Users can filter/group by ANY column (e.g., `tissue`, `biosample_name`, `variant_scorer`).
         * `av_calc_enrichment(group_by = "any_column")` supports arbitrary grouping.
     * **Annotation Columns (created by `av_annotate_*`):**
-        * `nearest_gene` (chr): Entrez ID or Symbol of the nearest gene.
-        * `dist_to_tss` (num): Distance to the nearest Transcription Start Site.
-        * `region_type` (chr): Classification ('promoter', 'gene_body', 'intergenic').
+        * `nearest_gene` (chr): Entrez ID of the nearest gene.
+        * `gene_symbol` (chr): HGNC symbol resolved via `org.Hs.eg.db`. Falls back to Entrez ID if unavailable. **(TASK_13)**
+        * `dist_to_tss` (num): Strand-aware distance to the exact 1-bp TSS coordinate (+ strand: gene start; - strand: gene end). **(TASK_13)**
+        * `region_type` (chr): Hierarchical classification (winner-takes-all): `"cds"` > `"5utr"` > `"3utr"` > `"intron"` > `"promoter"` > `"intergenic"`. **(TASK_13)**
         * *Dynamic columns:* Boolean flags for custom regions (e.g., `is_HAR`, `in_peak`).
     * **Clinical Columns (created by `av_annotate_clinvar`):**
         * `clinvar_id` (chr): The ClinVar variation ID.
@@ -193,11 +194,14 @@ The package follows a strict modular structure in the `R/` directory.
 
 ### Biological Annotation 
 * **`R/05_annotation.R`**:
-    * `av_annotate_genes(obj, txdb_package, promoter_upstream = 2000, promoter_downstream = 200)`: 
+    * `av_annotate_genes(obj, txdb_package, promoter_upstream = 2000, promoter_downstream = 200)`: **(TASK_13: Refactored)**
         * Maps variants to nearest gene using `GenomicFeatures` (TxDb).
-        * **Hierarchy:** Promoter > Gene Body > Intergenic.
-        * **Outputs:** Adds `nearest_gene` (ID), `dist_to_tss` (numeric), and `region_type`.
-        * Internally parses "chr:start-end" coordinate strings.
+        * **Gene Symbol Resolution:** Adds `gene_symbol` column (HGNC symbols via `org.Hs.eg.db`). Falls back to Entrez ID if package unavailable.
+        * **Strand-Aware TSS Distance:** Calculates `dist_to_tss` from the exact 1-bp TSS coordinate (+ strand: gene start; - strand: gene end).
+        * **Hierarchical Region Classification (winner-takes-all):** `cds` > `5utr` > `3utr` > `intron` > `promoter` > `intergenic`.
+        * **Outputs:** Adds `nearest_gene` (Entrez ID), `gene_symbol`, `dist_to_tss` (numeric), and `region_type`.
+        * **Performance:** Vectorized coordinate parsing via `stringr::str_split_fixed()`.
+        * **Robustness:** `keepStandardChromosomes()` filters non-standard scaffolds. Feature extraction wrapped in `tryCatch` via `.safe_extract_features()`.
     * `av_annotate_regions(obj, regions, label)`: 
         * Flags variants overlapping with external regions.
         * Inputs: `GRanges` object or path to BED file (requires `rtracklayer`).
