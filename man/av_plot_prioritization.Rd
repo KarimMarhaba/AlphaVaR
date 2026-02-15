@@ -49,6 +49,11 @@ Statistics are computed by the internal engine in \code{R/10_comparison.R}
 and cached in \code{$stats$region_comparisons[[region_col]]}. If no
 pre-computed result is found, the comparison is auto-computed on first call.
 }
+\section{Interpretation}{
+
+A significant p-value (< 0.05) with higher median inside the region suggests that variants in the annotated region have stronger predicted effects than background. This supports functional relevance of the region. The violin width shows the density of variants at each score level, revealing whether the signal comes from many moderate variants or a few extreme ones.
+}
+
 \examples{
 \dontrun{
 obj <- av_annotate_regions(obj, "HARs.bed", label = "is_HAR")

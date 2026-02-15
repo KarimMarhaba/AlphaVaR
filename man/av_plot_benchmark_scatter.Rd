@@ -32,6 +32,11 @@ A ggplot object.
 Visualizes the correlation between AlphaGenome scores and an external metric
 with publication-ready formatting.
 }
+\section{Interpretation}{
+
+A positive correlation (rho > 0) indicates agreement between AlphaGenome and the external method. Points in the upper-right (consensus high) are validated high-impact variants. Points in the lower-left (consensus low) are likely benign. Novelty candidates (high AlphaGenome, low external) may represent predictions unique to AlphaGenome's deep learning approach.
+}
+
 \examples{
 \dontrun{
 result <- av_benchmark_scores(obj, external_df, external_score_col = "cadd")

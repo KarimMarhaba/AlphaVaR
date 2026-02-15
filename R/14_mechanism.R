@@ -609,6 +609,7 @@ av_analyze_motifs <- function(obj,
 #' @importFrom ggplot2 ggplot aes geom_point geom_col scale_color_gradient
 #'   scale_fill_manual labs theme_minimal theme element_text coord_flip
 #' @importFrom forcats fct_reorder
+#' @eval AlphaVaR:::av_doc_plot_info("mechanism_pathway")
 #' @export
 av_plot_mechanism <- function(obj,
                               type = c("pathway", "motif"),

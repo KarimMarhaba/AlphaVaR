@@ -18,6 +18,11 @@ A ggplot object.
 Visualizes the overlap of top-ranked variants between AlphaGenome and external scores
 using a 2-circle Venn diagram.
 }
+\section{Interpretation}{
+
+The overlap fraction indicates how well the two methods agree on the most important variants. A high overlap validates AlphaGenome's predictions. Variants unique to AlphaGenome ('AlphaVaR Only') are potential novelty candidates that merit further investigation.
+}
+
 \examples{
 \dontrun{
 result <- av_compare_scores(obj, external_df, external_score_col = "cadd")

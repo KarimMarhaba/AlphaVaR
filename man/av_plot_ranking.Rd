@@ -34,6 +34,11 @@ Displays boxplots of scores, sorted by median value or Wilcoxon shift.
 Uses the active score column (quantile or raw) set via av_set_active_score().
 Supports customizable orientation and optional jitter overlay.
 }
+\section{Interpretation}{
+
+Groups above the red reference line have above-average impact scores. The box spans the interquartile range (IQR, 25th-75th percentile). Whiskers extend to 1.5x IQR. Outliers beyond whiskers represent individual extreme variants. A compressed box with many outliers suggests a skewed distribution with a few high-impact variants.
+}
+
 \examples{
 example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 obj <- av_import_csv(example_file)

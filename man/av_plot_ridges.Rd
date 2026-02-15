@@ -30,6 +30,11 @@ Creates a ridge plot (joyplot) of variant scores per group.
 Automatically sorts groups by median shift if \code{av_calc_enrichment} was run.
 Uses the active score column (quantile or raw) set via av_set_active_score().
 }
+\section{Interpretation}{
+
+Groups shifted to the right have systematically higher impact scores. A broad distribution indicates heterogeneous effects within a group, while a narrow peak suggests consistent behavior. If the fill gradient intensifies towards the right, there is an enrichment of high-impact variants in that group.
+}
+
 \examples{
 example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 obj <- av_import_csv(example_file)

@@ -11,6 +11,7 @@
 #' @param fdr_threshold FDR cutoff for significance coloring (default 0.05).
 #'
 #' @return A ggplot object.
+#' @eval AlphaVaR:::av_doc_plot_info("volcano")
 #' @importFrom ggrepel geom_text_repel
 #' @export
 #' @examples
@@ -138,6 +139,7 @@ av_plot_volcano <- function(obj, label_top_n = 10, highlight = NULL,
 #'
 #' @importFrom ggplot2 ggplot aes geom_point geom_hex geom_vline geom_hline
 #'   scale_color_viridis_d scale_fill_viridis_c labs theme_minimal annotate
+#' @eval AlphaVaR:::av_doc_plot_info("score_hybrid")
 #' @export
 av_plot_score_hybrid <- function(obj, color_by = NULL, highlight_extreme = TRUE,
                                   extreme_color = "#E41A1C", max_points = 10000) {

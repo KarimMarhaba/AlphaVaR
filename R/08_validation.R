@@ -200,6 +200,7 @@ av_benchmark_scores <- function(
 #' @param alpha Numeric. Transparency of points when using geom_point (default: 0.5).
 #'
 #' @return A ggplot object.
+#' @eval AlphaVaR:::av_doc_plot_info("benchmark_scatter")
 #' @export
 #' @importFrom ggplot2 ggplot aes geom_point geom_hex geom_smooth geom_vline geom_hline
 #' @importFrom ggplot2 labs theme_minimal annotate scale_fill_viridis_c
@@ -614,6 +615,7 @@ av_analyze_overlap <- function(comparison_result, top_percentile = 0.05, high_is
 #' @param fill_colors Character vector of length 2. Colors for the circles (default: AlphaVaR blue and External grey/red).
 #'
 #' @return A ggplot object.
+#' @eval AlphaVaR:::av_doc_plot_info("compare_venn")
 #' @export
 #' @importFrom ggplot2 ggplot geom_polygon annotate theme_void labs coord_fixed scale_fill_identity aes
 #' @importFrom tibble tibble

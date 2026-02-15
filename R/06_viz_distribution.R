@@ -11,6 +11,7 @@
 #' @param filter_groups Character vector. Optional subset of groups to display.
 #'   If NULL (default), all groups are shown.
 #' @return A ggplot object.
+#' @eval AlphaVaR:::av_doc_plot_info("ridges")
 #' @importFrom ggplot2 ggplot aes labs theme_minimal geom_vline scale_fill_viridis_c
 #' @importFrom ggridges geom_density_ridges_gradient
 #' @importFrom dplyr mutate arrange filter
@@ -106,6 +107,7 @@ av_plot_ridges <- function(obj, abs_score = TRUE, group_by = "modality", filter_
 #' @param orientation Character. One of "horizontal" (default, coord_flip) or "vertical".
 #' @param add_jitter Logical. If TRUE, overlay jittered points on boxplots (default FALSE).
 #' @return A ggplot object.
+#' @eval AlphaVaR:::av_doc_plot_info("ranking")
 #' @importFrom ggplot2 ggplot aes geom_boxplot geom_jitter geom_hline coord_flip
 #'   scale_fill_viridis_d labs theme_minimal theme element_text
 #' @importFrom dplyr mutate filter
@@ -202,6 +204,7 @@ av_plot_ranking <- function(obj, abs_score = TRUE, group_by = "modality",
 #' @param filter_groups Character vector. Optional subset of groups to display.
 #'   If NULL (default), all groups are shown.
 #' @return A ggplot object.
+#' @eval AlphaVaR:::av_doc_plot_info("ecdf")
 #' @export
 #' @examples
 #' example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
@@ -274,6 +277,7 @@ av_plot_ecdf <- function(obj, abs_score = TRUE, group_by = "modality", filter_gr
 #' effects in your dataset. Negative scores indicate loss/repression, positive
 #' scores indicate gain/activation.
 #'
+#' @eval AlphaVaR:::av_doc_plot_info("directionality")
 #' @importFrom ggplot2 ggplot aes geom_histogram scale_fill_gradient2 facet_wrap
 #'   labs theme_minimal theme geom_vline
 #' @export
@@ -376,6 +380,7 @@ av_plot_directionality <- function(obj, facet_by = "modality", filter_groups = N
 #'   theme_minimal theme scale_fill_viridis_d element_text coord_flip
 #' @importFrom dplyr filter mutate arrange desc slice_head left_join case_when
 #'   distinct pull select
+#' @eval AlphaVaR:::av_doc_plot_info("comparison")
 #' @export
 av_plot_comparison <- function(obj, label_top_n = 10, plot_type = c("boxplot", "ridges"),
                                sig_threshold = 0.05, comparison_name = NULL) {
@@ -547,6 +552,7 @@ av_plot_comparison <- function(obj, label_top_n = 10, plot_type = c("boxplot", "
 #'
 #' @importFrom ggplot2 ggplot aes geom_violin geom_boxplot stat_ecdf
 #'   scale_fill_manual scale_color_manual labs theme_minimal theme annotate
+#' @eval AlphaVaR:::av_doc_plot_info("prioritization")
 #' @export
 av_plot_prioritization <- function(obj, region_col,
                                    plot_type = c("violin", "ecdf"),

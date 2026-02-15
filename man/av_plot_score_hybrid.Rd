@@ -41,6 +41,11 @@ The raw score (log-fold-change) is unbounded and reveals the true magnitude.
 This plot is essential for identifying high-impact variants that are
 "hidden" in the saturated region of the quantile distribution.
 }
+\section{Interpretation}{
+
+Points clustered at the top (quantile ~ 1.0) but spread horizontally indicate saturation: the quantile score cannot distinguish between strong and extremely strong effects. Red-highlighted points are in the saturation zone (|quantile| > 0.99). For these variants, the raw score is more informative. A tight diagonal relationship suggests that quantile scores are sufficient for ranking.
+}
+
 \examples{
 \dontrun{
 obj <- av_import_csv("variant_scores.csv")

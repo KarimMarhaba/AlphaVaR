@@ -17,6 +17,11 @@ A ggplot object.
 \description{
 Visualizes the distribution of raw scores to check for artifacts or skew.
 }
+\section{Interpretation}{
+
+A roughly symmetric distribution centered near zero is expected for most genomic assays. Heavy tails indicate the presence of extreme variants. A bimodal distribution may suggest batch effects or mixed data sources. Peaks at the boundaries (0 or 1 for quantile scores) indicate saturation and warrant investigation with the hybrid score plot.
+}
+
 \examples{
 example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 obj <- av_import_csv(example_file)

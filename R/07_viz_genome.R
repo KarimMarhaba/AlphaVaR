@@ -64,6 +64,7 @@ parse_variant_position <- function(variant_id_vec) {
 #' @param color_by Column to map to color (default "modality").
 #'
 #' @return A ggplot object.
+#' @eval AlphaVaR:::av_doc_plot_info("locus")
 #' @importFrom dplyr filter bind_cols group_by summarize n
 #' @importFrom ggplot2 ggplot aes geom_segment geom_point facet_wrap labs theme_minimal theme element_blank scale_size_continuous scale_x_continuous
 #' @importFrom stringr str_match
@@ -147,6 +148,7 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "modality") {
 #' @param highlight_variant Character. Specific variant_id to highlight (optional).
 #'
 #' @return A ggplot object showing the genomic interval with transcripts and variants.
+#' @eval AlphaVaR:::av_doc_plot_info("interval")
 #' @importFrom dplyr filter mutate arrange distinct group_by slice_max ungroup
 #' @importFrom ggplot2 ggplot aes geom_rect geom_segment geom_point geom_text 
 #'   scale_y_continuous scale_x_continuous labs theme_minimal theme 

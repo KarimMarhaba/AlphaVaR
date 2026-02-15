@@ -27,6 +27,11 @@ av_explore("variant_scores.csv")  # One-liner: import -> stats -> interactive ap
 * **Modular UI:** Each tab corresponds to a Phase (02-07).
 * **Code-Sync:** Every interactive setting in Shiny (e.g., threshold slider) maps directly to a function argument in the Core.
 * **Report Builder:** Users can toggle "Modules" (Checkboxes) to select which sections of the individual report should be rendered.
+* **Plot Help System (TASK_14):** Every plot card has a "?" popover with description and interpretation guide.
+    * **Registry:** `av_plot_info` in `R/00_metadata.R` — named list with 18 entries (title, desc, interpretation).
+    * **UI Wrapper:** `av_ui_plot_card(output_id, plot_id, ...)` generates `bslib::card()` with `bslib::popover()` header.
+    * **Header-only:** `av_ui_plot_header(plot_id)` for cards with custom body (e.g., Mechanism conditionalPanels).
+    * **Roxygen Sync:** `@eval AlphaVaR:::av_doc_plot_info("id")` in plot function headers writes `@section Interpretation:` into .Rd files — same text as the Shiny popover (Single Source of Truth).
 
 ### C. Reporting Engine (RMarkdown)
 * **Standard Report:** Pre-configured call to `av_create_report(obj, type = "standard")`.

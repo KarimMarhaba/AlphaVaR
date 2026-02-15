@@ -22,3 +22,8 @@ A ggplot object.
 Visualizes variants along genomic coordinates for a specific gene or region.
 Uses the variant position from \code{variant_id} (format: chr:pos:ref>alt).
 }
+\section{Interpretation}{
+
+Tall lollipops indicate variants with high predicted impact at that genomic position. Clusters of high-scoring variants may indicate regulatory hotspots. Differences between facets (modalities) reveal tissue-specific effects at the same genomic position. Large points indicate multiple scored entries at that position.
+}
+

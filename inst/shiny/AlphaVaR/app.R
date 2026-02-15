@@ -143,30 +143,24 @@ ui <- page_sidebar(
       tags$h6(class = "text-muted mt-3 mb-2", icon("stethoscope"), " Quality Control"),
       layout_column_wrap(
         width = 1/2,
-        card(
-          card_header("Cumulative Distribution (ECDF)"),
-          layout_sidebar(
-            sidebar = sidebar(
-              width = 220,
-              open = FALSE,
-              position = "right",
-              selectInput("ecdf_group_by", "Group by:", choices = NULL),
-              checkboxGroupInput("ecdf_filter_groups", "Show groups:", choices = NULL),
-              actionButton("ecdf_select_all", "Select All", class = "btn-sm btn-outline-secondary mb-1"),
-              actionButton("ecdf_select_none", "Select None", class = "btn-sm btn-outline-secondary")
-            ),
-            plotOutput("dashboard_ecdf", height = "350px")
+        av_ui_plot_card(
+          output_id = "dashboard_ecdf",
+          plot_id = "ecdf",
+          height = "350px",
+          sidebar = sidebar(
+            width = 220,
+            open = FALSE,
+            position = "right",
+            selectInput("ecdf_group_by", "Group by:", choices = NULL),
+            checkboxGroupInput("ecdf_filter_groups", "Show groups:", choices = NULL),
+            actionButton("ecdf_select_all", "Select All", class = "btn-sm btn-outline-secondary mb-1"),
+            actionButton("ecdf_select_none", "Select None", class = "btn-sm btn-outline-secondary")
           )
         ),
-        card(
-          card_header("Score Saturation Check"),
-          card_body(
-            plotOutput("dashboard_saturation", height = "350px")
-          ),
-          card_footer(
-            tags$small(class = "text-muted", 
-              "Reveals quantile saturation artifacts. Points at Y=1 (red) may have diverging raw scores.")
-          )
+        av_ui_plot_card(
+          output_id = "dashboard_saturation",
+          plot_id = "score_hybrid",
+          height = "350px"
         )
       ),
       
@@ -174,25 +168,23 @@ ui <- page_sidebar(
       tags$h6(class = "text-muted mt-3 mb-2", icon("dna"), " Biological Signal"),
       layout_column_wrap(
         width = 1/2,
-        card(
-          card_header("Scored Genomic Interval"),
-          card_body(
-            plotOutput("dashboard_interval", height = "350px")
-          )
+        av_ui_plot_card(
+          output_id = "dashboard_interval",
+          plot_id = "interval",
+          height = "350px"
         ),
-        card(
-          card_header("Effect Directionality"),
-          layout_sidebar(
-            sidebar = sidebar(
-              width = 220,
-              open = FALSE,
-              position = "right",
-              selectInput("dir_facet_by", "Facet by:", choices = NULL),
-              checkboxGroupInput("dir_filter_groups", "Show groups:", choices = NULL),
-              actionButton("dir_select_all", "Select All", class = "btn-sm btn-outline-secondary mb-1"),
-              actionButton("dir_select_none", "Select None", class = "btn-sm btn-outline-secondary")
-            ),
-            plotOutput("dashboard_directionality", height = "350px")
+        av_ui_plot_card(
+          output_id = "dashboard_directionality",
+          plot_id = "directionality",
+          height = "350px",
+          sidebar = sidebar(
+            width = 220,
+            open = FALSE,
+            position = "right",
+            selectInput("dir_facet_by", "Facet by:", choices = NULL),
+            checkboxGroupInput("dir_filter_groups", "Show groups:", choices = NULL),
+            actionButton("dir_select_all", "Select All", class = "btn-sm btn-outline-secondary mb-1"),
+            actionButton("dir_select_none", "Select None", class = "btn-sm btn-outline-secondary")
           )
         )
       )
@@ -223,38 +215,23 @@ ui <- page_sidebar(
         # Row 1: Region + TSS
         layout_column_wrap(
           width = 1/2,
-          card(
-            card_header("Genomic Region Distribution"),
-            card_body(
-              plotOutput("landscape_region", height = "420px")
-            ),
-            card_footer(
-              tags$small(class = "text-muted",
-                "Hierarchical classification: CDS > 5'UTR > 3'UTR > Intron > Promoter > Intergenic.")
-            )
+          av_ui_plot_card(
+            output_id = "landscape_region",
+            plot_id = "annotation_region",
+            height = "420px"
           ),
-          card(
-            card_header("Distance to Nearest TSS"),
-            card_body(
-              plotOutput("landscape_tss", height = "420px")
-            ),
-            card_footer(
-              tags$small(class = "text-muted",
-                "Symmetric log10 scale. Dashed red line marks TSS position (distance = 0).")
-            )
+          av_ui_plot_card(
+            output_id = "landscape_tss",
+            plot_id = "annotation_tss",
+            height = "420px"
           )
         ),
         
         # Row 2: Custom regions
-        card(
-          card_header("Custom Region Overlap"),
-          card_body(
-            plotOutput("landscape_custom", height = "380px")
-          ),
-          card_footer(
-            tags$small(class = "text-muted",
-              "Shows overlap with user-defined regions added via av_annotate_regions().")
-          )
+        av_ui_plot_card(
+          output_id = "landscape_custom",
+          plot_id = "annotation_custom",
+          height = "380px"
         )
       )
     ),
@@ -266,65 +243,63 @@ ui <- page_sidebar(
       
       layout_column_wrap(
         width = 1/2,
-        card(
-          card_header("Score Distributions (Ridge Plot)"),
-          layout_sidebar(
-            sidebar = sidebar(
-              width = 220,
-              open = FALSE,
-              position = "right",
-              selectInput("ridge_group_by", "Group by:", choices = NULL),
-              checkboxGroupInput("ridge_filter_groups", "Show groups:", choices = NULL),
-              actionButton("ridge_select_all", "Select All", class = "btn-sm btn-outline-secondary mb-1"),
-              actionButton("ridge_select_none", "Select None", class = "btn-sm btn-outline-secondary")
-            ),
-            plotOutput("ridge_plot", height = "500px")
+        av_ui_plot_card(
+          output_id = "ridge_plot",
+          plot_id = "ridges",
+          height = "500px",
+          sidebar = sidebar(
+            width = 220,
+            open = FALSE,
+            position = "right",
+            selectInput("ridge_group_by", "Group by:", choices = NULL),
+            checkboxGroupInput("ridge_filter_groups", "Show groups:", choices = NULL),
+            actionButton("ridge_select_all", "Select All", class = "btn-sm btn-outline-secondary mb-1"),
+            actionButton("ridge_select_none", "Select None", class = "btn-sm btn-outline-secondary")
           )
         ),
-        card(
-          card_header("Enrichment Volcano"),
-          layout_sidebar(
-            sidebar = sidebar(
-              width = 220,
-              open = FALSE,
-              position = "right",
-              selectInput("volcano_group_by", "Group by:", choices = NULL),
-              checkboxGroupInput("volcano_filter_groups", "Show groups:", choices = NULL),
-              actionButton("volcano_select_all", "Select All", class = "btn-sm btn-outline-secondary mb-1"),
-              actionButton("volcano_select_none", "Select None", class = "btn-sm btn-outline-secondary"),
-              hr(),
-              sliderInput("volcano_threshold", "Score Threshold:", 
-                          min = 0, max = 1, value = 0.5, step = 0.05),
-              sliderInput("volcano_fdr", "FDR Cutoff:", 
-                          min = 0.01, max = 0.2, value = 0.05, step = 0.01),
-              helpText("Threshold: defines 'high-scoring' variants for Fisher test.")
-            ),
-            plotlyOutput("volcano_plot", height = "500px")
+        av_ui_plot_card(
+          output_id = "volcano_plot",
+          plot_id = "volcano",
+          height = "500px",
+          output_type = "plotly",
+          sidebar = sidebar(
+            width = 220,
+            open = FALSE,
+            position = "right",
+            selectInput("volcano_group_by", "Group by:", choices = NULL),
+            checkboxGroupInput("volcano_filter_groups", "Show groups:", choices = NULL),
+            actionButton("volcano_select_all", "Select All", class = "btn-sm btn-outline-secondary mb-1"),
+            actionButton("volcano_select_none", "Select None", class = "btn-sm btn-outline-secondary"),
+            hr(),
+            sliderInput("volcano_threshold", "Score Threshold:", 
+                        min = 0, max = 1, value = 0.5, step = 0.05),
+            sliderInput("volcano_fdr", "FDR Cutoff:", 
+                        min = 0.01, max = 0.2, value = 0.05, step = 0.01),
+            helpText("Threshold: defines 'high-scoring' variants for Fisher test.")
           )
         )
       ),
 
       # Group Comparison Boxplot (TASK_11)
-      card(
-        card_header("Group Comparison (Boxplot)"),
-        layout_sidebar(
-          sidebar = sidebar(
-            width = 250,
-            open = TRUE,
-            position = "right",
-            selectInput("bp_group", "Group by:",
-                        choices = NULL),
-            selectizeInput("bp_filter", "Filter groups:",
-                           choices = NULL, multiple = TRUE,
-                           options = list(placeholder = "All groups shown")),
-            radioButtons("bp_orient", "Orientation:",
-                         choices = c("Horizontal" = "horizontal",
-                                     "Vertical" = "vertical"),
-                         inline = TRUE),
-            checkboxInput("bp_jitter", "Show data points", value = FALSE),
-            checkboxInput("bp_abs_score", "Absolute scores", value = TRUE)
-          ),
-          plotOutput("bp_plot", height = "500px")
+      av_ui_plot_card(
+        output_id = "bp_plot",
+        plot_id = "ranking",
+        height = "500px",
+        sidebar = sidebar(
+          width = 250,
+          open = TRUE,
+          position = "right",
+          selectInput("bp_group", "Group by:",
+                      choices = NULL),
+          selectizeInput("bp_filter", "Filter groups:",
+                         choices = NULL, multiple = TRUE,
+                         options = list(placeholder = "All groups shown")),
+          radioButtons("bp_orient", "Orientation:",
+                       choices = c("Horizontal" = "horizontal",
+                                   "Vertical" = "vertical"),
+                       inline = TRUE),
+          checkboxInput("bp_jitter", "Show data points", value = FALSE),
+          checkboxInput("bp_abs_score", "Absolute scores", value = TRUE)
         )
       )
     ),
@@ -334,16 +309,15 @@ ui <- page_sidebar(
       title = "Genomic View",
       icon = icon("dna"),
       
-      card(
-        card_header("Gene Locus Visualization"),
-        layout_sidebar(
-          sidebar = sidebar(
-            width = 250,
-            open = TRUE,
-            selectInput("gene_select", "Select Gene:", choices = NULL),
-            helpText("Genes are sorted by burden score (highest first).")
-          ),
-          plotOutput("locus_plot", height = "600px")
+      av_ui_plot_card(
+        output_id = "locus_plot",
+        plot_id = "locus",
+        height = "600px",
+        sidebar = sidebar(
+          width = 250,
+          open = TRUE,
+          selectInput("gene_select", "Select Gene:", choices = NULL),
+          helpText("Genes are sorted by burden score (highest first).")
         )
       )
     ),
@@ -410,7 +384,7 @@ ui <- page_sidebar(
           layout_column_wrap(
             width = 1/2,
             card(
-              card_header("Pathway Enrichment"),
+              av_ui_plot_header("mechanism_pathway"),
               conditionalPanel(
                 condition = "output.mechanism_ready",
                 plotOutput("mechanism_pathway", height = "500px")
@@ -424,7 +398,7 @@ ui <- page_sidebar(
               )
             ),
             card(
-              card_header("TF Motif Disruption"),
+              av_ui_plot_header("mechanism_motif"),
               conditionalPanel(
                 condition = "output.mechanism_ready",
                 plotOutput("mechanism_motif", height = "500px")

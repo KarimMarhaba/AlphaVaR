@@ -93,6 +93,10 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 ## 5. Decision Log (Scientific & Strategic)
 *Only critical scientific or architectural decisions. Implementation details are omitted.*
 
+* **2026-02-15: Plot Help System (TASK_14)**
+    * *Decision:* Central metadata registry (`av_plot_info`) as Single Source of Truth for all plot descriptions and interpretation guides. Consumed by Shiny popovers (`av_ui_plot_card`) and R documentation (`@eval` Roxygen tag) simultaneously.
+    * *Reason:* Avoids duplication of help text across app.R, Roxygen headers, and reports. Ensures that the Shiny popover and `?av_plot_volcano` show identical interpretation guidance.
+    * *Rejected Alternatives:* `\Sexpr` (chicken-and-egg problem, CRAN-incompatible), SYNC-markers (fragile, manual process). `@eval` is evaluated at `devtools::document()` time via `pkgload::load_all()` — no runtime overhead.
 * **2026-02-15: High-Resolution Annotation Refactoring (TASK_13)**
     * *Decision 1:* Expanded `region_type` from 3-level (`promoter`, `gene_body`, `intergenic`) to 6-level hierarchical classification (`cds` > `5utr` > `3utr` > `intron` > `promoter` > `intergenic`).
     * *Reason:* `gene_body` is too coarse for publication. A variant in a coding exon (CDS) has fundamentally different functional impact than one in an intron. Fine-grained classification enables precise variant prioritization.

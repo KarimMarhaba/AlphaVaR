@@ -37,6 +37,11 @@ This plot is useful for understanding the balance of activating vs repressing
 effects in your dataset. Negative scores indicate loss/repression, positive
 scores indicate gain/activation.
 }
+\section{Interpretation}{
+
+A symmetric distribution centered around zero suggests balanced regulatory effects. A skew towards negative values indicates predominantly repressive effects (loss of chromatin accessibility, reduced expression). A skew towards positive values indicates predominantly activating effects. Tissue-specific asymmetry may reveal lineage-specific regulatory logic.
+}
+
 \examples{
 example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 obj <- av_import_csv(example_file)

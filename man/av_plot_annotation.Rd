@@ -30,6 +30,11 @@ user-defined custom regions (boolean \code{is_*}/\code{in_*} columns
 created by \code{av_annotate_regions}).
 }
 }
+\section{Interpretation}{
+
+The distribution reflects the genomic context of scored variants. A high proportion of intronic/intergenic variants is typical for regulatory scores. Enrichment in CDS or UTR regions compared to genomic background may indicate protein-coding or post-transcriptional regulatory effects. Compare to the expected genome-wide distribution (~1-2\% CDS, ~25\% intronic, ~45\% intergenic) to identify deviations.
+}
+
 \examples{
 \dontrun{
 obj <- av_import_csv("variant_scores.csv")

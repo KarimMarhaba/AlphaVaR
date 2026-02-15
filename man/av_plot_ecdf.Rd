@@ -30,6 +30,11 @@ Creates an empirical cumulative distribution function (ECDF) plot to compare
 score distributions across groups. Useful for detecting shifts in score saturation.
 Uses the active score column (quantile or raw) set via av_set_active_score().
 }
+\section{Interpretation}{
+
+A curve shifted to the right indicates that group has systematically higher scores. The vertical separation between curves at any score threshold shows the difference in proportion of variants exceeding that threshold. Crossing curves suggest non-uniform effects across the score range.
+}
+
 \examples{
 example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 obj <- av_import_csv(example_file)

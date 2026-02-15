@@ -34,6 +34,7 @@ av_qc_summary <- function(obj) {
 #' @param obj An object of class \code{AlphaVarSet}.
 #' @param type Plot type: "histogram" or "density".
 #' @return A ggplot object.
+#' @eval AlphaVaR:::av_doc_plot_info("qc_dist")
 #' @importFrom ggplot2 ggplot aes geom_histogram geom_density labs theme_minimal
 #' @export
 #' @examples

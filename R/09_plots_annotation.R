@@ -19,6 +19,7 @@
 #'   \code{"custom"}.
 #'
 #' @return A \code{ggplot} object.
+#' @eval AlphaVaR:::av_doc_plot_info("annotation_region")
 #' @export
 #' @importFrom ggplot2 ggplot aes geom_bar geom_density coord_flip labs
 #'   theme_minimal theme element_text scale_fill_manual scale_x_continuous

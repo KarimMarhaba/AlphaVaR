@@ -31,6 +31,11 @@ A ggplot object.
 Visualizes Fisher's Exact Test results (Log2 Odds Ratio vs -Log10 FDR).
 Requires \code{av_calc_enrichment()} to be run first.
 }
+\section{Interpretation}{
+
+Points in the upper-right quadrant (FDR < 0.05, Log2 OR > 1) are significantly enriched for high-impact variants. Points in the upper-left are significantly depleted. Large points with low FDR represent the most robustly enriched groups. Groups near the origin show no enrichment signal. Labeled points are the top hits.
+}
+
 \examples{
 example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 obj <- av_import_csv(example_file)

@@ -50,6 +50,11 @@ For motif barplots:
 \item Color: Direction of change (disrupted vs enhanced)
 }
 }
+\section{Interpretation}{
+
+Pathways with large, dark-red dots are the most significant and represent biological processes enriched among high-impact genes. The gene ratio indicates what fraction of a pathway's genes carry high-impact variants. Clustering of related terms (e.g., multiple neuronal pathways) strengthens the biological signal. Small, blue dots are less significant and should be interpreted cautiously.
+}
+
 \examples{
 \dontrun{
 # After running pathway enrichment

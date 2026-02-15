@@ -43,6 +43,11 @@ Significance stars are added based on adjusted p-values:
 \item ns  : not significant
 }
 }
+\section{Interpretation}{
+
+Items labeled with *** (p < 0.001) show the strongest differential effects between groups. A large median difference combined with high significance suggests biologically meaningful group-specific regulation. Items with 'ns' (not significant) show no evidence of differential effects at the given sample size.
+}
+
 \examples{
 \dontrun{
 obj <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene")
