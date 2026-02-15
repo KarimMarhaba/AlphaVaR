@@ -36,8 +36,8 @@ A ggplot object.
 }
 \description{
 Creates a visualization comparing variant scores inside vs outside annotated
-genomic regions. Performs a Wilcoxon Rank Sum Test internally and displays
-the result on the plot.
+genomic regions. Reads pre-computed statistics from
+\code{$stats$region_comparisons} or auto-computes them if missing.
 }
 \details{
 The violin plot shows the full score distribution for both groups, making it
@@ -45,9 +45,9 @@ easy to see if variants in the annotated regions have systematically higher
 (or lower) impact scores. The ECDF plot shows the cumulative distribution,
 useful for detecting shifts at specific score thresholds.
 
-This function replaces the former two-step workflow
-(\code{av_calc_region_enrichment()} + \code{av_plot_prioritization()}) with a
-single self-contained call.
+Statistics are computed by the internal engine in \code{R/10_comparison.R}
+and cached in \code{$stats$region_comparisons[[region_col]]}. If no
+pre-computed result is found, the comparison is auto-computed on first call.
 }
 \examples{
 \dontrun{

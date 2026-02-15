@@ -229,8 +229,10 @@ av_annotate_regions <- function(obj, regions, label = "in_region") {
 }
 
 
-# NOTE: av_calc_region_enrichment was removed in TASK_REFACTOR_COMPARISON.
+# NOTE: av_calc_region_enrichment was removed in TASK_REFACTOR_05.
 # Region enrichment is now handled via the unified comparison engine:
 #   1. av_annotate_regions(obj, bed_file, label = "is_HAR")
 #   2. av_compare_groups(obj, group_by = "is_HAR", compare_by = "gene")
-# Or use av_plot_prioritization(obj, region_col = "is_HAR") for a quick visual.
+# For visualization, use av_plot_prioritization(obj, region_col = "is_HAR").
+# Stats are computed by .compute_region_comparison() in R/10_comparison.R
+# and cached in $stats$region_comparisons[[region_col]].

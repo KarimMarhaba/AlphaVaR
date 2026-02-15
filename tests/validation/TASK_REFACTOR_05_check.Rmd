@@ -155,7 +155,10 @@ p <- av_plot_prioritization(obj_demo, region_col = "is_test_region")
 p
 ```
 
-**What changed:** The function no longer depends on `av_calc_region_enrichment()`. It computes the Wilcoxon test internally. This means:
+**What changed:** The function no longer depends on `av_calc_region_enrichment()`. It delegates
+the Wilcoxon test to `.compute_region_comparison()` in `R/10_comparison.R` (Single Source of Truth).
+Stats are cached in `$stats$region_comparisons[[region_col]]` and auto-computed on first call.
+This is consistent with all other viz functions — no calculation logic in viz files.
 
 - No stale stats after subsetting
 - No forgotten pre-computation step

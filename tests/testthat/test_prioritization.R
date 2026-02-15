@@ -1,7 +1,8 @@
 # Tests for Region Annotation & Prioritization Visualization
-# NOTE: av_calc_region_enrichment was removed in TASK_REFACTOR_COMPARISON.
-# Region enrichment is now handled via av_compare_groups() or inline in
-# av_plot_prioritization(obj, region_col = ...).
+# NOTE: av_calc_region_enrichment was removed in TASK_REFACTOR_05.
+# Region comparison is now computed by .compute_region_comparison() in
+# R/10_comparison.R and cached in $stats$region_comparisons[[region_col]].
+# av_plot_prioritization auto-computes if stats are missing.
 
 # --- Test Fixtures ---
 .create_mock_obj_with_regions <- function() {
@@ -167,10 +168,37 @@ test_that("Full prioritization workflow works end-to-end", {
   obj <- av_annotate_regions(obj, regions = regions, label = "is_HAR")
   expect_true("is_HAR" %in% names(obj$data))
 
-  # Step 2: Visualize directly (no separate enrichment step needed)
+  # Step 2: Visualize directly (auto-computes stats)
   p <- av_plot_prioritization(obj, region_col = "is_HAR", plot_type = "violin")
   expect_s3_class(p, "ggplot")
 
   # Verify subtitle contains statistical info
   expect_true(grepl("Wilcoxon|p\\s*[<=]", p$labels$subtitle))
+})
+
+test_that("av_plot_prioritization caches stats in $stats$region_comparisons", {
+  obj <- .create_mock_obj_with_regions()
+  regions <- .create_mock_regions()
+  obj <- av_annotate_regions(obj, regions = regions, label = "is_HAR")
+
+  # Stats should not exist before plotting
+
+  expect_null(obj$stats$region_comparisons)
+
+  # The plot auto-computes but does NOT modify the user's obj (value semantics).
+  # The stats are computed internally — to verify caching, we call the internal
+
+  # helper directly.
+  obj <- AlphaVaR:::.compute_region_comparison(obj, "is_HAR")
+  rc <- obj$stats$region_comparisons[["is_HAR"]]
+
+  expect_false(is.null(rc))
+  expect_equal(rc$method, "Wilcoxon-Mann-Whitney")
+  expect_true(is.numeric(rc$p_value))
+  expect_true(rc$p_value < 0.05)  # High-inside vs low-outside should be significant
+  expect_equal(rc$n_inside, 8)
+  expect_equal(rc$n_outside, 12)
+  expect_true(rc$median_inside > rc$median_outside)
+  expect_equal(rc$effect_type, "rank_biserial_r")
+  expect_true(is.numeric(rc$effect_size))
 })

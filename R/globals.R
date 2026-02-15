@@ -23,6 +23,7 @@ utils::globalVariables(c(
   "best_p_adj", "best_diff", "best_stars", "comparisons",
   "effect_size", "effect_type", "epsilon_squared",
   "group_definitions",
+  "region_comparisons",
   # TASK_03: Report/Visualization variables
   "is_highlighted",
   # TASK_04: Prioritization variables

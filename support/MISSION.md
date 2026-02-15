@@ -93,15 +93,16 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 ## 5. Decision Log (Scientific & Strategic)
 *Only critical scientific or architectural decisions. Implementation details are omitted.*
 
+* **2026-02-15: Viz Consistency Refactor**
+    * *Decision:* Moved Wilcoxon from `av_plot_prioritization()` (viz file) to `.compute_region_comparison()` (R/10_comparison.R). Stats cached in `$stats$region_comparisons[[region_col]]`, auto-computed on first call.
+    * *Reason:* Coding standard requires no calculation logic in viz functions. All other plot functions (`av_plot_volcano`, `av_plot_comparison`, `av_plot_mechanism`) read from `$stats` — `av_plot_prioritization` was the only exception.
 * **2026-02-14: Annotation Refactoring & Effect Sizes (TASK_REFACTOR_05)**
-    * *Decision 1:* Deleted `av_calc_region_enrichment()` — region enrichment is now handled by `av_compare_groups()` (the Statistical Brain). `av_plot_prioritization()` computes Wilcoxon inline via `region_col` parameter.
+    * *Decision 1:* Deleted `av_calc_region_enrichment()` — region enrichment is now handled by `.compute_region_comparison()` in `R/10_comparison.R` (the Statistical Brain). `av_plot_prioritization()` reads from `$stats$region_comparisons`.
     * *Reason:* Eliminates redundant statistical logic scattered across modules. Single source of truth for all group comparisons.
     * *Decision 2:* Added Rank-Biserial Correlation (r) and Epsilon-squared (ε²) as effect sizes to `av_compare_groups()`.
     * *Reason:* P-values alone are insufficient for large-N genomic data (everything becomes "significant"). Effect sizes quantify practical importance.
     * *Decision 3:* Added `av_recode_groups()` for mapping N categories → 2 groups.
     * *Reason:* Real datasets have 5+ biosample types but biological questions often require binary comparisons (in_vivo vs in_vitro).
-    * *Decision 4:* Rejected Hybrid Scoring (computing both score columns simultaneously). All functions use only `get_sc(obj)` (the active score).
-    * *Reason:* The `av_set_active_score()` architecture already provides clean score switching. Computing both would create ambiguity.
 * **2026-02-14: Multi-Group Statistical Engine (TASK_REFACTOR_COMPARISON)**
     * *Decision:* Kruskal-Wallis omnibus test + pairwise Wilcoxon post-hoc for N > 2 groups. Auto-dispatch to plain Wilcoxon for N = 2.
     * *Reason:* Binary comparisons are insufficient for real-world genomic datasets (e.g., 5 biosample types, 11 modalities). Kruskal-Wallis is the standard non-parametric omnibus test for ranked data. BH correction across ALL pairwise tests ensures Type I error control.
@@ -118,25 +119,5 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 * **2026-02-01: Mechanism via Bioconductor**
     * *Decision:* Use standard Bioconductor packages (`motifmatchr`, `clusterProfiler`) instead of custom implementations.
     * *Reason:* "Oxford Standard" requires using established, peer-reviewed algorithms rather than re-inventing the wheel.
-
----
-
-## 6. Task History
-
-| Task | Date | Summary | Commit |
-|------|------|---------|--------|
-| TASK_01 | 2026-02-01 | Flexible architecture: preserve all CSV columns, optional modality/gene/coords | — |
-| TASK_02 | 2026-02-02 | Comparison engine: `av_compare_scores`, `av_analyze_overlap`, Venn plots | — |
-| TASK_03 | 2026-02-03 | Directionality analysis, volcano highlight, gene deep-dive in reports | — |
-| TASK_04 | 2026-02-04 | Region prioritization: `av_annotate_regions`, `av_calc_region_enrichment`, `av_plot_prioritization` | — |
-| TASK_05 | 2026-02-05 | Benchmarking: `av_benchmark_scores`, scatter plots, discordance analysis | — |
-| TASK_06 | 2026-02-06 | Mechanism analysis: pathway enrichment (GO/KEGG), motif disruption | — |
-| TASK_07 | 2026-02-07 | Shiny app: bslib Bootstrap 5 UI, modular tabs, filter builder | — |
-| TASK_08 | 2026-02-08 | Bioconductor compliance: T/F→TRUE/FALSE, safe sequences, @return/@examples | — |
-| TASK_09 | 2026-02-08 | Smart Score Switch: `av_set_active_score()`, `get_sc()`, saturation plot | — |
-| TASK_10 | 2026-02-09 | Shiny Dashboard + Mechanism tab, global score switcher | — |
-| TASK_11 | 2026-02-10 | Shiny Deep Dive: ranking boxplot, interactive controls | — |
-| TASK_REFACTOR_COMPARISON | 2026-02-14 | Multi-group engine: KW + pairwise Wilcox, `av_as_subsets`, `av_get_intersection` | — |
-| TASK_REFACTOR_05 | 2026-02-14 | Delete `av_calc_region_enrichment`, add effect sizes (r, ε²), `av_recode_groups`, refactor `av_plot_prioritization` | `dfa9c46` |
 ```
 

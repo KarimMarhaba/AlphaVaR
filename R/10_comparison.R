@@ -539,6 +539,71 @@ av_recode_groups <- function(obj, source_col, new_col, mapping) {
 }
 
 
+# --- Internal: Global region comparison (used by av_plot_prioritization) ---
+#' Compare scores inside vs outside a region (global Wilcoxon)
+#'
+#' Performs a global Wilcoxon Rank Sum Test comparing variant scores inside vs
+#' outside an annotated region. Results are stored in
+#' \code{obj$stats$region_comparisons[[region_col]]}.
+#'
+#' @param obj An \code{AlphaVarSet} object.
+#' @param region_col Character. Name of the logical column (e.g., "is_HAR").
+#' @param abs_score Logical. If TRUE (default), uses absolute scores.
+#'
+#' @return The updated \code{AlphaVarSet} object with results stored in
+#'   \code{obj$stats$region_comparisons[[region_col]]}.
+#'
+#' @keywords internal
+#' @noRd
+.compute_region_comparison <- function(obj, region_col, abs_score = TRUE) {
+  score_col <- get_sc(obj)
+  inside <- obj$data[[region_col]]
+  scores <- if (abs_score) abs(obj$data[[score_col]]) else obj$data[[score_col]]
+
+  n_in  <- sum(inside, na.rm = TRUE)
+  n_out <- sum(!inside, na.rm = TRUE)
+  scores_inside  <- scores[inside]
+  scores_outside <- scores[!inside]
+
+  if (n_in >= 2 && n_out >= 2) {
+    wt <- stats::wilcox.test(scores_inside, scores_outside,
+                             alternative = "two.sided", exact = FALSE)
+    # Rank-Biserial r
+    U <- unname(wt$statistic)
+    r_effect <- 1 - (2 * U) / (n_in * n_out)
+
+    p_val   <- wt$p.value
+    med_in  <- round(stats::median(scores_inside,  na.rm = TRUE), 3)
+    med_out <- round(stats::median(scores_outside, na.rm = TRUE), 3)
+  } else {
+    p_val      <- NA_real_
+    r_effect   <- NA_real_
+    med_in     <- if (n_in  > 0) round(stats::median(scores_inside,  na.rm = TRUE), 3) else NA_real_
+    med_out    <- if (n_out > 0) round(stats::median(scores_outside, na.rm = TRUE), 3) else NA_real_
+  }
+
+  result <- list(
+    method       = "Wilcoxon-Mann-Whitney",
+    p_value      = p_val,
+    effect_size  = r_effect,
+    effect_type  = "rank_biserial_r",
+    median_inside  = med_in,
+    median_outside = med_out,
+    n_inside     = n_in,
+    n_outside    = n_out,
+    region_col   = region_col,
+    abs_score    = abs_score
+  )
+
+  if (is.null(obj$stats$region_comparisons)) {
+    obj$stats$region_comparisons <- list()
+  }
+  obj$stats$region_comparisons[[region_col]] <- result
+
+  obj
+}
+
+
 #' Get Intersection of Top Elements Across N Groups
 #'
 #' Identifies the global intersection (items present in the top N of ALL groups)

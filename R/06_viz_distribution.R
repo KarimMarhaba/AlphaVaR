@@ -514,8 +514,8 @@ av_plot_comparison <- function(obj, label_top_n = 10, plot_type = c("boxplot", "
 #' Plot Region Prioritization Analysis
 #'
 #' Creates a visualization comparing variant scores inside vs outside annotated
-#' genomic regions. Performs a Wilcoxon Rank Sum Test internally and displays
-#' the result on the plot.
+#' genomic regions. Reads pre-computed statistics from
+#' \code{$stats$region_comparisons} or auto-computes them if missing.
 #'
 #' @param obj An \code{AlphaVarSet} object with a logical region column
 #'   (created by \code{av_annotate_regions}).
@@ -535,9 +535,9 @@ av_plot_comparison <- function(obj, label_top_n = 10, plot_type = c("boxplot", "
 #' (or lower) impact scores. The ECDF plot shows the cumulative distribution,
 #' useful for detecting shifts at specific score thresholds.
 #'
-#' This function replaces the former two-step workflow
-#' (\code{av_calc_region_enrichment()} + \code{av_plot_prioritization()}) with a
-#' single self-contained call.
+#' Statistics are computed by the internal engine in \code{R/10_comparison.R}
+#' and cached in \code{$stats$region_comparisons[[region_col]]}. If no
+#' pre-computed result is found, the comparison is auto-computed on first call.
 #'
 #' @examples
 #' \dontrun{
@@ -547,7 +547,6 @@ av_plot_comparison <- function(obj, label_top_n = 10, plot_type = c("boxplot", "
 #'
 #' @importFrom ggplot2 ggplot aes geom_violin geom_boxplot stat_ecdf
 #'   scale_fill_manual scale_color_manual labs theme_minimal theme annotate
-#' @importFrom stats wilcox.test median
 #' @export
 av_plot_prioritization <- function(obj, region_col,
                                    plot_type = c("violin", "ecdf"),
@@ -563,33 +562,27 @@ av_plot_prioritization <- function(obj, region_col,
   if (!is.logical(obj$data[[region_col]])) {
     stop("Column '", region_col, "' must be a logical (boolean) column.")
   }
-  
+
+  # --- Read from $stats (auto-compute if missing) ---
+  rc <- obj$stats$region_comparisons[[region_col]]
+  if (is.null(rc)) {
+    obj <- .compute_region_comparison(obj, region_col, abs_score = abs_score)
+    rc <- obj$stats$region_comparisons[[region_col]]
+  }
+
+  p_val   <- rc$p_value
+  med_in  <- rc$median_inside
+  med_out <- rc$median_outside
+  n_in    <- rc$n_inside
+  n_out   <- rc$n_outside
+
   # Get active score column
   score_col <- get_sc(obj)
 
-  # Prepare data
+  # Prepare plot data
   dat <- obj$data
-  inside <- dat[[region_col]]
-  dat$region_status <- ifelse(inside, "Inside Region", "Outside Region")
+  dat$region_status <- ifelse(dat[[region_col]], "Inside Region", "Outside Region")
   dat$val <- if (abs_score) abs(dat[[score_col]]) else dat[[score_col]]
-
-  # Compute Wilcoxon inline
-  n_in  <- sum(inside, na.rm = TRUE)
-  n_out <- sum(!inside, na.rm = TRUE)
-  scores_inside  <- dat$val[inside]
-  scores_outside <- dat$val[!inside]
-
-  if (n_in >= 2 && n_out >= 2) {
-    wt <- stats::wilcox.test(scores_inside, scores_outside,
-                             alternative = "two.sided", exact = FALSE)
-    p_val   <- wt$p.value
-    med_in  <- round(stats::median(scores_inside,  na.rm = TRUE), 3)
-    med_out <- round(stats::median(scores_outside, na.rm = TRUE), 3)
-  } else {
-    p_val   <- NA_real_
-    med_in  <- if (n_in  > 0) round(stats::median(scores_inside,  na.rm = TRUE), 3) else NA_real_
-    med_out <- if (n_out > 0) round(stats::median(scores_outside, na.rm = TRUE), 3) else NA_real_
-  }
   
   if (show_pvalue && !is.na(p_val)) {
     p_formatted <- if (p_val < 0.001) "p < 0.001" else paste0("p = ", format(p_val, digits = 3))

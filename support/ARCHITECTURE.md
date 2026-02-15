@@ -73,6 +73,7 @@ It includes a custom S3 `print` method for console summaries.
     * `$enrichment`: Result of Fisher's Exact Test.
     * `$wilcoxon`: Result of Wilcoxon Rank Sum Test.
     * `$comparisons` (named list): Results of `av_compare_groups()`. Each entry is named `"<group_by>_by_<compare_by>"` and contains `list(method, global_p, results_tidy)`. **(TASK_REFACTOR_COMPARISON)**
+    * `$region_comparisons` (named list): Results of `.compute_region_comparison()`. Each entry is named by the region column (e.g., `"is_HAR"`) and contains `list(method, p_value, effect_size, effect_type, median_inside, median_outside, n_inside, n_outside)`. **(TASK_REFACTOR_05)**
     * `$params`: Parameters used for calculation.
     * `$mechanism` (list): Pathway enrichment and motif analysis results (TASK_06).
         * `$pathways` (tibble): GO/KEGG enrichment results (ID, Description, GeneRatio, p.adjust, Count).
@@ -250,8 +251,9 @@ The package follows a strict modular structure in the `R/` directory.
     * `av_plot_prioritization(obj, region_col, plot_type = "violin", abs_score = TRUE, show_pvalue = TRUE)`: **(TASK_04, Refactored TASK_REFACTOR_05)**
         * Visualizes score distribution inside vs outside annotated regions.
         * **Plot Types:** Violin plot (default) or ECDF.
-        * **Features:** Displays Wilcoxon p-value (computed inline), median comparison, significance stars.
-        * **Self-contained:** Computes Wilcoxon test internally from `region_col` — no pre-requisite stats needed.
+        * **Features:** Displays Wilcoxon p-value, median comparison, significance stars.
+        * **Stats Source:** Reads from `$stats$region_comparisons[[region_col]]` (computed by `.compute_region_comparison()` in `R/10_comparison.R`). Auto-computes if missing.
+        * **Pattern:** Consistent with all other viz functions — no calculation logic in viz files.
 * **`R/06_viz_enrichment.R`**:
     * `av_plot_volcano(obj, label_top_n = 10, highlight = NULL, highlight_color, fdr_threshold = 0.05)`: Visualizes Fisher test results (Log2OR vs -Log10 FDR).
         * **Features:** Color-codes groups as "Enriched"/"Depleted" (FDR < `fdr_threshold`, |Log2OR| > 1), maps point size to variant count (`n_obs`), and labels top hits via `ggrepel`.
