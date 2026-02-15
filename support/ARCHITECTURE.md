@@ -262,9 +262,12 @@ The package follows a strict modular structure in the `R/` directory.
         * **Jitter Overlay:** `add_jitter = TRUE` overlays data points; suppresses boxplot outliers to avoid duplication.
         * Includes a global median reference line.
         * Powers both Shiny Deep Dive tab and Report Gene Deep-Dive boxplots.
-    * `av_plot_ecdf(obj, abs_score = TRUE, group_by = "modality", filter_groups = NULL)`: Cumulative distribution function (ECDF).
+    * `av_plot_ecdf(obj, abs_score = TRUE, group_by = "modality", filter_groups = NULL, log_x = FALSE)`: Cumulative distribution function (ECDF). **(TASK_15 Upgrade)**
         * **Flexible Grouping:** `group_by` accepts any categorical column (e.g., `"gene"`, `"tissue"`).
         * **Selective Display:** `filter_groups` limits curves to specified groups.
+        * **Log-Scale X-Axis:** `log_x = TRUE` applies `scale_x_log10()` (useful for raw scores spanning orders of magnitude). Default `FALSE` (quantile scores are 0–1).
+        * **Direct Labels:** `ggrepel::geom_text_repel()` labels each curve at its rightmost point for identification without relying on color alone.
+        * **Plotly-Ready:** Embeds a `text` aesthetic (`aes(text = paste0(...))`) so `ggplotly(p, tooltip = "text")` provides hover info. The core function returns a plain `ggplot2` object (Strict Separation).
     * `av_plot_directionality(obj, facet_by = "modality", filter_groups = NULL, loss_color, gain_color)`: **(TASK_03)** Histogram of raw scores with diverging color scale (red = Loss, green = Gain) to visualize effect directionality balance.
         * **Selective Display:** `filter_groups` limits facets to specified groups.
     * `av_plot_prioritization(obj, region_col, plot_type = "violin", abs_score = TRUE, show_pvalue = TRUE)`: **(TASK_04, Refactored TASK_REFACTOR_05)**
@@ -391,7 +394,7 @@ The package follows a strict modular structure in the `R/` directory.
     8. **Appendix: Filter History:** Breadcrumb table.
 * **Technical Features:**
     * Programmatic gene loop using `results='asis'` (not copy-pasted sections).
-    * `theme_pub()` custom theme for consistent styling.
+    * `theme_pub()` custom theme for consistent styling (delegates to `AlphaVaR:::av_theme_alpha()` as of TASK_15).
     * `top_n_genes` parameter (default 5) for modularity.
 
 ### Example Data (`inst/extdata/`) 
@@ -422,6 +425,12 @@ The package follows a strict modular structure in the `R/` directory.
 * **`R/99_utils.R`**: 
     * Central import hub (especially for the magrittr pipe `%>%` via `dplyr`) to ensure operators are available package-wide without namespace collisions.
     * `get_sc(obj)`: **(TASK_09)** Internal helper to retrieve the active score column name from `obj$meta$active_score`. Falls back to `"score"` for legacy objects or when not set.
+    * `av_theme_alpha(base_size = 13)`: **(TASK_15)** Internal centralized ggplot2 theme for publication-quality plots (Nature Methods standard).
+        * **Typography:** All text forced to `#000000` (black), axis text = `base_size - 1`.
+        * **Title:** Bold face, `base_size + 2`.
+        * **Grid:** Major gridlines in `#eeeeee`, minor grids removed (`element_blank()`).
+        * **Legend:** Bottom position, horizontal layout.
+        * **Usage:** Applied by ALL `av_plot_*` functions (not exported; internal only).
 
 ## 5. Dependencies
 * **Core:** `dplyr`, `ggplot2`, `readr`, `rlang`, `stringr`, `tibble`, `tidyr`

@@ -88,7 +88,7 @@ av_plot_ridges <- function(obj, abs_score = TRUE, group_by = "modality", filter_
       y = NULL,
       caption = paste0("Metric: ", score_mode)
     ) +
-    ggplot2::theme_minimal() +
+    av_theme_alpha() +
     ggplot2::theme(legend.position = "right")
     
   return(p)
@@ -172,7 +172,7 @@ av_plot_ranking <- function(obj, abs_score = TRUE, group_by = "modality",
       y = if (abs_score) "Absolute Score" else "Raw Score",
       caption = paste0("Metric: ", score_mode)
     ) +
-    ggplot2::theme_minimal() +
+    av_theme_alpha() +
     ggplot2::theme(legend.position = "none")
 
   # Optional jitter overlay
@@ -197,21 +197,34 @@ av_plot_ranking <- function(obj, abs_score = TRUE, group_by = "modality",
 #' score distributions across groups. Useful for detecting shifts in score saturation.
 #' Uses the active score column (quantile or raw) set via av_set_active_score().
 #'
+#' Includes direct line labels for improved readability when many groups are
+#' present. A \code{text} aesthetic is included so that
+#' \code{plotly::ggplotly(p, tooltip = "text")} can render interactive hover
+#' tooltips (e.g., in the Shiny app).
+#'
 #' @param obj An \code{AlphaVarSet} object.
 #' @param abs_score Logical. If TRUE (default), uses absolute scores.
 #' @param group_by Character. Column name to group/color by (default "modality").
 #'   Can be any categorical column in the data (e.g., "gene", "tissue", "biosample_name").
 #' @param filter_groups Character vector. Optional subset of groups to display.
 #'   If NULL (default), all groups are shown.
+#' @param log_x Logical. If TRUE, applies a log10 scale to the x-axis.
+#'   Useful for unbounded raw scores; not recommended for quantile scores
+#'   (0–1 range). Default FALSE.
 #' @return A ggplot object.
 #' @eval AlphaVaR:::av_doc_plot_info("ecdf")
+#' @importFrom ggplot2 ggplot aes stat_ecdf scale_color_viridis_d scale_x_log10
+#'   labs guide_legend
+#' @importFrom ggrepel geom_text_repel
+#' @importFrom dplyr mutate filter group_by summarize slice_max
 #' @export
 #' @examples
 #' example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 #' obj <- av_import_csv(example_file)
 #' av_plot_ecdf(obj)
 #' av_plot_ecdf(obj, group_by = "gene", filter_groups = c("NPAS3", "FOXP2"))
-av_plot_ecdf <- function(obj, abs_score = TRUE, group_by = "modality", filter_groups = NULL) {
+av_plot_ecdf <- function(obj, abs_score = TRUE, group_by = "modality",
+                         filter_groups = NULL, log_x = FALSE) {
   validate_AlphaVarSet(obj)
   dat <- obj$data
   score_col <- get_sc(obj)
@@ -242,9 +255,47 @@ av_plot_ecdf <- function(obj, abs_score = TRUE, group_by = "modality", filter_gr
   # Determine score mode label
   score_mode <- if (score_col == "raw_score") "Raw Score" else "Quantile Score"
   
-  ggplot2::ggplot(plot_dat, ggplot2::aes(x = val, color = group_var)) +
-    ggplot2::stat_ecdf(geom = "step", linewidth = 0.8, alpha = 0.8) +
-    ggplot2::scale_color_viridis_d() +
+  # --- Build direct label data (rightmost point per group) ---
+  label_dat <- if (nrow(plot_dat) > 0) {
+    plot_dat |>
+      dplyr::group_by(group_var) |>
+      dplyr::summarize(
+        label_end = max(val, na.rm = TRUE),
+        ecdf_y = 1.0,
+        .groups = "drop"
+      )
+  } else {
+    dplyr::tibble(group_var = character(), label_end = numeric(), ecdf_y = numeric())
+  }
+  
+  # --- Base plot with text aesthetic for plotly hover ---
+  p <- ggplot2::ggplot(
+    plot_dat,
+    ggplot2::aes(
+      x = val,
+      color = group_var,
+      text = paste0(group_by, ": ", group_var, "\nScore: ", round(val, 4))
+    )
+  ) +
+    ggplot2::stat_ecdf(geom = "step", linewidth = 0.8, alpha = 0.85) +
+    ggplot2::scale_color_viridis_d(
+      guide = ggplot2::guide_legend(override.aes = list(linewidth = 2))
+    ) +
+    # --- Direct labels at line endpoints ---
+    ggrepel::geom_text_repel(
+      data = label_dat,
+      ggplot2::aes(x = label_end, y = ecdf_y, label = group_var, color = group_var),
+      inherit.aes = FALSE,
+      size = 3.2,
+      fontface = "bold",
+      direction = "y",
+      hjust = 0,
+      nudge_x = 0.01,
+      segment.color = "grey60",
+      segment.size = 0.3,
+      max.overlaps = 30,
+      show.legend = FALSE
+    ) +
     ggplot2::labs(
       title = "Cumulative Score Distribution",
       subtitle = paste0("Grouped by: ", group_by),
@@ -253,7 +304,14 @@ av_plot_ecdf <- function(obj, abs_score = TRUE, group_by = "modality", filter_gr
       color = group_by,
       caption = paste0("Metric: ", score_mode)
     ) +
-    ggplot2::theme_minimal()
+    av_theme_alpha()
+  
+  # --- Optional log10 x-axis ---
+  if (log_x) {
+    p <- p + ggplot2::scale_x_log10()
+  }
+  
+  p
 }
 
 
@@ -336,9 +394,8 @@ av_plot_directionality <- function(obj, facet_by = "modality", filter_groups = N
       x = "Raw Score (negative = Loss, positive = Gain)",
       y = "Count"
     ) +
-    ggplot2::theme_minimal() +
+    av_theme_alpha() +
     ggplot2::theme(
-      legend.position = "bottom",
       strip.text = ggplot2::element_text(face = "bold")
     )
 }
@@ -487,11 +544,9 @@ av_plot_comparison <- function(obj, label_top_n = 10, plot_type = c("boxplot", "
         y = if (abs_score) "Absolute Score" else "Score",
         fill = "Group"
       ) +
-      ggplot2::theme_minimal() +
+      av_theme_alpha() +
       ggplot2::theme(
-        legend.position = "bottom",
-        axis.text.y = ggplot2::element_text(size = 9),
-        plot.title = ggplot2::element_text(face = "bold")
+        axis.text.y = ggplot2::element_text(size = 9)
       )
   } else {
     # Ridge plot version
@@ -505,11 +560,7 @@ av_plot_comparison <- function(obj, label_top_n = 10, plot_type = c("boxplot", "
         y = NULL,
         fill = "Group"
       ) +
-      ggplot2::theme_minimal() +
-      ggplot2::theme(
-        legend.position = "bottom",
-        plot.title = ggplot2::element_text(face = "bold")
-      )
+      av_theme_alpha()
   }
 
   p
@@ -615,10 +666,9 @@ av_plot_prioritization <- function(obj, region_col,
         y = if (abs_score) "Absolute Score" else "Score",
         fill = NULL
       ) +
-      ggplot2::theme_minimal() +
+      av_theme_alpha() +
       ggplot2::theme(
         legend.position = "none",
-        plot.title = ggplot2::element_text(face = "bold"),
         axis.text.x = ggplot2::element_text(size = 11, face = "bold")
       )
     
@@ -644,11 +694,7 @@ av_plot_prioritization <- function(obj, region_col,
         y = "Cumulative Probability",
         color = NULL
       ) +
-      ggplot2::theme_minimal() +
-      ggplot2::theme(
-        legend.position = "bottom",
-        plot.title = ggplot2::element_text(face = "bold")
-      )
+      av_theme_alpha()
   }
   
   p

@@ -95,7 +95,7 @@ av_plot_volcano <- function(obj, label_top_n = 10, highlight = NULL,
       size = "N Variants",
       caption = paste0("Metric: ", score_mode)
     ) +
-    ggplot2::theme_minimal()
+    av_theme_alpha()
   
   # Add subtitle if highlighting
   if (!is.null(highlight)) {
@@ -231,11 +231,8 @@ av_plot_score_hybrid <- function(obj, color_by = NULL, highlight_extreme = TRUE,
       x = "Raw Score (Effect Magnitude)",
       y = "Quantile Score (Rank-based)"
     ) +
-    ggplot2::theme_minimal() +
-    ggplot2::theme(
-      plot.title = ggplot2::element_text(face = "bold"),
-      legend.position = "right"
-    )
+    av_theme_alpha() +
+    ggplot2::theme(legend.position = "right")
   
   p
 }

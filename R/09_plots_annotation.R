@@ -125,12 +125,9 @@ av_plot_annotation <- function(obj, type = c("region", "tss", "custom")) {
       x = NULL,
       y = "Number of Variants"
     ) +
-    ggplot2::theme_minimal(base_size = 13) +
+    av_theme_alpha() +
     ggplot2::theme(
-      plot.title    = ggplot2::element_text(face = "bold", size = 15),
-      plot.subtitle = ggplot2::element_text(color = "grey40"),
-      panel.grid.major.y = ggplot2::element_blank(),
-      panel.grid.minor   = ggplot2::element_blank()
+      panel.grid.major.y = ggplot2::element_blank()
     )
 }
 
@@ -186,12 +183,7 @@ av_plot_annotation <- function(obj, type = c("region", "tss", "custom")) {
       x = "Distance to TSS (bp, symmetric log scale)",
       y = "Density"
     ) +
-    ggplot2::theme_minimal(base_size = 13) +
-    ggplot2::theme(
-      plot.title    = ggplot2::element_text(face = "bold", size = 15),
-      plot.subtitle = ggplot2::element_text(color = "grey40"),
-      panel.grid.minor = ggplot2::element_blank()
-    )
+    av_theme_alpha()
 }
 
 
@@ -267,11 +259,8 @@ custom_cols <- grep("^(is_|in_)", names(obj$data), value = TRUE)
       x = NULL,
       y = "Number of Overlapping Variants"
     ) +
-    ggplot2::theme_minimal(base_size = 13) +
+    av_theme_alpha() +
     ggplot2::theme(
-      plot.title    = ggplot2::element_text(face = "bold", size = 15),
-      plot.subtitle = ggplot2::element_text(color = "grey40"),
-      panel.grid.major.y = ggplot2::element_blank(),
-      panel.grid.minor   = ggplot2::element_blank()
+      panel.grid.major.y = ggplot2::element_blank()
     )
 }

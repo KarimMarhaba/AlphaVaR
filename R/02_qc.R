@@ -45,7 +45,7 @@ av_plot_qc_dist <- function(obj, type = "histogram") {
   validate_AlphaVarSet(obj)
   
   p <- ggplot2::ggplot(obj$data, ggplot2::aes(x = score)) +
-    ggplot2::theme_minimal() +
+    av_theme_alpha() +
     ggplot2::labs(title = "QC: Score Distribution", x = "Score", y = "Count")
   
   if (type == "histogram") {

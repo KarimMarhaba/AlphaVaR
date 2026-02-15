@@ -701,10 +701,9 @@ av_plot_mechanism <- function(obj,
       x = "Gene Ratio",
       y = NULL
     ) +
-    ggplot2::theme_minimal(base_size = 12) +
+    av_theme_alpha() +
     ggplot2::theme(
       axis.text.y = ggplot2::element_text(size = 10),
-      plot.title = ggplot2::element_text(face = "bold"),
       legend.position = "right"
     )
   
@@ -776,10 +775,9 @@ av_plot_mechanism <- function(obj,
       x = "Number of Variants",
       y = NULL
     ) +
-    ggplot2::theme_minimal(base_size = 12) +
+    av_theme_alpha() +
     ggplot2::theme(
       axis.text.y = ggplot2::element_text(size = 10),
-      plot.title = ggplot2::element_text(face = "bold"),
       legend.position = "right"
     )
   

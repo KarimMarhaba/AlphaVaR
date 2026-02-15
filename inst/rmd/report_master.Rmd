@@ -29,15 +29,9 @@ library(ggplot2)
 library(DT)
 library(plotly)
 
-# Custom theme for consistent styling
+# Custom theme for consistent styling (delegates to package theme)
 theme_pub <- function() {
-  theme_minimal(base_size = 12) +
-    theme(
-      plot.title = element_text(face = "bold", size = 14),
-      plot.subtitle = element_text(color = "grey40"),
-      strip.text = element_text(face = "bold"),
-      legend.position = "bottom"
-    )
+  AlphaVaR:::av_theme_alpha()
 }
 
 # Set default theme

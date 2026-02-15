@@ -147,6 +147,7 @@ ui <- page_sidebar(
           output_id = "dashboard_ecdf",
           plot_id = "ecdf",
           height = "350px",
+          output_type = "plotly",
           sidebar = sidebar(
             width = 220,
             open = FALSE,
@@ -859,7 +860,7 @@ server <- function(input, output, session) {
     updateCheckboxGroupInput(session, "ecdf_filter_groups", selected = character(0))
   })
   
-  output$dashboard_ecdf <- renderPlot({
+  output$dashboard_ecdf <- renderPlotly({
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
     
@@ -874,11 +875,14 @@ server <- function(input, output, session) {
       filter_groups <- NULL
     }
     
-    tryCatch(
-      av_plot_ecdf(obj, abs_score = TRUE, group_by = group_by, filter_groups = filter_groups),
+    tryCatch({
+      p <- av_plot_ecdf(obj, abs_score = TRUE, group_by = group_by, filter_groups = filter_groups)
+      plotly::ggplotly(p, tooltip = "text") |>
+        plotly::layout(legend = list(orientation = "h", y = -0.15))
+    },
       error = function(e) {
-        plot.new()
-        text(0.5, 0.5, paste("Error:", e$message), col = "red")
+        plotly::plotly_empty() |>
+          plotly::layout(title = paste("Error:", e$message))
       }
     )
   })

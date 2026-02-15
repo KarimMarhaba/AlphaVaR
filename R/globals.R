@@ -42,5 +42,7 @@ utils::globalVariables(c(
   "var_pos", "var_chrom", "n_entries",
   # av_plot_interval variables
   "tx_name", "gene_id", "tx_width", "gene_symbol", "tx_start", "tx_end",
-  "y_pos", "strand", "exon_start", "exon_end", "label", "label_x", "ref", "alt"
+  "y_pos", "strand", "exon_start", "exon_end", "label", "label_x", "ref", "alt",
+  # TASK_15: ECDF direct labeling
+  "label_end", "ecdf_y"
 ))

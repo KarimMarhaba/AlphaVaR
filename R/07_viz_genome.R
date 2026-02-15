@@ -118,7 +118,7 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "modality") {
       x = paste("Genomic Position (", chrom, ")"),
       y = "Max Absolute Score"
     ) +
-    ggplot2::theme_minimal() +
+    av_theme_alpha() +
     ggplot2::theme(
       panel.grid.minor.x = ggplot2::element_blank(),
       legend.position = "right"

@@ -229,3 +229,94 @@ test_that("Volcano plot includes hover text for plotly", {
   expect_true(grepl("FDR:", hover_samples))
   expect_true(grepl("N variants:", hover_samples))
 })
+
+
+# ===========================================================================
+# TASK_15: Theme & ECDF Upgrade Tests
+# ===========================================================================
+
+test_that("av_theme_alpha returns a ggplot2 theme", {
+  th <- AlphaVaR:::av_theme_alpha()
+  expect_true(inherits(th, "theme"))
+  
+  # Check key properties are set
+  expect_equal(th$text$colour, "#000000")
+  expect_equal(th$plot.title$face, "bold")
+  expect_true(inherits(th$panel.grid.minor, "element_blank"))
+})
+
+test_that("av_theme_alpha respects custom base_size", {
+  th_small <- AlphaVaR:::av_theme_alpha(base_size = 10)
+  th_large <- AlphaVaR:::av_theme_alpha(base_size = 16)
+  
+  # axis.text size should differ
+
+  expect_equal(th_small$axis.text$size, 9)
+  expect_equal(th_large$axis.text$size, 15)
+})
+
+test_that("av_plot_ecdf supports log_x parameter", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:30),
+    score = runif(30, 0.01, 1),
+    modality = rep(c("A", "B", "C"), 10)
+  )
+  obj <- AlphaVarSet(dat)
+  
+  # Default: no log scale
+  p1 <- av_plot_ecdf(obj)
+  expect_true(inherits(p1, "ggplot"))
+  
+  # With log_x = TRUE
+  p2 <- av_plot_ecdf(obj, log_x = TRUE)
+  expect_true(inherits(p2, "ggplot"))
+  
+  # Backwards compatible: old call signature still works
+  p3 <- av_plot_ecdf(obj, abs_score = TRUE, group_by = "modality")
+  expect_true(inherits(p3, "ggplot"))
+})
+
+test_that("av_plot_ecdf includes direct labels and text aesthetic", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:30),
+    score = runif(30, -1, 1),
+    modality = rep(c("ATAC", "DNase", "H3K27ac"), 10)
+  )
+  obj <- AlphaVarSet(dat)
+  
+  p <- av_plot_ecdf(obj)
+  
+  # Check that ggrepel text layer exists (for direct labels)
+  layer_classes <- sapply(p$layers, function(l) class(l$geom)[1])
+  expect_true("GeomTextRepel" %in% layer_classes)
+  
+  # Check that text aesthetic is mapped (for plotly hover)
+  # The text aesthetic should be in the plot mapping
+  expect_true("text" %in% names(p$mapping))
+})
+
+test_that("all av_plot_* functions use av_theme_alpha", {
+  # Verify theme consistency across all main plot functions
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:20),
+    score = runif(20, -1, 1),
+    modality = rep(c("A", "B"), 10)
+  )
+  obj <- AlphaVarSet(dat)
+  
+  plots <- list(
+    ridges = av_plot_ridges(obj),
+    ecdf = av_plot_ecdf(obj),
+    ranking = av_plot_ranking(obj),
+    qc_dist = av_plot_qc_dist(obj)
+  )
+  
+  for (name in names(plots)) {
+    p <- plots[[name]]
+    # All should use black axis text from av_theme_alpha
+    built <- ggplot2::ggplot_build(p)
+    theme_used <- built$plot$theme
+    expect_equal(theme_used$text$colour, "#000000",
+                 info = paste("Theme text colour check failed for:", name))
+  }
+})
