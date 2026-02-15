@@ -11,7 +11,7 @@ Elite R Senior Architect for high-impact Dr. med. thesis.
 BEFORE writing any code or modifying files, the Assistant MUST execute the following "Technical Design Phase":
 
 ### 1. Contextual Alignment
-- **Source of Truth Check**: Scan `ARCHITECTURE.md` for data structure constraints and `MISSION.md` for strategic alignment (Roadmap & Decision Log).
+- **Source of Truth Check**: Scan `ARCHITECTURE.md` for data structure constraints and `MISSION.md` for strategic alignment (Roadmap & Decision Log). 
 - **Dependency Audit**: Inspect existing `R/*.R` files to identify reusable `av_` internal functions. Avoid code duplication at all costs.
 
 ### 2. Technical Design Draft
@@ -68,6 +68,7 @@ If the user's technical suggestion in the prompt conflicts with `ARCHITECTURE.md
     - Content: Show how to call the new/modified functions, display the output (tables/plots), and provide **biologist-friendly commentary**.
     - Commentary: Explain *what* the code does, *how* to interpret the biological signal, and what changes are visible compared to the previous state.
     - Run the Document and open it.
+    - If you made changes to the Shiny-App, open a new instance of the app (do `devtools::load_all()` before that)
     - AI Audit: The Assistant must review this document internally to verify that the implementation is logically sound and mathematically correct.
 2. **Verification** that...
     - `head(obj$stats$...)` shows expected structure and values
@@ -78,11 +79,11 @@ If the user's technical suggestion in the prompt conflicts with `ARCHITECTURE.md
 4. **Documentation**
     - Update ARCHITECTURE.md if structure changed
     - Update MISSION.md Decision Log if scientific choice made
-5. **Commit**
+5. **System Hygiene**: Move .prompt.md to `support/ARCHIVE/`
+6. **Commit**
 ```bash
 git add -A && git commit -m "feat(TASK_XX): [description]"
 ```
-6. **System Hygiene**: Move .prompt.md to `support/ARCHIVE/`
 7. **Handover**
     - Reminder: Instruct the user to upload the updated ARCHITECTURE.md and MISSION.md to Gemini and start a new chat session to maintain context synchronization.
 

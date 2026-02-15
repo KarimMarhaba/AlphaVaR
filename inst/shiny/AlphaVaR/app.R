@@ -146,13 +146,15 @@ ui <- page_sidebar(
         av_ui_plot_card(
           output_id = "dashboard_ecdf",
           plot_id = "ecdf",
-          height = "350px",
+          height = "480px",
           output_type = "plotly",
           sidebar = sidebar(
             width = 220,
             open = FALSE,
             position = "right",
             selectInput("ecdf_group_by", "Group by:", choices = NULL),
+            sliderInput("ecdf_xmin", "X-axis minimum:",
+                        min = 0, max = 1, value = 0, step = 0.05),
             checkboxGroupInput("ecdf_filter_groups", "Show groups:", choices = NULL),
             actionButton("ecdf_select_all", "Select All", class = "btn-sm btn-outline-secondary mb-1"),
             actionButton("ecdf_select_none", "Select None", class = "btn-sm btn-outline-secondary")
@@ -876,9 +878,25 @@ server <- function(input, output, session) {
     }
     
     tryCatch({
-      p <- av_plot_ecdf(obj, abs_score = TRUE, group_by = group_by, filter_groups = filter_groups)
-      plotly::ggplotly(p, tooltip = "text") |>
-        plotly::layout(legend = list(orientation = "h", y = -0.15))
+      xmin <- input$ecdf_xmin %||% 0
+      p <- av_plot_ecdf(obj, abs_score = TRUE, group_by = group_by,
+                        filter_groups = filter_groups)
+      
+      plotly::ggplotly(p, tooltip = c("colour", "x", "y")) |>
+        plotly::layout(
+          legend = list(orientation = "v", x = 1.02, y = 1, font = list(size = 11)),
+          hovermode = "closest",
+          font = list(color = "#000000", size = 13),
+          xaxis = list(
+            range = list(xmin, 1),
+            title = list(font = list(size = 14, color = "#000000")),
+            tickfont = list(size = 12, color = "#000000")
+          ),
+          yaxis = list(
+            title = list(font = list(size = 14, color = "#000000")),
+            tickfont = list(size = 12, color = "#000000")
+          )
+        )
     },
       error = function(e) {
         plotly::plotly_empty() |>

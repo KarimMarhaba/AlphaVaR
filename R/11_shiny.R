@@ -77,5 +77,8 @@ av_run_shiny <- function(obj = NULL) {
     stop("Could not find the Shiny app directory. Try re-installing the package.")
   }
 
+  # Use ragg backend for high-quality anti-aliased rendering
+  options(shiny.useragg = TRUE)
+
   shiny::runApp(app_dir, display.mode = "normal")
 }

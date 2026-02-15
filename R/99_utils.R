@@ -5,6 +5,7 @@
 #' @name imports
 #' @keywords internal
 #' @importFrom dplyr %>%
+#' @importFrom ragg agg_png
 #' @importFrom utils head modifyList
 NULL
 
@@ -16,12 +17,13 @@ NULL
 #' (high-contrast black text, clean grids, bold titles).
 #'
 #' @param base_size Numeric. Base font size (default 13).
+#' @param base_family Character. Font family (default "sans", maps to Arial/Helvetica).
 #' @return A \code{ggplot2::theme} object.
 #' @keywords internal
 #' @importFrom ggplot2 theme_minimal theme element_text element_line
 #'   element_blank margin
-av_theme_alpha <- function(base_size = 13) {
-  ggplot2::theme_minimal(base_size = base_size) +
+av_theme_alpha <- function(base_size = 13, base_family = "sans") {
+  ggplot2::theme_minimal(base_size = base_size, base_family = base_family) +
     ggplot2::theme(
       # --- Text: high-contrast black ---
       text                = ggplot2::element_text(color = "#000000"),

@@ -262,12 +262,12 @@ The package follows a strict modular structure in the `R/` directory.
         * **Jitter Overlay:** `add_jitter = TRUE` overlays data points; suppresses boxplot outliers to avoid duplication.
         * Includes a global median reference line.
         * Powers both Shiny Deep Dive tab and Report Gene Deep-Dive boxplots.
-    * `av_plot_ecdf(obj, abs_score = TRUE, group_by = "modality", filter_groups = NULL, log_x = FALSE)`: Cumulative distribution function (ECDF). **(TASK_15 Upgrade)**
+    * `av_plot_ecdf(obj, abs_score = TRUE, group_by = "modality", filter_groups = NULL)`: Cumulative distribution function (ECDF). **(TASK_15 Upgrade, TASK_16 Polish)**
         * **Flexible Grouping:** `group_by` accepts any categorical column (e.g., `"gene"`, `"tissue"`).
         * **Selective Display:** `filter_groups` limits curves to specified groups.
-        * **Log-Scale X-Axis:** `log_x = TRUE` applies `scale_x_log10()` (useful for raw scores spanning orders of magnitude). Default `FALSE` (quantile scores are 0–1).
-        * **Direct Labels:** `ggrepel::geom_text_repel()` labels each curve at its rightmost point for identification without relying on color alone.
-        * **Plotly-Ready:** Embeds a `text` aesthetic (`aes(text = paste0(...))`) so `ggplotly(p, tooltip = "text")` provides hover info. The core function returns a plain `ggplot2` object (Strict Separation).
+        * **Plotly-Interactive (Shiny):** Rendered via `plotly::ggplotly()` with `tooltip = c("colour", "x", "y")` and `hovermode = "closest"`. No `text` aesthetic in ggplot (causes ghost hover points with `stat_ecdf`).
+        * **Shiny Controls:** X-axis minimum slider (`sliderInput`, 0–1, step 0.05) for zooming into the high-score region via `plotly::layout(xaxis = list(range = ...))`.
+        * **Theme:** `av_theme_alpha(base_size = 14)` for larger fonts in interactive context.
     * `av_plot_directionality(obj, facet_by = "modality", filter_groups = NULL, loss_color, gain_color)`: **(TASK_03)** Histogram of raw scores with diverging color scale (red = Loss, green = Gain) to visualize effect directionality balance.
         * **Selective Display:** `filter_groups` limits facets to specified groups.
     * `av_plot_prioritization(obj, region_col, plot_type = "violin", abs_score = TRUE, show_pvalue = TRUE)`: **(TASK_04, Refactored TASK_REFACTOR_05)**
@@ -300,6 +300,7 @@ The package follows a strict modular structure in the `R/` directory.
         * **Gene Annotations:** Optional TxDb integration (`TxDb.Hsapiens.UCSC.hg38.knownGene`) for transcript overlays.
         * **Gene Symbols:** Converts Entrez IDs to symbols via `org.Hs.eg.db` (with fallback to Entrez ID).
         * **Variant Display:** Parses `variant_id` to extract positions, colors by absolute score, labels with allele change.
+        * **Label Legibility (TASK_16):** Uses `ggrepel::geom_text_repel()` for variant allele labels — zero overlap in dense regions.
         * **Automatic Interval Detection:** Extracts scored region from `$data$coords` column.
 * **`R/10_exports.R`**:
     * `av_export_browser_track(obj, output_file, track_name = "AlphaVaR_Scores", description, color)`: 
@@ -315,6 +316,7 @@ The package follows a strict modular structure in the `R/` directory.
         * **Framework:** Modern `bslib` Bootstrap 5 interface (TASK_07).
         * **Strict Separation:** Server contains ONLY `av_*` function calls, zero calculation logic.
         * **Reactive Chain:** Ingest → Filter (av_subset/av_get_top) → Compute (av_calc_enrichment) → Visualize.
+        * **Rendering (TASK_16):** `options(shiny.useragg = TRUE)` in `av_run_shiny()` enables `ragg` backend globally for anti-aliased text rendering. No per-plot `res`/`dev` parameters needed.
         * **App Layout (7 Tabs - TASK_14):**
             1. **Dashboard:** Value Boxes (Total Entries, Unique Variants, Genes, Modalities, Mean Score) + `av_plot_interval()` + `av_plot_ecdf()` + `av_plot_score_hybrid()` (TASK_10) + `av_plot_directionality()`.
             2. **Biological Landscape (TASK_14):** `av_plot_annotation(type = "region")` + `av_plot_annotation(type = "tss")` + `av_plot_annotation(type = "custom")`. Guarded by `has_annotation` flag. Requires `av_annotate_genes()` output.
@@ -425,8 +427,8 @@ The package follows a strict modular structure in the `R/` directory.
 * **`R/99_utils.R`**: 
     * Central import hub (especially for the magrittr pipe `%>%` via `dplyr`) to ensure operators are available package-wide without namespace collisions.
     * `get_sc(obj)`: **(TASK_09)** Internal helper to retrieve the active score column name from `obj$meta$active_score`. Falls back to `"score"` for legacy objects or when not set.
-    * `av_theme_alpha(base_size = 13)`: **(TASK_15)** Internal centralized ggplot2 theme for publication-quality plots (Nature Methods standard).
-        * **Typography:** All text forced to `#000000` (black), axis text = `base_size - 1`.
+    * `av_theme_alpha(base_size = 13, base_family = "sans")`: **(TASK_15, TASK_16)** Internal centralized ggplot2 theme for publication-quality plots (Nature Methods standard).
+        * **Typography:** All text forced to `#000000` (black), axis text = `base_size - 1`. `base_family = "sans"` ensures consistent cross-platform rendering.
         * **Title:** Bold face, `base_size + 2`.
         * **Grid:** Major gridlines in `#eeeeee`, minor grids removed (`element_blank()`).
         * **Legend:** Bottom position, horizontal layout.
@@ -434,7 +436,7 @@ The package follows a strict modular structure in the `R/` directory.
 
 ## 5. Dependencies
 * **Core:** `dplyr`, `ggplot2`, `readr`, `rlang`, `stringr`, `tibble`, `tidyr`
-* **Viz & App:** `ggridges`, `ggrepel`, `shiny`, `bslib` (Bootstrap 5 UI)
+* **Viz & App:** `ggridges`, `ggrepel`, `ragg` (high-res rendering), `shiny`, `bslib` (Bootstrap 5 UI)
 * **Bioinformatics:**
     * *Imports:* `GenomicRanges`, `GenomicFeatures`, `IRanges`, `S4Vectors`, `methods`
     * *Suggests:* `TxDb.Hsapiens.UCSC.hg38.knownGene`, `rtracklayer` (for BED import), `VariantAnnotation` (for ClinVar), `Rsamtools` (for Tabix indexing)

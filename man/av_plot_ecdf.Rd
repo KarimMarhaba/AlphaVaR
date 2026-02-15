@@ -8,8 +8,7 @@ av_plot_ecdf(
   obj,
   abs_score = TRUE,
   group_by = "modality",
-  filter_groups = NULL,
-  log_x = FALSE
+  filter_groups = NULL
 )
 }
 \arguments{
@@ -22,10 +21,6 @@ Can be any categorical column in the data (e.g., "gene", "tissue", "biosample_na
 
 \item{filter_groups}{Character vector. Optional subset of groups to display.
 If NULL (default), all groups are shown.}
-
-\item{log_x}{Logical. If TRUE, applies a log10 scale to the x-axis.
-Useful for unbounded raw scores; not recommended for quantile scores
-(0–1 range). Default FALSE.}
 }
 \value{
 A ggplot object.
@@ -36,10 +31,8 @@ score distributions across groups. Useful for detecting shifts in score saturati
 Uses the active score column (quantile or raw) set via av_set_active_score().
 }
 \details{
-Includes direct line labels for improved readability when many groups are
-present. A \code{text} aesthetic is included so that
-\code{plotly::ggplotly(p, tooltip = "text")} can render interactive hover
-tooltips (e.g., in the Shiny app).
+When wrapped with \code{plotly::ggplotly()}, hovering over a line shows the
+modality name, score value, and cumulative probability.
 }
 \section{Interpretation}{
 

@@ -538,15 +538,23 @@ av_plot_interval <- function(obj,
         color = variant_color, size = 5, shape = 18
       )
     
-    # Add variant labels above
+    # Add variant labels above (using ggrepel for dense regions)
     p <- p + 
-      ggplot2::geom_text(
+      ggrepel::geom_text_repel(
         data = variants_in_range,
         ggplot2::aes(
-          x = var_pos, y = variant_y + 0.5,
+          x = var_pos, y = variant_y,
           label = paste0(ref, ">", alt)
         ),
-        size = 3, color = variant_color, fontface = "bold"
+        size = 3, color = variant_color, fontface = "bold",
+        nudge_y = 0.5,
+        direction = "x",
+        segment.color = variant_color,
+        segment.alpha = 0.4,
+        segment.size = 0.3,
+        min.segment.length = 0,
+        max.overlaps = Inf,
+        box.padding = 0.3
       )
   }
   
@@ -600,15 +608,11 @@ av_plot_interval <- function(obj,
         if (!is.null(gene_data)) paste0(" | Genes: ", length(unique(gene_data$gene_id))) else ""
       )
     ) +
-    ggplot2::theme_minimal(base_size = 11) +
+    av_theme_alpha(base_size = 11) +
     ggplot2::theme(
       axis.text.y = ggplot2::element_blank(),
       axis.ticks.y = ggplot2::element_blank(),
       panel.grid.major.y = ggplot2::element_blank(),
-      panel.grid.minor = ggplot2::element_blank(),
-      plot.title = ggplot2::element_text(face = "bold"),
-      plot.subtitle = ggplot2::element_text(color = "grey40", size = 10),
-      plot.caption = ggplot2::element_text(color = "grey50"),
       plot.margin = ggplot2::margin(10, 40, 10, 10)
     )
   

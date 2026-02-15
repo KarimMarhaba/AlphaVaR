@@ -4,10 +4,12 @@
 \alias{av_theme_alpha}
 \title{AlphaVaR Publication Theme}
 \usage{
-av_theme_alpha(base_size = 13)
+av_theme_alpha(base_size = 13, base_family = "sans")
 }
 \arguments{
 \item{base_size}{Numeric. Base font size (default 13).}
+
+\item{base_family}{Character. Font family (default "sans", maps to Arial/Helvetica).}
 }
 \value{
 A \code{ggplot2::theme} object.

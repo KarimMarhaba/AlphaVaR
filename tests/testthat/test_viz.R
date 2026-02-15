@@ -255,7 +255,7 @@ test_that("av_theme_alpha respects custom base_size", {
   expect_equal(th_large$axis.text$size, 15)
 })
 
-test_that("av_plot_ecdf supports log_x parameter", {
+test_that("av_plot_ecdf basic functionality", {
   dat <- dplyr::tibble(
     variant_id = paste0("v", 1:30),
     score = runif(30, 0.01, 1),
@@ -263,20 +263,17 @@ test_that("av_plot_ecdf supports log_x parameter", {
   )
   obj <- AlphaVarSet(dat)
   
-  # Default: no log scale
+  # Default call
   p1 <- av_plot_ecdf(obj)
   expect_true(inherits(p1, "ggplot"))
   
-  # With log_x = TRUE
-  p2 <- av_plot_ecdf(obj, log_x = TRUE)
+  # With filter_groups
+  p2 <- av_plot_ecdf(obj, abs_score = TRUE, group_by = "modality",
+                     filter_groups = c("A", "B"))
   expect_true(inherits(p2, "ggplot"))
-  
-  # Backwards compatible: old call signature still works
-  p3 <- av_plot_ecdf(obj, abs_score = TRUE, group_by = "modality")
-  expect_true(inherits(p3, "ggplot"))
 })
 
-test_that("av_plot_ecdf includes direct labels and text aesthetic", {
+test_that("av_plot_ecdf uses step geom without text aesthetic", {
   dat <- dplyr::tibble(
     variant_id = paste0("v", 1:30),
     score = runif(30, -1, 1),
@@ -286,13 +283,12 @@ test_that("av_plot_ecdf includes direct labels and text aesthetic", {
   
   p <- av_plot_ecdf(obj)
   
-  # Check that ggrepel text layer exists (for direct labels)
+  # Step geom via stat_ecdf
   layer_classes <- sapply(p$layers, function(l) class(l$geom)[1])
-  expect_true("GeomTextRepel" %in% layer_classes)
+  expect_true(any(layer_classes %in% c("GeomStep", "GeomLine")))
   
-  # Check that text aesthetic is mapped (for plotly hover)
-  # The text aesthetic should be in the plot mapping
-  expect_true("text" %in% names(p$mapping))
+  # No text aesthetic (removed to prevent ghost hover points in plotly)
+  expect_false("text" %in% names(p$mapping))
 })
 
 test_that("all av_plot_* functions use av_theme_alpha", {
