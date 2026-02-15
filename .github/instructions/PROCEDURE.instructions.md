@@ -45,6 +45,7 @@ Elite R Senior Architect for high-impact Dr. med. thesis.
     - Use data from: `support/variant_scores_rs7764016(1).csv`.
     - Content: Show how to call the new/modified functions, display the output (tables/plots), and provide **biologist-friendly commentary**.
     - Commentary: Explain *what* the code does, *how* to interpret the biological signal, and what changes are visible compared to the previous state.
+    - Run the Document and open it.
     - AI Audit: The Assistant must review this document internally to verify that the implementation is logically sound and mathematically correct.
 2. **Verification** that...
     - `head(obj$stats$...)` shows expected structure and values

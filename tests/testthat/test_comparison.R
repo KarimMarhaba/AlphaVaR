@@ -521,14 +521,14 @@ test_that("av_recode_groups creates new column with correct recoding", {
   dat <- dplyr::tibble(
     variant_id = paste0("v", 1:12),
     score = runif(12),
-    region_type = c(rep("promoter", 4), rep("gene_body", 4), rep("intergenic", 4))
+    region_type = c(rep("promoter", 4), rep("intron", 4), rep("intergenic", 4))
   )
   obj <- AlphaVarSet(dat)
 
   result <- av_recode_groups(obj, "region_type", "region_class",
     mapping = list(
       Regulatory = c("promoter"),
-      Background = c("gene_body", "intergenic")
+      Background = c("intron", "intergenic")
     )
   )
 
@@ -595,12 +595,12 @@ test_that("av_recode_groups integrates with av_compare_groups", {
     variant_id = paste0("v", 1:30),
     score = c(rnorm(10, 0.8, 0.1), rnorm(10, 0.3, 0.1), rnorm(10, 0.5, 0.1)),
     gene = rep("GENE1", 30),
-    region = c(rep("promoter", 10), rep("gene_body", 10), rep("intergenic", 10))
+    region = c(rep("promoter", 10), rep("intron", 10), rep("intergenic", 10))
   )
   obj <- AlphaVarSet(dat)
 
   obj <- av_recode_groups(obj, "region", "region_class",
-    mapping = list(Regulatory = "promoter", Background = c("gene_body", "intergenic"))
+    mapping = list(Regulatory = "promoter", Background = c("intron", "intergenic"))
   )
 
   result <- av_compare_groups(obj, group_by = "region_class", compare_by = "gene")
