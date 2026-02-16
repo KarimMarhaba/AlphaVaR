@@ -198,10 +198,10 @@ test_that("Volcano plot handles missing stats", {
     variant_id = 1:10, score = 0.5, modality = "A"
   )
   obj <- AlphaVarSet(dat)
-  
+
   # Must fail because av_calc_enrichment wasn't run
   expect_error(av_plot_volcano(obj), "Please run av_calc_enrichment")
-  
+
   # Run stats and try again
   obj <- av_calc_enrichment(obj)
   p <- av_plot_volcano(obj)
@@ -216,18 +216,116 @@ test_that("Volcano plot includes hover text for plotly", {
   )
   obj <- AlphaVarSet(dat)
   obj <- av_calc_enrichment(obj, group_by = "modality", threshold = 0.5)
-  
+
   p <- av_plot_volcano(obj)
   expect_true(inherits(p, "ggplot"))
-  
+
   # Check that hover_text is in the plot data
   expect_true("hover_text" %in% names(p$data))
-  
+
   # Verify hover text contains expected elements
   hover_samples <- head(p$data$hover_text, 1)
   expect_true(grepl("Log2 OR:", hover_samples))
-  expect_true(grepl("FDR:", hover_samples))
+  expect_true(grepl("adj. P:", hover_samples))
   expect_true(grepl("N variants:", hover_samples))
+})
+
+test_that("Volcano color logic uses p_adj only, not |log2OR| > 1", {
+  # Create data where log2OR is between 0 and 1 but p_adj is significant
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:200),
+    score = c(runif(100, 0.6, 0.7), runif(100, 0, 0.1)),
+    modality = rep(c("High", "Low"), each = 100)
+  )
+  obj <- AlphaVarSet(dat)
+  obj <- av_calc_enrichment(obj, group_by = "modality", threshold = 0.5)
+
+  p <- av_plot_volcano(obj)
+
+  # Significant points with positive log2OR should be "Enriched" even if |log2OR| < 1
+  plot_data <- p$data
+  sig_positive <- plot_data[plot_data$p_adj < 0.05 & plot_data$log2OR > 0, ]
+  if (nrow(sig_positive) > 0) {
+    expect_true(all(sig_positive$class == "Enriched"))
+  }
+})
+
+test_that("Volcano title includes score mode and threshold", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:50),
+    score = runif(50),
+    modality = rep(c("A", "B"), 25)
+  )
+  obj <- AlphaVarSet(dat)
+  obj <- av_calc_enrichment(obj, threshold = 0.6)
+
+  p <- av_plot_volcano(obj)
+  # Title should mention score type and threshold value
+  expect_true(grepl("0.6", p$labels$title))
+  expect_true(grepl("Quantile Score", p$labels$title))
+})
+
+# ===========================================================================
+# TASK_17: Enrichment Bar Chart Tests
+# ===========================================================================
+
+test_that("av_plot_enrichment_bar handles missing stats", {
+  dat <- dplyr::tibble(
+    variant_id = 1:10, score = 0.5, modality = "A"
+  )
+  obj <- AlphaVarSet(dat)
+  expect_error(av_plot_enrichment_bar(obj), "Please run av_calc_enrichment")
+})
+
+test_that("av_plot_enrichment_bar returns a ggplot", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:100),
+    score = c(runif(50, 0.8, 1), runif(50, -1, -0.8)),
+    modality = rep(c("ATAC", "DNase"), 50)
+  )
+  obj <- AlphaVarSet(dat)
+  obj <- av_calc_enrichment(obj, group_by = "modality", threshold = 0.5)
+
+  p <- av_plot_enrichment_bar(obj)
+  expect_true(inherits(p, "ggplot"))
+
+  # Check hover_text for plotly
+
+  expect_true("hover_text" %in% names(p$data))
+  hover <- head(p$data$hover_text, 1)
+  expect_true(grepl("Log2 OR:", hover))
+  expect_true(grepl("adj. P:", hover))
+})
+
+test_that("av_plot_enrichment_bar respects top_n", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:500),
+    score = runif(500, -1, 1),
+    modality = sample(LETTERS[1:15], 500, replace = TRUE)
+  )
+  obj <- AlphaVarSet(dat)
+  obj <- av_calc_enrichment(obj, group_by = "modality", threshold = 0.3)
+
+  p_5 <- av_plot_enrichment_bar(obj, top_n = 5)
+  p_all <- av_plot_enrichment_bar(obj, top_n = 20)
+
+  # The top_n = 5 plot should have at most 5 groups
+  expect_true(nrow(p_5$data) <= 5)
+  expect_true(nrow(p_all$data) <= 20)
+})
+
+test_that("av_plot_enrichment_bar title includes score mode and threshold", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:50),
+    score = runif(50),
+    modality = rep(c("A", "B"), 25)
+  )
+  obj <- AlphaVarSet(dat)
+  obj <- av_calc_enrichment(obj, threshold = 0.7)
+
+  p <- av_plot_enrichment_bar(obj)
+  expect_true(grepl("0.7", p$labels$title))
+  expect_true(grepl("Quantile Score", p$labels$title))
 })
 
 

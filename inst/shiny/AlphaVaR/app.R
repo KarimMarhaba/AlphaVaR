@@ -283,6 +283,14 @@ ui <- page_sidebar(
         )
       ),
 
+      # Enrichment Bar Chart (TASK_17) — primary enrichment summary
+      av_ui_plot_card(
+        output_id = "enrichment_bar_plot",
+        plot_id = "enrichment_bar",
+        height = "500px",
+        output_type = "plotly"
+      ),
+
       # Group Comparison Boxplot (TASK_11)
       av_ui_plot_card(
         output_id = "bp_plot",
@@ -1147,7 +1155,23 @@ server <- function(input, output, session) {
       error = function(e) plotly::plotly_empty()
     )
   })
-  
+
+  # --- Enrichment Bar Chart (TASK_17) ---
+  output$enrichment_bar_plot <- renderPlotly({
+    obj <- volcano_enrichment_obj()
+    req(obj, !is.null(obj$stats$enrichment))
+
+    if (nrow(obj$stats$enrichment) == 0) {
+      return(plotly::plotly_empty() |>
+               plotly::layout(title = "No enrichment data"))
+    }
+
+    tryCatch(
+      plotly::ggplotly(av_plot_enrichment_bar(obj), tooltip = "text"),
+      error = function(e) plotly::plotly_empty()
+    )
+  })
+
   # =========================================================================
   # Tab 2: DEEP DIVE - Boxplot (TASK_11)
   # =========================================================================

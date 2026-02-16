@@ -6,7 +6,7 @@
 \usage{
 av_plot_volcano(
   obj,
-  label_top_n = 10,
+  label_top_n = 15,
   highlight = NULL,
   highlight_color = "#FF6600",
   fdr_threshold = 0.05
@@ -15,25 +15,28 @@ av_plot_volcano(
 \arguments{
 \item{obj}{An \code{AlphaVarSet} object with computed stats.}
 
-\item{label_top_n}{Number of top hits to label (default 10).}
+\item{label_top_n}{Number of top hits to label (default 15).}
 
 \item{highlight}{Character vector of group names to highlight (optional).
 When provided, these groups are shown in a distinct color and labeled.}
 
 \item{highlight_color}{Color for highlighted points (default "#FF6600").}
 
-\item{fdr_threshold}{FDR cutoff for significance coloring (default 0.05).}
+\item{fdr_threshold}{Adjusted P-value cutoff for significance coloring
+(default 0.05).}
 }
 \value{
 A ggplot object.
 }
 \description{
-Visualizes Fisher's Exact Test results (Log2 Odds Ratio vs -Log10 FDR).
+Visualizes Fisher's Exact Test results (Log2 Odds Ratio vs -Log10 adjusted
+P-value). Color encodes direction (Enriched/Depleted via Log2 OR sign) and
+significance gating (adj. P < threshold = colored, otherwise grey).
 Requires \code{av_calc_enrichment()} to be run first.
 }
 \section{Interpretation}{
 
-Points in the upper-right quadrant (FDR < 0.05, Log2 OR > 1) are significantly enriched for high-impact variants. Points in the upper-left are significantly depleted. Large points with low FDR represent the most robustly enriched groups. Groups near the origin show no enrichment signal. Labeled points are the top hits.
+Points above the dashed horizontal line are statistically significant (adj. P < threshold). Red points (Enriched) have more high-scoring variants than expected; blue points (Depleted) have fewer. Grey points are not significant. Large points represent groups with many variants, increasing statistical power. Labeled points are the top hits.
 }
 
 \examples{

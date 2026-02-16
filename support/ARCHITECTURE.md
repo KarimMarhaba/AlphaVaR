@@ -28,7 +28,7 @@ av_explore("variant_scores.csv")  # One-liner: import -> stats -> interactive ap
 * **Code-Sync:** Every interactive setting in Shiny (e.g., threshold slider) maps directly to a function argument in the Core.
 * **Report Builder:** Users can toggle "Modules" (Checkboxes) to select which sections of the individual report should be rendered.
 * **Plot Help System (TASK_14):** Every plot card has a "?" popover with description and interpretation guide.
-    * **Registry:** `av_plot_info` in `R/00_metadata.R` — named list with 18 entries (title, desc, interpretation).
+    * **Registry:** `av_plot_info` in `R/00_metadata.R` — named list with 19 entries (title, desc, interpretation).
     * **UI Wrapper:** `av_ui_plot_card(output_id, plot_id, ...)` generates `bslib::card()` with `bslib::popover()` header.
     * **Header-only:** `av_ui_plot_header(plot_id)` for cards with custom body (e.g., Mechanism conditionalPanels).
     * **Roxygen Sync:** `@eval AlphaVaR:::av_doc_plot_info("id")` in plot function headers writes `@section Interpretation:` into .Rd files — same text as the Shiny popover (Single Source of Truth).
@@ -277,10 +277,19 @@ The package follows a strict modular structure in the `R/` directory.
         * **Stats Source:** Reads from `$stats$region_comparisons[[region_col]]` (computed by `.compute_region_comparison()` in `R/10_comparison.R`). Auto-computes if missing.
         * **Pattern:** Consistent with all other viz functions — no calculation logic in viz files.
 * **`R/06_viz_enrichment.R`**:
-    * `av_plot_volcano(obj, label_top_n = 10, highlight = NULL, highlight_color, fdr_threshold = 0.05)`: Visualizes Fisher test results (Log2OR vs -Log10 FDR).
-        * **Features:** Color-codes groups as "Enriched"/"Depleted" (FDR < `fdr_threshold`, |Log2OR| > 1), maps point size to variant count (`n_obs`), and labels top hits via `ggrepel`.
+    * `av_plot_volcano(obj, label_top_n = 15, highlight = NULL, highlight_color, fdr_threshold = 0.05)`: Visualizes Fisher test results (Log2OR vs -log10 adj. P-value). **(TASK_17: Refactored)**
+        * **Color Logic:** Significance gating via `p_adj < fdr_threshold` only. Direction via `log2OR` sign (>0 = Enriched, <0 = Depleted). No `|log2OR| > 1` gate.
+        * **Title:** Explicitly states score mode and threshold: *"Enrichment Volcano (Quantile Score ≥ 0.5)"*.
+        * **Y-Axis:** `-log10(p_adj)` (not "FDR"). Caption states BH correction method.
+        * **Labels:** Top 15 by significance via `ggrepel` (`max.overlaps = 20`, `force = 2`).
         * **(TASK_03) Highlight feature:** Optional `highlight` parameter accepts a vector of group names to emphasize in distinct color.
-        * **`fdr_threshold` parameter:** Allows dynamic adjustment of significance cutoff for coloring.
+        * **Pre-requisite:** Requires `av_calc_enrichment` results in `$stats`.
+    * `av_plot_enrichment_bar(obj, fdr_threshold = 0.05, top_n = 20)`: **(TASK_17: New)**
+        * **Primary enrichment summary:** Horizontal bar chart of `-log10(p_adj)` sorted by significance.
+        * **Color:** Enriched (red) vs Depleted (blue) via `log2OR` sign. Consistent palette with volcano.
+        * **Visual Cues:** Vertical dashed significance line at `-log10(fdr_threshold)`.
+        * **`top_n` parameter:** Limits display to top N most significant groups (default 20).
+        * **Plotly-Ready:** Embeds `text` aesthetic for hover info (group, OR, p_adj, N).
         * **Pre-requisite:** Requires `av_calc_enrichment` results in `$stats`.
     * `av_plot_score_hybrid(obj, sat_threshold = 0.99, title = NULL)`: **(TASK_09)**
         * **Diagnostic Scatterplot:** X-axis = raw_score (unbounded), Y-axis = quantile score (bounded).
@@ -320,7 +329,7 @@ The package follows a strict modular structure in the `R/` directory.
         * **App Layout (7 Tabs - TASK_14):**
             1. **Dashboard:** Value Boxes (Total Entries, Unique Variants, Genes, Modalities, Mean Score) + `av_plot_interval()` + `av_plot_ecdf()` + `av_plot_score_hybrid()` (TASK_10) + `av_plot_directionality()`.
             2. **Biological Landscape (TASK_14):** `av_plot_annotation(type = "region")` + `av_plot_annotation(type = "tss")` + `av_plot_annotation(type = "custom")`. Guarded by `has_annotation` flag. Requires `av_annotate_genes()` output.
-            3. **Deep Dive:** `av_plot_ridges()` + interactive `av_plot_volcano()` (plotly) + `av_plot_ranking()` Group Comparison Boxplot (TASK_11).
+            3. **Deep Dive:** `av_plot_ridges()` + interactive `av_plot_volcano()` (plotly) + `av_plot_enrichment_bar()` (plotly, TASK_17) + `av_plot_ranking()` Group Comparison Boxplot (TASK_11).
             4. **Genomic View:** `av_plot_locus()` with gene dropdown (sorted by burden score).
             5. **Data Explorer:** `DT::datatable` with filter and export buttons.
             6. **Report Generator:** Slider for Top N genes + `av_create_report()` download.
@@ -390,7 +399,7 @@ The package follows a strict modular structure in the `R/` directory.
     2. **Global Genomic Context:** `av_plot_locus()` for top gene at the top.
     3. **Global Score Distributions:** ECDF + Directionality Plot (Loss/Gain) + Ridge Plot.
     4. **Gene Deep-Dive (Dynamic Loop):** Top N genes with local boxplots, ridge plots, highlighted volcano, variant tables.
-    5. **Statistical Enrichment:** Fisher table + interactive volcano.
+    5. **Statistical Enrichment:** Fisher table + `av_plot_enrichment_bar()` (primary, TASK_17) + interactive volcano (secondary).
     6. **Gene Burden Analysis:** Top 20 bar chart + full table.
     7. **Interactive Variant Table:** Searchable DT with flexible columns.
     8. **Appendix: Filter History:** Breadcrumb table.

@@ -125,16 +125,35 @@ av_plot_info <- list(
     title = "Enrichment Volcano Plot",
     desc = paste(
       "Visualizes Fisher's Exact Test results for each group. X-axis shows",
-      "the Log2 Odds Ratio (effect size), Y-axis shows -Log10 FDR",
+      "the Log2 Odds Ratio (effect size), Y-axis shows -log10(adj. P-value)",
       "(statistical significance). Point size reflects the number of",
-      "variants per group."
+      "variants per group. Color encodes direction (Enriched/Depleted)",
+      "gated by significance threshold."
     ),
     interpretation = paste(
-      "Points in the upper-right quadrant (FDR < 0.05, Log2 OR > 1) are",
-      "significantly enriched for high-impact variants. Points in the",
-      "upper-left are significantly depleted. Large points with low FDR",
-      "represent the most robustly enriched groups. Groups near the origin",
-      "show no enrichment signal. Labeled points are the top hits."
+      "Points above the dashed horizontal line are statistically significant",
+      "(adj. P < threshold). Red points (Enriched) have more high-scoring",
+      "variants than expected; blue points (Depleted) have fewer. Grey points",
+      "are not significant. Large points represent groups with many variants,",
+      "increasing statistical power. Labeled points are the top hits."
+    )
+  ),
+
+  enrichment_bar = list(
+    title = "Enrichment Significance (Bar Chart)",
+    desc = paste(
+      "Horizontal bar chart ranking all groups (e.g., tissues, modalities)",
+      "by their enrichment significance from Fisher's Exact Test.",
+      "Bar length shows -log10(adj. P-value). Color encodes direction:",
+      "red = enriched for high-scoring variants, blue = depleted."
+    ),
+    interpretation = paste(
+      "Bars extending beyond the dashed vertical line are statistically",
+      "significant (adj. P < threshold). Longer bars indicate stronger",
+      "statistical evidence. Red bars represent groups with more high-impact",
+      "variants than expected by chance; blue bars have fewer. This plot is",
+      "the primary tool for identifying which tissues or assays show the",
+      "strongest enrichment signal."
     )
   ),
 

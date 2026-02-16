@@ -26,6 +26,8 @@ utils::globalVariables(c(
   "region_comparisons",
   # TASK_03: Report/Visualization variables
   "is_highlighted",
+  # TASK_17: Enrichment bar chart variables
+  "direction",
   # TASK_04: Prioritization variables
   "region_status",
   # TASK_05: Benchmark/Validation variables

@@ -385,7 +385,7 @@ if (!is.null(params$obj$stats$enrichment)) {
   DT::datatable(
     res, 
     filter = 'top', 
-    caption = "Enrichment Statistics (Fisher's Exact Test)",
+    caption = "Enrichment Statistics (Fisher's Exact Test, BH-adjusted)",
     options = list(pageLength = 15)
   )
 } else { 
@@ -393,7 +393,20 @@ if (!is.null(params$obj$stats$enrichment)) {
 }
 ```
 
+## Enrichment Bar Chart
+
+*Primary enrichment visualization: bars rank groups by statistical significance.*
+
+```{r enrichment-bar-plot, fig.height=6}
+if (!is.null(params$obj$stats$enrichment)) {
+  p_bar <- av_plot_enrichment_bar(params$obj)
+  print(p_bar)
+}
+```
+
 ## Volcano Plot
+
+*Secondary view: Log2 Odds Ratio vs significance for outlier detection.*
 
 ```{r volcano-plot, fig.height=6}
 if (!is.null(params$obj$stats$enrichment)) {

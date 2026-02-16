@@ -36,7 +36,7 @@ test_that("all core plot functions have registry entries", {
   expected_ids <- c(
     "ridges", "ranking", "ecdf", "directionality",
     "comparison", "prioritization",
-    "volcano", "score_hybrid",
+    "volcano", "enrichment_bar", "score_hybrid",
     "locus", "interval",
     "annotation_region", "annotation_tss", "annotation_custom",
     "mechanism_pathway", "mechanism_motif",
