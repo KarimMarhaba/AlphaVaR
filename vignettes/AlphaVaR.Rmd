@@ -38,7 +38,7 @@ remains challenging.
 
 - **Standardized import** of AlphaGenome outputs
 - **Statistical enrichment** testing across modalities
-- **Gene-centric aggregation** for burden analysis
+- **Gene-centric aggregation** for impact analysis
 - **Publication-ready visualizations**
 - **Interactive exploration** via Shiny
 
@@ -162,13 +162,13 @@ Understand the balance between loss-of-function (negative) and gain-of-function
 av_plot_directionality(obj)
 ```
 
-### Step 5: Gene Burden Analysis
+### Step 5: Gene Impact Analysis
 
-Aggregate variant scores at the gene level to identify high-burden genes:
-```{r gene-burden}
+Aggregate variant scores at the gene level to identify high-impact genes:
+```{r gene-impact}
 # Aggregate by maximum absolute score
-gene_burden <- av_aggregate_genes(obj, method = "max")
-head(gene_burden, 10)
+gene_impact <- av_aggregate_genes(obj, method = "max")
+head(gene_impact, 10)
 ```
 
 Visualize the top genes:

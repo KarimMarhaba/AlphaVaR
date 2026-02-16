@@ -13,8 +13,8 @@ av_aggregate_genes(
 \arguments{
 \item{obj}{An \code{AlphaVarSet} object.}
 
-\item{method}{Aggregation method: "max" (highest single score), "mean" (average burden),
-or "count_hits" (number of variants above threshold).}
+\item{method}{Aggregation method: "max" (highest single score), "mean" (average impact),
+"sum" (total impact), or "count_hits" (number of variants above threshold).}
 
 \item{threshold}{Used only if method is "count_hits".}
 }
@@ -28,6 +28,6 @@ Uses the active score column (quantile or raw) set via av_set_active_score().
 \examples{
 example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 obj <- av_import_csv(example_file)
-gene_burden <- av_aggregate_genes(obj, method = "max")
-head(gene_burden, 10)
+gene_impact <- av_aggregate_genes(obj, method = "max")
+head(gene_impact, 10)
 }

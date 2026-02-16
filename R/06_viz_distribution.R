@@ -659,3 +659,114 @@ av_plot_prioritization <- function(obj, region_col,
   
   p
 }
+
+
+# ===========================================================================
+# Gene vs Background Density Plot
+# ===========================================================================
+
+#' Plot Gene Score Distribution vs Locus Background
+#'
+#' Creates a density overlay plot comparing the score distribution of a
+#' specific gene against all other variants in the dataset (background).
+#' Optionally annotates the plot with the Fisher enrichment p-value from
+#' \code{av_gene_impact_summary()}.
+#'
+#' @param obj An \code{AlphaVarSet} object with a \code{gene} column.
+#' @param gene_name Character. The gene to highlight.
+#' @param abs_score Logical. If TRUE (default), uses absolute scores.
+#' @param threshold Numeric. Score threshold for enrichment p-value
+#'   calculation (default 0.5).
+#' @param gene_color Color for the gene distribution (default "#E74C3C" red).
+#' @param bg_color Color for the background distribution (default "#95A5A6" gray).
+#'
+#' @return A ggplot object.
+#' @eval AlphaVaR:::av_doc_plot_info("gene_vs_background")
+#' @importFrom ggplot2 ggplot aes geom_density scale_fill_manual labs annotate
+#' @importFrom dplyr filter mutate
+#' @export
+#' @examples
+#' example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
+#' av_plot_gene_vs_background(obj, gene_name = "NPAS3")
+av_plot_gene_vs_background <- function(obj, gene_name,
+                                        abs_score = TRUE,
+                                        threshold = 0.5,
+                                        gene_color = "#E74C3C",
+                                        bg_color = "#95A5A6") {
+  validate_AlphaVarSet(obj)
+
+  if (!"gene" %in% names(obj$data)) {
+    stop("No 'gene' column found in data.")
+  }
+
+  # Check gene exists
+  n_gene <- sum(obj$data$gene == gene_name, na.rm = TRUE)
+  if (n_gene == 0) {
+    stop(paste("No variants found for gene:", gene_name))
+  }
+
+  score_col <- get_sc(obj)
+  score_mode <- if (score_col == "raw_score") "Raw Score" else "Quantile Score"
+
+  # --- Prepare plot data ---
+  plot_dat <- obj$data |>
+    dplyr::filter(!is.na(gene), !is.na(.data[[score_col]])) |>
+    dplyr::mutate(
+      val = if (abs_score) abs(.data[[score_col]]) else .data[[score_col]],
+      group = ifelse(gene == gene_name, gene_name, "Background")
+    )
+
+  # Factor order: Background first (drawn first = behind)
+  plot_dat$group <- factor(plot_dat$group,
+                           levels = c("Background", gene_name))
+
+  n_bg <- sum(plot_dat$group == "Background")
+
+  # --- Get p-value from gene impact summary ---
+  p_label <- NULL
+  tryCatch({
+    impact <- av_gene_impact_summary(obj, threshold = threshold)
+    gene_row <- impact[impact$gene == gene_name, ]
+    if (nrow(gene_row) > 0 && !is.na(gene_row$p_adj[1])) {
+      pval <- gene_row$p_adj[1]
+      p_label <- if (pval < 0.001) {
+        "p(adj) < 0.001"
+      } else {
+        paste0("p(adj) = ", format(pval, digits = 3))
+      }
+    }
+  }, error = function(e) NULL)
+
+  # --- Build plot ---
+  colors <- stats::setNames(c(bg_color, gene_color), c("Background", gene_name))
+
+  p <- ggplot2::ggplot(plot_dat, ggplot2::aes(x = val, fill = group)) +
+    ggplot2::geom_density(alpha = 0.5, color = NA) +
+    ggplot2::scale_fill_manual(values = colors) +
+    ggplot2::labs(
+      title = paste0("Gene Score Distribution: ", gene_name, " vs Background"),
+      subtitle = paste0(gene_name, ": ", n_gene, " variants | Background: ",
+                        n_bg, " variants"),
+      x = if (abs_score) "Absolute Score" else "Score",
+      y = "Density",
+      fill = NULL,
+      caption = paste0("Metric: ", score_mode)
+    ) +
+    av_theme_alpha()
+
+  # --- Add p-value annotation ---
+  if (!is.null(p_label)) {
+    p <- p +
+      ggplot2::annotate(
+        "label",
+        x = Inf, y = Inf,
+        label = p_label,
+        hjust = 1.1, vjust = 1.5,
+        size = 4, fontface = "bold",
+        fill = "white", alpha = 0.8
+      )
+  }
+
+  p
+}

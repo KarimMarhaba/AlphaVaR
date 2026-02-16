@@ -46,5 +46,7 @@ utils::globalVariables(c(
   "tx_name", "gene_id", "tx_width", "gene_symbol", "tx_start", "tx_end",
   "y_pos", "strand", "exon_start", "exon_end", "label", "label_x", "ref", "alt",
   # TASK_15: ECDF direct labeling
-  "label_end", "ecdf_y"
+  "label_end", "ecdf_y",
+  # TASK_18: Gene Impact Summary
+  "max_quantile", "mean_raw", "is_significant"
 ))

@@ -349,6 +349,23 @@ av_plot_info <- list(
       "predictions. Variants unique to AlphaGenome ('AlphaVaR Only') are",
       "potential novelty candidates that merit further investigation."
     )
+  ),
+
+  gene_vs_background = list(
+    title = "Gene vs Locus Background",
+    desc = paste(
+      "Density overlay comparing the score distribution of a selected gene",
+      "against all other variants in the dataset (locus background).",
+      "The Fisher enrichment p-value is annotated in the plot area."
+    ),
+    interpretation = paste(
+      "If the gene's distribution (colored) is shifted to the right of the",
+      "background (gray), this gene harbors variants with systematically",
+      "higher impact scores than the locus average. A significant p-value",
+      "(adj. P < 0.05) confirms that this enrichment is unlikely due to",
+      "chance. A broad gene distribution with a long right tail suggests",
+      "a few extreme variants driving the signal."
+    )
   )
 )
 

@@ -175,7 +175,12 @@ The package follows a strict modular structure in the `R/` directory.
 * **`R/04_gene_analysis.R`**:
     * `av_aggregate_genes(obj, method = "max", threshold = 0.5)`: 
         * Aggregates variant scores per gene using absolute values.
-        * Supports methods: `"max"` (single highest impact), `"mean"` (average burden), `"sum"` (total burden), and `"count_hits"` (count of variants >= threshold).
+        * Supports methods: `"max"` (single highest impact), `"mean"` (average impact), `"sum"` (total impact), and `"count_hits"` (count of variants >= threshold).
+    * `av_gene_impact_summary(obj, threshold = 0.5, fdr_cutoff = 0.05)`: **(TASK_18)**
+        * Wrapper that joins `av_aggregate_genes(method = "max")` with `av_calc_enrichment(group_by = "gene")` into a single leaderboard tibble.
+        * **Columns:** `gene`, `max_quantile`, `mean_raw` (NA if raw_score absent), `n_variants`, `p_adj`, `is_significant`.
+        * **No-Mutation Guarantee:** Operates on a temporary copy — does NOT modify `obj$stats`.
+        * **Use Case:** Powers the Shiny gene leaderboard (DT) in the Genomic View tab.
     * `av_get_variants_in_gene(obj, gene_name)`: Drill-down accessor that returns all variants for a specific gene, sorted by absolute score (descending).
 
 ### Dynamic Exploration Engine 
@@ -276,6 +281,10 @@ The package follows a strict modular structure in the `R/` directory.
         * **Features:** Displays Wilcoxon p-value, median comparison, significance stars.
         * **Stats Source:** Reads from `$stats$region_comparisons[[region_col]]` (computed by `.compute_region_comparison()` in `R/10_comparison.R`). Auto-computes if missing.
         * **Pattern:** Consistent with all other viz functions — no calculation logic in viz files.
+    * `av_plot_gene_vs_background(obj, gene_name, abs_score = TRUE, threshold = 0.5, gene_color, bg_color)`: **(TASK_18)**
+        * Density overlay comparing a single gene's score distribution against all other variants (locus background).
+        * **P-Value Annotation:** Fetches Fisher enrichment p-value from `av_gene_impact_summary()` and annotates it as a label in the plot area.
+        * **Use Case:** Paired with `av_plot_locus()` in the Shiny Genomic View tab for gene-level context.
 * **`R/06_viz_enrichment.R`**:
     * `av_plot_volcano(obj, label_top_n = 15, highlight = NULL, highlight_color, fdr_threshold = 0.05)`: Visualizes Fisher test results (Log2OR vs -log10 adj. P-value). **(TASK_17: Refactored)**
         * **Color Logic:** Significance gating via `p_adj < fdr_threshold` only. Direction via `log2OR` sign (>0 = Enriched, <0 = Depleted). No `|log2OR| > 1` gate.
@@ -330,7 +339,7 @@ The package follows a strict modular structure in the `R/` directory.
             1. **Dashboard:** Value Boxes (Total Entries, Unique Variants, Genes, Modalities, Mean Score) + `av_plot_interval()` + `av_plot_ecdf()` + `av_plot_score_hybrid()` (TASK_10) + `av_plot_directionality()`.
             2. **Biological Landscape (TASK_14):** `av_plot_annotation(type = "region")` + `av_plot_annotation(type = "tss")` + `av_plot_annotation(type = "custom")`. Guarded by `has_annotation` flag. Requires `av_annotate_genes()` output.
             3. **Deep Dive:** `av_plot_ridges()` + interactive `av_plot_volcano()` (plotly) + `av_plot_enrichment_bar()` (plotly, TASK_17) + `av_plot_ranking()` Group Comparison Boxplot (TASK_11).
-            4. **Genomic View:** `av_plot_locus()` with gene dropdown (sorted by burden score).
+            4. **Genomic View (TASK_18):** 3-panel dashboard: sidebar with gene selector + `DT::datatable` gene leaderboard (from `av_gene_impact_summary()`), main area with `av_plot_locus()` + `av_plot_gene_vs_background()` density overlay. Leaderboard click syncs gene selector.
             5. **Data Explorer:** `DT::datatable` with filter and export buttons.
             6. **Report Generator:** Slider for Top N genes + `av_create_report()` download.
             7. **Mechanism Analysis (TASK_10):** Lazy-loading tab with `actionButton` to trigger `av_calc_pathway_enrichment()` + `av_analyze_motifs()`. Displays pathway dotplot and motif barplot with dependency guards.

@@ -417,7 +417,7 @@ if (!is.null(params$obj$stats$enrichment)) {
 
 ---
 
-# 7. Gene Burden Analysis
+# 7. Gene Impact Analysis
 
 *Which genes are most affected by the variants?*
 
@@ -450,7 +450,7 @@ if(nrow(top_genes) > 0) {
 DT::datatable(
   genes, 
   filter = 'top', 
-  caption = "Full Gene Burden Table",
+  caption = "Full Gene Impact Table",
   options = list(pageLength = 15)
 )
 ```

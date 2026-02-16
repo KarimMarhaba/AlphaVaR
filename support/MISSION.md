@@ -44,7 +44,7 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 ### C. Statistical Analytics
 * **Enrichment Engine (`03_core_stats`):** A battery of statistical tests (Fisher’s Exact, Wilcoxon Rank-Sum) to determine if specific tissues, genes, or regions are significantly enriched for high-impact variants.
 * **Group Comparison (`10_comparison`):** Differential analysis module to contrast two subsets (e.g., "Brain vs. Liver" or "Promoter vs. Enhancer") and identify driver features.
-* **Gene Burden Analysis (`04_gene_analysis`):** Aggregates variant-level scores into gene-level indices to identify "burdened" genes where rare variants cluster functionally.
+* **Gene Impact Analysis (`04_gene_analysis`):** Aggregates variant-level scores into gene-level indices to identify high-impact genes where functionally relevant variants cluster. Includes gene leaderboard with enrichment p-values (TASK_18).
 
 ### D. Genomic & Functional Annotation
 * **Genomic Context (`05_annotation`):** Maps variants to their genomic coordinates (Promoters, Introns, Exons) using `TxDb` and `OrgDb` references.
@@ -93,6 +93,15 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 ## 5. Decision Log (Scientific & Strategic)
 *Only critical scientific or architectural decisions. Implementation details are omitted.*
 
+* **2026-02-16: Gene Impact Refactor & Genomic View Dashboard (TASK_18)**
+    * *Decision 1:* Renamed all "Burden" terminology → "Impact" throughout the package (code, docs, Shiny, reports).
+    * *Reason:* Supervisor feedback — "Burden" conflicts with established rare-variant burden tests (SKAT, CAST) in statistical genetics. "Impact" is neutral and accurately describes what the scores represent.
+    * *Decision 2:* Created `av_gene_impact_summary()` as a NEW wrapper function (not modifying `av_aggregate_genes()`).
+    * *Reason:* Composability > modification. `av_aggregate_genes()` remains a pure aggregation primitive. The new wrapper joins it with `av_calc_enrichment(group_by = "gene")` without mutating the original object (no-mutation guarantee via temporary copy).
+    * *Decision 3:* Created `av_plot_gene_vs_background()` as a 2-group density overlay (not reusing `av_plot_ridges()`).
+    * *Reason:* A ridge plot is optimized for N-group comparison; a 2-group density overlay (foreground + gray background) is the correct idiom for single-gene vs. locus comparison. Annotated p-value directly in the plot area.
+    * *Decision 4:* Redesigned Shiny "Genomic View" tab from single locus plot → 3-panel dashboard (leaderboard DT + locus plot + gene vs background density).
+    * *Reason:* Supervisor's key feedback — "no way to know which gene has highest quantile scores." The DT leaderboard (sorted by `max_quantile`) with click-sync to the gene selector directly addresses this.
 * **2026-02-15: Plot Help System (TASK_14)**
     * *Decision:* Central metadata registry (`av_plot_info`) as Single Source of Truth for all plot descriptions and interpretation guides. Consumed by Shiny popovers (`av_ui_plot_card`) and R documentation (`@eval` Roxygen tag) simultaneously.
     * *Reason:* Avoids duplication of help text across app.R, Roxygen headers, and reports. Ensures that the Shiny popover and `?av_plot_volcano` show identical interpretation guidance.

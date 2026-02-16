@@ -315,20 +315,36 @@ ui <- page_sidebar(
       )
     ),
     
-    # --- Tab 3: Genomic View ---
+    # --- Tab 3: Genomic View (Gene Impact Dashboard) ---
     nav_panel(
       title = "Genomic View",
       icon = icon("dna"),
       
-      av_ui_plot_card(
-        output_id = "locus_plot",
-        plot_id = "locus",
-        height = "600px",
+      # Gene selector sidebar (shared across all panels)
+      layout_sidebar(
         sidebar = sidebar(
-          width = 250,
+          width = 280,
           open = TRUE,
+          title = "Gene Selection",
           selectInput("gene_select", "Select Gene:", choices = NULL),
-          helpText("Genes are sorted by burden score (highest first).")
+          helpText("Genes are sorted by gene impact score (highest first)."),
+          hr(),
+          tags$h6("Gene Leaderboard", class = "text-muted"),
+          DTOutput("gene_leaderboard", height = "350px")
+        ),
+        
+        # Panel B: Locus Plot
+        av_ui_plot_card(
+          output_id = "locus_plot",
+          plot_id = "locus",
+          height = "450px"
+        ),
+        
+        # Panel C: Gene vs Background Density
+        av_ui_plot_card(
+          output_id = "gene_vs_bg_plot",
+          plot_id = "gene_vs_background",
+          height = "350px"
         )
       )
     ),
@@ -1228,33 +1244,93 @@ server <- function(input, output, session) {
   })
 
   # =========================================================================
-  # Tab 3: GENOMIC VIEW - Locus Plot
+  # Tab 3: GENOMIC VIEW - Gene Impact Dashboard
   # =========================================================================
   
-  # Update gene selector based on data
-  observe({
+  # --- Gene Impact Summary (cached reactive) ---
+  gene_impact_data <- reactive({
     obj <- current_obj()
     req(obj, "gene" %in% names(obj$data))
     
-    # Get genes sorted by burden (using av_aggregate_genes)
-    genes <- tryCatch({
-      agg <- av_aggregate_genes(obj, method = "max")
-      agg$gene
-    }, error = function(e) {
-      unique(obj$data$gene)
-    })
+    tryCatch(
+      av_gene_impact_summary(obj),
+      error = function(e) NULL
+    )
+  })
+  
+  # Update gene selector based on data
+  observe({
+    impact <- gene_impact_data()
+    req(impact, nrow(impact) > 0)
     
+    genes <- impact$gene
     updateSelectInput(session, "gene_select", choices = genes)
   })
   
+  # --- Gene Leaderboard (DT in sidebar) ---
+  output$gene_leaderboard <- renderDT({
+    impact <- gene_impact_data()
+    req(impact, nrow(impact) > 0)
+    
+    # Show top 20 genes with key columns
+    display_df <- head(impact, 20)
+    display_df <- display_df[, c("gene", "max_quantile", "n_variants", "p_adj")]
+    display_df$max_quantile <- round(display_df$max_quantile, 3)
+    display_df$p_adj <- ifelse(is.na(display_df$p_adj), "N/A",
+                               formatC(display_df$p_adj, format = "e", digits = 1))
+    
+    DT::datatable(
+      display_df,
+      selection = "single",
+      colnames = c("Gene", "Max Score", "# Var", "p(adj)"),
+      options = list(
+        pageLength = 10,
+        dom = "t",
+        scrollY = "300px",
+        ordering = FALSE
+      ),
+      rownames = FALSE,
+      class = "compact stripe"
+    )
+  })
+  
+  # --- Sync: Leaderboard click -> gene selector ---
+  observeEvent(input$gene_leaderboard_rows_selected, {
+    impact <- gene_impact_data()
+    req(impact)
+    
+    selected_row <- input$gene_leaderboard_rows_selected
+    if (length(selected_row) > 0 && selected_row <= nrow(impact)) {
+      selected_gene <- impact$gene[selected_row]
+      updateSelectInput(session, "gene_select", selected = selected_gene)
+    }
+  })
+  
+  # --- Locus Plot ---
   output$locus_plot <- renderPlot({
     obj <- current_obj()
     gene <- input$gene_select
     
-    req(obj, gene, "coords" %in% names(obj$data))
+    req(obj, gene, "gene" %in% names(obj$data))
     
     tryCatch(
       av_plot_locus(obj, gene_name = gene),
+      error = function(e) {
+        plot.new()
+        text(0.5, 0.5, paste("Error:", e$message), col = "red")
+      }
+    )
+  })
+  
+  # --- Gene vs Background Density Plot ---
+  output$gene_vs_bg_plot <- renderPlot({
+    obj <- current_obj()
+    gene <- input$gene_select
+    
+    req(obj, gene, "gene" %in% names(obj$data))
+    
+    tryCatch(
+      av_plot_gene_vs_background(obj, gene_name = gene),
       error = function(e) {
         plot.new()
         text(0.5, 0.5, paste("Error:", e$message), col = "red")

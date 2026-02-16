@@ -113,8 +113,10 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "modality") {
     ggplot2::scale_x_continuous(labels = scales::comma) +
     ggplot2::facet_wrap(~ .data[[color_by]], ncol = 1, scales = "free_y") +
     ggplot2::labs(
-      title = paste("Genomic Context:", gene_name),
-      subtitle = paste0("Region: ", chrom, ":", scales::comma(min_pos), "-", scales::comma(max_pos)),
+      title = paste("Gene Locus:", gene_name),
+      subtitle = paste0(chrom, ":", scales::comma(min_pos), "-",
+                        scales::comma(max_pos),
+                        " (", nrow(plot_dat), " variants)"),
       x = paste("Genomic Position (", chrom, ")"),
       y = "Max Absolute Score"
     ) +
