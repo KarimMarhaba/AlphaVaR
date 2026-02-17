@@ -4,11 +4,15 @@
 \alias{av_run_shiny}
 \title{Launch AlphaVaR Interactive Explorer}
 \usage{
-av_run_shiny(obj = NULL)
+av_run_shiny(obj = NULL, max_upload_mb = 500)
 }
 \arguments{
 \item{obj}{Optional. An \code{AlphaVarSet} object to pre-load into the app.
 If NULL (default), users must upload a CSV file through the UI.}
+
+\item{max_upload_mb}{Numeric. Maximum file upload size in megabytes (default 500).
+This sets \code{shiny.maxRequestSize} for the session and restores the original
+value when the function exits.}
 }
 \value{
 This function does not return; it interrupts R execution to run the app.
@@ -25,5 +29,8 @@ av_run_shiny()
 # Launch with pre-loaded data
 obj <- av_import_csv("my_data.csv")
 av_run_shiny(obj)
+
+# Allow uploads up to 1 GB
+av_run_shiny(max_upload_mb = 1000)
 }
 }

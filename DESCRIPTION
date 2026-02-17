@@ -17,6 +17,7 @@ Suggests:
     DT,
     JASPAR2020,
     knitr,
+    mockery,
     motifmatchr,
     org.Hs.eg.db,
     pagedown,

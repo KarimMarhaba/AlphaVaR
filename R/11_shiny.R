@@ -6,6 +6,8 @@
 #' @param file Path to an AlphaGenome variant scores CSV file.
 #' @param col_map Optional named list to map CSV columns to internal names.
 #'   See \code{\link{av_import_csv}} for details.
+#' @param max_upload_mb Numeric. Maximum file upload size in megabytes (default 500).
+#'   Passed through to \code{\link{av_run_shiny}}.
 #' @return This function does not return; it interrupts R execution to run the app.
 #' @export
 #' @examples
@@ -13,10 +15,13 @@
 #' # Standard workflow
 #' library(AlphaVaR)
 #' av_explore("variant_scores.csv")
+#'
+#' # With custom upload limit
+#' av_explore("variant_scores.csv", max_upload_mb = 1000)
 #' }
 #' @importFrom shiny runApp shinyOptions
 #' @importFrom bslib bs_theme
-av_explore <- function(file, col_map = list()) {
+av_explore <- function(file, col_map = list(), max_upload_mb = 500) {
   # Import data
   message("Importing data...")
   obj <- av_import_csv(file, col_map = col_map)
@@ -27,7 +32,7 @@ av_explore <- function(file, col_map = list()) {
 
   # Launch app
   message("Launching explorer...")
-  av_run_shiny(obj)
+  av_run_shiny(obj, max_upload_mb = max_upload_mb)
 }
 
 
@@ -38,6 +43,9 @@ av_explore <- function(file, col_map = list()) {
 #'
 #' @param obj Optional. An \code{AlphaVarSet} object to pre-load into the app.
 #'   If NULL (default), users must upload a CSV file through the UI.
+#' @param max_upload_mb Numeric. Maximum file upload size in megabytes (default 500).
+#'   This sets \code{shiny.maxRequestSize} for the session and restores the original
+#'   value when the function exits.
 #' @return This function does not return; it interrupts R execution to run the app.
 #' @export
 #' @examples
@@ -48,10 +56,24 @@ av_explore <- function(file, col_map = list()) {
 #' # Launch with pre-loaded data
 #' obj <- av_import_csv("my_data.csv")
 #' av_run_shiny(obj)
+#'
+#' # Allow uploads up to 1 GB
+#' av_run_shiny(max_upload_mb = 1000)
 #' }
 #' @importFrom shiny runApp shinyOptions
 #' @importFrom tools file_path_sans_ext
-av_run_shiny <- function(obj = NULL) {
+av_run_shiny <- function(obj = NULL, max_upload_mb = 500) {
+  # Validate upload limit
+  if (!is.numeric(max_upload_mb) || length(max_upload_mb) != 1 ||
+      max_upload_mb <= 0) {
+    stop("`max_upload_mb` must be a positive number.", call. = FALSE)
+  }
+
+  # Set upload size limit and restore on exit
+
+  old_max <- getOption("shiny.maxRequestSize")
+  options(shiny.maxRequestSize = max_upload_mb * 1024^2)
+  on.exit(options(shiny.maxRequestSize = old_max), add = TRUE)
   # Validate object if provided
   if (!is.null(obj)) {
     validate_AlphaVarSet(obj)
