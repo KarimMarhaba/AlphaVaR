@@ -494,6 +494,7 @@ av_ui_plot_header <- function(plot_id) {
 #' @param height Character. CSS height for the plot output (default "400px").
 #' @param output_type Character. Either "plot" (default) for
 #'   \code{shiny::plotOutput} or "plotly" for \code{plotly::plotlyOutput}.
+#' @param full_screen Logical. Enable fullscreen toggle on the card (default TRUE).
 #' @param footer Optional. A \code{shiny::tags} element to add as card footer.
 #' @param sidebar Optional. A \code{bslib::sidebar()} element for plot controls.
 #'
@@ -505,6 +506,7 @@ av_ui_plot_card <- function(output_id,
                             plot_id,
                             height = "400px",
                             output_type = c("plot", "plotly"),
+                            full_screen = TRUE,
                             footer = NULL,
                             sidebar = NULL) {
 
@@ -535,7 +537,7 @@ av_ui_plot_card <- function(output_id,
   }
 
   # Build card components
-  card_parts <- list(header, body_content)
+  card_parts <- list(header, body_content, full_screen = full_screen)
 
   # Add footer if provided
   if (!is.null(footer)) {

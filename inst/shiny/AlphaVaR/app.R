@@ -146,15 +146,13 @@ ui <- page_sidebar(
         av_ui_plot_card(
           output_id = "dashboard_ecdf",
           plot_id = "ecdf",
-          height = "480px",
+          height = "350px",
           output_type = "plotly",
           sidebar = sidebar(
             width = 220,
             open = FALSE,
             position = "right",
             selectInput("ecdf_group_by", "Group by:", choices = NULL),
-            sliderInput("ecdf_xmin", "X-axis minimum:",
-                        min = 0, max = 1, value = 0, step = 0.05),
             checkboxGroupInput("ecdf_filter_groups", "Show groups:", choices = NULL),
             actionButton("ecdf_select_all", "Select All", class = "btn-sm btn-outline-secondary mb-1"),
             actionButton("ecdf_select_none", "Select None", class = "btn-sm btn-outline-secondary")
@@ -283,14 +281,6 @@ ui <- page_sidebar(
         )
       ),
 
-      # Enrichment Bar Chart (TASK_17) — primary enrichment summary
-      av_ui_plot_card(
-        output_id = "enrichment_bar_plot",
-        plot_id = "enrichment_bar",
-        height = "500px",
-        output_type = "plotly"
-      ),
-
       # Group Comparison Boxplot (TASK_11)
       av_ui_plot_card(
         output_id = "bp_plot",
@@ -315,36 +305,20 @@ ui <- page_sidebar(
       )
     ),
     
-    # --- Tab 3: Genomic View (Gene Impact Dashboard) ---
+    # --- Tab 3: Genomic View ---
     nav_panel(
       title = "Genomic View",
       icon = icon("dna"),
       
-      # Gene selector sidebar (shared across all panels)
-      layout_sidebar(
+      av_ui_plot_card(
+        output_id = "locus_plot",
+        plot_id = "locus",
+        height = "100%",
         sidebar = sidebar(
-          width = 280,
+          width = 250,
           open = TRUE,
-          title = "Gene Selection",
           selectInput("gene_select", "Select Gene:", choices = NULL),
-          helpText("Genes are sorted by gene impact score (highest first)."),
-          hr(),
-          tags$h6("Gene Leaderboard", class = "text-muted"),
-          DTOutput("gene_leaderboard", height = "350px")
-        ),
-        
-        # Panel B: Locus Plot
-        av_ui_plot_card(
-          output_id = "locus_plot",
-          plot_id = "locus",
-          height = "450px"
-        ),
-        
-        # Panel C: Gene vs Background Density
-        av_ui_plot_card(
-          output_id = "gene_vs_bg_plot",
-          plot_id = "gene_vs_background",
-          height = "350px"
+          helpText("Genes are sorted by burden score (highest first).")
         )
       )
     ),
@@ -456,6 +430,19 @@ server <- function(input, output, session) {
   filters <- reactiveVal(list())
   filter_counter <- reactiveVal(0)
   mechanism_results <- reactiveVal(NULL)
+  
+  # --- TASK_19: Responsive Rendering System ---
+  # Debounced container width → scale factor for theme elements
+  container_width_raw <- reactive({
+    session$clientData$output_dashboard_interval_width
+  })
+  container_width <- debounce(container_width_raw, millis = 250)
+  
+  render_scale <- reactive({
+    w <- container_width()
+    if (is.null(w) || w == 0) return(1.0)
+    min(1, w / 1000)
+  })
   
   # --- TASK_10: Score Switcher Observer ---
   observeEvent(input$metric_type, {
@@ -784,6 +771,7 @@ server <- function(input, output, session) {
   output$dashboard_interval <- renderPlot({
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
+    sf <- render_scale()
     
     # Check if we have the required columns
     has_interval <- "scored_interval" %in% names(obj$data) || "coords" %in% names(obj$data)
@@ -803,17 +791,19 @@ server <- function(input, output, session) {
         txdb <- TxDb.Hsapiens.UCSC.hg38.knownGene::TxDb.Hsapiens.UCSC.hg38.knownGene
       }
       
-      av_plot_interval(obj, txdb = txdb, show_all_transcripts = FALSE)
+      av_plot_interval(obj, txdb = txdb, show_all_transcripts = FALSE) +
+        av_theme_alpha(base_size = 11, scale_factor = sf)
     }, error = function(e) {
       plot.new()
       text(0.5, 0.5, paste("Error:", e$message), col = "red")
     })
-  })
+  }, res = 144)
   
   # --- TASK_10: Saturation QC Plot ---
   output$dashboard_saturation <- renderPlot({
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
+    sf <- render_scale()
     
     # Check if both score and raw_score columns exist
     has_both_scores <- all(c("score", "raw_score") %in% names(obj$data))
@@ -827,13 +817,14 @@ server <- function(input, output, session) {
     }
     
     tryCatch(
-      av_plot_score_hybrid(obj),
+      av_plot_score_hybrid(obj) +
+        av_theme_alpha(scale_factor = sf),
       error = function(e) {
         plot.new()
         text(0.5, 0.5, paste("Error:", e$message), col = "red")
       }
     )
-  })
+  }, res = 144)
   
   # --- Available Categorical Columns for Plot Grouping ---
   categorical_columns <- reactive({
@@ -902,25 +893,9 @@ server <- function(input, output, session) {
     }
     
     tryCatch({
-      xmin <- input$ecdf_xmin %||% 0
-      p <- av_plot_ecdf(obj, abs_score = TRUE, group_by = group_by,
-                        filter_groups = filter_groups)
-      
-      plotly::ggplotly(p, tooltip = c("colour", "x", "y")) |>
-        plotly::layout(
-          legend = list(orientation = "v", x = 1.02, y = 1, font = list(size = 11)),
-          hovermode = "closest",
-          font = list(color = "#000000", size = 13),
-          xaxis = list(
-            range = list(xmin, 1),
-            title = list(font = list(size = 14, color = "#000000")),
-            tickfont = list(size = 12, color = "#000000")
-          ),
-          yaxis = list(
-            title = list(font = list(size = 14, color = "#000000")),
-            tickfont = list(size = 12, color = "#000000")
-          )
-        )
+      p <- av_plot_ecdf(obj, abs_score = TRUE, group_by = group_by, filter_groups = filter_groups)
+      plotly::ggplotly(p, tooltip = "text") |>
+        plotly::layout(legend = list(orientation = "h", y = -0.15))
     },
       error = function(e) {
         plotly::plotly_empty() |>
@@ -977,13 +952,14 @@ server <- function(input, output, session) {
     }
     
     tryCatch(
-      av_plot_directionality(obj, facet_by = facet_by, filter_groups = filter_groups),
+      av_plot_directionality(obj, facet_by = facet_by, filter_groups = filter_groups) +
+        av_theme_alpha(scale_factor = render_scale()),
       error = function(e) {
         plot.new()
         text(0.5, 0.5, paste("Error:", e$message), col = "red")
       }
     )
-  })
+  }, res = 144)
   
   # =========================================================================
   # Tab 2: BIOLOGICAL LANDSCAPE (TASK_14)
@@ -1001,37 +977,40 @@ server <- function(input, output, session) {
     obj <- current_obj()
     req(obj, "region_type" %in% names(obj$data))
     tryCatch(
-      av_plot_annotation(obj, type = "region"),
+      av_plot_annotation(obj, type = "region") +
+        av_theme_alpha(scale_factor = render_scale()),
       error = function(e) {
         plot.new()
         text(0.5, 0.5, paste("Error:", e$message), col = "red")
       }
     )
-  })
+  }, res = 144)
   
   output$landscape_tss <- renderPlot({
     obj <- current_obj()
     req(obj, "dist_to_tss" %in% names(obj$data))
     tryCatch(
-      av_plot_annotation(obj, type = "tss"),
+      av_plot_annotation(obj, type = "tss") +
+        av_theme_alpha(scale_factor = render_scale()),
       error = function(e) {
         plot.new()
         text(0.5, 0.5, paste("Error:", e$message), col = "red")
       }
     )
-  })
+  }, res = 144)
   
   output$landscape_custom <- renderPlot({
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
     tryCatch(
-      av_plot_annotation(obj, type = "custom"),
+      av_plot_annotation(obj, type = "custom") +
+        av_theme_alpha(scale_factor = render_scale()),
       error = function(e) {
         plot.new()
         text(0.5, 0.5, paste("Error:", e$message), col = "red")
       }
     )
-  })
+  }, res = 144)
   
   # =========================================================================
   # Tab 3: DEEP DIVE - Ridge Plot & Volcano
@@ -1085,13 +1064,14 @@ server <- function(input, output, session) {
     }
     
     tryCatch(
-      suppressMessages(av_plot_ridges(obj, abs_score = TRUE, group_by = group_by, filter_groups = filter_groups)),
+      suppressMessages(av_plot_ridges(obj, abs_score = TRUE, group_by = group_by, filter_groups = filter_groups)) +
+        av_theme_alpha(scale_factor = render_scale()),
       error = function(e) {
         plot.new()
         text(0.5, 0.5, paste("Error:", e$message), col = "red")
       }
     )
-  })
+  }, res = 144)
   
   # --- Volcano Plot Controls ---
   # Update group_by dropdown
@@ -1171,23 +1151,7 @@ server <- function(input, output, session) {
       error = function(e) plotly::plotly_empty()
     )
   })
-
-  # --- Enrichment Bar Chart (TASK_17) ---
-  output$enrichment_bar_plot <- renderPlotly({
-    obj <- volcano_enrichment_obj()
-    req(obj, !is.null(obj$stats$enrichment))
-
-    if (nrow(obj$stats$enrichment) == 0) {
-      return(plotly::plotly_empty() |>
-               plotly::layout(title = "No enrichment data"))
-    }
-
-    tryCatch(
-      plotly::ggplotly(av_plot_enrichment_bar(obj), tooltip = "text"),
-      error = function(e) plotly::plotly_empty()
-    )
-  })
-
+  
   # =========================================================================
   # Tab 2: DEEP DIVE - Boxplot (TASK_11)
   # =========================================================================
@@ -1235,108 +1199,53 @@ server <- function(input, output, session) {
                       group_by = group_by,
                       filter_groups = filter_groups,
                       orientation = orientation,
-                      add_jitter = add_jitter),
+                      add_jitter = add_jitter) +
+        av_theme_alpha(scale_factor = render_scale()),
       error = function(e) {
         plot.new()
         text(0.5, 0.5, paste("Error:", e$message), col = "red")
       }
     )
-  })
+  }, res = 144)
 
   # =========================================================================
-  # Tab 3: GENOMIC VIEW - Gene Impact Dashboard
+  # Tab 3: GENOMIC VIEW - Locus Plot
   # =========================================================================
-  
-  # --- Gene Impact Summary (cached reactive) ---
-  gene_impact_data <- reactive({
-    obj <- current_obj()
-    req(obj, "gene" %in% names(obj$data))
-    
-    tryCatch(
-      av_gene_impact_summary(obj),
-      error = function(e) NULL
-    )
-  })
   
   # Update gene selector based on data
   observe({
-    impact <- gene_impact_data()
-    req(impact, nrow(impact) > 0)
+    obj <- current_obj()
+    req(obj, "gene" %in% names(obj$data))
     
-    genes <- impact$gene
+    # Get genes sorted by burden (using av_aggregate_genes)
+    genes <- tryCatch({
+      agg <- av_aggregate_genes(obj, method = "max")
+      agg$gene
+    }, error = function(e) {
+      unique(obj$data$gene)
+    })
+    
     updateSelectInput(session, "gene_select", choices = genes)
   })
   
-  # --- Gene Leaderboard (DT in sidebar) ---
-  output$gene_leaderboard <- renderDT({
-    impact <- gene_impact_data()
-    req(impact, nrow(impact) > 0)
-    
-    # Show top 20 genes with key columns
-    display_df <- head(impact, 20)
-    display_df <- display_df[, c("gene", "max_quantile", "n_variants", "p_adj")]
-    display_df$max_quantile <- round(display_df$max_quantile, 3)
-    display_df$p_adj <- ifelse(is.na(display_df$p_adj), "N/A",
-                               formatC(display_df$p_adj, format = "e", digits = 1))
-    
-    DT::datatable(
-      display_df,
-      selection = "single",
-      colnames = c("Gene", "Max Score", "# Var", "p(adj)"),
-      options = list(
-        pageLength = 10,
-        dom = "t",
-        scrollY = "300px",
-        ordering = FALSE
-      ),
-      rownames = FALSE,
-      class = "compact stripe"
-    )
-  })
-  
-  # --- Sync: Leaderboard click -> gene selector ---
-  observeEvent(input$gene_leaderboard_rows_selected, {
-    impact <- gene_impact_data()
-    req(impact)
-    
-    selected_row <- input$gene_leaderboard_rows_selected
-    if (length(selected_row) > 0 && selected_row <= nrow(impact)) {
-      selected_gene <- impact$gene[selected_row]
-      updateSelectInput(session, "gene_select", selected = selected_gene)
-    }
-  })
-  
-  # --- Locus Plot ---
   output$locus_plot <- renderPlot({
     obj <- current_obj()
     gene <- input$gene_select
     
-    req(obj, gene, "gene" %in% names(obj$data))
+    req(obj, gene, "coords" %in% names(obj$data))
     
     tryCatch(
-      av_plot_locus(obj, gene_name = gene),
+      av_plot_locus(obj, gene_name = gene) +
+        av_theme_alpha(scale_factor = render_scale()),
       error = function(e) {
         plot.new()
         text(0.5, 0.5, paste("Error:", e$message), col = "red")
       }
     )
-  })
-  
-  # --- Gene vs Background Density Plot ---
-  output$gene_vs_bg_plot <- renderPlot({
+  }, height = function() {
     obj <- current_obj()
-    gene <- input$gene_select
-    
-    req(obj, gene, "gene" %in% names(obj$data))
-    
-    tryCatch(
-      av_plot_gene_vs_background(obj, gene_name = gene),
-      error = function(e) {
-        plot.new()
-        text(0.5, 0.5, paste("Error:", e$message), col = "red")
-      }
-    )
-  })
+    .av_estimate_height(obj, base_height = 400L, per_element = 120L)
+  }, res = 144)
   
   # =========================================================================
   # Tab 4: DATA EXPLORER
@@ -1480,13 +1389,14 @@ server <- function(input, output, session) {
     req(obj)
     
     tryCatch(
-      av_plot_mechanism(obj, type = "pathway", top_n = 15),
+      av_plot_mechanism(obj, type = "pathway", top_n = 15) +
+        av_theme_alpha(scale_factor = render_scale()),
       error = function(e) {
         plot.new()
         text(0.5, 0.5, paste("Error:", e$message), col = "red")
       }
     )
-  })
+  }, res = 144)
   
   # Motif plot
   output$mechanism_motif <- renderPlot({
@@ -1497,13 +1407,14 @@ server <- function(input, output, session) {
     req(obj)
     
     tryCatch(
-      av_plot_mechanism(obj, type = "motif", top_n = 15),
+      av_plot_mechanism(obj, type = "motif", top_n = 15) +
+        av_theme_alpha(scale_factor = render_scale()),
       error = function(e) {
         plot.new()
         text(0.5, 0.5, paste("Error:", e$message), col = "red")
       }
     )
-  })
+  }, res = 144)
 }
 
 # ============================================================================

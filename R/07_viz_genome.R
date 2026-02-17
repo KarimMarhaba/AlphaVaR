@@ -112,6 +112,7 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "modality") {
     ggplot2::scale_size_continuous(range = c(2, 6), name = "# Entries") +
     ggplot2::scale_x_continuous(labels = scales::comma) +
     ggplot2::facet_wrap(~ .data[[color_by]], ncol = 1, scales = "free_y") +
+    ggplot2::coord_cartesian(clip = "on") +
     ggplot2::labs(
       title = paste("Gene Locus:", gene_name),
       subtitle = paste0(chrom, ":", scales::comma(min_pos), "-",
@@ -585,7 +586,7 @@ av_plot_interval <- function(obj,
       xlim = c(plot_xmin - plot_width * 0.05, 
                plot_xmax + plot_width * 0.08),
       ylim = c(-0.8, y_max),
-      clip = "off"
+      clip = "on"
     ) +
     ggplot2::scale_x_continuous(
       labels = scales::comma,

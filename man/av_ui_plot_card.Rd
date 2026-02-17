@@ -9,6 +9,7 @@ av_ui_plot_card(
   plot_id,
   height = "400px",
   output_type = c("plot", "plotly"),
+  full_screen = TRUE,
   footer = NULL,
   sidebar = NULL
 )
@@ -22,6 +23,8 @@ av_ui_plot_card(
 
 \item{output_type}{Character. Either "plot" (default) for
 \code{shiny::plotOutput} or "plotly" for \code{plotly::plotlyOutput}.}
+
+\item{full_screen}{Logical. Enable fullscreen toggle on the card (default TRUE).}
 
 \item{footer}{Optional. A \code{shiny::tags} element to add as card footer.}
 
