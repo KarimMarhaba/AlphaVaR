@@ -492,6 +492,8 @@ av_ui_plot_header <- function(plot_id) {
 #' @param output_id Character. The Shiny output ID for the plot.
 #' @param plot_id Character. The ID in \code{av_plot_info} for metadata.
 #' @param height Character. CSS height for the plot output (default "400px").
+#' @param max_height Character or NULL. CSS max-height for the card container.
+#'   When set, the card becomes scrollable if content exceeds this height.
 #' @param output_type Character. Either "plot" (default) for
 #'   \code{shiny::plotOutput} or "plotly" for \code{plotly::plotlyOutput}.
 #' @param full_screen Logical. Enable fullscreen toggle on the card (default TRUE).
@@ -505,6 +507,7 @@ av_ui_plot_header <- function(plot_id) {
 av_ui_plot_card <- function(output_id,
                             plot_id,
                             height = "400px",
+                            max_height = NULL,
                             output_type = c("plot", "plotly"),
                             full_screen = TRUE,
                             footer = NULL,
@@ -538,6 +541,11 @@ av_ui_plot_card <- function(output_id,
 
   # Build card components
   card_parts <- list(header, body_content, full_screen = full_screen)
+
+  # Add max_height for scrollable cards
+  if (!is.null(max_height)) {
+    card_parts[["max_height"]] <- max_height
+  }
 
   # Add footer if provided
   if (!is.null(footer)) {

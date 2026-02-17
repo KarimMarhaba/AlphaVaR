@@ -6,7 +6,7 @@
 \usage{
 .av_estimate_height(
   obj,
-  base_height = 400L,
+  base_height = 450L,
   per_element = 120L,
   count_col = "modality"
 )

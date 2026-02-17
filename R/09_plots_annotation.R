@@ -111,7 +111,7 @@ av_plot_annotation <- function(obj, type = c("region", "tss", "custom")) {
     ggplot2::geom_col(width = 0.7) +
     ggplot2::geom_text(
       ggplot2::aes(label = paste0(.data[["n_variants"]], " (", round(.data[["pct"]], 1), "%)")),
-      hjust = -0.1, size = 3.5, fontface = "bold"
+      hjust = -0.1, size = .av_scaled_size(3.5), fontface = "bold"
     ) +
     ggplot2::coord_flip(clip = "off") +
     ggplot2::scale_fill_manual(
@@ -162,7 +162,7 @@ av_plot_annotation <- function(obj, type = c("region", "tss", "custom")) {
     ) +
     ggplot2::annotate(
       "text", x = 0, y = Inf, label = "TSS",
-      vjust = 2, hjust = -0.2, color = "#E74C3C", fontface = "bold", size = 4
+      vjust = 2, hjust = -0.2, color = "#E74C3C", fontface = "bold", size = .av_scaled_size(4)
     ) +
     ggplot2::scale_x_continuous(
       trans = scales::pseudo_log_trans(sigma = 100, base = 10),
@@ -206,7 +206,7 @@ custom_cols <- grep("^(is_|in_)", names(obj$data), value = TRUE)
         ggplot2::annotate(
           "text", x = 0.5, y = 0.5,
           label = "No custom region annotations found.\nUse av_annotate_regions() to add custom regions.",
-          size = 5, color = "grey50", fontface = "italic"
+          size = .av_scaled_size(5), color = "grey50", fontface = "italic"
         ) +
         ggplot2::theme_void() +
         ggplot2::labs(title = "Custom Region Overlap")
@@ -245,7 +245,7 @@ custom_cols <- grep("^(is_|in_)", names(obj$data), value = TRUE)
         label = paste0(.data[["n_overlap"]], " / ", n_total,
                        " (", round(.data[["pct"]], 1), "%)")
       ),
-      hjust = -0.1, size = 3.5, fontface = "bold"
+      hjust = -0.1, size = .av_scaled_size(3.5), fontface = "bold"
     ) +
     ggplot2::coord_flip(clip = "off") +
     ggplot2::scale_fill_manual(values = stats::setNames(palette, levels(plot_dat$region)), guide = "none") +

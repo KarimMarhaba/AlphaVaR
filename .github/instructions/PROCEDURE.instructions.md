@@ -85,6 +85,7 @@ If the user's technical suggestion in the prompt conflicts with `ARCHITECTURE.md
 git add -A && git commit -m "feat(TASK_XX): [description]"
 ```
 7. **Handover**
+    - Create a summary markdown document of all technical changes you made for the Lead R Software Architect (AI). If you deviated from the intial plan/prompt explain why and how.
     - Reminder: Instruct the user to upload the updated ARCHITECTURE.md and MISSION.md to Gemini and start a new chat session to maintain context synchronization.
 
 **Never consider a task "done" without explicitly offering to run POST_TASK.**

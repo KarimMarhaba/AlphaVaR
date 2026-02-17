@@ -146,7 +146,7 @@ ui <- page_sidebar(
         av_ui_plot_card(
           output_id = "dashboard_ecdf",
           plot_id = "ecdf",
-          height = "350px",
+          height = "450px",
           output_type = "plotly",
           sidebar = sidebar(
             width = 220,
@@ -161,7 +161,7 @@ ui <- page_sidebar(
         av_ui_plot_card(
           output_id = "dashboard_saturation",
           plot_id = "score_hybrid",
-          height = "350px"
+          height = "450px"
         )
       ),
       
@@ -172,12 +172,13 @@ ui <- page_sidebar(
         av_ui_plot_card(
           output_id = "dashboard_interval",
           plot_id = "interval",
-          height = "350px"
+          height = "450px"
         ),
         av_ui_plot_card(
           output_id = "dashboard_directionality",
           plot_id = "directionality",
-          height = "350px",
+          height = "auto",
+          max_height = "550px",
           sidebar = sidebar(
             width = 220,
             open = FALSE,
@@ -430,19 +431,6 @@ server <- function(input, output, session) {
   filters <- reactiveVal(list())
   filter_counter <- reactiveVal(0)
   mechanism_results <- reactiveVal(NULL)
-  
-  # --- TASK_19: Responsive Rendering System ---
-  # Debounced container width → scale factor for theme elements
-  container_width_raw <- reactive({
-    session$clientData$output_dashboard_interval_width
-  })
-  container_width <- debounce(container_width_raw, millis = 250)
-  
-  render_scale <- reactive({
-    w <- container_width()
-    if (is.null(w) || w == 0) return(1.0)
-    min(1, w / 1000)
-  })
   
   # --- TASK_10: Score Switcher Observer ---
   observeEvent(input$metric_type, {
@@ -768,10 +756,9 @@ server <- function(input, output, session) {
   })
   
   # --- Interval Plot (UCSC-style genome browser view) ---
-  output$dashboard_interval <- renderPlot({
+  output$dashboard_interval <- render_av_plot("dashboard_interval", {
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
-    sf <- render_scale()
     
     # Check if we have the required columns
     has_interval <- "scored_interval" %in% names(obj$data) || "coords" %in% names(obj$data)
@@ -791,19 +778,17 @@ server <- function(input, output, session) {
         txdb <- TxDb.Hsapiens.UCSC.hg38.knownGene::TxDb.Hsapiens.UCSC.hg38.knownGene
       }
       
-      av_plot_interval(obj, txdb = txdb, show_all_transcripts = FALSE) +
-        av_theme_alpha(base_size = 11, scale_factor = sf)
+      av_plot_interval(obj, txdb = txdb, show_all_transcripts = FALSE)
     }, error = function(e) {
       plot.new()
       text(0.5, 0.5, paste("Error:", e$message), col = "red")
     })
-  }, res = 144)
+  })
   
   # --- TASK_10: Saturation QC Plot ---
-  output$dashboard_saturation <- renderPlot({
+  output$dashboard_saturation <- render_av_plot("dashboard_saturation", {
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
-    sf <- render_scale()
     
     # Check if both score and raw_score columns exist
     has_both_scores <- all(c("score", "raw_score") %in% names(obj$data))
@@ -817,14 +802,13 @@ server <- function(input, output, session) {
     }
     
     tryCatch(
-      av_plot_score_hybrid(obj) +
-        av_theme_alpha(scale_factor = sf),
+      av_plot_score_hybrid(obj),
       error = function(e) {
         plot.new()
         text(0.5, 0.5, paste("Error:", e$message), col = "red")
       }
     )
-  }, res = 144)
+  })
   
   # --- Available Categorical Columns for Plot Grouping ---
   categorical_columns <- reactive({
@@ -877,7 +861,7 @@ server <- function(input, output, session) {
     updateCheckboxGroupInput(session, "ecdf_filter_groups", selected = character(0))
   })
   
-  output$dashboard_ecdf <- renderPlotly({
+  output$dashboard_ecdf <- render_av_plotly("dashboard_ecdf", {
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
     
@@ -893,9 +877,13 @@ server <- function(input, output, session) {
     }
     
     tryCatch({
-      p <- av_plot_ecdf(obj, abs_score = TRUE, group_by = group_by, filter_groups = filter_groups)
-      plotly::ggplotly(p, tooltip = "text") |>
-        plotly::layout(legend = list(orientation = "h", y = -0.15))
+      p <- av_plot_ecdf(obj, abs_score = TRUE, group_by = group_by,
+                        filter_groups = filter_groups)
+      plotly::ggplotly(p, tooltip = "all") |>
+        plotly::layout(
+          margin = list(b = 80),
+          legend = list(orientation = "h", y = -0.25, yanchor = "top")
+        )
     },
       error = function(e) {
         plotly::plotly_empty() |>
@@ -937,7 +925,7 @@ server <- function(input, output, session) {
     updateCheckboxGroupInput(session, "dir_filter_groups", selected = character(0))
   })
   
-  output$dashboard_directionality <- renderPlot({
+  output$dashboard_directionality <- render_av_plot("dashboard_directionality", {
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
     
@@ -952,14 +940,20 @@ server <- function(input, output, session) {
     }
     
     tryCatch(
-      av_plot_directionality(obj, facet_by = facet_by, filter_groups = filter_groups) +
-        av_theme_alpha(scale_factor = render_scale()),
+      av_plot_directionality(obj, facet_by = facet_by, filter_groups = filter_groups),
       error = function(e) {
         plot.new()
         text(0.5, 0.5, paste("Error:", e$message), col = "red")
       }
     )
-  }, res = 144)
+  }, height = function() {
+    obj <- current_obj()
+    col <- input$dir_facet_by
+    if (is.null(col) || col == "") col <- "modality"
+    # ncol=2 → rows = ceiling(n_groups / 2), each row needs ~180px
+    .av_estimate_height(obj, base_height = 300L, per_element = 180L,
+                        count_col = col) / 2L
+  })
   
   # =========================================================================
   # Tab 2: BIOLOGICAL LANDSCAPE (TASK_14)
@@ -973,44 +967,41 @@ server <- function(input, output, session) {
   })
   outputOptions(output, "has_annotation", suspendWhenHidden = FALSE)
   
-  output$landscape_region <- renderPlot({
+  output$landscape_region <- render_av_plot("landscape_region", {
     obj <- current_obj()
     req(obj, "region_type" %in% names(obj$data))
     tryCatch(
-      av_plot_annotation(obj, type = "region") +
-        av_theme_alpha(scale_factor = render_scale()),
+      av_plot_annotation(obj, type = "region"),
       error = function(e) {
         plot.new()
         text(0.5, 0.5, paste("Error:", e$message), col = "red")
       }
     )
-  }, res = 144)
+  })
   
-  output$landscape_tss <- renderPlot({
+  output$landscape_tss <- render_av_plot("landscape_tss", {
     obj <- current_obj()
     req(obj, "dist_to_tss" %in% names(obj$data))
     tryCatch(
-      av_plot_annotation(obj, type = "tss") +
-        av_theme_alpha(scale_factor = render_scale()),
+      av_plot_annotation(obj, type = "tss"),
       error = function(e) {
         plot.new()
         text(0.5, 0.5, paste("Error:", e$message), col = "red")
       }
     )
-  }, res = 144)
+  })
   
-  output$landscape_custom <- renderPlot({
+  output$landscape_custom <- render_av_plot("landscape_custom", {
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
     tryCatch(
-      av_plot_annotation(obj, type = "custom") +
-        av_theme_alpha(scale_factor = render_scale()),
+      av_plot_annotation(obj, type = "custom"),
       error = function(e) {
         plot.new()
         text(0.5, 0.5, paste("Error:", e$message), col = "red")
       }
     )
-  }, res = 144)
+  })
   
   # =========================================================================
   # Tab 3: DEEP DIVE - Ridge Plot & Volcano
@@ -1049,7 +1040,7 @@ server <- function(input, output, session) {
     updateCheckboxGroupInput(session, "ridge_filter_groups", selected = character(0))
   })
   
-  output$ridge_plot <- renderPlot({
+  output$ridge_plot <- render_av_plot("ridge_plot", {
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
     
@@ -1064,14 +1055,13 @@ server <- function(input, output, session) {
     }
     
     tryCatch(
-      suppressMessages(av_plot_ridges(obj, abs_score = TRUE, group_by = group_by, filter_groups = filter_groups)) +
-        av_theme_alpha(scale_factor = render_scale()),
+      suppressMessages(av_plot_ridges(obj, abs_score = TRUE, group_by = group_by, filter_groups = filter_groups)),
       error = function(e) {
         plot.new()
         text(0.5, 0.5, paste("Error:", e$message), col = "red")
       }
     )
-  }, res = 144)
+  })
   
   # --- Volcano Plot Controls ---
   # Update group_by dropdown
@@ -1125,7 +1115,7 @@ server <- function(input, output, session) {
     )
   })
   
-  output$volcano_plot <- renderPlotly({
+  output$volcano_plot <- render_av_plotly("volcano_plot", {
     obj <- volcano_enrichment_obj()
     req(obj, !is.null(obj$stats$enrichment))
     
@@ -1175,7 +1165,7 @@ server <- function(input, output, session) {
     updateSelectizeInput(session, "bp_filter", choices = groups, selected = NULL)
   })
 
-  output$bp_plot <- renderPlot({
+  output$bp_plot <- render_av_plot("bp_plot", {
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
 
@@ -1199,14 +1189,13 @@ server <- function(input, output, session) {
                       group_by = group_by,
                       filter_groups = filter_groups,
                       orientation = orientation,
-                      add_jitter = add_jitter) +
-        av_theme_alpha(scale_factor = render_scale()),
+                      add_jitter = add_jitter),
       error = function(e) {
         plot.new()
         text(0.5, 0.5, paste("Error:", e$message), col = "red")
       }
     )
-  }, res = 144)
+  })
 
   # =========================================================================
   # Tab 3: GENOMIC VIEW - Locus Plot
@@ -1228,15 +1217,14 @@ server <- function(input, output, session) {
     updateSelectInput(session, "gene_select", choices = genes)
   })
   
-  output$locus_plot <- renderPlot({
+  output$locus_plot <- render_av_plot("locus_plot", {
     obj <- current_obj()
     gene <- input$gene_select
     
     req(obj, gene, "coords" %in% names(obj$data))
     
     tryCatch(
-      av_plot_locus(obj, gene_name = gene) +
-        av_theme_alpha(scale_factor = render_scale()),
+      av_plot_locus(obj, gene_name = gene),
       error = function(e) {
         plot.new()
         text(0.5, 0.5, paste("Error:", e$message), col = "red")
@@ -1245,7 +1233,7 @@ server <- function(input, output, session) {
   }, height = function() {
     obj <- current_obj()
     .av_estimate_height(obj, base_height = 400L, per_element = 120L)
-  }, res = 144)
+  })
   
   # =========================================================================
   # Tab 4: DATA EXPLORER
@@ -1381,7 +1369,7 @@ server <- function(input, output, session) {
   })
   
   # Pathway plot
-  output$mechanism_pathway <- renderPlot({
+  output$mechanism_pathway <- render_av_plot("mechanism_pathway", {
     results <- mechanism_results()
     req(results, !is.null(results$pathways))
     
@@ -1389,17 +1377,16 @@ server <- function(input, output, session) {
     req(obj)
     
     tryCatch(
-      av_plot_mechanism(obj, type = "pathway", top_n = 15) +
-        av_theme_alpha(scale_factor = render_scale()),
+      av_plot_mechanism(obj, type = "pathway", top_n = 15),
       error = function(e) {
         plot.new()
         text(0.5, 0.5, paste("Error:", e$message), col = "red")
       }
     )
-  }, res = 144)
+  })
   
   # Motif plot
-  output$mechanism_motif <- renderPlot({
+  output$mechanism_motif <- render_av_plot("mechanism_motif", {
     results <- mechanism_results()
     req(results, !is.null(results$motifs))
     
@@ -1407,14 +1394,13 @@ server <- function(input, output, session) {
     req(obj)
     
     tryCatch(
-      av_plot_mechanism(obj, type = "motif", top_n = 15) +
-        av_theme_alpha(scale_factor = render_scale()),
+      av_plot_mechanism(obj, type = "motif", top_n = 15),
       error = function(e) {
         plot.new()
         text(0.5, 0.5, paste("Error:", e$message), col = "red")
       }
     )
-  }, res = 144)
+  })
 }
 
 # ============================================================================

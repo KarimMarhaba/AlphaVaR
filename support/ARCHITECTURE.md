@@ -334,7 +334,7 @@ The package follows a strict modular structure in the `R/` directory.
         * **Framework:** Modern `bslib` Bootstrap 5 interface (TASK_07).
         * **Strict Separation:** Server contains ONLY `av_*` function calls, zero calculation logic.
         * **Reactive Chain:** Ingest → Filter (av_subset/av_get_top) → Compute (av_calc_enrichment) → Visualize.
-        * **Rendering (TASK_16):** `options(shiny.useragg = TRUE)` in `av_run_shiny()` enables `ragg` backend globally for anti-aliased text rendering. No per-plot `res`/`dev` parameters needed.
+        * **Rendering (TASK_16, TASK_21):** `options(shiny.useragg = TRUE)` in `av_run_shiny()` enables `ragg` backend globally. All plots rendered via `render_av_plot()` / `render_av_plotly()` wrappers (see *Context-Aware Scaling Engine* in Utilities). No manual `renderPlot(res=...)` or external theme additions in app.R.
         * **App Layout (7 Tabs - TASK_14):**
             1. **Dashboard:** Value Boxes (Total Entries, Unique Variants, Genes, Modalities, Mean Score) + `av_plot_interval()` + `av_plot_ecdf()` + `av_plot_score_hybrid()` (TASK_10) + `av_plot_directionality()`.
             2. **Biological Landscape (TASK_14):** `av_plot_annotation(type = "region")` + `av_plot_annotation(type = "tss")` + `av_plot_annotation(type = "custom")`. Guarded by `has_annotation` flag. Requires `av_annotate_genes()` output.
@@ -445,15 +445,45 @@ The package follows a strict modular structure in the `R/` directory.
 * **`R/99_utils.R`**: 
     * Central import hub (especially for the magrittr pipe `%>%` via `dplyr`) to ensure operators are available package-wide without namespace collisions.
     * `get_sc(obj)`: **(TASK_09)** Internal helper to retrieve the active score column name from `obj$meta$active_score`. Falls back to `"score"` for legacy objects or when not set.
-    * `av_theme_alpha(base_size = 13, base_family = "sans")`: **(TASK_15, TASK_16)** Internal centralized ggplot2 theme for publication-quality plots (Nature Methods standard).
+    * `av_theme_alpha(base_size = 13, base_family = "sans", scale_factor = 1)`: **(TASK_15, TASK_16, TASK_21 Refactored)** Internal centralized ggplot2 theme for publication-quality plots (Nature Methods standard).
+        * **Context-Aware Scaling (TASK_21):** Reads `sf <- getOption("av_scale_factor", default = scale_factor)`. When called inside `render_av_plot()`, the option is set automatically via `withr::with_options()` — no external `+ av_theme_alpha()` needed.
+        * **Scaled Elements:** `base_size * sf`, margins scaled by `sf`, `panel.spacing = unit(4 + 4 * sf, "pt")` for responsive facet gaps.
         * **Typography:** All text forced to `#000000` (black), axis text = `base_size - 1`. `base_family = "sans"` ensures consistent cross-platform rendering.
         * **Title:** Bold face, `base_size + 2`.
         * **Grid:** Major gridlines in `#eeeeee`, minor grids removed (`element_blank()`).
         * **Legend:** Bottom position, horizontal layout.
         * **Usage:** Applied by ALL `av_plot_*` functions (not exported; internal only).
 
+#### Context-Aware Scaling Engine (TASK_21)
+*Solves the "Double-Theme Bug" from TASK_19 where external `+ av_theme_alpha(scale_factor=sf)` layered on top of internal theme calls crushed plots on small screens.*
+
+* **Architecture Pattern:** "Context Pattern" — scale factor flows via R option (`av_scale_factor`), injected at render time by `withr::with_options()`. Plot functions are unaware of scaling; the theme reads it transparently.
+* **`render_av_plot(output_id, expr, height = NULL)`:** Shiny render wrapper for ggplot2.
+    * Captures caller environment via `parent.frame()` and expression via `substitute(expr)`.
+    * Detects container width from `session$clientData$output_{id}_width`.
+    * Computes `sf <- min(1, w / 1000)` (scale factor capped at 1.0).
+    * Evaluates expression inside `withr::with_options(list(av_scale_factor = sf), { eval(expr_q, envir = caller_env) })`.
+    * Renders at `res = 144` (ragg backend) for crisp output.
+    * `height` parameter: integer (fixed px), function (reactive), or NULL (auto via `.av_estimate_height()`).
+* **`render_av_plotly(output_id, expr)`:** Same pattern for plotly outputs. No height/res parameters (plotly handles its own sizing).
+* **`.av_scaled_size(base)`:** `base * getOption("av_scale_factor", 1)`. Used in `geom_text()`, `annotate()`, and `ggrepel::geom_text_repel()` calls across all viz files to scale text proportionally.
+* **`.av_estimate_height(obj, base_height, per_element, count_col)`:** Calculates dynamic render height from data dimensions (e.g., number of unique facets × per_element + base_height).
+* **Dependency:** `withr` added to `Imports` in DESCRIPTION.
+* **Files Modified:** `R/99_utils.R`, `R/06_viz_distribution.R`, `R/06_viz_enrichment.R`, `R/07_viz_genome.R`, `R/09_plots_annotation.R`, `R/14_mechanism.R`, `inst/shiny/AlphaVaR/app.R`.
+* **Legacy Code Removed from app.R (TASK_21):**
+    * `container_width_raw`, `container_width`, `debounce`, `render_scale` reactive chain.
+    * All `sf <- render_scale()` calls in render blocks.
+    * All `+ av_theme_alpha(scale_factor = ...)` external theme additions.
+    * All `renderPlot(..., res = 144)` → replaced by `render_av_plot()`.
+    * `scale_factor = sf` argument from `av_plot_ecdf()` call.
+
+### UI Components (TASK_14, TASK_25)
+* **`R/00_metadata.R`:**
+    * `av_ui_plot_card(output_id, plot_id, ..., max_height = NULL)`: **(TASK_25)** Generates `bslib::card()` with popover help header.
+        * **`max_height`:** Optional CSS value (e.g., `"550px"`) passed to `bslib::card(max_height = ...)`. Adds an internal scrollbar when content exceeds the limit — prevents "Empty Neighbor" syndrome where dynamically-sized cards push adjacent cards off-screen.
+
 ## 5. Dependencies
-* **Core:** `dplyr`, `ggplot2`, `readr`, `rlang`, `stringr`, `tibble`, `tidyr`
+* **Core:** `dplyr`, `ggplot2`, `readr`, `rlang`, `stringr`, `tibble`, `tidyr`, `withr`
 * **Viz & App:** `ggridges`, `ggrepel`, `ragg` (high-res rendering), `shiny`, `bslib` (Bootstrap 5 UI)
 * **Bioinformatics:**
     * *Imports:* `GenomicRanges`, `GenomicFeatures`, `IRanges`, `S4Vectors`, `methods`

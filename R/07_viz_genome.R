@@ -407,9 +407,9 @@ av_plot_interval <- function(obj,
     ) +
     ggplot2::annotate(
       "text",
-      x = interval_start, y = interval_y - 0.35,
+      x = interval_start, y = interval_y - 0.55,
       label = "Scored Interval",
-      hjust = 0, size = 3, color = "#3498DB", fontface = "bold"
+      hjust = 0, size = .av_scaled_size(3), color = "#3498DB", fontface = "bold"
     )
   
   current_y <- 1
@@ -494,7 +494,7 @@ av_plot_interval <- function(obj,
         ggplot2::geom_text(
           data = arrow_data,
           ggplot2::aes(x = x, y = y, label = label),
-          size = 2, color = gene_colors["intron"]
+          size = .av_scaled_size(2), color = gene_colors["intron"]
         )
     }
     
@@ -509,7 +509,7 @@ av_plot_interval <- function(obj,
         ggplot2::geom_text(
           data = label_data,
           ggplot2::aes(x = label_x, y = y_pos, label = gene_symbol),
-          hjust = 0, size = 3, fontface = "italic", color = gene_colors["exon"]
+          hjust = 0, size = .av_scaled_size(3), fontface = "italic", color = gene_colors["exon"]
         )
     }
     
@@ -549,7 +549,7 @@ av_plot_interval <- function(obj,
           x = var_pos, y = variant_y,
           label = paste0(ref, ">", alt)
         ),
-        size = 3, color = variant_color, fontface = "bold",
+        size = .av_scaled_size(3), color = variant_color, fontface = "bold",
         nudge_y = 0.5,
         direction = "x",
         segment.color = variant_color,

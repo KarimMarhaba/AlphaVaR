@@ -346,7 +346,9 @@ av_plot_directionality <- function(obj, facet_by = "modality", filter_groups = N
       name = "Effect"
     ) +
     ggplot2::geom_vline(xintercept = 0, linetype = "dashed", color = "black", alpha = 0.5) +
-    ggplot2::facet_wrap(~ .data[[facet_by]], scales = "free_y") +
+    ggplot2::facet_wrap(~ .data[[facet_by]], scales = "free_y", ncol = 2,
+                        labeller = ggplot2::label_wrap_gen(width = 10)) +
+    ggplot2::scale_y_continuous(n.breaks = 3) +
     ggplot2::labs(
       title = "Effect Directionality Distribution",
       subtitle = paste0("Loss: ", n_loss, " (", pct_loss, "%) | Gain: ", n_gain,
@@ -638,7 +640,7 @@ av_plot_prioritization <- function(obj, region_col,
       y_max <- max(dat$val, na.rm = TRUE) * 1.05
       p <- p + ggplot2::annotate(
         "text", x = 1.5, y = y_max, label = sig_label,
-        size = 8, fontface = "bold"
+        size = .av_scaled_size(8), fontface = "bold"
       )
     }
     
@@ -763,7 +765,7 @@ av_plot_gene_vs_background <- function(obj, gene_name,
         x = Inf, y = Inf,
         label = p_label,
         hjust = 1.1, vjust = 1.5,
-        size = 4, fontface = "bold",
+        size = .av_scaled_size(4), fontface = "bold",
         fill = "white", alpha = 0.8
       )
   }

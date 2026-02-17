@@ -16,22 +16,27 @@ NULL
 #' Ensures consistent, publication-ready styling across the package
 #' (high-contrast black text, clean grids, bold titles).
 #'
-#' All aesthetic elements (text sizes, margins, legend key size) scale
-#' proportionally via \code{scale_factor}, enabling responsive rendering
-#' in Shiny without breaking the "AlphaVaR Look".
+#' Scaling is controlled via the R option \code{av_scale_factor}
+#' (set by \code{render_av_plot()} in Shiny). Outside Shiny the option
+#' defaults to 1.0, so reports and console use remain unaffected.
+#' The explicit \code{scale_factor} parameter is kept for backward
+#' compatibility but is overridden when the option is set.
 #'
 #' @param base_size Numeric. Base font size (default 13).
 #' @param base_family Character. Font family (default "sans", maps to Arial/Helvetica).
-#' @param scale_factor Numeric. Global scaling multiplier (default 1).
-#'   Values < 1 shrink all elements proportionally for narrow containers.
+#' @param scale_factor Numeric. Legacy scaling multiplier (default 1).
+#'   Ignored when the \code{av_scale_factor} option is set.
 #' @return A \code{ggplot2::theme} object.
 #' @export
 #' @importFrom ggplot2 theme_minimal theme element_text element_line
 #'   element_blank margin unit
 av_theme_alpha <- function(base_size = 13, base_family = "sans", scale_factor = 1) {
+  # Option takes precedence over explicit parameter (Context Pattern)
+  sf <- getOption("av_scale_factor", default = scale_factor)
+
   # Apply scale_factor to base_size for proportional scaling
-  s <- base_size * scale_factor
-  m <- round(10 * scale_factor)  # margin scaling
+  s <- base_size * sf
+  m <- round(10 * sf)  # margin scaling
 
   ggplot2::theme_minimal(base_size = s, base_family = base_family) +
     ggplot2::theme(
@@ -48,12 +53,33 @@ av_theme_alpha <- function(base_size = 13, base_family = "sans", scale_factor = 
       # --- Grids: light major, no minor ---
       panel.grid.major    = ggplot2::element_line(color = "#eeeeee", linewidth = 0.4),
       panel.grid.minor    = ggplot2::element_blank(),
-      # --- Legend: scaled key size ---
+      # --- Facet spacing: minimum 4pt, scales up to 8pt ---
+      panel.spacing       = ggplot2::unit(4 + 4 * sf, "pt"),
+      # --- Legend: scaled key size & spacing ---
       legend.position     = "bottom",
       legend.key.size     = ggplot2::unit(s * 1.2, "pt"),
+      legend.spacing.y    = ggplot2::unit(m * 0.5, "pt"),
       # --- Spacing: scaled margins ---
       plot.margin         = ggplot2::margin(m, m, m, m)
     )
+}
+
+
+# ===========================================================================
+# Internal Helper: Context-Aware Label Scaling
+# ===========================================================================
+
+#' Scale a text size by the active \code{av_scale_factor} option
+#'
+#' Used inside \code{geom_text()}, \code{geom_label()}, and
+#' \code{ggplot2::annotate()} to keep label sizes proportional to the
+#' rendering context (Shiny container width vs. static report).
+#'
+#' @param base Numeric. The "design-time" size (default 3).
+#' @return Numeric. \code{base * getOption("av_scale_factor", 1)}.
+#' @keywords internal
+.av_scaled_size <- function(base = 3) {
+  base * getOption("av_scale_factor", default = 1)
 }
 
 
@@ -74,7 +100,7 @@ av_theme_alpha <- function(base_size = 13, base_family = "sans", scale_factor = 
 #'   Default \code{"modality"}.
 #' @return Integer. Estimated height in pixels.
 #' @keywords internal
-.av_estimate_height <- function(obj, base_height = 400L, per_element = 120L,
+.av_estimate_height <- function(obj, base_height = 450L, per_element = 120L,
                                 count_col = "modality") {
   if (is.null(obj) || !inherits(obj, "AlphaVarSet")) {
     return(as.integer(base_height))
@@ -103,4 +129,87 @@ get_sc <- function(obj) {
     return("score")
   }
   return(active)
+}
+
+
+# ===========================================================================
+# Shiny Render Wrappers: Context-Aware Scaling Engine
+# ===========================================================================
+
+#' Render a ggplot with Context-Aware Scaling (Shiny only)
+#'
+#' Drop-in replacement for \code{shiny::renderPlot()} that automatically
+#' detects container width, computes a scale factor, and injects it via
+#' \code{withr::with_options()} so that \code{av_theme_alpha()} and
+#' \code{.av_scaled_size()} respond without any signature changes.
+#'
+#' @param output_id Character. The Shiny output id (e.g. \code{"dashboard_interval"}).
+#'   Used to query \code{session$clientData} for the rendered width.
+#' @param expr An expression producing a ggplot object. Captured via
+#'   \code{substitute()}; evaluated inside the scoped options context.
+#' @param height Height specification. Either a fixed integer (pixels),
+#'   a function returning an integer (for reactive/dynamic height), or
+#'   \code{NULL} for the default of 500px.
+#' @return A \code{shiny::renderPlot()} output.
+#' @keywords internal
+render_av_plot <- function(output_id, expr, height = NULL) {
+  expr_q <- substitute(expr)
+  caller_env <- parent.frame()
+
+  height_val <- if (is.function(height)) {
+    height
+  } else if (is.numeric(height)) {
+    as.integer(height)
+  } else {
+    500L
+  }
+
+  shiny::renderPlot(
+    {
+      session <- shiny::getDefaultReactiveDomain()
+      w <- if (!is.null(session)) {
+        session$clientData[[paste0("output_", output_id, "_width")]]
+      } else {
+        NULL
+      }
+      sf <- if (is.null(w) || w == 0) 0.85 else min(1, w / 1000)
+
+      withr::with_options(
+        list(av_scale_factor = sf),
+        eval(expr_q, envir = caller_env)
+      )
+    },
+    height = height_val,
+    res = 144
+  )
+}
+
+
+#' Render a plotly with Context-Aware Scaling (Shiny only)
+#'
+#' Drop-in replacement for \code{plotly::renderPlotly()} that injects the
+#' \code{av_scale_factor} option before evaluating the expression.
+#'
+#' @param output_id Character. The Shiny output id.
+#' @param expr An expression producing a plotly object.
+#' @return A \code{plotly::renderPlotly()} output.
+#' @keywords internal
+render_av_plotly <- function(output_id, expr) {
+  expr_q <- substitute(expr)
+  caller_env <- parent.frame()
+
+  plotly::renderPlotly({
+    session <- shiny::getDefaultReactiveDomain()
+    w <- if (!is.null(session)) {
+      session$clientData[[paste0("output_", output_id, "_width")]]
+    } else {
+      NULL
+    }
+    sf <- if (is.null(w) || w == 0) 0.85 else min(1, w / 1000)
+
+    withr::with_options(
+      list(av_scale_factor = sf),
+      eval(expr_q, envir = caller_env)
+    )
+  })
 }

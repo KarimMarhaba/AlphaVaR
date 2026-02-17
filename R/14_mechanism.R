@@ -649,7 +649,7 @@ av_plot_mechanism <- function(obj,
         ggplot2::annotate(
           "text", x = 0.5, y = 0.5,
           label = "No significant pathways found",
-          size = 5, color = "gray50"
+          size = .av_scaled_size(5), color = "gray50"
         ) +
         ggplot2::theme_void()
     )
@@ -733,7 +733,7 @@ av_plot_mechanism <- function(obj,
         ggplot2::annotate(
           "text", x = 0.5, y = 0.5,
           label = "No motif disruptions found",
-          size = 5, color = "gray50"
+          size = .av_scaled_size(5), color = "gray50"
         ) +
         ggplot2::theme_void()
     )

@@ -8,6 +8,7 @@ av_ui_plot_card(
   output_id,
   plot_id,
   height = "400px",
+  max_height = NULL,
   output_type = c("plot", "plotly"),
   full_screen = TRUE,
   footer = NULL,
@@ -20,6 +21,9 @@ av_ui_plot_card(
 \item{plot_id}{Character. The ID in \code{av_plot_info} for metadata.}
 
 \item{height}{Character. CSS height for the plot output (default "400px").}
+
+\item{max_height}{Character or NULL. CSS max-height for the card container.
+When set, the card becomes scrollable if content exceeds this height.}
 
 \item{output_type}{Character. Either "plot" (default) for
 \code{shiny::plotOutput} or "plotly" for \code{plotly::plotlyOutput}.}

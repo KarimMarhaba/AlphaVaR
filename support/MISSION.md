@@ -70,7 +70,7 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 
 * [ ] **Shiny App Optimization** 
 * [ ] **Report Engine Upgrade** 
-* [ ] **Documentation, Vignettes and In-App Description & Help** 
+* [ ] **Documentation, Vignettes and In-App Help** 
 * [ ] **Case Studies** 
 * ⬜ **Python/Web Port**
 * **API Validation**
@@ -80,6 +80,11 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
     * `score_interval`, `score_intervals`
     * `score_ism_variants`
     * `score_variant`, `score_variants`
+* **External Validation**
+    * MPRA datasets (e.g., Kircher et al. 2019)
+    * ClinVar pathogenic variants
+* **Benchmarking against other variant effect predictors (e.g., CADD, DeepSEA)**
+* **Logon and Branding**
 * **AI Audit**
 * **pip Pacakge / R Wrapper**
 * **AI analysis in plot or hard-coded**
@@ -93,6 +98,16 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 ## 5. Decision Log (Scientific & Strategic)
 *Only critical scientific or architectural decisions. Implementation details are omitted.*
 
+* **2026-02-17: Context-Aware Scaling Engine (TASK_21/22/24/25)**
+    * *Decision 1:* Replaced TASK_19's "external theme" approach with a "Context Pattern" — scale factor injected as an R option (`av_scale_factor`) via `withr::with_options()` at render time. Plot functions remain unaware of scaling.
+    * *Reason:* TASK_15 added `av_theme_alpha()` internally to all `av_plot_*()`. TASK_19 added external `+ av_theme_alpha(scale_factor=sf)` in app.R on top → **Double-Theme Bug**. Two theme layers + res=144 = crushed canvas on laptops. The Context Pattern eliminates this class of bugs: theme reads the option transparently, no external theme additions possible.
+    * *Decision 2:* Created `render_av_plot()` / `render_av_plotly()` wrappers using `substitute()` + `parent.frame()` + `withr::with_options()` to capture and evaluate plot expressions with scaling context.
+    * *Reason:* `substitute()` + `parent.frame()` is the standard R pattern for non-standard evaluation wrappers. It allows app.R to write `render_av_plot("id", av_plot_foo(obj))` naturally — the expression is captured unevaluated and executed inside the scaled context.
+    * *Decision 3:* Introduced `.av_scaled_size(base)` helper for all `geom_text()`, `annotate()`, and `ggrepel::geom_text_repel()` size arguments across all viz files.
+    * *Reason:* Font sizes in geom layers are independent of `theme()` base_size. Without `.av_scaled_size()`, text annotations remain at fixed size even as the rest of the plot scales down — creating illegible overlapping labels on small screens.
+    * *Decision 4:* Added `max_height` parameter to `av_ui_plot_card()` (default NULL, set to `"550px"` for directionality).
+    * *Reason:* Dynamic render heights (`height = "auto"`) cause "Empty Neighbor" syndrome — a tall card pushes adjacent cards off-screen. `max_height` with internal scrollbar keeps the layout stable.
+    * *Rejected Alternative:* DPI-based scaling (lowering `res` for small screens). Rejected because it produces blurry text — the correct approach is to scale font sizes and margins while keeping DPI constant at 144.
 * **2026-02-16: Gene Impact Refactor & Genomic View Dashboard (TASK_18)**
     * *Decision 1:* Renamed all "Burden" terminology → "Impact" throughout the package (code, docs, Shiny, reports).
     * *Reason:* Supervisor feedback — "Burden" conflicts with established rare-variant burden tests (SKAT, CAST) in statistical genetics. "Impact" is neutral and accurately describes what the scores represent.

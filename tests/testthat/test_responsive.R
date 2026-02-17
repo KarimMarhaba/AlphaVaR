@@ -1,17 +1,17 @@
 # tests/testthat/test_responsive.R
-# TASK_19: Tests for responsive rendering helpers
+# TASK_21: Tests for context-aware responsive rendering
 
 test_that("av_theme_alpha returns a ggplot2 theme", {
-  th <- av_theme_alpha()
+ th <- av_theme_alpha()
   expect_s3_class(th, "theme")
 })
 
 test_that("av_theme_alpha respects scale_factor = 1 (default)", {
- th <- av_theme_alpha(base_size = 13, scale_factor = 1)
+  th <- av_theme_alpha(base_size = 13, scale_factor = 1)
   # Title should be base_size + 2 = 15
   expect_equal(th$plot.title$size, 15)
   # Axis text should be base_size - 1 = 12
- expect_equal(th$axis.text$size, 12)
+  expect_equal(th$axis.text$size, 12)
   # Margin should be 10 on all sides
   expect_equal(as.numeric(th$plot.margin), c(10, 10, 10, 10))
 })
@@ -42,14 +42,85 @@ test_that("av_theme_alpha scale_factor > 1 enlarges elements", {
   expect_equal(th$plot.title$size, 21.5)
 })
 
+test_that("av_theme_alpha includes legend.spacing.y scaled by scale_factor", {
+  th <- av_theme_alpha(base_size = 13, scale_factor = 1)
+  expect_false(is.null(th$legend.spacing.y))
+
+  th_small <- av_theme_alpha(base_size = 13, scale_factor = 0.5)
+  spacing_full <- as.numeric(th$legend.spacing.y)
+  spacing_half <- as.numeric(th_small$legend.spacing.y)
+  expect_lt(spacing_half, spacing_full)
+})
+
+# --- Context Pattern: av_scale_factor option overrides param ---
+
+test_that("av_theme_alpha reads av_scale_factor option when set", {
+  withr::with_options(list(av_scale_factor = 0.7), {
+    th <- av_theme_alpha(base_size = 13)
+    # Option 0.7 should override default scale_factor=1
+    # Title: 13 * 0.7 + 2 = 11.1
+    expect_equal(th$plot.title$size, 11.1)
+  })
+})
+
+test_that("av_theme_alpha option takes precedence over explicit param", {
+  withr::with_options(list(av_scale_factor = 0.5), {
+    th <- av_theme_alpha(base_size = 13, scale_factor = 1.0)
+    # Option 0.5 wins over explicit scale_factor = 1.0
+    # Title: 13 * 0.5 + 2 = 8.5
+    expect_equal(th$plot.title$size, 8.5)
+  })
+})
+
+test_that("av_theme_alpha uses param when option is unset", {
+  withr::with_options(list(av_scale_factor = NULL), {
+    th <- av_theme_alpha(base_size = 13, scale_factor = 0.8)
+    # No option → param 0.8 is used
+    # Title: 13 * 0.8 + 2 = 12.4
+    expect_equal(th$plot.title$size, 12.4)
+  })
+})
+
+# --- .av_scaled_size tests ---
+
+test_that(".av_scaled_size returns base when option is unset", {
+  withr::with_options(list(av_scale_factor = NULL), {
+    expect_equal(.av_scaled_size(3), 3)
+    expect_equal(.av_scaled_size(5), 5)
+  })
+})
+
+test_that(".av_scaled_size scales by option", {
+  withr::with_options(list(av_scale_factor = 0.5), {
+    expect_equal(.av_scaled_size(4), 2)
+    expect_equal(.av_scaled_size(10), 5)
+  })
+})
+
+test_that(".av_scaled_size with default factor 1", {
+  withr::with_options(list(av_scale_factor = 1), {
+    expect_equal(.av_scaled_size(3.5), 3.5)
+  })
+})
+
+# --- av_plot_ecdf no longer takes scale_factor ---
+
+test_that("av_plot_ecdf works without scale_factor param", {
+  obj <- av_import_csv(
+    system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
+  )
+  p <- av_plot_ecdf(obj)
+  expect_s3_class(p, "gg")
+})
+
 # --- .av_estimate_height tests ---
 
 test_that(".av_estimate_height returns base_height for NULL input", {
-  expect_equal(.av_estimate_height(NULL), 400L)
+  expect_equal(.av_estimate_height(NULL), 450L)
 })
 
 test_that(".av_estimate_height returns base_height for non-AlphaVarSet input", {
-  expect_equal(.av_estimate_height(list(data = data.frame(x = 1))), 400L)
+  expect_equal(.av_estimate_height(list(data = data.frame(x = 1))), 450L)
 })
 
 test_that(".av_estimate_height calculates correctly with modalities", {
@@ -59,8 +130,7 @@ test_that(".av_estimate_height calculates correctly with modalities", {
       head(1)
   )
 
-  # If no CSV in extdata, create a minimal mock
- if (is.null(obj)) {
+  if (is.null(obj)) {
     skip("No test CSV available in extdata")
   }
 
@@ -107,7 +177,7 @@ test_that(".av_estimate_height returns base_height when count_col missing", {
   )
 
   h <- .av_estimate_height(obj, count_col = "nonexistent_col")
-  expect_equal(h, 400L)
+  expect_equal(h, 450L)
 })
 
 test_that(".av_estimate_height returns integer", {

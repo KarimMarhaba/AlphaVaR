@@ -54,7 +54,8 @@ Imports:
     stringr,
     tibble,
     tidyr,
-    utils
+    utils,
+    withr
 Remotes:
     bioc::GenomicRanges,
     bioc::GenomicFeatures,

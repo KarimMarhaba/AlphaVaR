@@ -11,8 +11,8 @@ av_theme_alpha(base_size = 13, base_family = "sans", scale_factor = 1)
 
 \item{base_family}{Character. Font family (default "sans", maps to Arial/Helvetica).}
 
-\item{scale_factor}{Numeric. Global scaling multiplier (default 1).
-Values < 1 shrink all elements proportionally for narrow containers.}
+\item{scale_factor}{Numeric. Legacy scaling multiplier (default 1).
+Ignored when the \code{av_scale_factor} option is set.}
 }
 \value{
 A \code{ggplot2::theme} object.
@@ -23,7 +23,9 @@ Ensures consistent, publication-ready styling across the package
 (high-contrast black text, clean grids, bold titles).
 }
 \details{
-All aesthetic elements (text sizes, margins, legend key size) scale
-proportionally via \code{scale_factor}, enabling responsive rendering
-in Shiny without breaking the "AlphaVaR Look".
+Scaling is controlled via the R option \code{av_scale_factor}
+(set by \code{render_av_plot()} in Shiny). Outside Shiny the option
+defaults to 1.0, so reports and console use remain unaffected.
+The explicit \code{scale_factor} parameter is kept for backward
+compatibility but is overridden when the option is set.
 }
