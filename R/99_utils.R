@@ -213,3 +213,52 @@ render_av_plotly <- function(output_id, expr) {
     )
   })
 }
+
+
+# ── Plotly-Bridge: expression() → HTML axis labels ───────────────────────────
+
+# Internal lookup: deparsed R expression → HTML equivalent
+# Keys must match deparse(label[[1]]) for expression objects
+.av_axis_label_map <- list(
+
+  "-log[10](p[adj])" = "-log<sub>10</sub>(p<sub>adj</sub>)"
+
+)
+
+
+#' Finalize a ggplot for plotly rendering with mathematical axis labels
+#'
+#' Converts a ggplot to a plotly object and replaces any \code{expression()}
+#' axis labels with their HTML equivalents using an internal lookup table.
+#' This ensures mathematical notation renders correctly in both static (PDF)
+#' and interactive (Shiny/plotly) contexts.
+#'
+#' @param p A \code{ggplot} object.
+#' @param tooltip Character vector of aesthetics for plotly tooltips
+#'   (default \code{"text"}).
+#' @return A \code{plotly} object with HTML-formatted axis labels.
+#' @keywords internal
+av_finalize_plotly <- function(p, tooltip = "text") {
+  # Convert ggplot → plotly
+
+  pp <- plotly::ggplotly(p, tooltip = tooltip)
+
+  # Helper: resolve a ggplot label to an HTML override (or NULL)
+  .resolve_label <- function(label) {
+    if (is.null(label)) return(NULL)
+    key <- if (is.expression(label)) deparse(label[[1]]) else as.character(label)
+    .av_axis_label_map[[key]]
+  }
+
+  html_x <- .resolve_label(p$labels$x)
+  html_y <- .resolve_label(p$labels$y)
+
+  if (!is.null(html_x)) {
+    pp <- plotly::layout(pp, xaxis = list(title = list(text = html_x)))
+  }
+  if (!is.null(html_y)) {
+    pp <- plotly::layout(pp, yaxis = list(title = list(text = html_y)))
+  }
+
+  pp
+}

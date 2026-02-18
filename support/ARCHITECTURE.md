@@ -477,6 +477,22 @@ The package follows a strict modular structure in the `R/` directory.
     * All `renderPlot(..., res = 144)` → replaced by `render_av_plot()`.
     * `scale_factor = sf` argument from `av_plot_ecdf()` call.
 
+#### Plotly-Bridge: Mathematical Axis Labels (TASK_26b)
+*Solves the "Empty Axis" bug where R `expression()` labels (e.g., `expression(-log[10](p[adj]))`) render correctly in static PDF/PNG but are silently dropped by `plotly::ggplotly()`.*
+
+* **`.av_axis_label_map`:** Internal (unexported) named list mapping `deparse()`-d R expression strings to their HTML equivalents.
+    * Key example: `"-log[10](p[adj])"` → `"-log<sub>10</sub>(p<sub>adj</sub>)"`.
+* **`av_finalize_plotly(p, tooltip = "text")`:** Bridge helper.
+    * Converts ggplot `p` to plotly via `plotly::ggplotly(p, tooltip)`.
+    * Inspects `p$labels$x` and `p$labels$y` — if `is.expression()`, uses `deparse(label[[1]])` to extract the key.
+    * Looks up key in `.av_axis_label_map`; on match, overrides the axis title via `plotly::layout()` with HTML markup.
+    * Returns the finalized plotly object.
+* **Dual-Rendering Contract:**
+    * **Static (PDF/Report):** Plot functions use `expression()` → LaTeX-quality math via R graphics device.
+    * **Interactive (Shiny):** `av_finalize_plotly()` replaces expression labels with HTML subscripts.
+* **Affected Plots:** `av_plot_volcano()` (Y-axis), `av_plot_enrichment_bar()` (X-axis).
+* **app.R Pattern:** `render_av_plotly("id", { av_finalize_plotly(av_plot_foo(obj)) })` — no HTML in app.R.
+
 ### UI Components (TASK_14, TASK_25)
 * **`R/00_metadata.R`:**
     * `av_ui_plot_card(output_id, plot_id, ..., max_height = NULL)`: **(TASK_25)** Generates `bslib::card()` with popover help header.

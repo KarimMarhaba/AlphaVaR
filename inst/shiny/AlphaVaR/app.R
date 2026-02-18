@@ -1161,7 +1161,7 @@ server <- function(input, output, session) {
     }
     
     tryCatch(
-      plotly::ggplotly(av_plot_volcano(obj, fdr_threshold = fdr_cutoff), tooltip = "text"),
+      av_finalize_plotly(av_plot_volcano(obj, fdr_threshold = fdr_cutoff)),
       error = function(e) plotly::plotly_empty()
     )
   })
@@ -1177,7 +1177,7 @@ server <- function(input, output, session) {
     }
     
     tryCatch(
-      plotly::ggplotly(av_plot_enrichment_bar(obj), tooltip = "text"),
+      av_finalize_plotly(av_plot_enrichment_bar(obj)),
       error = function(e) plotly::plotly_empty()
     )
   })

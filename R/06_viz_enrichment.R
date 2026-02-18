@@ -102,7 +102,7 @@ av_plot_volcano <- function(obj, label_top_n = 15, highlight = NULL,
     ggplot2::geom_vline(xintercept = 0, linetype = "dotted", alpha = 0.3) +
     ggplot2::labs(
       title = paste0(
-        "Enrichment Volcano (",
+        "Enrichment Volcano Plot (",
         score_mode, " \u2265 ", enrich_params$threshold, ")"
       ),
       x = "Log2 Odds Ratio",
