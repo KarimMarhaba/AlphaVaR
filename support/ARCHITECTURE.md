@@ -482,6 +482,18 @@ The package follows a strict modular structure in the `R/` directory.
     * `av_ui_plot_card(output_id, plot_id, ..., max_height = NULL)`: **(TASK_25)** Generates `bslib::card()` with popover help header.
         * **`max_height`:** Optional CSS value (e.g., `"550px"`) passed to `bslib::card(max_height = ...)`. Adds an internal scrollbar when content exceeds the limit — prevents "Empty Neighbor" syndrome where dynamically-sized cards push adjacent cards off-screen.
 
+### Genomic Locus Visualization (TASK_26)
+* **`.av_get_gene_coords(gene_name)`** (`R/07_viz_genome.R`): Internal helper (not exported, `@noRd`).
+    * **Pipeline:** Symbol → Entrez ID (`AnnotationDbi::mapIds(org.Hs.eg.db)`) → GRanges (`GenomicFeatures::genes(TxDb.Hsapiens.UCSC.hg38.knownGene)`).
+    * **Return:** `list(chrom, start, end)` on success, `NULL` on failure (missing packages, unknown gene).
+    * **Safety:** `requireNamespace()` guard for all three Bioconductor packages; `tryCatch()` wraps entire lookup.
+* **`av_plot_locus()` "Honest Subtitle"** (`R/07_viz_genome.R`):
+    * Calls `.av_get_gene_coords()` to obtain biological gene boundaries.
+    * **IF SUCCESS:** Subtitle = `"chr:start-end (N variants)"`, x-axis limits = gene coords ± 10% padding (min 1 kb).
+    * **IF FAIL:** Subtitle = `"Gene Locus: [gene] (coordinates unavailable, N variants)"`, x-axis limits = variant range ± `flank_bp`.
+* **Gene Leaderboard (DT)** (`app.R`):
+    * `paging = FALSE`, `fixedHeader = TRUE`, `scrollY = "400px"` — all genes visible without pagination, synced header on scroll.
+
 ## 5. Dependencies
 * **Core:** `dplyr`, `ggplot2`, `readr`, `rlang`, `stringr`, `tibble`, `tidyr`, `withr`
 * **Viz & App:** `ggridges`, `ggrepel`, `ragg` (high-res rendering), `shiny`, `bslib` (Bootstrap 5 UI)

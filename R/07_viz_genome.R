@@ -94,9 +94,37 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "modality") {
                "\nExpected variant_id format: 'chr:position:ref>alt'"))
   }
   
-  min_pos <- min(plot_dat$var_pos) - flank_bp
-  max_pos <- max(plot_dat$var_pos) + flank_bp
-  chrom <- plot_dat$var_chrom[1]
+  # Gene boundaries (true range of variants for this gene)
+  var_start <- min(plot_dat$var_pos)
+  var_end   <- max(plot_dat$var_pos)
+  chrom     <- plot_dat$var_chrom[1]
+
+  # Try to look up real gene coordinates from TxDb
+
+  gene_coords <- .av_get_gene_coords(gene_name)
+
+  if (!is.null(gene_coords)) {
+    # SUCCESS: use biological gene boundaries + 10% padding
+    gene_span <- gene_coords$end - gene_coords$start
+    padding   <- max(gene_span * 0.10, 1000)  # at least 1 kb padding
+    min_pos   <- gene_coords$start - padding
+    max_pos   <- gene_coords$end + padding
+    subtitle_text <- paste0(
+      gene_coords$chrom, ":",
+      scales::comma(gene_coords$start), "-",
+      scales::comma(gene_coords$end),
+      " (", nrow(plot_dat), " variants)"
+    )
+  } else {
+    # FAIL: fall back to variant range + user-supplied flank
+    min_pos <- var_start - flank_bp
+    max_pos <- var_end + flank_bp
+    subtitle_text <- paste0(
+      "Gene Locus: ", gene_name,
+      " (coordinates unavailable, ",
+      nrow(plot_dat), " variants)"
+    )
+  }
   
   plot_summary <- plot_dat |>
     dplyr::group_by(var_pos, .data[[color_by]]) |>
@@ -110,14 +138,12 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "modality") {
     ggplot2::geom_segment(ggplot2::aes(color = .data[[color_by]]), linewidth = 1.2, alpha = 0.8) +
     ggplot2::geom_point(ggplot2::aes(y = max_score, color = .data[[color_by]], size = n_entries), alpha = 0.8) +
     ggplot2::scale_size_continuous(range = c(2, 6), name = "# Entries") +
-    ggplot2::scale_x_continuous(labels = scales::comma) +
+    ggplot2::scale_x_continuous(labels = scales::comma, limits = c(min_pos, max_pos)) +
     ggplot2::facet_wrap(~ .data[[color_by]], ncol = 1, scales = "free_y") +
     ggplot2::coord_cartesian(clip = "on") +
     ggplot2::labs(
       title = paste("Gene Locus:", gene_name),
-      subtitle = paste0(chrom, ":", scales::comma(min_pos), "-",
-                        scales::comma(max_pos),
-                        " (", nrow(plot_dat), " variants)"),
+      subtitle = subtitle_text,
       x = paste("Genomic Position (", chrom, ")"),
       y = "Max Absolute Score"
     ) +
@@ -126,6 +152,62 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "modality") {
       panel.grid.minor.x = ggplot2::element_blank(),
       legend.position = "right"
     )
+}
+
+
+# =============================================================================
+# Internal Helper: Gene Coordinates from TxDb
+# =============================================================================
+
+#' Look up genomic coordinates for a gene symbol via TxDb
+#'
+#' Uses org.Hs.eg.db (Symbol -> Entrez ID) and TxDb.Hsapiens.UCSC.hg38.knownGene
+#' (Entrez ID -> GRanges) to retrieve the canonical gene boundaries.
+#'
+#' @param gene_name Character. A HGNC gene symbol (e.g. "HEY2").
+#' @return A list with elements \code{chrom}, \code{start}, \code{end} on success,
+#'   or \code{NULL} if the gene is not found or packages are unavailable.
+#' @keywords internal
+#' @noRd
+.av_get_gene_coords <- function(gene_name) {
+  # Guard: both annotation packages must be available
+
+  if (!requireNamespace("org.Hs.eg.db", quietly = TRUE) ||
+      !requireNamespace("AnnotationDbi", quietly = TRUE) ||
+      !requireNamespace("TxDb.Hsapiens.UCSC.hg38.knownGene", quietly = TRUE)) {
+    return(NULL)
+  }
+
+  tryCatch({
+    # Step 1: Symbol -> Entrez ID
+    entrez_id <- suppressMessages(AnnotationDbi::mapIds(
+      org.Hs.eg.db::org.Hs.eg.db,
+      keys      = gene_name,
+      column    = "ENTREZID",
+      keytype   = "SYMBOL",
+      multiVals = "first"
+    ))
+
+    if (is.na(entrez_id) || length(entrez_id) == 0) return(NULL)
+
+    # Step 2: Entrez ID -> GRanges from TxDb
+    txdb <- TxDb.Hsapiens.UCSC.hg38.knownGene::TxDb.Hsapiens.UCSC.hg38.knownGene
+    gene_gr <- GenomicFeatures::genes(
+      txdb,
+      filter = list(gene_id = as.character(entrez_id))
+    )
+
+    if (length(gene_gr) == 0) return(NULL)
+
+    # Step 3: Extract coordinates from the first (and typically only) hit
+    list(
+      chrom = as.character(GenomeInfoDb::seqnames(gene_gr)[1]),
+      start = BiocGenerics::start(gene_gr)[1],
+      end   = BiocGenerics::end(gene_gr)[1]
+    )
+  }, error = function(e) {
+    NULL
+  })
 }
 
 
@@ -240,7 +322,7 @@ av_plot_interval <- function(obj,
   plot_layers <- list()
   y_levels <- list()  # Track y-positions for different elements
   current_y <- 0
-  
+
   # --- Helper: Convert Entrez IDs to Gene Symbols ---
   entrez_to_symbol <- function(entrez_ids) {
     if (!requireNamespace("org.Hs.eg.db", quietly = TRUE) ||

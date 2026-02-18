@@ -70,3 +70,62 @@ test_that("Locus plot catches unparseable variant_id", {
   
   expect_error(av_plot_locus(obj, "G"), "Could not parse variant positions")
 })
+
+# --- .av_get_gene_coords() ---
+
+test_that(".av_get_gene_coords returns NULL for nonexistent gene", {
+  # This test works regardless of TxDb availability:
+  # - If TxDb IS installed: the lookup will fail and return NULL
+  # - If TxDb is NOT installed: requireNamespace returns FALSE -> NULL
+  result <- AlphaVaR:::.av_get_gene_coords("NOTAREALGENE12345")
+  expect_null(result)
+})
+
+test_that(".av_get_gene_coords returns valid coords for known gene", {
+  skip_if_not_installed("TxDb.Hsapiens.UCSC.hg38.knownGene")
+  skip_if_not_installed("org.Hs.eg.db")
+  skip_if_not_installed("AnnotationDbi")
+
+  result <- AlphaVaR:::.av_get_gene_coords("HEY2")
+  expect_type(result, "list")
+  expect_named(result, c("chrom", "start", "end"))
+  expect_true(grepl("^chr", result$chrom))
+  expect_true(result$start < result$end)
+})
+
+test_that("Locus plot subtitle reflects gene coords when available", {
+  skip_if_not_installed("TxDb.Hsapiens.UCSC.hg38.knownGene")
+  skip_if_not_installed("org.Hs.eg.db")
+  skip_if_not_installed("AnnotationDbi")
+
+  # Build a minimal AlphaVarSet for HEY2
+  dat <- dplyr::tibble(
+    variant_id = c("chr6:125749643:T>A", "chr6:125749700:G>C"),
+    score = c(0.8, 0.5),
+    modality = c("ATAC", "ATAC"),
+    gene = c("HEY2", "HEY2"),
+    coords = c("chr6:125700000-125800000:.", "chr6:125700000-125800000:.")
+  )
+  obj <- AlphaVarSet(dat)
+
+  p <- av_plot_locus(obj, gene_name = "HEY2")
+  # Subtitle should contain the chr and coords from TxDb, not variant positions
+  subtitle <- p$labels$subtitle
+  expect_true(grepl("^chr", subtitle))
+  expect_false(grepl("unavailable", subtitle))
+})
+
+test_that("Locus plot subtitle says unavailable for unknown gene", {
+  dat <- dplyr::tibble(
+    variant_id = c("chr1:1000:A>T", "chr1:1050:G>C"),
+    score = c(0.8, 0.5),
+    modality = c("ATAC", "ATAC"),
+    gene = c("FAKEGENE999", "FAKEGENE999"),
+    coords = c("chr1:900-1100:.", "chr1:900-1100:.")
+  )
+  obj <- AlphaVarSet(dat)
+
+  p <- av_plot_locus(obj, gene_name = "FAKEGENE999")
+  subtitle <- p$labels$subtitle
+  expect_true(grepl("unavailable", subtitle))
+})
