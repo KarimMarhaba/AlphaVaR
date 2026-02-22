@@ -48,5 +48,8 @@ utils::globalVariables(c(
   # TASK_15: ECDF direct labeling
   "label_end", "ecdf_y",
   # TASK_18: Gene Impact Summary
-  "max_quantile", "mean_raw", "is_significant"
+  "max_quantile", "mean_raw", "is_significant",
+  # TASK_23: Clinical Engine
+  "is_vus", "is_high_interest", "clinical_full",
+  "clinvar_id", "clinical_significance", "clinvar_trait", "is_pathogenic"
 ))

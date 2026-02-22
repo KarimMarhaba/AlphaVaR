@@ -71,10 +71,12 @@ It includes a custom S3 `print` method for console summaries.
         * `region_type` (chr): Hierarchical classification (winner-takes-all): `"cds"` > `"5utr"` > `"3utr"` > `"intron"` > `"promoter"` > `"intergenic"`. **(TASK_13)**
         * *Dynamic columns:* Boolean flags for custom regions (e.g., `is_HAR`, `in_peak`).
     * **Clinical Columns (created by `av_annotate_clinvar`):**
-        * `clinvar_id` (chr): The ClinVar variation ID.
-        * `clinical_significance` (chr): Raw significance string (e.g., "Pathogenic|Likely pathogenic").
-        * `clinvar_trait` (chr): Associated disease/trait name.
-        * `is_pathogenic` (lgl): Boolean flag for pathogenic variants (excluding conflicting/benign).
+        * `clinvar_id` (chr): The ClinVar variation ID(s), semicolon-separated if multiple.
+        * `clinical_significance` (chr): Raw significance string (e.g., "Pathogenic|Likely pathogenic"), semicolon-separated if multiple.
+        * `clinvar_trait` (chr): Associated disease/trait name(s).
+        * `is_pathogenic` (lgl): TRUE if (Pathogenic | Likely_pathogenic) AND NOT (Conflicting | Benign). ACMG-aligned.
+        * `is_vus` (lgl): TRUE if Uncertain_significance. **(TASK_23)**
+        * `is_high_interest` (lgl): Discovery flag. TRUE if `score > threshold` AND NOT `is_pathogenic`. Highlights variants where AlphaGenome predicts high impact but ClinVar disagrees or has no entry. **(TASK_23)**
 * **`$stats` (list):** Storage for computed statistics to enable caching.
     * `$enrichment`: Result of Fisher's Exact Test.
     * `$wilcoxon`: Result of Wilcoxon Rank Sum Test.
@@ -85,6 +87,7 @@ It includes a custom S3 `print` method for console summaries.
         * `$pathways` (tibble): GO/KEGG enrichment results (ID, Description, GeneRatio, p.adjust, Count).
         * `$motifs` (tibble): TF motif disruption results (variant_id, motif_name, delta_score).
         * `$params` / `$motif_params`: Parameters used for each analysis.
+    * `$clinical_full` (tibble): Full uncollapsed ClinVar overlap table (one row per variant×ClinVar-hit pair). Columns: `variant_id`, `clinvar_id`, `clinical_significance`, `clinvar_trait`. Used for downstream enrichment analyses. **(TASK_23)**
     * **CRITICAL:** Stats are cleared (set to `list()`) by `av_subset()` and `av_get_top()` to prevent stale statistics on subsets.
 * **`$meta` (list):** Metadata like filename, import timestamp, mapping used.
     * `$active_score` (chr): The currently active score column - `"score"` (quantile) or `"raw_score"` (directional). Default: `"score"`. **(TASK_09)**
@@ -363,11 +366,19 @@ The package follows a strict modular structure in the `R/` directory.
 
 ### Clinical Integration
 * **`R/12_clinical.R`**:
-    * `av_annotate_clinvar(obj, vcf_file, genome = "hg38")`:
-        * Annotates variants using a local ClinVar VCF.
-        * **Performance:** Detects `.tbi` index to use `Rsamtools::TabixFile` for fast, targeted queries; falls back to full scan if missing.
-        * **Workflow:** Parses `coords` to `GRanges`, overlaps with VCF, and aggregates multiple hits per variant.
-        * **Outputs:** Adds `clinvar_id`, `clinical_significance`, `clinvar_trait`, and a calculated `is_pathogenic` boolean flag (strict filter: requires "Pathogenic", excludes "Conflicting").
+    * `av_annotate_clinvar(obj, vcf_file, genome = "hg38", threshold = 0.95)`: **(TASK_23: Refactored)**
+        * **Idempotent** clinical prioritization engine. Removes prior clinical columns before re-annotating.
+        * **Non-Destructive Tabix Engine:** 3-tier VCF handling: (1) `.vcf.gz` + `.tbi` → direct TabixFile, (2) `.vcf.gz` without `.tbi` → temp index, (3) raw `.vcf` → bgzip + index in `tempdir()`. User's source file is never modified.
+        * **Targeted Query:** `ScanVcfParam(which = gr_query)` for performance. Safe fallback when query chromosomes are absent from index.
+        * **Soft Genome Check:** Parses VCF header for genome build. Warns on mismatch; does not error.
+        * **Chromosome Harmonization:** Reconciles `chr` prefix mismatches via `GenomeInfoDb::seqlevelsStyle()`.
+        * **Clinical Logic (ACMG-aligned):**
+            * `is_pathogenic`: (Pathogenic | Likely_pathogenic) AND NOT (Conflicting | Benign).
+            * `is_vus`: Uncertain_significance.
+            * `is_high_interest`: Discovery flag — `score > threshold` AND NOT `is_pathogenic`. Highlights variants where AlphaGenome predicts high impact but ClinVar disagrees or has no entry.
+        * **Dual Storage:** Collapsed strings in `obj$data`; full uncollapsed overlap tibble in `obj$stats$clinical_full`.
+        * **Internal Helpers:** `.av_prepare_vcf()`, `.av_soft_genome_check()`, `.av_flatten_info_field()`.
+    * **Test Fixture:** `inst/extdata/mock_clinvar.vcf` — 5-entry synthetic VCF (Pathogenic, Likely_pathogenic, Benign, VUS, Conflicting). Position-sorted for tabix compatibility.
 
 ### Mechanism Analysis 
 * **`R/14_mechanism.R`**:

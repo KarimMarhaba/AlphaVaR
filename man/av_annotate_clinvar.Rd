@@ -2,39 +2,69 @@
 % Please edit documentation in R/12_clinical.R
 \name{av_annotate_clinvar}
 \alias{av_annotate_clinvar}
-\title{Annotate Variants with ClinVar Data}
+\title{Annotate Variants with ClinVar Data (Clinical Prioritization Engine)}
 \usage{
-av_annotate_clinvar(obj, vcf_file, genome = "hg38")
+av_annotate_clinvar(obj, vcf_file, genome = "hg38", threshold = 0.95)
 }
 \arguments{
 \item{obj}{An object of class \code{AlphaVarSet}.}
 
-\item{vcf_file}{Character string. Path to a local ClinVar VCF file (can be .vcf or .vcf.gz).
-Ideally bgzipped and tabix-indexed (.tbi) for performance, but standard VCFs work too.}
+\item{vcf_file}{Character string. Path to a local ClinVar VCF file
+(.vcf, .vcf.gz, or bgzipped .vcf.gz with .tbi index).}
 
-\item{genome}{Character string. The genome build (default "hg38"). Used to ensure coordinate safety.}
+\item{genome}{Character string. The genome build (default \code{"hg38"}).
+Used for coordinate validation and VCF header cross-check.}
+
+\item{threshold}{Numeric. Quantile score threshold for the
+\code{is_high_interest} discovery flag (default 0.95).}
 }
 \value{
-A modified \code{AlphaVarSet} object with clinical annotations appended to \code{obj$data}.
+A modified \code{AlphaVarSet} object with clinical annotations.
 }
 \description{
-Enriches the variant data with clinical significance information from a ClinVar VCF file.
-It maps variants based on genomic coordinates and flags pathogenic entries.
+Enriches the variant data with clinical significance information from a
+ClinVar VCF file. Maps variants based on genomic coordinates, classifies
+pathogenicity, identifies VUS, and flags high-interest discovery candidates
+where the AlphaGenome score disagrees with ClinVar.
 }
 \details{
-This function uses the \code{VariantAnnotation} package to query ClinVar.
-It adds the following columns to \code{obj$data}:
+The function is \strong{idempotent}: calling it on an already-annotated object
+will remove previous clinical columns before re-annotating, preventing
+column duplication.
+
+\strong{Performance:} Uses tabix-indexed targeted queries when possible. If the
+input is unindexed, a temporary bgzipped/indexed copy is created in
+\code{tempdir()} — the user's source file is never modified.
+
+\strong{Chromosome harmonization:} Automatically reconciles \code{chr} prefix
+mismatches between object coordinates and VCF via
+\code{GenomeInfoDb::seqlevelsStyle()}.
+
+\strong{Clinical Logic (ACMG-aligned):}
 \itemize{
-\item \code{clinvar_id}: The ClinVar variation ID.
-\item \code{clinical_significance}: The raw clinical significance string (e.g., "Pathogenic", "Benign").
-\item \code{clinvar_trait}: The associated disease or trait name.
-\item \code{is_pathogenic}: Boolean flag. TRUE if significance contains "Pathogenic" (and not "Conflicting").
+\item \code{is_pathogenic}: TRUE if CLNSIG contains
+\code{Pathogenic} or \code{Likely_pathogenic}, AND does NOT contain
+\code{Conflicting} or \code{Benign}.
+\item \code{is_vus}: TRUE if CLNSIG contains
+\code{Uncertain_significance}.
+\item \code{is_high_interest}: TRUE if \code{score > threshold} AND
+variant is NOT classified as pathogenic (discovery candidates where
+AlphaGenome predicts high impact but ClinVar disagrees or has no entry).
+}
+
+\strong{Dual Storage:}
+\itemize{
+\item Collapsed (one row per variant) results go into \code{obj$data}.
+\item The full, uncollapsed overlap table is stored in
+\code{obj$stats$clinical_full} for downstream enrichment analyses.
 }
 }
 \examples{
 \dontrun{
-# Requires local ClinVar VCF file (download from NCBI)
 obj <- av_annotate_clinvar(obj, vcf_file = "clinvar.vcf.gz")
 table(obj$data$is_pathogenic)
+table(obj$data$is_high_interest)
+# Full overlap details:
+head(obj$stats$clinical_full)
 }
 }
