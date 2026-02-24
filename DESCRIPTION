@@ -13,6 +13,7 @@ RoxygenNote: 7.3.3
 Suggests: 
     AnnotationDbi,
     BSgenome.Hsapiens.UCSC.hg38,
+    pROC,
     clusterProfiler,
     DT,
     JASPAR2020,

@@ -51,5 +51,8 @@ utils::globalVariables(c(
   "max_quantile", "mean_raw", "is_significant",
   # TASK_23: Clinical Engine
   "is_vus", "is_high_interest", "clinical_full",
-  "clinvar_id", "clinical_significance", "clinvar_trait", "is_pathogenic"
+  "clinvar_id", "clinical_significance", "clinvar_trait", "is_pathogenic",
+  # TASK_27: Clinical Validation (Sprint B)
+  "category", "discovery", "sensitivity", "specificity",
+  "n_pathogenic", "n_vus", "n_high_interest", "n_total"
 ))

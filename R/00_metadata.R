@@ -351,6 +351,63 @@ av_plot_info <- list(
     )
   ),
 
+  # --- Clinical Validation Plots (12_clinical_validation.R) ---
+
+  clinvar_roc = list(
+    title = "ROC Curve: AlphaGenome vs ClinVar",
+    desc = paste(
+      "Receiver Operating Characteristic (ROC) curve evaluating how well",
+      "the active AlphaGenome score predicts ClinVar pathogenicity.",
+      "The Area Under the Curve (AUC) quantifies overall discriminatory",
+      "performance, with 95% confidence intervals from DeLong's method."
+    ),
+    interpretation = paste(
+      "AUC = 1.0 indicates perfect discrimination between pathogenic and",
+      "non-pathogenic variants. AUC = 0.5 equals random chance. An AUC",
+      "> 0.7 is generally considered acceptable, > 0.8 good, and > 0.9",
+      "excellent. The curve above the diagonal shows that the score has",
+      "predictive power. The steeper the initial rise, the better the",
+      "model identifies pathogenic variants at low false-positive rates."
+    )
+  ),
+
+  clinvar_dist = list(
+    title = "Score Distribution by Clinical Significance",
+    desc = paste(
+      "Violin + boxplot overlay comparing variant effect score distributions",
+      "across ClinVar clinical significance categories (Pathogenic, VUS,",
+      "Benign). A Wilcoxon rank-sum p-value tests whether pathogenic",
+      "variants have significantly higher scores than benign ones."
+    ),
+    interpretation = paste(
+      "If AlphaGenome scores are clinically meaningful, pathogenic variants",
+      "should cluster at higher scores than benign variants. VUS (Variants",
+      "of Uncertain Significance) are expected to fall between the two,",
+      "with some overlapping the pathogenic distribution -- these are",
+      "potential reclassification candidates. A significant Wilcoxon p-value",
+      "confirms that the score separation is statistically robust."
+    )
+  ),
+
+  clinvar_mismatch = list(
+    title = "Discovery Plot: AlphaGenome vs ClinVar Mismatch",
+    desc = paste(
+      "Scatter plot of raw score vs quantile score highlighting 'high",
+      "interest' variants -- those with high AlphaGenome scores that are",
+      "NOT classified as pathogenic in ClinVar. These represent potential",
+      "novel discoveries where the deep learning model sees risk that",
+      "clinical databases have not yet captured."
+    ),
+    interpretation = paste(
+      "Red points in the upper-right quadrant are the most interesting:",
+      "both quantile and raw scores are high, yet ClinVar does not classify",
+      "them as pathogenic. These variants warrant experimental validation.",
+      "Gene labels on the top discovery variants indicate which genes are",
+      "most affected. If discovery variants cluster in known disease genes,",
+      "this strengthens the case for clinical follow-up."
+    )
+  ),
+
   gene_vs_background = list(
     title = "Gene vs Locus Background",
     desc = paste(

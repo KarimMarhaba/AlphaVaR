@@ -88,6 +88,10 @@ It includes a custom S3 `print` method for console summaries.
         * `$motifs` (tibble): TF motif disruption results (variant_id, motif_name, delta_score).
         * `$params` / `$motif_params`: Parameters used for each analysis.
     * `$clinical_full` (tibble): Full uncollapsed ClinVar overlap table (one row per variant×ClinVar-hit pair). Columns: `variant_id`, `clinvar_id`, `clinical_significance`, `clinvar_trait`. Used for downstream enrichment analyses. **(TASK_23)**
+    * `$clinical_validation` (list): Clinical validation statistics. **(TASK_27)**
+        * `$roc` (list): `auc`, `ci_lower`, `ci_upper`, `sensitivities`, `specificities` from `pROC::roc()`.
+        * `$wilcoxon` (list): `p_value`, `median_pathogenic`, `median_benign`, `n_pathogenic`, `n_benign` from Pathogenic vs Benign rank-sum test.
+        * `$summary` (tibble): Aggregated counts: `n_pathogenic`, `n_vus`, `n_high_interest`, `n_total` (and `group` if grouped).
     * **CRITICAL:** Stats are cleared (set to `list()`) by `av_subset()` and `av_get_top()` to prevent stale statistics on subsets.
 * **`$meta` (list):** Metadata like filename, import timestamp, mapping used.
     * `$active_score` (chr): The currently active score column - `"score"` (quantile) or `"raw_score"` (directional). Default: `"score"`. **(TASK_09)**
@@ -379,6 +383,31 @@ The package follows a strict modular structure in the `R/` directory.
         * **Dual Storage:** Collapsed strings in `obj$data`; full uncollapsed overlap tibble in `obj$stats$clinical_full`.
         * **Internal Helpers:** `.av_prepare_vcf()`, `.av_soft_genome_check()`, `.av_flatten_info_field()`.
     * **Test Fixture:** `inst/extdata/mock_clinvar.vcf` — 5-entry synthetic VCF (Pathogenic, Likely_pathogenic, Benign, VUS, Conflicting). Position-sorted for tabix compatibility.
+
+### Clinical Validation (TASK_27: Sprint B)
+* **`R/12_clinical_validation.R`**:
+    * `av_calc_clinical_validation(obj, group_by = NULL)`: **(TASK_27)**
+        * **Statistical Brain:** Computes ROC analysis, Wilcoxon test, and summary counts for clinical validation.
+        * **ROC Engine:** Uses `pROC::roc()` with `is_pathogenic` as binary label and `get_sc(obj)` as predictor. Stores AUC and 95% CI (DeLong's method) in `$stats$clinical_validation$roc`.
+        * **Wilcoxon:** Pathogenic vs Benign rank-sum test (alternative = "greater"). Stored in `$stats$clinical_validation$wilcoxon`.
+        * **Summary:** Aggregates `is_pathogenic`, `is_vus`, `is_high_interest` counts with optional `group_by`. Stored in `$stats$clinical_validation$summary`.
+        * **Smart Switch:** Uses `get_sc(obj)` for all score-dependent calculations.
+        * **Guards:** Requires >= 1 pathogenic + >= 1 non-pathogenic for ROC. Wilcoxon requires >= 5 per group.
+        * **Dependency:** `pROC` in Suggests with `requireNamespace()` check.
+    * `av_clinvar_summary(obj)`: **(TASK_27)**
+        * Accessor returning `$stats$clinical_validation$summary` as tidy tibble.
+        * Auto-computes via `av_calc_clinical_validation()` if stats missing.
+    * `av_plot_clinvar_roc(obj)`: **(TASK_27)**
+        * Publication-ready ROC curve with AUC +/- 95% CI annotation.
+        * Pure Viz: reads from `$stats$clinical_validation$roc`. Auto-computes if missing.
+    * `av_plot_clinvar_dist(obj, group_by = NULL)`: **(TASK_27)**
+        * Violin + boxplot overlay. Y = active score via `get_sc(obj)`, X = clinical significance category (Benign, VUS, Pathogenic).
+        * Reads Wilcoxon p-value from `$stats$clinical_validation$wilcoxon`. Significance stars annotated.
+        * Optional faceting via `group_by`.
+    * `av_plot_clinvar_mismatch(obj)`: **(TASK_27)**
+        * Discovery scatter plot. X = `raw_score`, Y = `score`. `is_high_interest` variants highlighted in red.
+        * **Gene Guard:** Labels top 5 affected genes via `ggrepel` only if `gene` column exists. Subtitle fallback otherwise.
+        * Requires both `score` and `raw_score` columns.
 
 ### Mechanism Analysis 
 * **`R/14_mechanism.R`**:
