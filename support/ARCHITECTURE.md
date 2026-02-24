@@ -342,14 +342,15 @@ The package follows a strict modular structure in the `R/` directory.
         * **Strict Separation:** Server contains ONLY `av_*` function calls, zero calculation logic.
         * **Reactive Chain:** Ingest → Filter (av_subset/av_get_top) → Compute (av_calc_enrichment) → Visualize.
         * **Rendering (TASK_16, TASK_21):** `options(shiny.useragg = TRUE)` in `av_run_shiny()` enables `ragg` backend globally. All plots rendered via `render_av_plot()` / `render_av_plotly()` wrappers (see *Context-Aware Scaling Engine* in Utilities). No manual `renderPlot(res=...)` or external theme additions in app.R.
-        * **App Layout (7 Tabs - TASK_14):**
+        * **App Layout (8 Tabs - TASK_14, TASK_28):**
             1. **Dashboard:** Value Boxes (Total Entries, Unique Variants, Genes, Modalities, Mean Score) + `av_plot_interval()` + `av_plot_ecdf()` + `av_plot_score_hybrid()` (TASK_10) + `av_plot_directionality()`.
             2. **Biological Landscape (TASK_14):** `av_plot_annotation(type = "region")` + `av_plot_annotation(type = "tss")` + `av_plot_annotation(type = "custom")`. Guarded by `has_annotation` flag. Requires `av_annotate_genes()` output.
             3. **Deep Dive:** `av_plot_ridges()` + interactive `av_plot_volcano()` (plotly) + `av_plot_enrichment_bar()` (plotly, TASK_17) + `av_plot_ranking()` Group Comparison Boxplot (TASK_11).
             4. **Genomic View (TASK_18):** 3-panel dashboard: sidebar with gene selector + `DT::datatable` gene leaderboard (from `av_gene_impact_summary()`), main area with `av_plot_locus()` + `av_plot_gene_vs_background()` density overlay. Leaderboard click syncs gene selector.
-            5. **Data Explorer:** `DT::datatable` with filter and export buttons.
-            6. **Report Generator:** Slider for Top N genes + `av_create_report()` download.
-            7. **Mechanism Analysis (TASK_10):** Lazy-loading tab with `actionButton` to trigger `av_calc_pathway_enrichment()` + `av_analyze_motifs()`. Displays pathway dotplot and motif barplot with dependency guards.
+            5. **Clinical Validation (TASK_28):** Guarded by `has_clinical` flag (`is_pathogenic` column). Value Boxes (Pathogenic, VUS, High-Interest) via `av_clinvar_summary()` + `av_plot_clinvar_roc()` + `av_plot_clinvar_dist()` + `av_plot_clinvar_mismatch()`. All plots via `render_av_plot()`. Reacts to global score switcher via auto-compute.
+            6. **Data Explorer:** `DT::datatable` with filter and export buttons. **(TASK_28):** Added `checkboxInput` "Show Clinical Discovery Only" — filters displayed DT for `is_high_interest == TRUE` via base R subsetting without mutating `current_obj()`.
+            7. **Report Generator:** Slider for Top N genes + `av_create_report()` download.
+            8. **Mechanism Analysis (TASK_10):** Lazy-loading tab with `actionButton` to trigger `av_calc_pathway_enrichment()` + `av_analyze_motifs()`. Displays pathway dotplot and motif barplot with dependency guards.
         * **Sidebar (Filter Builder):**
             * **Global Score Switcher (TASK_10):** Dropdown at top for Quantile ↔ Raw score toggle via `av_set_active_score()`.
             * Dynamic filter cards with add/remove functionality.
@@ -450,8 +451,10 @@ The package follows a strict modular structure in the `R/` directory.
     4. **Gene Deep-Dive (Dynamic Loop):** Top N genes with local boxplots, ridge plots, highlighted volcano, variant tables.
     5. **Statistical Enrichment:** Fisher table + `av_plot_enrichment_bar()` (primary, TASK_17) + interactive volcano (secondary).
     6. **Gene Burden Analysis:** Top 20 bar chart + full table.
-    7. **Interactive Variant Table:** Searchable DT with flexible columns.
-    8. **Appendix: Filter History:** Breadcrumb table.
+    7. **Clinical Validation (TASK_28):** Conditional section (guarded by `is_pathogenic`). Summary table via `av_clinvar_summary()`, ROC curve, score distribution by clinical significance, Top 10 High-Interest Discovery Variants table.
+    8. **Interactive Variant Table:** Searchable DT with flexible columns.
+    9. **Appendix: Filter History:** Breadcrumb table.
+* **Section numbering:** Dynamic via inline R (`if (has_clinical) '9' else '8'`) to maintain correct numbering regardless of clinical data presence.
 * **Technical Features:**
     * Programmatic gene loop using `results='asis'` (not copy-pasted sections).
     * `theme_pub()` custom theme for consistent styling (delegates to `AlphaVaR:::av_theme_alpha()` as of TASK_15).

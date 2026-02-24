@@ -211,6 +211,11 @@ test_that("av_clinvar_summary returns pre-computed stats without re-calculating"
   expect_identical(result, obj$stats$clinical_validation$summary)
 })
 
+test_that("av_clinvar_summary errors gracefully without clinical columns", {
+  obj <- .create_mock_no_clinical()
+  expect_error(av_clinvar_summary(obj), "clinical")
+})
+
 # ===========================================================================
 # 3. av_plot_clinvar_roc() – Pure Viz
 # ===========================================================================

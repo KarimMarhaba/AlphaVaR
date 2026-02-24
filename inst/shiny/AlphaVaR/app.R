@@ -348,18 +348,97 @@ ui <- page_sidebar(
       )
     ),
     
-    # --- Tab 4: Data Explorer ---
+    # --- Tab 5: Clinical Validation (TASK_28) ---
+    nav_panel(
+      title = "Clinical Validation",
+      icon = icon("stethoscope"),
+      
+      # Clinical Guard
+      conditionalPanel(
+        condition = "!output.has_clinical",
+        card(
+          card_body(
+            class = "text-center py-5",
+            tags$h5(class = "text-muted", icon("triangle-exclamation"), " No Clinical Data"),
+            tags$p("Run ", tags$code("av_annotate_clinvar(obj, vcf_file)"), " first to annotate variants with ClinVar data."),
+            tags$p(class = "text-muted", "This tab requires columns: ",
+                   tags$code("is_pathogenic"), ", ", tags$code("is_vus"), ", ", tags$code("is_high_interest"), ".")
+          )
+        )
+      ),
+      
+      conditionalPanel(
+        condition = "output.has_clinical",
+        
+        # Top Row: Value Boxes
+        layout_column_wrap(
+          width = 1/3,
+          fill = FALSE,
+          value_box(
+            title = "Pathogenic Hits",
+            value = textOutput("vb_pathogenic"),
+            showcase = icon("virus"),
+            theme = "danger"
+          ),
+          value_box(
+            title = "VUS (Uncertain)",
+            value = textOutput("vb_vus"),
+            showcase = icon("question-circle"),
+            theme = "warning"
+          ),
+          value_box(
+            title = "High-Interest Discoveries",
+            value = textOutput("vb_high_interest"),
+            showcase = icon("star"),
+            theme = "info"
+          )
+        ),
+        
+        # Middle Row: ROC + Distribution
+        layout_column_wrap(
+          width = 1/2,
+          av_ui_plot_card(
+            output_id = "clinical_roc",
+            plot_id = "clinvar_roc",
+            height = "450px"
+          ),
+          av_ui_plot_card(
+            output_id = "clinical_dist",
+            plot_id = "clinvar_dist",
+            height = "450px"
+          )
+        ),
+        
+        # Bottom Row: Discovery Mismatch (full width)
+        av_ui_plot_card(
+          output_id = "clinical_mismatch",
+          plot_id = "clinvar_mismatch",
+          height = "500px"
+        )
+      )
+    ),
+    
+    # --- Tab 6: Data Explorer ---
     nav_panel(
       title = "Data Explorer",
       icon = icon("table"),
       
       card(
         card_header("Variant Data Table"),
-        DTOutput("data_table")
+        card_body(
+          conditionalPanel(
+            condition = "output.has_clinical",
+            checkboxInput("show_clinical_discovery",
+                          "Show Clinical Discovery Only (High-Interest Variants)",
+                          value = FALSE),
+            hr()
+          ),
+          DTOutput("data_table")
+        )
       )
     ),
     
-    # --- Tab 5: Report Generator ---
+    # --- Tab 7: Report Generator ---
     nav_panel(
       title = "Report",
       icon = icon("file-pdf"),
@@ -387,7 +466,7 @@ ui <- page_sidebar(
       )
     ),
     
-    # --- Tab 6: Mechanism Analysis (TASK_10) ---
+    # --- Tab 8: Mechanism Analysis (TASK_10) ---
     nav_panel(
       title = "Mechanism",
       icon = icon("microscope"),
@@ -1337,15 +1416,103 @@ server <- function(input, output, session) {
   })
   
   # =========================================================================
-  # Tab 4: DATA EXPLORER
+  # Tab 5: CLINICAL VALIDATION (TASK_28)
+  # =========================================================================
+  
+  # Output flag: does clinical data exist?
+  output$has_clinical <- reactive({
+    obj <- current_obj()
+    if (is.null(obj)) return(FALSE)
+    "is_pathogenic" %in% names(obj$data)
+  })
+  outputOptions(output, "has_clinical", suspendWhenHidden = FALSE)
+  
+  # --- Clinical Summary (cached reactive) ---
+  clinical_summary <- reactive({
+    obj <- current_obj()
+    req(obj, "is_pathogenic" %in% names(obj$data))
+    tryCatch(
+      av_clinvar_summary(obj),
+      error = function(e) NULL
+    )
+  })
+  
+  # --- Value Boxes ---
+  output$vb_pathogenic <- renderText({
+    s <- clinical_summary()
+    if (is.null(s)) return("N/A")
+    format(sum(s$n_pathogenic), big.mark = ",")
+  })
+  
+  output$vb_vus <- renderText({
+    s <- clinical_summary()
+    if (is.null(s)) return("N/A")
+    format(sum(s$n_vus), big.mark = ",")
+  })
+  
+  output$vb_high_interest <- renderText({
+    s <- clinical_summary()
+    if (is.null(s)) return("N/A")
+    format(sum(s$n_high_interest), big.mark = ",")
+  })
+  
+  # --- ROC Plot ---
+  output$clinical_roc <- render_av_plot("clinical_roc", {
+    obj <- current_obj()
+    req(obj, "is_pathogenic" %in% names(obj$data))
+    tryCatch(
+      av_plot_clinvar_roc(obj),
+      error = function(e) {
+        plot.new()
+        text(0.5, 0.5, paste("Error:", e$message), col = "red")
+      }
+    )
+  })
+  
+  # --- Distribution Plot ---
+  output$clinical_dist <- render_av_plot("clinical_dist", {
+    obj <- current_obj()
+    req(obj, "is_pathogenic" %in% names(obj$data))
+    tryCatch(
+      av_plot_clinvar_dist(obj),
+      error = function(e) {
+        plot.new()
+        text(0.5, 0.5, paste("Error:", e$message), col = "red")
+      }
+    )
+  })
+  
+  # --- Mismatch Discovery Plot ---
+  output$clinical_mismatch <- render_av_plot("clinical_mismatch", {
+    obj <- current_obj()
+    req(obj, "is_pathogenic" %in% names(obj$data))
+    tryCatch(
+      av_plot_clinvar_mismatch(obj),
+      error = function(e) {
+        plot.new()
+        text(0.5, 0.5, paste("Error:", e$message), col = "red")
+      }
+    )
+  })
+  
+  # =========================================================================
+  # Tab 6: DATA EXPLORER
   # =========================================================================
   
   output$data_table <- renderDT({
     obj <- current_obj()
     req(obj)
     
+    display_data <- obj$data
+    
+    # Clinical discovery spotlight (does NOT mutate current_obj)
+    if (isTRUE(input$show_clinical_discovery) &&
+        "is_high_interest" %in% names(display_data)) {
+      display_data <- display_data[display_data$is_high_interest == TRUE, , drop = FALSE]
+    }
+    
     DT::datatable(
-      obj$data,
+      display_data,
       options = list(
         pageLength = 25,
         scrollX = TRUE,
@@ -1359,7 +1526,7 @@ server <- function(input, output, session) {
   })
   
   # =========================================================================
-  # Tab 5: REPORT GENERATOR
+  # Tab 7: REPORT GENERATOR
   # =========================================================================
   
   output$report_summary <- renderPrint({
@@ -1409,7 +1576,7 @@ server <- function(input, output, session) {
   )
   
   # =========================================================================
-  # Tab 6: MECHANISM ANALYSIS (TASK_10)
+  # Tab 8: MECHANISM ANALYSIS (TASK_10)
   # =========================================================================
   
   # Output flag for conditional UI
