@@ -71,8 +71,8 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 ### Sprint 1: The Foundation (Core Integrity)
 1. **Unify Score Extraction:** Finalize `av_get_scores()` and `get_sc()` to handle `raw` and `quantile` scores efficiently. [DONE]
 2. **Namespace Discipline:** Implement `AnnotationDbi` logic in all `R/` functions for gene mapping (strictly avoiding `library()` calls).
-3. **Terminology Standardization:** System-wide correction of "Entries" vs. "Variants" for scientific precision.
-4. **Statistical Engine Refactoring:** Decouple grouping and statistical logic into `R/av_group.R` and `R/av_stats.R`.
+3. **Terminology Standardization:** System-wide correction of "Entries" vs. "Variants" for scientific precision. [DONE]
+4. **Statistical Engine Refactoring:** Decouple grouping and statistical logic into `R/av_group.R` and `R/av_stats.R`. 
 5. **Performance Optimization:** Optimize memory management and loading times (vectorization over loops).
 6. **Architectural Audit:** AI-driven check of all core files against `ARCHITECTURE.md` and `MISSION.md`.
 
@@ -116,6 +116,19 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 ## 5. Decision Log (Scientific & Strategic)
 *Only critical scientific or architectural decisions. Implementation details are omitted.*
 
+* **2026-03-25: Group Comparison Refactor (TASK_GROUP_REFACTOR)**
+    * *Decision 1:* `global_p` set to `NA_real_` for 2-group comparisons (was: min of unadjusted p-values).
+    * *Reason:* There is no valid omnibus concept for a 2-group Wilcoxon test. The old approach fabricated a "global p" by taking min of individual item p-values, which is not a legitimate statistical summary. Reviewers would correctly flag this as p-hacking.
+    * *Decision 2:* Scoped comparison parameters inside `comp_entry$params` instead of global `obj$stats$comparison_params`.
+    * *Reason:* The old global path was overwritten on every call to `av_compare_groups()`, silently destroying metadata of previous comparisons. Scoping ensures each comparison entry is self-contained — critical when running multiple comparisons (e.g., by tissue AND by modality).
+    * *Decision 3:* Per-item `epsilon_sq` in `results_tidy` instead of global `median(epsilon_squared)`.
+    * *Reason:* Median of epsilon-squared values across items is statistically meaningless — each ε² measures within-item variance explained, and aggregating across heterogeneous items has no valid interpretation. Per-item values let the user inspect and filter correctly.
+    * *Decision 4:* Created `av_compare_against_reference()` for Many-to-One testing.
+    * *Reason:* When the biological question targets enrichment relative to a neutral baseline (e.g., intergenic), testing all k(k−1)/2 pairs inflates the multiple testing burden. Many-to-One tests only k−1 comparisons per item, maximizing power under BH correction.
+    * *Decision 5:* Added `rlang::warn()` in `av_recode_groups()` for unmatched values set to NA.
+    * *Reason:* Silent NA coercion is a data integrity risk. Users must be explicitly informed when their mapping is incomplete.
+    * *Decision 6:* Pre-split data via `split()` and functional return pattern (no `<<-`).
+    * *Reason:* Superassignment (`<<-`) mutates enclosing environments and is inherently thread-unsafe. Pre-splitting reduces inner-loop subsetting from O(N×M) to O(N). Both changes improve robustness for concurrent/future parallel execution.
 * **2026-02-17: Context-Aware Scaling Engine (TASK_21/22/24/25)**
     * *Decision 1:* Replaced TASK_19's "external theme" approach with a "Context Pattern" — scale factor injected as an R option (`av_scale_factor`) via `withr::with_options()` at render time. Plot functions remain unaware of scaling.
     * *Reason:* TASK_15 added `av_theme_alpha()` internally to all `av_plot_*()`. TASK_19 added external `+ av_theme_alpha(scale_factor=sf)` in app.R on top → **Double-Theme Bug**. Two theme layers + res=144 = crushed canvas on laptops. The Context Pattern eliminates this class of bugs: theme reads the option transparently, no external theme additions possible.

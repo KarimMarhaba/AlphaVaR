@@ -80,7 +80,12 @@ It includes a custom S3 `print` method for console summaries.
 * **`$stats` (list):** Storage for computed statistics to enable caching.
     * `$enrichment`: Result of Fisher's Exact Test.
     * `$wilcoxon`: Result of Wilcoxon Rank Sum Test.
-    * `$comparisons` (named list): Results of `av_compare_groups()`. Each entry is named `"<group_by>_by_<compare_by>"` and contains `list(method, global_p, results_tidy)`. **(TASK_REFACTOR_COMPARISON)**
+    * `$comparisons` (named list): Results of `av_compare_groups()` / `av_compare_against_reference()`. Each entry is named `"<group_by>_by_<compare_by>"` (all-vs-all) or `"<group_by>_vs_<ref>_by_<compare_by>"` (many-to-one) and contains: **(TASK_GROUP_REFACTOR)**
+        * `method` (chr): Statistical method used (e.g., "Wilcoxon-Mann-Whitney (BH)", "Kruskal-Wallis + Pairwise Wilcoxon (BH)", "Many-to-One Wilcoxon vs <ref> (BH)").
+        * `global_p` (num): Minimum Kruskal-Wallis p-value across items (3+ groups). `NA_real_` for 2-group or many-to-one comparisons (no valid omnibus).
+        * `results_tidy` (tibble): Pairwise results with columns: `item`, `group_1`, `group_2`, `median_1`, `median_2`, `diff`, `p_val`, `p_adj`, `effect_size` (rank-biserial r), `effect_type`, `method`, `significance_stars`. KW items additionally have `kw_p` and `epsilon_sq`.
+        * `params` (list): Scoped parameters for THIS comparison: `group_by`, `compare_by`, `groups`, `abs_score`, `min_n` (and `reference_level` for many-to-one).
+        * `dropped_groups` (named list): Items (keyed by item name) → character vectors of groups excluded due to `n < min_n`. Empty list if none.
     * `$region_comparisons` (named list): Results of `.compute_region_comparison()`. Each entry is named by the region column (e.g., `"is_HAR"`) and contains `list(method, p_value, effect_size, effect_type, median_inside, median_outside, n_inside, n_outside)`. **(TASK_REFACTOR_05)**
     * `$params`: Parameters used for calculation.
     * `$mechanism` (list): Pathway enrichment and motif analysis results (TASK_06).
@@ -138,27 +143,33 @@ The package follows a strict modular structure in the `R/` directory.
 
 ### Group Comparison Engine (Multi-Group, TASK_REFACTOR_COMPARISON)
 * **`R/10_comparison.R`**:
-    * `av_compare_groups(obj, group_by, compare_by, abs_score = TRUE, min_n = 5)`:
+    * `av_compare_groups(obj, group_by, compare_by, abs_score = TRUE, min_n = 5)`: **(TASK_GROUP_REFACTOR)**
         * **Multi-Group Engine:** Supports N ≥ 2 groups (no upper limit).
         * **Inference Strategy (Auto-Dispatch):**
             * If groups = 2: `stats::wilcox.test` (Wilcoxon-Mann-Whitney).
-            * If groups > 2: `stats::kruskal.test` (omnibus) + `stats::pairwise.wilcox.test` (post-hoc).
+            * If groups > 2: `stats::kruskal.test` (omnibus) + pairwise `wilcox.test` (post-hoc).
         * **Correction:** Benjamini-Hochberg FDR adjustment across all pairwise tests.
-        * **Safety:** Skips items with < `min_n` observations per group (default 5). Issues `rlang::warn`.
-        * **Edge Case:** Identical distributions → p = 1.0 (not NA).
+        * **Safety:** Skips items with < `min_n` observations per group (default 5). Issues `rlang::warn`. Rejects numeric `compare_by` with `stop()`.
+        * **Performance:** Pre-splits data via `split()` for O(N) instead of O(N×M) subsetting. No superassignment (`<<-`); functional return pattern.
         * **Output:** Stores results in `obj$stats$comparisons[[comparison_name]]` as a list:
             * `method` (chr): e.g., "Kruskal-Wallis + Pairwise Wilcoxon (BH)" or "Wilcoxon-Mann-Whitney (BH)".
-            * `global_p` (num): Global p-value (KW omnibus or single Wilcoxon minimum).
-            * `results_tidy` (tibble): Columns: `item`, `group_1`, `group_2`, `median_1`, `median_2`, `diff`, `p_val`, `p_adj`, `method`, `significance_stars`, `effect_size`, `effect_type`.
-            * `epsilon_squared` (num, only for KW): Global effect size Epsilon-squared = H/(N-1).
-        * **Effect Sizes (TASK_REFACTOR_05):**
-            * **Rank-Biserial Correlation** (r = 1 − 2U/(n₁·n₂)) for each pairwise Wilcoxon test. Bounded from -1 to 1.
-            * **Epsilon-squared** (ε² = H/(N−1)) for Kruskal-Wallis omnibus tests.
+            * `global_p` (num): Minimum Kruskal-Wallis p-value across items (3+ groups). **`NA_real_` for 2-group** (no valid omnibus concept).
+            * `results_tidy` (tibble): Columns: `item`, `group_1`, `group_2`, `median_1`, `median_2`, `diff`, `p_val`, `p_adj`, `effect_size` (rank-biserial r), `effect_type`, `method`, `significance_stars`. KW items additionally have `kw_p` and `epsilon_sq` (per-item, not global median).
+            * `params` (list): **Scoped** parameters for THIS comparison: `group_by`, `compare_by`, `groups`, `abs_score`, `min_n`. No longer at global `obj$stats$comparison_params`.
+            * `dropped_groups` (named list): Item → character vector of groups excluded due to `n < min_n`.
+        * **Effect Sizes:**
+            * **Rank-Biserial Correlation** (r = 1 − 2U/(n₁·n₂)) for each pairwise Wilcoxon test. Positive r → group_1 stochastically larger. Bounded −1 to 1.
+            * **Epsilon-squared** (ε² = H/(N−1)) per-item in `results_tidy` for Kruskal-Wallis comparisons.
         * **Comparison Name Convention:** `paste0(group_by, "_by_", compare_by)` (e.g., `"biosample_type_by_gene"`).
-    * `av_recode_groups(obj, source_col, new_col, mapping)`: **(TASK_REFACTOR_05)**
+    * `av_compare_against_reference(obj, group_by, compare_by, reference_level, abs_score = TRUE, min_n = 5)`: **(NEW — TASK_GROUP_REFACTOR)**
+        * **Many-to-One Testing:** Tests each non-reference group against a single reference level using pairwise Wilcoxon tests with BH correction.
+        * **Use Case:** Targeted biological hypotheses (e.g., "Is each region type enriched compared to intergenic?"). Tests only k−1 comparisons per item instead of k(k−1)/2, maximizing power under BH.
+        * **Output:** Same structure as `av_compare_groups()`. Comparison named `"<group_by>_vs_<reference_level>_by_<compare_by>"`. `params$reference_level` stores the reference.
+        * **Safety:** Validates `reference_level` exists in the data. Rejects numeric `compare_by`.
+    * `av_recode_groups(obj, source_col, new_col, mapping)`: **(TASK_REFACTOR_05, updated TASK_GROUP_REFACTOR)**
         * Recodes categorical group labels into broader biological categories.
         * **Use Case:** e.g., merging 5 biosample types into 2 classes ("in_vivo" vs "in_vitro") for cleaner 2-group comparisons.
-        * **Mapping:** Named character vector (`c("cell_line" = "in_vitro", "tissue" = "in_vivo", ...)`). Unmatched levels become `NA` (with warning).
+        * **Mapping:** Named list (`list(in_vitro = c("cell_line", ...), in_vivo = c("tissue", ...))`). Unmatched levels become `NA` **with `rlang::warn()`** listing the unmatched values.
         * **Metadata:** Stores mapping in `obj$meta$group_definitions[[new_col]]` for reproducibility.
         * **Integration:** Output column can be directly passed to `av_compare_groups(compare_by = new_col)`.
     * `av_as_subsets(obj, group_col)`: **(NEW)**

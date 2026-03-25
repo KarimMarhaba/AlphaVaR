@@ -74,8 +74,9 @@ test_that("av_compare_groups uses absolute scores by default", {
   comp_name <- names(result$stats$comparisons)[1]
   tidy <- result$stats$comparisons[[comp_name]]$results_tidy
 
-  # With absolute scores, both medians should be ~0.9, p-value should be non-significant
-  expect_true(tidy$p_val[1] > 0.05)
+  # With absolute scores, both groups have identical values (0.9)
+  # p-value should be NA (all tied) or non-significant
+  expect_true(is.na(tidy$p_val[1]) || tidy$p_val[1] > 0.05)
 })
 
 # --- A2: Multi-group (N > 2) ---
@@ -194,7 +195,7 @@ test_that("av_compare_groups errors on non-existent columns", {
   expect_error(av_compare_groups(obj, group_by = "tissue", compare_by = "nonexistent"), "not found")
 })
 
-test_that("av_compare_groups stores comparison_params correctly", {
+test_that("av_compare_groups stores scoped params correctly", {
   dat <- dplyr::tibble(
     variant_id = paste0("v", 1:40),
     score = runif(40),
@@ -205,9 +206,19 @@ test_that("av_compare_groups stores comparison_params correctly", {
 
   result <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene")
 
-  expect_true("comparison_params" %in% names(result$stats))
-  expect_equal(result$stats$comparison_params$group_by, "tissue")
-  expect_equal(result$stats$comparison_params$compare_by, "gene")
+  comp_name <- names(result$stats$comparisons)[1]
+  comp <- result$stats$comparisons[[comp_name]]
+
+  # Params scoped INSIDE the comparison entry (not at global level)
+  expect_true("params" %in% names(comp))
+  expect_equal(comp$params$group_by, "tissue")
+  expect_equal(comp$params$compare_by, "gene")
+  expect_equal(sort(comp$params$groups), c("Brain", "Heart"))
+  expect_true(comp$params$abs_score)
+  expect_equal(comp$params$min_n, 5)
+
+  # Old global path must NOT exist
+  expect_null(result$stats$comparison_params)
 })
 
 test_that("av_compare_groups uses get_sc(obj) for active score", {
@@ -561,8 +572,11 @@ test_that("av_recode_groups sets unmatched values to NA", {
   )
   obj <- AlphaVarSet(dat)
 
-  result <- av_recode_groups(obj, "type", "recoded",
-    mapping = list(Known = c("A", "B"))
+  expect_warning(
+    result <- av_recode_groups(obj, "type", "recoded",
+      mapping = list(Known = c("A", "B"))
+    ),
+    "not covered by mapping"
   )
 
   expect_equal(sum(result$data$recoded == "Known", na.rm = TRUE), 2)
@@ -608,4 +622,207 @@ test_that("av_recode_groups integrates with av_compare_groups", {
 
   expect_true(grepl("Wilcoxon", comp$method))
   expect_true(nrow(comp$results_tidy) > 0)
+})
+
+# ==============================================================================
+# PART G: Statistical Integrity (TASK 1 additions)
+# ==============================================================================
+
+test_that("av_compare_groups: global_p is NA for 2-group comparisons", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:20),
+    score = c(rep(0.9, 10), rep(0.1, 10)),
+    gene = rep("GENE1", 20),
+    tissue = c(rep("Brain", 10), rep("Heart", 10))
+  )
+  obj <- AlphaVarSet(dat)
+  result <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene")
+  comp <- result$stats$comparisons[[1]]
+
+  expect_true(is.na(comp$global_p))
+})
+
+test_that("av_compare_groups: effect_size and effect_type present in results_tidy", {
+  set.seed(42)
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:20),
+    score = c(rnorm(10, 0.9, 0.05), rnorm(10, 0.1, 0.05)),
+    gene = rep("GENE1", 20),
+    tissue = c(rep("Brain", 10), rep("Heart", 10))
+  )
+  obj <- AlphaVarSet(dat)
+  result <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene")
+  tidy <- result$stats$comparisons[[1]]$results_tidy
+
+  expect_true("effect_size" %in% names(tidy))
+  expect_true("effect_type" %in% names(tidy))
+  expect_equal(tidy$effect_type[1], "rank_biserial_r")
+  # Effect size should be bounded [-1, 1]
+  expect_true(all(abs(tidy$effect_size) <= 1, na.rm = TRUE))
+})
+
+test_that("av_compare_groups: KW has per-item epsilon_sq in results_tidy", {
+  set.seed(42)
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", seq_len(90)),
+    score = c(
+      rnorm(30, mean = 0.9, sd = 0.05),
+      rnorm(30, mean = 0.5, sd = 0.05),
+      rnorm(30, mean = 0.1, sd = 0.05)
+    ),
+    gene = rep(rep(paste0("GENE", 1:3), each = 10), 3),
+    tissue = rep(c("Brain", "Heart", "Liver"), each = 30)
+  )
+  obj <- AlphaVarSet(dat)
+  result <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene")
+  tidy <- result$stats$comparisons[[1]]$results_tidy
+
+  expect_true("epsilon_sq" %in% names(tidy))
+  expect_true("kw_p" %in% names(tidy))
+  # epsilon_sq should be >= 0 and <= 1
+  expect_true(all(tidy$epsilon_sq >= 0 & tidy$epsilon_sq <= 1, na.rm = TRUE))
+})
+
+test_that("av_compare_groups: rejects numeric compare_by", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:20),
+    score = runif(20),
+    gene_score = runif(20),
+    tissue = rep(c("A", "B"), 10)
+  )
+  obj <- AlphaVarSet(dat)
+
+  expect_error(
+    av_compare_groups(obj, group_by = "tissue", compare_by = "gene_score"),
+    "numeric"
+  )
+})
+
+test_that("av_compare_groups: dropped_groups structure present", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:40),
+    score = runif(40),
+    gene = rep("GENE1", 40),
+    tissue = rep(c(rep("Brain", 10), rep("Heart", 10)), 2)
+  )
+  obj <- AlphaVarSet(dat)
+  result <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene")
+  comp <- result$stats$comparisons[[1]]
+
+  expect_true("dropped_groups" %in% names(comp))
+  expect_type(comp$dropped_groups, "list")
+})
+
+# ==============================================================================
+# PART H: av_compare_against_reference() - Many-to-One
+# ==============================================================================
+
+test_that("av_compare_against_reference works with valid reference level", {
+  set.seed(42)
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", seq_len(90)),
+    score = c(
+      rnorm(30, mean = 0.9, sd = 0.05),
+      rnorm(30, mean = 0.5, sd = 0.05),
+      rnorm(30, mean = 0.1, sd = 0.05)
+    ),
+    gene = rep(rep(paste0("GENE", 1:3), each = 10), 3),
+    region = rep(c("promoter", "intron", "intergenic"), each = 30)
+  )
+  obj <- AlphaVarSet(dat)
+
+  result <- av_compare_against_reference(
+    obj, group_by = "region", compare_by = "gene",
+    reference_level = "intergenic"
+  )
+
+  expect_s3_class(result, "AlphaVarSet")
+  comp_name <- names(result$stats$comparisons)[1]
+  comp <- result$stats$comparisons[[comp_name]]
+
+  expect_true(grepl("Many-to-One", comp$method))
+  expect_true(grepl("intergenic", comp$method))
+  expect_true(is.na(comp$global_p))
+
+  # All comparisons should be against the reference
+
+  expect_true(all(comp$results_tidy$group_2 == "intergenic"))
+
+  # params should contain reference_level
+  expect_equal(comp$params$reference_level, "intergenic")
+
+  # Proper column structure
+  expected_cols <- c("item", "group_1", "group_2", "p_val", "p_adj",
+                     "effect_size", "effect_type", "significance_stars")
+  expect_true(all(expected_cols %in% names(comp$results_tidy)))
+})
+
+test_that("av_compare_against_reference errors on invalid reference level", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:20),
+    score = runif(20),
+    gene = rep("GENE1", 20),
+    region = rep(c("A", "B"), 10)
+  )
+  obj <- AlphaVarSet(dat)
+
+  expect_error(
+    av_compare_against_reference(obj, "region", "gene", reference_level = "nonexistent"),
+    "not found"
+  )
+})
+
+test_that("av_compare_against_reference errors on numeric compare_by", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:20),
+    score = runif(20),
+    gene_score = runif(20),
+    region = rep(c("A", "B"), 10)
+  )
+  obj <- AlphaVarSet(dat)
+
+  expect_error(
+    av_compare_against_reference(obj, "region", "gene_score", reference_level = "A"),
+    "numeric"
+  )
+})
+
+test_that("av_compare_against_reference: comparison name includes reference level", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:40),
+    score = c(rnorm(20, 0.8, 0.1), rnorm(20, 0.2, 0.1)),
+    gene = rep("GENE1", 40),
+    region = rep(c(rep("promoter", 10), rep("intergenic", 10)), 2)
+  )
+  obj <- AlphaVarSet(dat)
+
+  result <- av_compare_against_reference(
+    obj, "region", "gene", reference_level = "intergenic"
+  )
+
+  comp_name <- names(result$stats$comparisons)[1]
+  expect_true(grepl("intergenic", comp_name))
+  expect_true(grepl("_vs_", comp_name))
+})
+
+# ==============================================================================
+# PART I: av_recode_groups() - NA warning (TASK 1 addition)
+# ==============================================================================
+
+test_that("av_recode_groups warns on unmatched values set to NA", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", 1:6),
+    score = runif(6),
+    type = c("A", "B", "C", "D", "E", "F")
+  )
+  obj <- AlphaVarSet(dat)
+
+  expect_warning(
+    result <- av_recode_groups(obj, "type", "recoded",
+      mapping = list(Known = c("A", "B"))
+    ),
+    "not covered by mapping"
+  )
+
+  expect_equal(sum(is.na(result$data$recoded)), 4)
 })

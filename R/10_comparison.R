@@ -9,6 +9,7 @@
 #' @param group_by Column name defining the groups to compare (e.g., "tissue").
 #'   Supports 2 or more groups.
 #' @param compare_by Column name defining the items to compare (e.g., "gene").
+#'   Must be a categorical column (character or factor).
 #' @param abs_score Logical. If TRUE (default), uses absolute scores.
 #' @param min_n Minimum sample size per group per item (default 5).
 #'   Items with fewer observations in any group are excluded with a warning.
@@ -18,17 +19,23 @@
 #'   \describe{
 #'     \item{method}{Character. e.g., "Wilcoxon-Mann-Whitney (BH)" or
 #'       "Kruskal-Wallis + Pairwise Wilcoxon (BH)".}
-#'     \item{global_p}{Numeric. Global p-value (Wilcoxon for 2 groups,
-#'       Kruskal-Wallis for 3+).}
-#'     \item{epsilon_squared}{Numeric. Omnibus effect size (Kruskal-Wallis only).
-#'       Median epsilon-squared across items. NA for 2-group comparisons.}
+#'     \item{global_p}{Numeric. Global Kruskal-Wallis p-value (3+ groups).
+#'       \code{NA_real_} for 2-group comparisons (no valid omnibus concept).}
 #'     \item{results_tidy}{A tibble with columns: \code{item}, \code{group_1},
-#'       \code{group_2}, \code{p_val}, \code{p_adj}, \code{effect_size},
-#'       \code{effect_type}, \code{method}, \code{significance_stars}.
+#'       \code{group_2}, \code{median_1}, \code{median_2}, \code{diff},
+#'       \code{p_val}, \code{p_adj}, \code{effect_size}, \code{effect_type},
+#'       \code{method}, \code{significance_stars}.
 #'       The \code{effect_size} column contains Rank-Biserial Correlation (r)
-#'       for each pairwise Wilcoxon comparison (bounded from -1 to 1).}
+#'       for each pairwise Wilcoxon comparison (bounded from -1 to 1).
+#'       Positive r indicates \code{group_1} is stochastically larger than
+#'       \code{group_2} (i.e., group_1 has higher ranks).}
+#'     \item{params}{List. The parameters used for this comparison:
+#'       \code{group_by}, \code{compare_by}, \code{groups}, \code{abs_score},
+#'       \code{min_n}.}
+#'     \item{dropped_groups}{A named list (keyed by item) of character vectors
+#'       listing groups that were excluded due to \code{n < min_n}. Empty list
+#'       if no groups were dropped.}
 #'   }
-#'   Also stores \code{obj$stats$comparison_params}.
 #'
 #' @details
 #' This function implements the multi-group differential analysis engine for
@@ -36,12 +43,17 @@
 #'
 #' \strong{Statistical Strategy:}
 #' \itemize{
-#'   \item \strong{2 groups:} Wilcoxon-Mann-Whitney (non-parametric, robust to outliers).
+#'   \item \strong{2 groups:} Wilcoxon-Mann-Whitney (non-parametric, robust to
+#'     outliers). No valid omnibus test; \code{global_p} is set to
+#'     \code{NA_real_}.
 #'   \item \strong{3+ groups:} Kruskal-Wallis for omnibus test, followed by
 #'     pairwise Wilcoxon tests as post-hoc comparisons.
 #'   \item \strong{Correction:} Benjamini-Hochberg FDR across all pairwise tests.
-#'   \item \strong{Effect Sizes:} Rank-Biserial Correlation (r) for each pairwise
-#'     Wilcoxon test; Epsilon-squared for Kruskal-Wallis omnibus tests.
+#'   \item \strong{Effect Sizes:} Rank-Biserial Correlation
+#'     (\eqn{r = 1 - 2U / (n_1 \cdot n_2)}) for each pairwise Wilcoxon test.
+#'     Positive r indicates group_1 is stochastically larger than group_2.
+#'     Per-item Epsilon-squared (\eqn{\varepsilon^2 = H / (N - 1)}) is stored
+#'     in \code{results_tidy} for Kruskal-Wallis items.
 #'   \item \strong{Scores:} Uses the active score via \code{get_sc(obj)}.
 #'     Switch with \code{av_set_active_score(obj, "raw")} before calling.
 #' }
@@ -71,6 +83,13 @@ av_compare_groups <- function(obj, group_by, compare_by, abs_score = TRUE, min_n
   if (!compare_by %in% names(obj$data)) {
     stop(paste("Column", sQuote(compare_by), "not found in data."))
   }
+  # Prevent fatal loops over continuous scores
+  if (is.numeric(obj$data[[compare_by]])) {
+    stop(paste(
+      sQuote(compare_by),
+      "is numeric. Expected a categorical column (character or factor)."
+    ))
+  }
 
   # Handle empty data
   if (nrow(obj$data) == 0) {
@@ -80,7 +99,12 @@ av_compare_groups <- function(obj, group_by, compare_by, abs_score = TRUE, min_n
     obj$stats$comparisons[[comp_name]] <- list(
       method = NA_character_,
       global_p = NA_real_,
-      results_tidy = .empty_comparison_tidy()
+      results_tidy = .empty_comparison_tidy(),
+      params = list(
+        group_by = group_by, compare_by = compare_by,
+        groups = character(), abs_score = abs_score, min_n = min_n
+      ),
+      dropped_groups = list()
     )
     return(obj)
   }
@@ -115,109 +139,188 @@ av_compare_groups <- function(obj, group_by, compare_by, abs_score = TRUE, min_n
       val = if (abs_score) abs(.score_val) else .score_val
     )
 
-  items <- unique(dat[[compare_by]])
-  skipped_items <- character()
+  # Pre-split data by compare_by for O(N) instead of O(N*M) subsetting
+  item_splits <- split(dat, dat[[compare_by]])
 
   # --- Dispatch: 2 groups vs N groups ---
   if (n_groups == 2) {
-    result <- .compare_two_groups(dat, items, groups, group_by, compare_by, min_n)
+    result <- .compare_two_groups(item_splits, groups, group_by, min_n)
   } else {
-    result <- .compare_n_groups(dat, items, groups, group_by, compare_by, min_n)
+    result <- .compare_n_groups(item_splits, groups, group_by, min_n)
   }
 
-  skipped_items <- result$skipped
-
   # Warn about skipped items
-  if (length(skipped_items) > 0) {
+  if (length(result$skipped) > 0) {
     rlang::warn(paste(
-      length(skipped_items), "items skipped due to insufficient sample size (n <", min_n, "):",
-      paste(utils::head(skipped_items, 5), collapse = ", "),
-      if (length(skipped_items) > 5) paste("... and", length(skipped_items) - 5, "more")
+      length(result$skipped), "items skipped due to insufficient sample size (n <", min_n, "):",
+      paste(utils::head(result$skipped, 5), collapse = ", "),
+      if (length(result$skipped) > 5) paste("... and", length(result$skipped) - 5, "more")
     ))
   }
 
-  # --- Store results ---
+  # --- Store results (scoped metadata) ---
   comp_name <- paste0(group_by, "_by_", compare_by)
   if (is.null(obj$stats$comparisons)) obj$stats$comparisons <- list()
 
-  comp_entry <- list(
+  obj$stats$comparisons[[comp_name]] <- list(
     method = result$method,
     global_p = result$global_p,
-    results_tidy = result$results_tidy
-  )
-  # Add epsilon_squared if present (KW only)
-  if (!is.null(result$epsilon_squared)) {
-    comp_entry$epsilon_squared <- result$epsilon_squared
-  }
-
-  obj$stats$comparisons[[comp_name]] <- comp_entry
-
-  obj$stats$comparison_params <- list(
-    group_by = group_by,
-    compare_by = compare_by,
-    groups = groups,
-    abs_score = abs_score,
-    min_n = min_n
+    results_tidy = result$results_tidy,
+    params = list(
+      group_by = group_by,
+      compare_by = compare_by,
+      groups = groups,
+      abs_score = abs_score,
+      min_n = min_n
+    ),
+    dropped_groups = result$dropped_groups
   )
 
   obj
 }
 
-# --- Internal: 2-group comparison (Wilcoxon) ---
-#' @keywords internal
-.compare_two_groups <- function(dat, items, groups, group_by, compare_by, min_n) {
-  group_1 <- groups[1]
-  group_2 <- groups[2]
+
+#' Compare Against Reference: Many-to-One Differential Analysis
+#'
+#' Tests all other groups against a single reference level using pairwise
+#' Wilcoxon tests with Benjamini-Hochberg (BH) correction. This is the
+#' statistically appropriate approach for targeted biological hypotheses
+#' (e.g., "Is each region type enriched compared to intergenic?").
+#'
+#' @param obj An \code{AlphaVarSet} object.
+#' @param group_by Column name defining the groups (e.g., "region_type").
+#' @param compare_by Column name defining the items (e.g., "gene").
+#'   Must be a categorical column (character or factor).
+#' @param reference_level Character. The reference group label to test against
+#'   (e.g., "intergenic"). Must exist in the \code{group_by} column.
+#' @param abs_score Logical. If TRUE (default), uses absolute scores.
+#' @param min_n Minimum sample size per group per item (default 5).
+#'
+#' @return The updated \code{AlphaVarSet} object with results stored in
+#'   \code{obj$stats$comparisons[[comparison_name]]} (named
+#'   \code{"<group_by>_vs_<reference_level>_by_<compare_by>"}). Structure
+#'   matches \code{av_compare_groups()} output (method, global_p, results_tidy,
+#'   params, dropped_groups).
+#'
+#' @details
+#' \strong{Why Many-to-One instead of All-vs-All?}
+#' When the biological question targets enrichment relative to a neutral
+#' baseline (e.g., intergenic), testing all \eqn{k(k-1)/2} pairs inflates the
+#' multiple testing burden unnecessarily. Many-to-One tests only \eqn{k-1}
+#' comparisons per item, maximizing statistical power under BH correction.
+#'
+#' \strong{Effect Size:} Rank-Biserial Correlation (r). Positive r indicates
+#' the non-reference group is stochastically larger than the reference.
+#'
+#' @examples
+#' \dontrun{
+#' obj <- av_compare_against_reference(
+#'   obj, group_by = "region_type", compare_by = "gene",
+#'   reference_level = "intergenic"
+#' )
+#' }
+#'
+#' @importFrom dplyr filter mutate bind_rows arrange desc
+#' @importFrom tibble tibble
+#' @importFrom stats wilcox.test p.adjust median
+#' @importFrom rlang warn .data
+#' @export
+av_compare_against_reference <- function(obj, group_by, compare_by,
+                                         reference_level,
+                                         abs_score = TRUE, min_n = 5) {
+  validate_AlphaVarSet(obj)
+
+  # --- Input validation ---
+  if (!group_by %in% names(obj$data)) {
+    stop(paste("Column", sQuote(group_by), "not found in data."))
+  }
+  if (!compare_by %in% names(obj$data)) {
+    stop(paste("Column", sQuote(compare_by), "not found in data."))
+  }
+
+  if (is.numeric(obj$data[[compare_by]])) {
+    stop(paste(
+      sQuote(compare_by),
+      "is numeric. Expected a categorical column (character or factor)."
+    ))
+  }
+
+  all_groups <- unique(obj$data[[group_by]])
+  all_groups <- all_groups[!is.na(all_groups)]
+
+  if (!reference_level %in% all_groups) {
+    stop(paste(
+      "Reference level", sQuote(reference_level), "not found in column",
+      sQuote(group_by), ". Available levels:",
+      paste(sort(all_groups), collapse = ", ")
+    ))
+  }
+
+  test_groups <- sort(setdiff(all_groups, reference_level))
+  if (length(test_groups) < 1) {
+    stop("Need at least one non-reference group for comparison.")
+  }
+
+  score_col <- get_sc(obj)
+
+  # --- Prepare data ---
+  dat <- obj$data |>
+    dplyr::filter(
+      !is.na(.data[[group_by]]),
+      !is.na(.data[[compare_by]]),
+      !is.na(.data[[score_col]])
+    ) |>
+    dplyr::mutate(
+      .score_val = .data[[score_col]],
+      val = if (abs_score) abs(.score_val) else .score_val
+    )
+
+  item_splits <- split(dat, dat[[compare_by]])
   skipped <- character()
+  dropped <- list()
+  all_rows <- list()
 
-  rows <- lapply(items, function(item) {
-    item_data <- dat[dat[[compare_by]] == item, ]
-    vals_1 <- item_data$val[item_data[[group_by]] == group_1]
-    vals_2 <- item_data$val[item_data[[group_by]] == group_2]
+  for (item_name in names(item_splits)) {
+    item_data <- item_splits[[item_name]]
+    ref_vals <- item_data$val[item_data[[group_by]] == reference_level]
 
-    if (length(vals_1) < min_n || length(vals_2) < min_n) {
-      skipped <<- c(skipped, item)
-      return(NULL)
+    if (length(ref_vals) < min_n) {
+      skipped <- c(skipped, item_name)
+      next
     }
 
-    wt <- tryCatch(
-      stats::wilcox.test(vals_1, vals_2, exact = FALSE),
-      error = function(e) list(p.value = NA_real_, statistic = NA_real_),
-      warning = function(w) {
-        # e.g., "cannot compute exact p-value with ties"
-        suppressWarnings(stats::wilcox.test(vals_1, vals_2, exact = FALSE))
+    item_dropped <- character()
+    for (tg in test_groups) {
+      test_vals <- item_data$val[item_data[[group_by]] == tg]
+
+      if (length(test_vals) < min_n) {
+        item_dropped <- c(item_dropped, tg)
+        next
       }
-    )
 
-    # Identical distributions -> p = 1 (not significant)
-    p_value <- if (is.na(wt$p.value) || is.null(wt$p.value)) 1.0 else wt$p.value
+      wt <- .safe_wilcox(test_vals, ref_vals)
+      r_effect <- .calc_rank_biserial(wt$statistic, length(test_vals), length(ref_vals))
 
-    # Rank-Biserial Correlation (r): effect size for Wilcoxon
-    # r = 1 - 2U / (n1 * n2), bounded [-1, 1]
-    n1 <- length(vals_1)
-    n2 <- length(vals_2)
-    U <- if (!is.null(wt$statistic) && !is.na(wt$statistic)) {
-      unname(wt$statistic)
-    } else {
-      NA_real_
+      all_rows[[length(all_rows) + 1L]] <- tibble::tibble(
+        item = item_name,
+        group_1 = tg,
+        group_2 = reference_level,
+        median_1 = stats::median(test_vals, na.rm = TRUE),
+        median_2 = stats::median(ref_vals, na.rm = TRUE),
+        diff = stats::median(test_vals, na.rm = TRUE) - stats::median(ref_vals, na.rm = TRUE),
+        p_val = wt$p.value,
+        effect_size = r_effect,
+        effect_type = "rank_biserial_r",
+        method = "Wilcoxon vs Reference"
+      )
     }
-    r_effect <- if (!is.na(U)) 1 - (2 * U) / (n1 * n2) else NA_real_
 
-    tibble::tibble(
-      item = item,
-      group_1 = group_1,
-      group_2 = group_2,
-      median_1 = stats::median(vals_1, na.rm = TRUE),
-      median_2 = stats::median(vals_2, na.rm = TRUE),
-      diff = stats::median(vals_1, na.rm = TRUE) - stats::median(vals_2, na.rm = TRUE),
-      p_val = p_value,
-      effect_size = r_effect,
-      effect_type = "rank_biserial_r",
-      method = "Wilcoxon"
-    )
-  })
+    if (length(item_dropped) > 0) {
+      dropped[[item_name]] <- item_dropped
+    }
+  }
 
-  tidy <- dplyr::bind_rows(rows)
+  tidy <- dplyr::bind_rows(all_rows)
 
   if (nrow(tidy) > 0) {
     tidy <- tidy |>
@@ -226,40 +329,119 @@ av_compare_groups <- function(obj, group_by, compare_by, abs_score = TRUE, min_n
         significance_stars = .p_to_stars(p_adj)
       ) |>
       dplyr::arrange(p_adj, dplyr::desc(abs(diff)))
-
-    global_p <- min(tidy$p_val, na.rm = TRUE)
-    if (!is.finite(global_p)) global_p <- NA_real_
   } else {
     tidy <- .empty_comparison_tidy()
-    global_p <- NA_real_
+  }
+
+  if (length(skipped) > 0) {
+    rlang::warn(paste(
+      length(skipped), "items skipped (reference group n <", min_n, "):",
+      paste(utils::head(skipped, 5), collapse = ", "),
+      if (length(skipped) > 5) paste("... and", length(skipped) - 5, "more")
+    ))
+  }
+
+  # --- Store results ---
+  comp_name <- paste0(group_by, "_vs_", reference_level, "_by_", compare_by)
+  if (is.null(obj$stats$comparisons)) obj$stats$comparisons <- list()
+
+  obj$stats$comparisons[[comp_name]] <- list(
+    method = paste0("Many-to-One Wilcoxon vs ", reference_level, " (BH)"),
+    global_p = NA_real_,
+    results_tidy = tidy,
+    params = list(
+      group_by = group_by,
+      compare_by = compare_by,
+      groups = c(test_groups, reference_level),
+      reference_level = reference_level,
+      abs_score = abs_score,
+      min_n = min_n
+    ),
+    dropped_groups = dropped
+  )
+
+  obj
+}
+
+
+# =============================================================================
+# Internal: 2-group comparison (Wilcoxon) --- Pre-split, no <<-
+# =============================================================================
+#' @keywords internal
+.compare_two_groups <- function(item_splits, groups, group_by, min_n) {
+  group_1 <- groups[1]
+  group_2 <- groups[2]
+
+  results <- lapply(names(item_splits), function(item_name) {
+    item_data <- item_splits[[item_name]]
+    vals_1 <- item_data$val[item_data[[group_by]] == group_1]
+    vals_2 <- item_data$val[item_data[[group_by]] == group_2]
+
+    if (length(vals_1) < min_n || length(vals_2) < min_n) {
+      return(list(row = NULL, skipped = item_name, dropped = character()))
+    }
+
+    wt <- .safe_wilcox(vals_1, vals_2)
+    r_effect <- .calc_rank_biserial(wt$statistic, length(vals_1), length(vals_2))
+
+    row <- tibble::tibble(
+      item = item_name,
+      group_1 = group_1,
+      group_2 = group_2,
+      median_1 = stats::median(vals_1, na.rm = TRUE),
+      median_2 = stats::median(vals_2, na.rm = TRUE),
+      diff = stats::median(vals_1, na.rm = TRUE) - stats::median(vals_2, na.rm = TRUE),
+      p_val = wt$p.value,
+      effect_size = r_effect,
+      effect_type = "rank_biserial_r",
+      method = "Wilcoxon"
+    )
+
+    list(row = row, skipped = NULL, dropped = character())
+  })
+
+  tidy <- dplyr::bind_rows(lapply(results, `[[`, "row"))
+  skipped <- unlist(lapply(results, `[[`, "skipped"))
+  if (is.null(skipped)) skipped <- character()
+
+  if (nrow(tidy) > 0) {
+    tidy <- tidy |>
+      dplyr::mutate(
+        p_adj = stats::p.adjust(p_val, method = "BH"),
+        significance_stars = .p_to_stars(p_adj)
+      ) |>
+      dplyr::arrange(p_adj, dplyr::desc(abs(diff)))
+  } else {
+    tidy <- .empty_comparison_tidy()
   }
 
   list(
     method = "Wilcoxon-Mann-Whitney (BH)",
-    global_p = global_p,
+    global_p = NA_real_,
     results_tidy = tidy,
-    skipped = skipped
+    skipped = skipped,
+    dropped_groups = list()
   )
 }
 
-# --- Internal: N-group comparison (Kruskal-Wallis + post-hoc) ---
-#' @keywords internal
-.compare_n_groups <- function(dat, items, groups, group_by, compare_by, min_n) {
-  skipped <- character()
-  all_rows <- list()
-  global_p_values <- numeric()
-  epsilon_sq_values <- numeric()
 
-  for (item in items) {
-    item_data <- dat[dat[[compare_by]] == item, ]
+# =============================================================================
+# Internal: N-group comparison (Kruskal-Wallis + post-hoc) --- Pre-split, no <<-
+# =============================================================================
+#' @keywords internal
+.compare_n_groups <- function(item_splits, groups, group_by, min_n) {
+
+  results <- lapply(names(item_splits), function(item_name) {
+    item_data <- item_splits[[item_name]]
 
     # Check min_n per group
     group_counts <- table(item_data[[group_by]])
     valid_groups <- names(group_counts[group_counts >= min_n])
+    invalid_groups <- setdiff(groups, valid_groups)
 
     if (length(valid_groups) < 2) {
-      skipped <- c(skipped, item)
-      next
+      return(list(rows = NULL, skipped = item_name,
+                  dropped = invalid_groups, kw_p = NULL))
     }
 
     # Filter to valid groups only
@@ -270,7 +452,8 @@ av_compare_groups <- function(obj, group_by, compare_by, abs_score = TRUE, min_n
       stats::kruskal.test(val ~ factor(item_data[[group_by]]), data = item_data),
       error = function(e) list(p.value = NA_real_, statistic = NA_real_)
     )
-    global_p_values <- c(global_p_values, kt$p.value)
+
+    kw_p <- kt$p.value
 
     # Epsilon-squared effect size for Kruskal-Wallis: H / (N - 1)
     N_item <- nrow(item_data)
@@ -280,7 +463,6 @@ av_compare_groups <- function(obj, group_by, compare_by, abs_score = TRUE, min_n
       NA_real_
     }
     eps_sq <- if (!is.na(H_stat) && N_item > 1) H_stat / (N_item - 1) else NA_real_
-    epsilon_sq_values <- c(epsilon_sq_values, eps_sq)
 
     # Pairwise Wilcoxon post-hoc
     group_pairs <- utils::combn(sort(valid_groups), 2, simplify = FALSE)
@@ -291,44 +473,50 @@ av_compare_groups <- function(obj, group_by, compare_by, abs_score = TRUE, min_n
       vals_1 <- item_data$val[item_data[[group_by]] == g1]
       vals_2 <- item_data$val[item_data[[group_by]] == g2]
 
-      wt <- tryCatch(
-        stats::wilcox.test(vals_1, vals_2, exact = FALSE),
-        error = function(e) list(p.value = NA_real_, statistic = NA_real_),
-        warning = function(w) {
-          suppressWarnings(stats::wilcox.test(vals_1, vals_2, exact = FALSE))
-        }
-      )
-
-      p_value <- if (is.na(wt$p.value) || is.null(wt$p.value)) 1.0 else wt$p.value
-
-      # Rank-Biserial Correlation (r) for each pairwise comparison
-      n1 <- length(vals_1)
-      n2 <- length(vals_2)
-      U <- if (!is.null(wt$statistic) && !is.na(wt$statistic)) {
-        unname(wt$statistic)
-      } else {
-        NA_real_
-      }
-      r_effect <- if (!is.na(U)) 1 - (2 * U) / (n1 * n2) else NA_real_
+      wt <- .safe_wilcox(vals_1, vals_2)
+      r_effect <- .calc_rank_biserial(wt$statistic, length(vals_1), length(vals_2))
 
       tibble::tibble(
-        item = item,
+        item = item_name,
         group_1 = g1,
         group_2 = g2,
         median_1 = stats::median(vals_1, na.rm = TRUE),
         median_2 = stats::median(vals_2, na.rm = TRUE),
         diff = stats::median(vals_1, na.rm = TRUE) - stats::median(vals_2, na.rm = TRUE),
-        p_val = p_value,
+        p_val = wt$p.value,
         effect_size = r_effect,
         effect_type = "rank_biserial_r",
-        method = "Pairwise Wilcoxon"
+        method = "Pairwise Wilcoxon",
+        kw_p = kw_p,
+        epsilon_sq = eps_sq
       )
     })
 
-    all_rows <- c(all_rows, pair_rows)
+    list(
+      rows = dplyr::bind_rows(pair_rows),
+      skipped = NULL,
+      dropped = if (length(invalid_groups) > 0) invalid_groups else character(),
+      kw_p = kw_p
+    )
+  })
+
+  tidy <- dplyr::bind_rows(lapply(results, `[[`, "rows"))
+  skipped <- unlist(lapply(results, `[[`, "skipped"))
+  if (is.null(skipped)) skipped <- character()
+
+  # Collect dropped groups per item
+  dropped <- list()
+  for (res in results) {
+    if (length(res$dropped) > 0) {
+      item_name <- if (!is.null(res$rows)) res$rows$item[1] else res$skipped
+      if (!is.null(item_name)) {
+        dropped[[item_name]] <- res$dropped
+      }
+    }
   }
 
-  tidy <- dplyr::bind_rows(all_rows)
+  # Collect global KW p-values
+  global_p_values <- unlist(lapply(results, `[[`, "kw_p"))
 
   if (nrow(tidy) > 0) {
     # Global BH correction across ALL pairwise tests
@@ -347,21 +535,59 @@ av_compare_groups <- function(obj, group_by, compare_by, abs_score = TRUE, min_n
   } else {
     NA_real_
   }
+  if (!is.finite(global_p)) global_p <- NA_real_
 
   list(
     method = "Kruskal-Wallis + Pairwise Wilcoxon (BH)",
     global_p = global_p,
-    epsilon_squared = if (length(epsilon_sq_values) > 0) {
-      stats::median(epsilon_sq_values, na.rm = TRUE)
-    } else {
-      NA_real_
-    },
     results_tidy = tidy,
-    skipped = skipped
+    skipped = skipped,
+    dropped_groups = dropped
   )
 }
 
-# --- Internal: p-value to significance stars ---
+
+# =============================================================================
+# Internal helpers: Safe Wilcoxon & Rank-Biserial
+# =============================================================================
+
+#' Safe Wilcoxon test wrapper
+#' @keywords internal
+#' @noRd
+.safe_wilcox <- function(x, y) {
+  tryCatch(
+    stats::wilcox.test(x, y, exact = FALSE),
+    error = function(e) list(p.value = NA_real_, statistic = NA_real_),
+    warning = function(w) {
+      suppressWarnings(stats::wilcox.test(x, y, exact = FALSE))
+    }
+  )
+}
+
+#' Calculate Rank-Biserial Correlation from Wilcoxon U statistic
+#'
+#' r = 1 - 2U / (n1 * n2). Positive r indicates the first sample is
+#' stochastically larger than the second.
+#'
+#' @param U The Wilcoxon U (W) statistic. May be NA.
+#' @param n1 Sample size of first group.
+#' @param n2 Sample size of second group.
+#' @return Numeric, bounded from -1 to 1, or NA_real_.
+#' @keywords internal
+#' @noRd
+.calc_rank_biserial <- function(U, n1, n2) {
+  U_val <- if (!is.null(U) && !is.na(U)) unname(U) else NA_real_
+  if (!is.na(U_val) && n1 > 0 && n2 > 0) {
+    1 - (2 * U_val) / (n1 * n2)
+  } else {
+    NA_real_
+  }
+}
+
+
+# =============================================================================
+# Internal: p-value to significance stars
+# =============================================================================
 #' @keywords internal
 .p_to_stars <- function(p) {
   dplyr::case_when(
@@ -373,7 +599,10 @@ av_compare_groups <- function(obj, group_by, compare_by, abs_score = TRUE, min_n
   )
 }
 
-# --- Internal: empty tidy tibble template ---
+
+# =============================================================================
+# Internal: empty tidy tibble template
+# =============================================================================
 #' @keywords internal
 .empty_comparison_tidy <- function() {
   tibble::tibble(
@@ -392,6 +621,10 @@ av_compare_groups <- function(obj, group_by, compare_by, abs_score = TRUE, min_n
   )
 }
 
+
+# =============================================================================
+# Exported: Split, Recode, Intersection (unchanged API)
+# =============================================================================
 
 #' Split AlphaVarSet into Subsets by Group
 #'
@@ -480,8 +713,8 @@ av_as_subsets <- function(obj, group_col) {
 #'
 #' @details
 #' Values in \code{source_col} that are not covered by any entry in
-#' \code{mapping} are set to \code{NA}. This ensures only explicitly defined
-#' groups are included in downstream comparisons.
+#' \code{mapping} are set to \code{NA} with a warning. This ensures only
+#' explicitly defined groups are included in downstream comparisons.
 #'
 #' @examples
 #' \dontrun{
@@ -499,6 +732,7 @@ av_as_subsets <- function(obj, group_col) {
 #' }
 #'
 #' @importFrom dplyr mutate case_match
+#' @importFrom rlang warn
 #' @export
 av_recode_groups <- function(obj, source_col, new_col, mapping) {
   validate_AlphaVarSet(obj)
@@ -524,10 +758,24 @@ av_recode_groups <- function(obj, source_col, new_col, mapping) {
     lookup[vals] <- nm
   }
 
-  # Apply recoding (unmatched -> NA)
-  source_values <- obj$data[[source_col]]
-  obj$data[[new_col]] <- lookup[as.character(source_values)]
-  obj$data[[new_col]] <- as.character(obj$data[[new_col]])
+  # Apply recoding (unmatched -> NA with warning)
+  source_values <- as.character(obj$data[[source_col]])
+  recoded <- lookup[source_values]
+  n_unmatched <- sum(is.na(recoded) & !is.na(source_values))
+
+  if (n_unmatched > 0) {
+    unmatched_levels <- unique(source_values[is.na(recoded) & !is.na(source_values)])
+    rlang::warn(paste0(
+      n_unmatched, " values in '", source_col,
+      "' not covered by mapping and set to NA: ",
+      paste(utils::head(unmatched_levels, 5), collapse = ", "),
+      if (length(unmatched_levels) > 5) {
+        paste(" ... and", length(unmatched_levels) - 5, "more")
+      }
+    ))
+  }
+
+  obj$data[[new_col]] <- as.character(recoded)
 
   # Store mapping for reproducibility
   if (is.null(obj$meta$group_definitions)) {
@@ -539,7 +787,10 @@ av_recode_groups <- function(obj, source_col, new_col, mapping) {
 }
 
 
-# --- Internal: Global region comparison (used by av_plot_prioritization) ---
+# =============================================================================
+# Internal: Global region comparison (used by av_plot_prioritization)
+# =============================================================================
+
 #' Compare scores inside vs outside a region (global Wilcoxon)
 #'
 #' Performs a global Wilcoxon Rank Sum Test comparing variant scores inside vs
@@ -568,9 +819,8 @@ av_recode_groups <- function(obj, source_col, new_col, mapping) {
   if (n_in >= 2 && n_out >= 2) {
     wt <- stats::wilcox.test(scores_inside, scores_outside,
                              alternative = "two.sided", exact = FALSE)
-    # Rank-Biserial r
     U <- unname(wt$statistic)
-    r_effect <- 1 - (2 * U) / (n_in * n_out)
+    r_effect <- .calc_rank_biserial(U, n_in, n_out)
 
     p_val   <- wt$p.value
     med_in  <- round(stats::median(scores_inside,  na.rm = TRUE), 3)

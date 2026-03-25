@@ -31,8 +31,8 @@ for full reproducibility.
 }
 \details{
 Values in \code{source_col} that are not covered by any entry in
-\code{mapping} are set to \code{NA}. This ensures only explicitly defined
-groups are included in downstream comparisons.
+\code{mapping} are set to \code{NA} with a warning. This ensures only
+explicitly defined groups are included in downstream comparisons.
 }
 \examples{
 \dontrun{

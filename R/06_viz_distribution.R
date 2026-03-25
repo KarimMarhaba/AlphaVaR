@@ -420,7 +420,9 @@ av_plot_comparison <- function(obj, label_top_n = 10, plot_type = c("boxplot", "
     stop("No comparison results found for '", comparison_name, "'. Run av_compare_groups() first.")
   }
 
-  params <- obj$stats$comparison_params
+  # Scoped params: read from the comparison entry itself
+
+  params <- comp_result$params
   tidy <- comp_result$results_tidy
   group_by_col <- params$group_by
   compare_by_col <- params$compare_by
@@ -494,6 +496,17 @@ av_plot_comparison <- function(obj, label_top_n = 10, plot_type = c("boxplot", "
   subtitle_text <- paste(groups, collapse = " vs ")
   subtitle_text <- paste0(subtitle_text, " | Method: ", comp_result$method)
 
+  # Build caption: note dropped groups if any
+  caption_text <- NULL
+  dropped <- comp_result$dropped_groups
+  if (length(dropped) > 0) {
+    n_items_dropped <- length(dropped)
+    caption_text <- paste0(
+      "Note: ", n_items_dropped, " item(s) had groups excluded due to n < ",
+      params$min_n, "."
+    )
+  }
+
   if (plot_type == "boxplot") {
     p <- ggplot2::ggplot(plot_dat, ggplot2::aes(x = item_label, y = val, fill = group)) +
       ggplot2::geom_boxplot(alpha = 0.8, outlier.size = 0.5) +
@@ -504,7 +517,8 @@ av_plot_comparison <- function(obj, label_top_n = 10, plot_type = c("boxplot", "
         subtitle = subtitle_text,
         x = NULL,
         y = if (abs_score) "Absolute Score" else "Score",
-        fill = "Group"
+        fill = "Group",
+        caption = caption_text
       ) +
       av_theme_alpha() +
       ggplot2::theme(
@@ -520,7 +534,8 @@ av_plot_comparison <- function(obj, label_top_n = 10, plot_type = c("boxplot", "
         subtitle = subtitle_text,
         x = if (abs_score) "Absolute Score" else "Score",
         y = NULL,
-        fill = "Group"
+        fill = "Group",
+        caption = caption_text
       ) +
       av_theme_alpha()
   }

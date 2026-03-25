@@ -21,8 +21,8 @@ utils::globalVariables(c(
   # TASK_REFACTOR_COMPARISON: Multi-group comparison variables
   "group_1", "group_2", "median_1", "median_2", "significance_stars",
   "best_p_adj", "best_diff", "best_stars", "comparisons",
-  "effect_size", "effect_type", "epsilon_squared",
-  "group_definitions",
+  "effect_size", "effect_type", "epsilon_squared", "epsilon_sq",
+  "group_definitions", "kw_p", "reference_level",
   "region_comparisons",
   # TASK_03: Report/Visualization variables
   "is_highlighted",

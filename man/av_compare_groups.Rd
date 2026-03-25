@@ -12,7 +12,8 @@ av_compare_groups(obj, group_by, compare_by, abs_score = TRUE, min_n = 5)
 \item{group_by}{Column name defining the groups to compare (e.g., "tissue").
 Supports 2 or more groups.}
 
-\item{compare_by}{Column name defining the items to compare (e.g., "gene").}
+\item{compare_by}{Column name defining the items to compare (e.g., "gene").
+Must be a categorical column (character or factor).}
 
 \item{abs_score}{Logical. If TRUE (default), uses absolute scores.}
 
@@ -25,17 +26,23 @@ The updated \code{AlphaVarSet} object with results stored in
 \describe{
 \item{method}{Character. e.g., "Wilcoxon-Mann-Whitney (BH)" or
 "Kruskal-Wallis + Pairwise Wilcoxon (BH)".}
-\item{global_p}{Numeric. Global p-value (Wilcoxon for 2 groups,
-Kruskal-Wallis for 3+).}
-\item{epsilon_squared}{Numeric. Omnibus effect size (Kruskal-Wallis only).
-Median epsilon-squared across items. NA for 2-group comparisons.}
+\item{global_p}{Numeric. Global Kruskal-Wallis p-value (3+ groups).
+\code{NA_real_} for 2-group comparisons (no valid omnibus concept).}
 \item{results_tidy}{A tibble with columns: \code{item}, \code{group_1},
-\code{group_2}, \code{p_val}, \code{p_adj}, \code{effect_size},
-\code{effect_type}, \code{method}, \code{significance_stars}.
+\code{group_2}, \code{median_1}, \code{median_2}, \code{diff},
+\code{p_val}, \code{p_adj}, \code{effect_size}, \code{effect_type},
+\code{method}, \code{significance_stars}.
 The \code{effect_size} column contains Rank-Biserial Correlation (r)
-for each pairwise Wilcoxon comparison (bounded from -1 to 1).}
+for each pairwise Wilcoxon comparison (bounded from -1 to 1).
+Positive r indicates \code{group_1} is stochastically larger than
+\code{group_2} (i.e., group_1 has higher ranks).}
+\item{params}{List. The parameters used for this comparison:
+\code{group_by}, \code{compare_by}, \code{groups}, \code{abs_score},
+\code{min_n}.}
+\item{dropped_groups}{A named list (keyed by item) of character vectors
+listing groups that were excluded due to \code{n < min_n}. Empty list
+if no groups were dropped.}
 }
-Also stores \code{obj$stats$comparison_params}.
 }
 \description{
 Performs differential analysis across N groups. For 2 groups, uses the
@@ -49,12 +56,17 @@ comparing variant effects across biological or technical dimensions.
 
 \strong{Statistical Strategy:}
 \itemize{
-\item \strong{2 groups:} Wilcoxon-Mann-Whitney (non-parametric, robust to outliers).
+\item \strong{2 groups:} Wilcoxon-Mann-Whitney (non-parametric, robust to
+outliers). No valid omnibus test; \code{global_p} is set to
+\code{NA_real_}.
 \item \strong{3+ groups:} Kruskal-Wallis for omnibus test, followed by
 pairwise Wilcoxon tests as post-hoc comparisons.
 \item \strong{Correction:} Benjamini-Hochberg FDR across all pairwise tests.
-\item \strong{Effect Sizes:} Rank-Biserial Correlation (r) for each pairwise
-Wilcoxon test; Epsilon-squared for Kruskal-Wallis omnibus tests.
+\item \strong{Effect Sizes:} Rank-Biserial Correlation
+(\eqn{r = 1 - 2U / (n_1 \cdot n_2)}) for each pairwise Wilcoxon test.
+Positive r indicates group_1 is stochastically larger than group_2.
+Per-item Epsilon-squared (\eqn{\varepsilon^2 = H / (N - 1)}) is stored
+in \code{results_tidy} for Kruskal-Wallis items.
 \item \strong{Scores:} Uses the active score via \code{get_sc(obj)}.
 Switch with \code{av_set_active_score(obj, "raw")} before calling.
 }
