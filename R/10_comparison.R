@@ -865,6 +865,10 @@ av_recode_groups <- function(obj, source_col, new_col, mapping) {
 #' @param compare_by Column name for the items to compare (e.g., "gene").
 #' @param n Number of top items to consider per group (default 50).
 #' @param abs_score Logical. If TRUE (default), rank by absolute score.
+#' @param aggregation_method Character. How to aggregate scores per item within
+#'   each group before ranking. One of \code{"max"} (default, single highest
+#'   impact), \code{"median"} (robust central tendency), or \code{"mean"}
+#'   (average impact).
 #'
 #' @return A named list with:
 #'   \describe{
@@ -881,12 +885,19 @@ av_recode_groups <- function(obj, source_col, new_col, mapping) {
 #' result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene", n = 20)
 #' result$shared
 #' result$unique_per_group
+#'
+#' # Use median aggregation for robust ranking
+#' result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene",
+#'                               aggregation_method = "median")
 #' }
 #'
 #' @importFrom dplyr filter group_by summarise arrange desc slice_head pull mutate
 #' @export
-av_get_intersection <- function(obj, group_by, compare_by, n = 50, abs_score = TRUE) {
+av_get_intersection <- function(obj, group_by, compare_by, n = 50,
+                                abs_score = TRUE,
+                                aggregation_method = c("max", "median", "mean")) {
   validate_AlphaVarSet(obj)
+  aggregation_method <- match.arg(aggregation_method)
 
   # Input validation
   if (!group_by %in% names(obj$data)) {
@@ -908,6 +919,13 @@ av_get_intersection <- function(obj, group_by, compare_by, n = 50, abs_score = T
   # Get active score column
   score_col <- get_sc(obj)
 
+  # Resolve aggregation function
+  agg_fn <- switch(aggregation_method,
+    max    = function(x) max(x, na.rm = TRUE),
+    median = function(x) stats::median(x, na.rm = TRUE),
+    mean   = function(x) mean(x, na.rm = TRUE)
+  )
+
   # Helper function to get top N items for a group
   get_top_items <- function(data, group_val) {
     data |>
@@ -917,8 +935,8 @@ av_get_intersection <- function(obj, group_by, compare_by, n = 50, abs_score = T
         val = if (abs_score) abs(.score_val) else .score_val
       ) |>
       dplyr::group_by(.data[[compare_by]]) |>
-      dplyr::summarise(max_score = max(val, na.rm = TRUE), .groups = "drop") |>
-      dplyr::arrange(dplyr::desc(max_score)) |>
+      dplyr::summarise(agg_score = agg_fn(val), .groups = "drop") |>
+      dplyr::arrange(dplyr::desc(agg_score)) |>
       dplyr::slice_head(n = n) |>
       dplyr::pull(.data[[compare_by]])
   }

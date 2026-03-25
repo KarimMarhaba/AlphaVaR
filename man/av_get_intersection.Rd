@@ -4,7 +4,14 @@
 \alias{av_get_intersection}
 \title{Get Intersection of Top Elements Across N Groups}
 \usage{
-av_get_intersection(obj, group_by, compare_by, n = 50, abs_score = TRUE)
+av_get_intersection(
+  obj,
+  group_by,
+  compare_by,
+  n = 50,
+  abs_score = TRUE,
+  aggregation_method = c("max", "median", "mean")
+)
 }
 \arguments{
 \item{obj}{An \code{AlphaVarSet} object.}
@@ -17,6 +24,11 @@ Supports 2 or more groups.}
 \item{n}{Number of top items to consider per group (default 50).}
 
 \item{abs_score}{Logical. If TRUE (default), rank by absolute score.}
+
+\item{aggregation_method}{Character. How to aggregate scores per item within
+each group before ranking. One of \code{"max"} (default, single highest
+impact), \code{"median"} (robust central tendency), or \code{"mean"}
+(average impact).}
 }
 \value{
 A named list with:
@@ -38,6 +50,10 @@ and unique elements per group.
 result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene", n = 20)
 result$shared
 result$unique_per_group
+
+# Use median aggregation for robust ranking
+result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene",
+                              aggregation_method = "median")
 }
 
 }

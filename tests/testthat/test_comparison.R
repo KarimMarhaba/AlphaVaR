@@ -439,6 +439,75 @@ test_that("av_get_intersection errors on non-existent columns", {
   expect_error(av_get_intersection(obj, group_by = "tissue", compare_by = "nonexistent"), "not found")
 })
 
+test_that("av_get_intersection aggregation_method = 'median' changes ranking", {
+  set.seed(42)
+  # GENE1: one extreme outlier in Brain (0.99), rest low
+  # GENE2: consistently moderate scores in Brain
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", seq_len(40)),
+    score = c(
+      0.99, rep(0.1, 9),   # GENE1 Brain: max=0.99, median=0.1
+      rep(0.5, 10),         # GENE2 Brain: max=0.5,  median=0.5
+      rep(0.5, 10),         # GENE1 Heart
+      rep(0.5, 10)          # GENE2 Heart
+    ),
+    gene = c(rep("GENE1", 10), rep("GENE2", 10),
+             rep("GENE1", 10), rep("GENE2", 10)),
+    tissue = c(rep("Brain", 20), rep("Heart", 20))
+  )
+  obj <- AlphaVarSet(dat)
+
+  # With max: GENE1 ranks higher in Brain (0.99 > 0.5)
+  result_max <- av_get_intersection(obj, group_by = "tissue",
+                                    compare_by = "gene", n = 1)
+  expect_true("GENE1" %in% result_max$top_per_group$Brain)
+
+  # With median: GENE2 ranks higher in Brain (0.5 > 0.1)
+  result_med <- av_get_intersection(obj, group_by = "tissue",
+                                    compare_by = "gene", n = 1,
+                                    aggregation_method = "median")
+  expect_true("GENE2" %in% result_med$top_per_group$Brain)
+})
+
+test_that("av_get_intersection aggregation_method = 'mean' works", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", seq_len(40)),
+    score = c(rep(0.8, 10), rep(0.3, 10),
+              rep(0.8, 10), rep(0.3, 10)),
+    gene = c(rep("GENE1", 10), rep("GENE2", 10),
+             rep("GENE1", 10), rep("GENE2", 10)),
+    tissue = c(rep("Brain", 20), rep("Heart", 20))
+  )
+  obj <- AlphaVarSet(dat)
+
+  result <- av_get_intersection(obj, group_by = "tissue",
+                                compare_by = "gene", n = 2,
+                                aggregation_method = "mean")
+  expect_type(result, "list")
+  expect_true("shared" %in% names(result))
+  # GENE1 should be top in both groups
+  expect_true("GENE1" %in% result$shared)
+})
+
+test_that("av_get_intersection default aggregation_method is backwards compatible", {
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", seq_len(40)),
+    score = runif(40),
+    gene = rep(c("GENE1", "GENE2"), each = 20),
+    tissue = rep(c(rep("Brain", 10), rep("Heart", 10)), 2)
+  )
+  obj <- AlphaVarSet(dat)
+
+  # Calling without aggregation_method should behave identically to "max"
+  result_default <- av_get_intersection(obj, group_by = "tissue",
+                                        compare_by = "gene", n = 2)
+  result_max <- av_get_intersection(obj, group_by = "tissue",
+                                    compare_by = "gene", n = 2,
+                                    aggregation_method = "max")
+  expect_identical(result_default$shared, result_max$shared)
+  expect_identical(result_default$top_per_group, result_max$top_per_group)
+})
+
 # ==============================================================================
 # PART D: av_plot_comparison() - Visualization (Updated)
 # ==============================================================================
