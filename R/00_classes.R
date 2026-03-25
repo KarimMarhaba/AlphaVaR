@@ -76,8 +76,10 @@ AlphaVarSet <- function(data, meta = list()) {
 #' @export
 print.AlphaVarSet <- function(x, ...) {
   n_vars <- nrow(x$data)
+  n_unique <- dplyr::n_distinct(x$data$variant_id)
   cat("=== AlphaVarSet Object ===\n")
-  cat("Variants:  ", format(n_vars, big.mark = ","), "\n")
+  cat("Entries:   ", format(n_vars, big.mark = ","), "\n")
+  cat("Variants:  ", format(n_unique, big.mark = ","), "\n")
   
   # Modality is optional - only show if present
   if ("modality" %in% names(x$data)) {
@@ -143,8 +145,7 @@ av_set_active_score <- function(obj, score_type = c("quantile", "raw")) {
   }
   
   # Check if we're actually changing
-  old_col <- obj$meta$active_score %||% "score
-"
+  old_col <- obj$meta$active_score %||% "score"
   if (new_col != old_col) {
     # Clear stats to prevent stale calculations
     obj$stats <- list()
@@ -156,4 +157,34 @@ av_set_active_score <- function(obj, score_type = c("quantile", "raw")) {
   
   obj$meta$active_score <- new_col
   return(obj)
+}
+
+#' Extract Active Score Vector
+#'
+#' Convenience accessor that returns the numeric score vector corresponding
+#' to the currently active score mode (\code{"score"} for quantile,
+#' \code{"raw_score"} for raw).
+#'
+#' @param obj An \code{AlphaVarSet} object.
+#'
+#' @return A numeric vector of scores (length = \code{nrow(obj$data)}).
+#' @export
+#' @examples
+#' example_file <- system.file("extdata", "example_scores_adjusted.csv",
+#'                             package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
+#' scores <- av_get_scores(obj)
+#' head(scores)
+av_get_scores <- function(obj) {
+  validate_AlphaVarSet(obj)
+  score_col <- get_sc(obj)
+
+  if (!score_col %in% names(obj$data)) {
+    rlang::abort(paste0(
+      "Active score column '", score_col, "' not found in $data. ",
+      "Switch back with av_set_active_score(obj, 'quantile')."
+    ))
+  }
+
+  obj$data[[score_col]]
 }

@@ -75,6 +75,7 @@ If the user's technical suggestion in the prompt conflicts with `ARCHITECTURE.md
     - `devtools::check()` → 0 errors, 0 warnings, 0 notes
     - New functions exported in NAMESPACE
     - Tests pass 100%
+    - Check Implementation against the original prompt to ensure all requirements are met. If there are deviations, document them in the handover markdown.
 3.  **Impact Analysis**: If existing code was modified, the Assistant MUST scan the entire project to identify where this code is used. Ensure all dependencies/calls are updated and compatible.
 4. **Documentation**
     - Update ARCHITECTURE.md if structure changed

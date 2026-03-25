@@ -80,6 +80,6 @@ av_export_browser_track <- function(obj,
     append = TRUE
   )
 
-  message(sprintf("Success: Browser track exported to %s (%d variants)", output_file, nrow(parsed_df)))
+  message(sprintf("Success: Browser track exported to %s (%d entries)", output_file, nrow(parsed_df)))
   invisible(output_file)
 }

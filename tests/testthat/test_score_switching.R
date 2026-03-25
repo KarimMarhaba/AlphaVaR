@@ -1,5 +1,52 @@
 # Tests for TASK_09: Score Switching (Quantile vs Raw)
 
+# --- av_get_scores() accessor --------------------------------------------------
+
+test_that("av_get_scores returns quantile scores by default", {
+  test_data <- tibble::tibble(
+    variant_id = c("chr1:100:A>G", "chr1:200:C>T", "chr1:300:G>A"),
+    score = c(-0.5, 0.8, 0.3),
+    raw_score = c(-2.1, 4.5, 1.0)
+  )
+  obj <- AlphaVarSet(test_data, meta = list(filename = "test.csv"))
+
+  result <- av_get_scores(obj)
+  expect_equal(result, c(-0.5, 0.8, 0.3))
+  expect_true(is.numeric(result))
+  expect_length(result, 3L)
+})
+
+test_that("av_get_scores returns raw scores after switching", {
+  test_data <- tibble::tibble(
+    variant_id = c("chr1:100:A>G", "chr1:200:C>T"),
+    score = c(-0.5, 0.8),
+    raw_score = c(-2.1, 4.5)
+  )
+  obj <- AlphaVarSet(test_data, meta = list(filename = "test.csv"))
+  obj <- av_set_active_score(obj, "raw")
+
+  expect_equal(av_get_scores(obj), c(-2.1, 4.5))
+})
+
+test_that("av_get_scores errors on invalid object", {
+  expect_error(av_get_scores(list(data = 1)), "not of class")
+})
+
+test_that("av_get_scores errors when active column is missing", {
+  test_data <- tibble::tibble(
+    variant_id = c("chr1:100:A>G"),
+    score = 0.5
+  )
+  obj <- AlphaVarSet(test_data, meta = list(filename = "test.csv"))
+  # Manually set active to a non-existent column
+
+  obj$meta$active_score <- "raw_score"
+
+  expect_error(av_get_scores(obj), "not found")
+})
+
+# --- Constructor & get_sc() ----------------------------------------------------
+
 test_that("AlphaVarSet constructor sets default active_score", {
   # Create minimal test object
   test_data <- tibble::tibble(

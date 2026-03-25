@@ -274,7 +274,7 @@ for (i in seq_along(top_gene_names)) {
   # Get gene stats
   gene_stats <- top_genes_df %>% filter(gene == current_gene)
   cat(paste0("**Mean Absolute Score:** ", round(gene_stats$gene_score, 3), 
-             " | **N Variants:** ", gene_stats$n_variants, "\n\n"))
+             " | **N Entries:** ", gene_stats$n_variants, "\n\n"))
   
   # Create temporary subset for this gene
   gene_subset <- tryCatch({

@@ -121,9 +121,9 @@ av_plot_annotation <- function(obj, type = c("region", "tss", "custom")) {
     ggplot2::scale_y_continuous(expand = ggplot2::expansion(mult = c(0, 0.3))) +
     ggplot2::labs(
       title = "Genomic Region Distribution",
-      subtitle = paste0("N = ", scales::comma(sum(plot_dat$n_variants)), " annotated variants"),
+      subtitle = paste0("N = ", scales::comma(sum(plot_dat$n_variants)), " annotated entries"),
       x = NULL,
-      y = "Number of Variants"
+      y = "Number of Entries"
     ) +
     av_theme_alpha() +
     ggplot2::theme(
@@ -176,7 +176,7 @@ av_plot_annotation <- function(obj, type = c("region", "tss", "custom")) {
     ggplot2::labs(
       title = "Distance to Nearest Transcription Start Site",
       subtitle = paste0(
-        "N = ", scales::comma(n_total), " variants | ",
+        "N = ", scales::comma(n_total), " entries | ",
         scales::comma(n_proximal), " within \u00b12 kb of TSS (",
         round(n_proximal / n_total * 100, 1), "%)"
       ),
@@ -254,10 +254,10 @@ custom_cols <- grep("^(is_|in_)", names(obj$data), value = TRUE)
       title = "Custom Region Overlap",
       subtitle = paste0(
         n_cols, " region(s) annotated | N = ",
-        scales::comma(n_total), " total variants"
+        scales::comma(n_total), " total entries"
       ),
       x = NULL,
-      y = "Number of Overlapping Variants"
+      y = "Number of Overlapping Entries"
     ) +
     av_theme_alpha() +
     ggplot2::theme(

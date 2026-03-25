@@ -12,7 +12,7 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 3. **The Clinic** – Linking HAR-AlphaGenome insights to neuropsychiatric disorders
 
 ### Career Target
-- Medical Master: Oxford / Cambridge / École Polytechnique
+- Medical Master: Cambridge
 
 ---
 
@@ -68,30 +68,48 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 
 ## 4. Roadmap
 
-* [ ] **Shiny App Optimization** 
-* [ ] **Report Engine Upgrade** 
-* [ ] **Documentation, Vignettes and In-App Help** 
-* [ ] **Case Studies** 
-* ⬜ **Python/Web Port**
-* **API Validation**
-    * `predict_interval`, `predict_intervals`
-    * `predict_sequence`, `predict_sequences`
-    * `predict_variant`, `predict_variants`
-    * `score_interval`, `score_intervals`
-    * `score_ism_variants`
-    * `score_variant`, `score_variants`
-* **External Validation**
-    * MPRA datasets (e.g., Kircher et al. 2019)
-    * ClinVar pathogenic variants
-* **Benchmarking against other variant effect predictors (e.g., CADD, DeepSEA)**
-* **Logon and Branding**
-* **AI Audit**
-* **pip Pacakge / R Wrapper**
-* **AI analysis in plot or hard-coded**
-* **compatibilty with other variant scoring tools**
-* **rename package**
-* **new "combined Score"**
+### Sprint 1: The Foundation (Core Integrity)
+1. **Unify Score Extraction:** Finalize `av_get_scores()` and `get_sc()` to handle `raw` and `quantile` scores efficiently. [DONE]
+2. **Namespace Discipline:** Implement `AnnotationDbi` logic in all `R/` functions for gene mapping (strictly avoiding `library()` calls).
+3. **Terminology Standardization:** System-wide correction of "Entries" vs. "Variants" for scientific precision.
+4. **Statistical Engine Refactoring:** Decouple grouping and statistical logic into `R/av_group.R` and `R/av_stats.R`.
+5. **Performance Optimization:** Optimize memory management and loading times (vectorization over loops).
+6. **Architectural Audit:** AI-driven check of all core files against `ARCHITECTURE.md` and `MISSION.md`.
 
+### Sprint 2: The Interpretation Layer (Pouria’s Focus)
+7. **Evidence Scoring System:** Implement `av_score_evidence()` combining AlphaGenome, TSS distance, and conservation scores.
+8. **Tissue Enrichment:** Develop `av_enrich_tissue()` for automated track aggregation (supporting Cardio, Neuro, and Crohn's sets).
+9. **Causal Gene Prioritization:** Create weighted priority scores based on TSS distance and predicted impact.
+10. **Pleiotropy Index:** Implement variance-based metrics across tissues (Systemic vs. Specific impact).
+11. **Regulatory Impact Module:** Consensus-scoring to identify the most likely lead causal variant.
+12. **Model Compatibility:** Validate `av_*` functions across various AlphaGenome scoring models and track versions.
+
+### Sprint 3: UI/UX & Reporting (The Facade)
+13. **Reactive Calculation Logic:** Implement on-the-fly calculation vs. placeholders for missing results in Shiny/Reports.
+14. **Grouping Integration:** Expose the refactored statistical engine in the Shiny UI and Reports.
+15. **Oxford-Standard Reporting:** Overhaul the General Report Template for a high-impact aesthetic.
+16. **Modular Report Builder:** Enable user-defined selection of analysis modules in the Shiny interface.
+17. **Interactive Visualization:** Convert all static plots to `plotly` or `highcharter`.
+18. **Genomic Locus Optimization:** Compact design for Locus View including gene information on hover.
+19. **Hybrid Plot Validation:** Fix X-axis saturation logic in `av_plot_comparison()` to ensure accuracy.
+20. **Comparative Validation View:** Integrate external scores (PhyloP/CADD) in Shiny and Reports.
+21. **Dashboard Polish:** Add tooltips and functional triggers to header buttons.
+22. **User Support System:** Integrate step-by-step pop-ups, Help Tab, and a Bug Reporting button.
+
+### Sprint 4: Scientific Launch
+23. **Documentation:** Generate a comprehensive `pkgdown` site for the R package.
+24. **AI-Assisted Interpretation:** Integrate experimental LLM-based plot and results analysis.
+25. **Data Infrastructure:** Create `inst/extdata` sample sets and run final simulations for CAD, Schizophrenia, and Crohn’s disease.
+26. **Manuscript 1.0:** Draft the primary publication focusing on the tool and interpretation layer.
+
+### Sprint 5: The "Greatness" Extension (Python & Inference)
+27. **Python Package Core:** Initialize the AlphaVaR Python library.
+28. **Latent Space Dynamics:** Implement Euclidean/Cosine distance calculations in the embedding space.
+29. **Vulnerability Landscapes:** Add In-silico Mutagenesis (ISM) for hotspot identification across regions.
+30. **Epistatic Interaction Modeling:** Estimate synergistic effects of multiple variants (Cis/Trans).
+31. **DMS Benchmarking:** Validate predictions against Deep Mutational Scanning datasets.
+32. **Language Bridge:** Develop `av_import_python()` for seamless result integration into R.
+33. **Deployment:** Prepare R package wrappers (rpy2/reticulate) for the Python ecosystem.
 ---
 
 

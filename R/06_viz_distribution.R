@@ -748,8 +748,8 @@ av_plot_gene_vs_background <- function(obj, gene_name,
     ggplot2::scale_fill_manual(values = colors) +
     ggplot2::labs(
       title = paste0("Gene Score Distribution: ", gene_name, " vs Background"),
-      subtitle = paste0(gene_name, ": ", n_gene, " variants | Background: ",
-                        n_bg, " variants"),
+      subtitle = paste0(gene_name, ": ", n_gene, " entries | Background: ",
+                        n_bg, " entries"),
       x = if (abs_score) "Absolute Score" else "Score",
       y = "Density",
       fill = NULL,

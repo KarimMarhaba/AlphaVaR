@@ -17,6 +17,7 @@ av_qc_summary <- function(obj) {
   dat <- obj$data
   
   res <- tibble::tibble(
+    n_entries = nrow(dat),
     n_variants = nrow(dat),
     n_modalities = dplyr::n_distinct(dat$modality),
     n_genes = if ("gene" %in% names(dat)) dplyr::n_distinct(dat$gene, na.rm = TRUE) else 0,

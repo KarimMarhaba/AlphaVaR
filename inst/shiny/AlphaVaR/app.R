@@ -826,7 +826,7 @@ server <- function(input, output, session) {
   
   output$vb_entries <- renderText({
     qc <- qc_data()
-    format(qc$n_variants, big.mark = ",")
+    format(qc$n_entries, big.mark = ",")
   })
   
   output$vb_variants <- renderText({
@@ -1534,7 +1534,7 @@ server <- function(input, output, session) {
     req(obj)
     
     cat("Current Dataset:\n")
-    cat("- Variants:", nrow(obj$data), "\n")
+    cat("- Entries:", nrow(obj$data), "\n")
     cat("- Filter steps:", length(obj$meta$filter_history), "\n")
     cat("- Statistics computed:", !is.null(obj$stats$enrichment), "\n")
   })

@@ -54,7 +54,7 @@ av_plot_volcano <- function(obj, label_top_n = 15, highlight = NULL,
         group, "\n",
         "Log2 OR: ", round(log2OR, 2), "\n",
         "adj. P: ", format(p_adj, digits = 3, scientific = TRUE), "\n",
-        "N variants: ", n_obs
+        "N entries: ", n_obs
       )
     )
 
@@ -108,7 +108,7 @@ av_plot_volcano <- function(obj, label_top_n = 15, highlight = NULL,
       x = "Log2 Odds Ratio",
       y = expression(-log[10](p[adj])),
       color = "Status",
-      size = "N Variants",
+      size = "N Entries",
       caption = paste0(
         "P-values adjusted via Benjamini-Hochberg | ",
         "Grouped by: ", enrich_params$group_by
@@ -171,7 +171,7 @@ av_plot_enrichment_bar <- function(obj, fdr_threshold = 0.05, top_n = 20) {
         group, "\n",
         "Log2 OR: ", round(log2OR, 2), "\n",
         "adj. P: ", format(p_adj, digits = 3, scientific = TRUE), "\n",
-        "N variants: ", n_obs
+        "N entries: ", n_obs
       )
     ) |>
     dplyr::arrange(dplyr::desc(neg_log10_fdr)) |>
@@ -335,7 +335,7 @@ av_plot_score_hybrid <- function(obj, color_by = NULL, highlight_extreme = TRUE,
     ggplot2::labs(
       title = "Hybrid Score Comparison: Quantile vs Raw",
       subtitle = paste0(
-        "Extreme (|quantile| > 0.99): ", n_extreme, " variants (", pct_extreme, "%)",
+        "Extreme (|quantile| > 0.99): ", n_extreme, " entries (", pct_extreme, "%)",
         " | Dashed lines = saturation threshold",
         sample_note
       ),

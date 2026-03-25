@@ -227,7 +227,7 @@ test_that("Volcano plot includes hover text for plotly", {
   hover_samples <- head(p$data$hover_text, 1)
   expect_true(grepl("Log2 OR:", hover_samples))
   expect_true(grepl("adj. P:", hover_samples))
-  expect_true(grepl("N variants:", hover_samples))
+  expect_true(grepl("N entries:", hover_samples))
 })
 
 test_that("Volcano color logic uses p_adj only, not |log2OR| > 1", {

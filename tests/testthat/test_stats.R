@@ -9,7 +9,8 @@ test_that("QC summary works", {
   obj <- AlphaVarSet(dat)
   
   qc <- av_qc_summary(obj)
-  expect_equal(qc$n_variants, 10)
+  expect_equal(qc$n_entries, 10)    # Total rows (entries)
+  expect_equal(qc$n_variants, 10)   # Legacy column preserved
   expect_equal(qc$mean_score, 0.5)
 })
 
