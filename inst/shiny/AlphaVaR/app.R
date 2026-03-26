@@ -346,8 +346,19 @@ ui <- page_sidebar(
               choices = NULL
             )
           ),
-          numericInput("comp_min_n", "Min. items per group",
-            value = 5, min = 2, max = 50
+          # Min n — hidden in intersection mode
+          conditionalPanel(
+            condition = "input.comp_mode != 'intersection'",
+            numericInput("comp_min_n", "Min. items per group",
+              value = 5, min = 2, max = 50
+            )
+          ),
+          # Top N — only shown in intersection mode
+          conditionalPanel(
+            condition = "input.comp_mode == 'intersection'",
+            numericInput("comp_top_n", "Top N per group",
+              value = 50, min = 5, max = 500
+            )
           ),
           checkboxInput("comp_abs_score", "Use Absolute Scores",
             value = TRUE
@@ -357,13 +368,11 @@ ui <- page_sidebar(
           )
         ),
         
-        # Main panel: warnings + results table
+        # Main panel: warnings + dynamic content
         uiOutput("comp_stale_warning"),
         uiOutput("comp_dropped_info"),
         uiOutput("comp_empty_state"),
-        bslib::card(
-          DT::DTOutput("comp_results_table")
-        )
+        uiOutput("comp_main_content")
       )
     ),
     
@@ -1379,8 +1388,11 @@ server <- function(input, output, session) {
   })
 
   # =========================================================================
-  # Tab 3b: GROUP COMPARISON - Differential Analysis (Phase A)
+  # Tab 3b: GROUP COMPARISON - Differential Analysis (Phase B)
   # =========================================================================
+
+  # Reactive state for intersection results (separate from current_obj stats)
+  current_intersection_res <- reactiveVal(NULL)
 
   # --- Dynamic input updates: populate dropdowns with categorical columns ---
   observe({
@@ -1406,6 +1418,12 @@ server <- function(input, output, session) {
     }
   })
 
+  # --- Reset drill-down when mode changes ---
+  observeEvent(input$comp_mode, {
+    output$comp_drilldown_ui <- renderUI(NULL)
+    current_intersection_res(NULL)
+  }, ignoreInit = TRUE)
+
   # --- Helper: build comparison name from current inputs ---
   .comp_name <- reactive({
     req(input$comp_group_by, input$comp_item_by)
@@ -1430,15 +1448,33 @@ server <- function(input, output, session) {
     obj <- current_obj()
     req(obj, input$comp_group_by, input$comp_item_by)
 
+    # Reset drill-down and intersection state on each new run
+    output$comp_drilldown_ui <- renderUI(NULL)
+    current_intersection_res(NULL)
+
     mode <- input$comp_mode
 
-    # Intersection mode: Phase B placeholder
     if (mode == "intersection") {
-      showNotification(
-        "Intersection visualization coming in Phase B.",
-        type = "warning"
-      )
-      req(FALSE)
+      shiny::withProgress(message = "Computing Top N Intersection...", {
+        res_intersect <- tryCatch(
+          av_get_intersection(
+            obj,
+            group_by   = input$comp_group_by,
+            compare_by = input$comp_item_by,
+            n          = input$comp_top_n,
+            abs_score  = input$comp_abs_score
+          ),
+          error = function(e) {
+            showNotification(
+              paste("Intersection error:", e$message),
+              type = "error", duration = 10
+            )
+            NULL
+          }
+        )
+        current_intersection_res(res_intersect)
+      })
+      return()
     }
 
     shiny::withProgress(message = "Calculating differential stats...", {
@@ -1446,7 +1482,7 @@ server <- function(input, output, session) {
         if (mode == "pairwise") {
           av_compare_groups(
             obj,
-            group_by  = input$comp_group_by,
+            group_by   = input$comp_group_by,
             compare_by = input$comp_item_by,
             abs_score  = input$comp_abs_score,
             min_n      = input$comp_min_n
@@ -1476,18 +1512,33 @@ server <- function(input, output, session) {
     })
   })
 
-  # --- Empty State ---
+  # --- Empty State (mode-aware) ---
   output$comp_empty_state <- renderUI({
-    res <- .comp_result()
-    if (is.null(res)) {
-      tags$div(
-        class = "text-center text-muted py-5",
-        icon("chart-column", class = "fa-3x mb-3"),
-        tags$p("Select analysis parameters and click",
-               tags$strong("Run Analysis"), "to begin."),
-        tags$p(class = "small",
-               "Supports Pairwise (All vs All) and Reference-based comparisons.")
-      )
+    mode <- input$comp_mode
+    if (mode == "intersection") {
+      res <- current_intersection_res()
+      if (is.null(res)) {
+        tags$div(
+          class = "text-center text-muted py-5",
+          icon("circle-nodes", class = "fa-3x mb-3"),
+          tags$p("Select grouping columns and click",
+                 tags$strong("Run Analysis"), "to compute Top N Intersection."),
+          tags$p(class = "small",
+                 "Shows which items appear across all groups (shared) and which are group-specific (unique).")
+        )
+      }
+    } else {
+      res <- .comp_result()
+      if (is.null(res)) {
+        tags$div(
+          class = "text-center text-muted py-5",
+          icon("chart-column", class = "fa-3x mb-3"),
+          tags$p("Select analysis parameters and click",
+                 tags$strong("Run Analysis"), "to begin."),
+          tags$p(class = "small",
+                 "Supports Pairwise (All vs All) and Reference-based comparisons.")
+        )
+      }
     }
   })
 
@@ -1569,6 +1620,117 @@ server <- function(input, output, session) {
     ) |>
       DT::formatSignif(columns = c("p_val", "p_adj", "diff", "effect_size"),
                         digits = 4)
+  })
+
+  # --- Dynamic Main Content (switches between table/drilldown and intersection) ---
+  output$comp_main_content <- renderUI({
+    mode <- input$comp_mode
+    if (mode == "intersection") {
+      res <- current_intersection_res()
+      req(res)
+      # Build one card per group for unique elements + one shared card
+      group_cards <- lapply(res$groups, function(g) {
+        unique_items <- res$unique_per_group[[g]]
+        bslib::card(
+          bslib::card_header(
+            tags$span(icon("tag"), paste("Unique to:", g))
+          ),
+          bslib::card_body(
+            if (length(unique_items) == 0) {
+              tags$p(class = "text-muted small", "No unique top items.")
+            } else {
+              tags$ul(lapply(unique_items, tags$li))
+            }
+          )
+        )
+      })
+      tagList(
+        bslib::card(
+          class = "border-success",
+          bslib::card_header(
+            class = "bg-success text-white",
+            tags$span(icon("circle-check"),
+                      paste0("Shared Elements (all ", length(res$groups),
+                             " groups) — ", length(res$shared), " items"))
+          ),
+          bslib::card_body(
+            if (length(res$shared) == 0) {
+              tags$p(class = "text-muted small", "No items shared across all groups.")
+            } else {
+              tags$ul(lapply(res$shared, tags$li))
+            }
+          )
+        ),
+        bslib::layout_column_wrap(
+          width = 1 / min(length(res$groups), 3),
+          !!!group_cards
+        )
+      )
+    } else {
+      # Pairwise / reference: show DT + drilldown placeholder
+      tagList(
+        bslib::card(DT::DTOutput("comp_results_table")),
+        uiOutput("comp_drilldown_ui")
+      )
+    }
+  })
+
+  # --- Drill-Down: row click → inline boxplot ---
+  observeEvent(input$comp_results_table_rows_selected, {
+    row_idx <- input$comp_results_table_rows_selected
+    req(length(row_idx) > 0)
+
+    res <- .comp_result()
+    req(res)
+    tidy <- res$results_tidy
+    req(nrow(tidy) > 0)
+
+    selected_item <- tidy$item[row_idx]
+    req(!is.na(selected_item))
+
+    group_col <- input$comp_group_by
+    score_col <- get_sc(current_obj())
+    use_abs   <- isTRUE(input$comp_abs_score)
+
+    # Build temporary plot object — no av_subset() to avoid NSE issues
+    tmp_obj <- current_obj()
+    tmp_obj$data  <- tmp_obj$data[tmp_obj$data[[input$comp_item_by]] == selected_item, ]
+    tmp_obj$stats <- list()
+
+    # Plot data prep
+    plot_df <- tmp_obj$data
+    plot_df$.y_val <- if (use_abs) abs(plot_df[[score_col]]) else plot_df[[score_col]]
+
+    y_label <- if (use_abs) paste0("|", score_col, "|") else score_col
+
+    output$comp_drilldown_ui <- renderUI({
+      bslib::card(
+        bslib::card_header(
+          tags$span(icon("chart-bar"),
+                    paste("Score Distribution:", selected_item))
+        ),
+        plotOutput("comp_drilldown_plot", height = "350px")
+      )
+    })
+
+    output$comp_drilldown_plot <- render_av_plot(
+      "comp_drilldown_plot",
+      ggplot2::ggplot(
+        plot_df,
+        ggplot2::aes(x = .data[[group_col]], y = .y_val,
+                     fill = .data[[group_col]])
+      ) +
+        ggplot2::geom_boxplot(alpha = 0.7, outlier.shape = NA) +
+        ggplot2::geom_jitter(width = 0.2, alpha = 0.6, size = 1.5) +
+        ggplot2::labs(
+          x = group_col,
+          y = y_label,
+          title = NULL
+        ) +
+        av_theme_alpha() +
+        ggplot2::theme(legend.position = "none"),
+      height = 350L
+    )
   })
 
   # =========================================================================
