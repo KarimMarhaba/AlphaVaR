@@ -54,5 +54,9 @@ utils::globalVariables(c(
   "clinvar_id", "clinical_significance", "clinvar_trait", "is_pathogenic",
   # TASK_27: Clinical Validation (Sprint B)
   "category", "discovery", "sensitivity", "specificity",
-  "n_pathogenic", "n_vus", "n_high_interest", "n_total"
+  "n_pathogenic", "n_vus", "n_high_interest", "n_total",
+  # TASK_REGULATORY_IMPACT: Summarize / Prioritization engine
+  "max_abs_score", "mean_score", "median_score", "n_tracks", "n_tissues",
+  "n_sig_tracks", "direction_consistency", "direction_sign",
+  "lead_category", "inner_mean", "inner_median"
 ))
