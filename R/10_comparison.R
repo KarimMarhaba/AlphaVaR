@@ -913,3 +913,144 @@ av_get_intersection <- function(obj, group_by, compare_by, n = 50,
 
   result
 }
+
+
+# =============================================================================
+# av_tag_cohort(): Cohort Builder — tag filtered rows/variants as a named group
+# =============================================================================
+
+#' Tag filtered variants as a named cohort
+#'
+#' Assigns a cohort label to rows of an \code{AlphaVarSet} object based on a
+#' filtered subset. The label is written to a new categorical column
+#' (\code{custom_cohort} by default) which can then be used in
+#' \code{av_compare_groups()} for differential analysis.
+#'
+#' In long-format data (one row per variant-modality combination), two scoping
+#' modes are available:
+#' \itemize{
+#'   \item \code{"rows"}: Only the exact rows present in \code{filtered_obj}
+#'     are tagged (matched via composite key: \code{variant_id} + \code{modality}
+#'     + any shared character/factor columns).
+#'   \item \code{"variants"}: All rows whose \code{variant_id} appears in
+#'     \code{filtered_obj$data} are tagged — including modalities not present
+#'     in the filtered subset.
+#' }
+#'
+#' @param obj An \code{AlphaVarSet}. The full (unfiltered) base dataset.
+#' @param filtered_obj An \code{AlphaVarSet}. A filtered subset of \code{obj},
+#'   typically produced by \code{av_subset()} or \code{av_get_top()}.
+#' @param cohort_name Character. Name for the cohort (e.g., \code{"Brain_ATAC"}).
+#'   Will be trimmed of whitespace. Must be non-empty.
+#' @param col_name Character. Name of the cohort column. Default
+#'   \code{"custom_cohort"}.
+#' @param bg_label Character. Label for untagged rows. Default
+#'   \code{"Unassigned"}.
+#' @param scope Character. One of \code{"rows"} or \code{"variants"}.
+#'
+#' @return An updated \code{AlphaVarSet} with the cohort column added/updated.
+#'   The number of overwritten rows (rows that already had a non-background
+#'   label) is stored as \code{attr(result, "cohort_overwrite_count")}.
+#'
+#' @examples
+#' \dontrun{
+#' brain_atac <- obj |> av_subset(modality == "ATAC" & score > 0.8)
+#' obj <- av_tag_cohort(obj, brain_atac, "Brain_High_ATAC", scope = "variants")
+#' obj <- av_compare_groups(obj, group_by = "custom_cohort", compare_by = "gene")
+#' }
+#'
+#' @importFrom dplyr semi_join mutate if_else
+#' @export
+av_tag_cohort <- function(obj,
+                          filtered_obj,
+                          cohort_name,
+                          col_name  = "custom_cohort",
+                          bg_label  = "Unassigned",
+                          scope     = c("rows", "variants")) {
+  validate_AlphaVarSet(obj)
+  validate_AlphaVarSet(filtered_obj)
+  scope <- match.arg(scope)
+
+  # --- Validate cohort_name ---
+  cohort_name <- trimws(cohort_name)
+  if (nchar(cohort_name) == 0) {
+    stop("'cohort_name' must not be empty after trimming whitespace.")
+  }
+
+  dat <- obj$data
+
+  # --- Initialise column if absent ---
+  if (!col_name %in% names(dat)) {
+    dat[[col_name]] <- bg_label
+  }
+  dat[[col_name]] <- as.character(dat[[col_name]])
+
+  # --- Count rows that will be overwritten (had a real label before) ---
+  overwrite_count <- 0L
+
+  if (scope == "variants") {
+    # Tag all rows whose variant_id appears in filtered_obj
+    tagged_ids <- unique(filtered_obj$data[["variant_id"]])
+    to_tag <- dat[["variant_id"]] %in% tagged_ids
+    overwrite_count <- sum(to_tag &
+                             !is.na(dat[[col_name]]) &
+                             dat[[col_name]] != bg_label &
+                             dat[[col_name]] != cohort_name)
+    dat[[col_name]][to_tag] <- cohort_name
+
+  } else {
+    # scope == "rows": composite key matching
+    # Build join keys: variant_id + modality (if present) + other shared
+    # character/factor columns (excludes score columns and col_name itself)
+    candidate_keys <- c("variant_id")
+    if ("modality" %in% names(dat) && "modality" %in% names(filtered_obj$data)) {
+      candidate_keys <- c(candidate_keys, "modality")
+    }
+    extra <- setdiff(
+      names(dat)[vapply(dat, function(x) is.character(x) || is.factor(x),
+                        logical(1))],
+      c(candidate_keys, col_name, "gene", "coords")  # exclude high-cardinality cols
+    )
+    extra_shared <- intersect(extra, names(filtered_obj$data))
+    join_keys <- unique(c(candidate_keys, extra_shared))
+
+    # Find matching row indices via semi_join
+    dat$.row_idx <- seq_len(nrow(dat))
+    matched <- dplyr::semi_join(
+      dat[, c(".row_idx", join_keys)],
+      filtered_obj$data[, intersect(names(filtered_obj$data), join_keys),
+                        drop = FALSE],
+      by = join_keys
+    )
+    to_tag_idx <- matched$.row_idx
+    dat$.row_idx <- NULL
+
+    overwrite_count <- sum(
+      !is.na(dat[[col_name]][to_tag_idx]) &
+        dat[[col_name]][to_tag_idx] != bg_label &
+        dat[[col_name]][to_tag_idx] != cohort_name
+    )
+    dat[[col_name]][to_tag_idx] <- cohort_name
+  }
+
+  # Ensure column is character (auto-detected as categorical in Shiny dropdowns)
+  dat[[col_name]] <- as.character(dat[[col_name]])
+
+  # --- Update object ---
+  obj$data  <- dat
+  obj$stats <- list()
+  obj$meta$filter_history <- c(
+    obj$meta$filter_history,
+    list(list(
+      description = paste0("Tagged ", sum(dat[[col_name]] == cohort_name),
+                           " rows as '", cohort_name, "' in '", col_name,
+                           "' (scope: ", scope, ")"),
+      n_before    = nrow(dat),
+      n_after     = nrow(dat),
+      timestamp   = Sys.time()
+    ))
+  )
+
+  attr(obj, "cohort_overwrite_count") <- overwrite_count
+  obj
+}

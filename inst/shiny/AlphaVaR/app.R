@@ -76,7 +76,33 @@ ui <- page_sidebar(
     hr(),
     
     # Download
-    downloadButton("download_data", "Download Filtered CSV", class = "w-100")
+    downloadButton("download_data", "Download Filtered CSV", class = "w-100"),
+
+    hr(),
+
+    # --- Cohort Builder ---
+    bslib::card(
+      bslib::card_header(
+        class = "bg-primary text-white",
+        tags$span(icon("tags"), " Cohort Builder")
+      ),
+      bslib::card_body(
+        class = "p-2",
+        textInput("cohort_name", "Cohort Name",
+                  placeholder = "e.g., Brain_High_ATAC"),
+        radioButtons("cohort_scope", "Tagging Scope",
+                     choices = c("Exact Rows Only"       = "rows",
+                                 "All Rows for Variant"  = "variants"),
+                     inline = TRUE),
+        actionButton("save_cohort_btn", "Tag Current Data",
+                     icon = icon("tags"),
+                     class = "btn-success w-100"),
+        actionButton("reset_cohort_btn", "Reset Cohorts",
+                     icon = icon("trash"),
+                     class = "btn-outline-danger w-100 mt-2"),
+        uiOutput("cohort_summary")
+      )
+    )
   ),
   
   # --- Main Content ---
@@ -597,6 +623,42 @@ server <- function(input, output, session) {
   filters <- reactiveVal(list())
   filter_counter <- reactiveVal(0)
   mechanism_results <- reactiveVal(NULL)
+  filter_trigger <- reactiveVal(0)  # increment to force filter re-application
+
+  # --- Filter Application Helper (reusable for apply_filters + cohort save) ---
+  .apply_filters_to_base <- function() {
+    obj <- original_obj()
+    req(obj)
+    current_filters <- filters()
+    for (f in current_filters) {
+      col  <- input[[paste0(f$id, "_column")]]
+      type <- input[[paste0(f$id, "_type")]]
+      if (is.null(col) || col == "") next
+      tryCatch({
+        if (type == "top_n") {
+          n      <- input[[paste0(f$id, "_n")]]      %||% 10L
+          method <- input[[paste0(f$id, "_method")]] %||% "max"
+          obj <- av_get_top(obj, n = n, group_by = col, method = method)
+        } else if (type == "specific") {
+          val <- input[[paste0(f$id, "_value")]]
+          if (!is.null(val))
+            obj <- av_subset(obj, .data[[col]] == val,
+                             .description = paste0(col, " = ", val))
+        } else if (type == "threshold") {
+          thresh <- input[[paste0(f$id, "_threshold")]] %||% 0.5
+          obj <- av_subset(obj, abs(score) >= thresh,
+                           .description = paste0("score >= ", thresh))
+        }
+      }, error = function(e) {
+        showNotification(paste("Filter error:", e$message), type = "error")
+      })
+    }
+    if (nrow(obj$data) > 0) {
+      obj <- tryCatch(av_calc_enrichment(obj, run_wilcoxon = FALSE),
+                      error = function(e) obj)
+    }
+    current_obj(obj)
+  }
   
   # --- Debounced Inputs (Performance: prevent reactive cascades) ---
   volcano_threshold_d <- shiny::debounce(
@@ -812,53 +874,18 @@ server <- function(input, output, session) {
   
   # --- Apply Filters ---
   observeEvent(input$apply_filters, {
-    obj <- original_obj()
-    req(obj)
-    
-    current_filters <- filters()
-    
-    for (f in current_filters) {
-      col <- input[[paste0(f$id, "_column")]]
-      type <- input[[paste0(f$id, "_type")]]
-      
-      if (is.null(col) || col == "") next
-      
-      tryCatch({
-        if (type == "top_n") {
-          n <- input[[paste0(f$id, "_n")]]
-          if (is.null(n)) n <- 10
-          method <- input[[paste0(f$id, "_method")]]
-          if (is.null(method)) method <- "max"
-          obj <- av_get_top(obj, n = n, group_by = col, method = method)
-          
-        } else if (type == "specific") {
-          val <- input[[paste0(f$id, "_value")]]
-          if (!is.null(val)) {
-            obj <- av_subset(obj, .data[[col]] == val, .description = paste0(col, " = ", val))
-          }
-          
-        } else if (type == "threshold") {
-          thresh <- input[[paste0(f$id, "_threshold")]]
-          if (is.null(thresh)) thresh <- 0.5
-          obj <- av_subset(obj, abs(score) >= thresh, .description = paste0("score >= ", thresh))
-        }
-      }, error = function(e) {
-        showNotification(paste("Filter error:", e$message), type = "error")
-      })
-    }
-    
-    # Recalculate enrichment on filtered data (using av_* function)
-    if (nrow(obj$data) > 0) {
-      obj <- tryCatch(
-        av_calc_enrichment(obj, run_wilcoxon = FALSE),
-        error = function(e) obj
-      )
-    }
-    
-    current_obj(obj)
-    showNotification(paste("Filters applied. Rows:", nrow(obj$data)), type = "message")
+    req(original_obj())
+    .apply_filters_to_base()
+    showNotification(paste("Filters applied. Rows:", nrow(current_obj()$data)),
+                     type = "message")
   })
-  
+
+  # Rehydration: re-apply filters whenever filter_trigger increments
+  observeEvent(filter_trigger(), {
+    req(original_obj(), filter_trigger() > 0)
+    .apply_filters_to_base()
+  })
+
   # --- Reset Filters ---
   observeEvent(input$reset_filters, {
     filters(list())
@@ -866,7 +893,84 @@ server <- function(input, output, session) {
     current_obj(original_obj())
     showNotification("Filters reset.", type = "message")
   })
-  
+
+  # --- Cohort Builder: Save ---
+  observeEvent(input$save_cohort_btn, {
+    req(input$cohort_name, original_obj(), current_obj())
+    cohort_nm <- trimws(input$cohort_name)
+    if (nchar(cohort_nm) == 0) {
+      showNotification("Cohort name cannot be empty.", type = "error")
+      return()
+    }
+    tryCatch({
+      updated <- av_tag_cohort(
+        obj          = original_obj(),
+        filtered_obj = current_obj(),
+        cohort_name  = cohort_nm,
+        scope        = input$cohort_scope
+      )
+      overwritten <- attr(updated, "cohort_overwrite_count") %||% 0L
+      original_obj(updated)
+      filter_trigger(filter_trigger() + 1L)  # trigger rehydration
+      if (overwritten > 0) {
+        showNotification(
+          paste0("Cohort '", cohort_nm, "' saved. ",
+                 overwritten, " row(s) were reassigned from a previous cohort."),
+          type = "warning", duration = 6
+        )
+      } else {
+        n_tagged <- sum(updated$data[["custom_cohort"]] == cohort_nm,
+                        na.rm = TRUE)
+        showNotification(
+          paste0("Cohort '", cohort_nm, "' saved (", n_tagged, " rows tagged)."),
+          type = "message"
+        )
+      }
+    }, error = function(e) {
+      showNotification(paste("Cohort error:", e$message), type = "error")
+    })
+  })
+
+  # --- Cohort Builder: Reset ---
+  observeEvent(input$reset_cohort_btn, {
+    base <- original_obj()
+    req(base)
+    if ("custom_cohort" %in% names(base$data)) {
+      base$data[["custom_cohort"]] <- NULL
+      base$stats <- list()
+      original_obj(base)
+      filter_trigger(filter_trigger() + 1L)
+      showNotification("All cohorts reset.", type = "message")
+    } else {
+      showNotification("No cohorts to reset.", type = "warning")
+    }
+  })
+
+  # --- Cohort Summary UI ---
+  output$cohort_summary <- renderUI({
+    base <- original_obj()
+    req(base)
+    if (!"custom_cohort" %in% names(base$data)) return(NULL)
+    tbl <- sort(table(base$data[["custom_cohort"]]), decreasing = TRUE)
+    rows <- lapply(names(tbl), function(nm) {
+      tags$tr(
+        tags$td(tags$code(nm, style = "font-size:0.8em")),
+        tags$td(class = "text-end", tbl[[nm]])
+      )
+    })
+    tags$div(
+      class = "mt-3",
+      tags$table(
+        class = "table table-sm table-borderless mb-0",
+        style = "font-size:0.85em",
+        tags$thead(tags$tr(
+          tags$th("Cohort"), tags$th(class = "text-end", "Rows")
+        )),
+        tags$tbody(rows)
+      )
+    )
+  })
+
   # --- Breadcrumbs ---
   output$breadcrumbs <- renderText({
     obj <- current_obj()
