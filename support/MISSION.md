@@ -72,33 +72,33 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 1. **Unify Score Extraction:** Finalize `av_get_scores()` and `get_sc()` to handle `raw` and `quantile` scores efficiently. [DONE]
 2. **Namespace Discipline:** Implement `AnnotationDbi` logic in all `R/` functions for gene mapping (strictly avoiding `library()` calls).
 3. **Terminology Standardization:** System-wide correction of "Entries" vs. "Variants" for scientific precision. [DONE]
-4. **Statistical Engine Refactoring:** Decouple grouping and statistical logic into `R/av_group.R` and `R/av_stats.R`. 
-5. **Performance Optimization:** Optimize memory management and loading times (vectorization over loops).
-6. **Architectural Audit:** AI-driven check of all core files against `ARCHITECTURE.md` and `MISSION.md`.
+4. **Statistical Engine Refactoring:** Decouple grouping and statistical logic into `R/av_group.R` and `R/av_stats.R`. [READY]
+5. **Performance Optimization:** Optimize memory management and loading times (vectorization over loops). [THINKING]
+6. **Architectural Audit:** AI-driven check of all core files against `ARCHITECTURE.md` and `MISSION.md`. [NEEDS_TEXT_PREPARATION]
 
 ### Sprint 2: The Interpretation Layer (Pouria’s Focus)
-7. **Evidence Scoring System:** Implement `av_score_evidence()` combining AlphaGenome, TSS distance, and conservation scores.
-8. **Tissue Enrichment:** Develop `av_enrich_tissue()` for automated track aggregation (supporting Cardio, Neuro, and Crohn's sets).
-9. **Causal Gene Prioritization:** Create weighted priority scores based on TSS distance and predicted impact.
-10. **Pleiotropy Index:** Implement variance-based metrics across tissues (Systemic vs. Specific impact).
-11. **Regulatory Impact Module:** Consensus-scoring to identify the most likely lead causal variant.
-12. **Model Compatibility:** Validate `av_*` functions across various AlphaGenome scoring models and track versions.
+7. **Evidence Scoring System:** Implement `av_score_evidence()` combining AlphaGenome, TSS distance, and conservation scores. [NOT]
+8. **Tissue Enrichment:** Develop `av_enrich_tissue()` for automated track aggregation (supporting Cardio, Neuro, and Crohn's sets). [READY]
+9. **Causal Gene Prioritization:** Create weighted priority scores based on TSS distance and predicted impact. [READY]
+10. **Pleiotropy Index:** Implement variance-based metrics across tissues (Systemic vs. Specific impact). [PRIOR_WORK_NEEDED]
+11. **Regulatory Impact Module:** Consensus-scoring to identify the most likely lead causal variant. [READY]
+12. **Model Compatibility:** Validate `av_*` functions across various AlphaGenome scoring models and track versions. [NEEDS_EXAMPLE_DATASETS]
 
 ### Sprint 3: UI/UX & Reporting (The Facade)
-13. **Reactive Calculation Logic:** Implement on-the-fly calculation vs. placeholders for missing results in Shiny/Reports.
-14. **Grouping Integration:** Expose the refactored statistical engine in the Shiny UI and Reports.
-15. **Oxford-Standard Reporting:** Overhaul the General Report Template for a high-impact aesthetic.
-16. **Modular Report Builder:** Enable user-defined selection of analysis modules in the Shiny interface.
-17. **Interactive Visualization:** Convert all static plots to `plotly` or `highcharter`.
-18. **Genomic Locus Optimization:** Compact design for Locus View including gene information on hover.
-19. **Hybrid Plot Validation:** Fix X-axis saturation logic in `av_plot_comparison()` to ensure accuracy.
-20. **Comparative Validation View:** Integrate external scores (PhyloP/CADD) in Shiny and Reports.
-21. **Dashboard Polish:** Add tooltips and functional triggers to header buttons.
-22. **User Support System:** Integrate step-by-step pop-ups, Help Tab, and a Bug Reporting button.
+13. **Reactive Calculation Logic:** Implement on-the-fly calculation vs. placeholders for missing results in Shiny/Reports. [POSSIBLE]
+14. **Grouping Integration:** Expose the refactored statistical engine in the Shiny UI and Reports. [PRIOR_WORK_NEEDED]
+15. **Oxford-Standard Reporting:** Overhaul the General Report Template for a high-impact aesthetic. [PRIOR_WORK_NEEDED]
+16. **Modular Report Builder:** Enable user-defined selection of analysis modules in the Shiny interface. [PRIOR_WORK_NEEDED]
+17. **Interactive Visualization:** Convert all static plots to `plotly` or `highcharter`. [POSSIBLE]
+18. **Genomic Locus Optimization:** Compact design for Locus View including gene information on hover. [POSSIBLE]
+19. **Hybrid Plot Validation:** Fix X-axis saturation logic in `av_plot_comparison()` to ensure accuracy. [POSSIBLE]
+20. **Comparative Validation View:** Integrate external scores (PhyloP/CADD) in Shiny and Reports. [NOT]
+21. **Dashboard Polish:** Add tooltips and functional triggers to header buttons. [POSSIBLE]
+22. **User Support System:** Integrate step-by-step pop-ups, Help Tab, and a Bug Reporting button. [PRIOR_WORK_NEEDED]
 
 ### Sprint 4: Scientific Launch
-23. **Documentation:** Generate a comprehensive `pkgdown` site for the R package.
-24. **AI-Assisted Interpretation:** Integrate experimental LLM-based plot and results analysis.
+23. **Documentation:** Generate a comprehensive `pkgdown` site for the R package. 
+24. **AI-Assisted Interpretation:** Integrate experimental LLM-based plot and results analysis. 
 25. **Data Infrastructure:** Create `inst/extdata` sample sets and run final simulations for CAD, Schizophrenia, and Crohn’s disease.
 26. **Manuscript 1.0:** Draft the primary publication focusing on the tool and interpretation layer.
 

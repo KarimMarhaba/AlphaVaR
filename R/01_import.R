@@ -99,6 +99,22 @@ av_import_csv <- function(file, col_map = list(), sep = ",") {
       dplyr::mutate(raw_score = as.numeric(raw_score))
   }
   
+  # 6b. In-Memory Compression: Factor-cast low-cardinality metadata columns
+
+  # Columns with highly redundant string values (e.g., biosample names repeated
+
+  # across thousands of tracks) are converted to factors to dramatically reduce
+  # the RAM footprint of large AlphaGenome datasets.
+  factor_targets <- c(
+    "modality", "track_name", "biosample_name", "biosample_type",
+    "ontology_curie", "data_source", "variant_scorer"
+  )
+  present_targets <- intersect(factor_targets, names(clean_data))
+  if (length(present_targets) > 0) {
+    clean_data <- clean_data %>%
+      dplyr::mutate(dplyr::across(dplyr::any_of(present_targets), factor))
+  }
+  
   # 7. Create Object
   obj <- AlphaVarSet(
     data = clean_data,

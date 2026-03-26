@@ -274,7 +274,17 @@ av_plot_score_hybrid <- function(obj, color_by = NULL, highlight_extreme = TRUE,
   plot_dat <- dat |>
     dplyr::filter(!is.na(score), !is.na(raw_score)) |>
     dplyr::mutate(
-      is_extreme = abs(score) > 0.99
+      is_extreme = abs(score) > 0.99,
+      # Hover text for plotly (shows both score types)
+      hover_text = paste0(
+        "Quantile: ", round(score, 4), "\n",
+        "Raw: ", round(raw_score, 4),
+        dplyr::if_else(
+          !is.na(variant_id),
+          paste0("\nVariant: ", variant_id),
+          ""
+        )
+      )
     )
   
   # Sample if too many points
@@ -293,7 +303,8 @@ av_plot_score_hybrid <- function(obj, color_by = NULL, highlight_extreme = TRUE,
   # Base plot
   if (!is.null(color_by) && color_by %in% names(plot_dat)) {
     # Colored by grouping variable
-    p <- ggplot2::ggplot(plot_dat, ggplot2::aes(x = raw_score, y = score)) +
+    p <- ggplot2::ggplot(plot_dat, ggplot2::aes(x = raw_score, y = score,
+                                                 text = hover_text)) +
       ggplot2::geom_point(
         ggplot2::aes(color = .data[[color_by]]),
         alpha = 0.6, size = 1
@@ -302,11 +313,13 @@ av_plot_score_hybrid <- function(obj, color_by = NULL, highlight_extreme = TRUE,
   } else {
     # Use hex binning for density if no color_by
     if (nrow(plot_dat) > 1000) {
-      p <- ggplot2::ggplot(plot_dat, ggplot2::aes(x = raw_score, y = score)) +
+      p <- ggplot2::ggplot(plot_dat, ggplot2::aes(x = raw_score, y = score,
+                                                   text = hover_text)) +
         ggplot2::geom_hex(bins = 50) +
         ggplot2::scale_fill_viridis_c(name = "Count", option = "plasma")
     } else {
-      p <- ggplot2::ggplot(plot_dat, ggplot2::aes(x = raw_score, y = score)) +
+      p <- ggplot2::ggplot(plot_dat, ggplot2::aes(x = raw_score, y = score,
+                                                   text = hover_text)) +
         ggplot2::geom_point(alpha = 0.5, size = 1.5, color = "steelblue")
     }
   }

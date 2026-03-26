@@ -6,3 +6,4 @@
 ^demo\.R$
 ^support$
 ^\.github$
+^\.vscode$

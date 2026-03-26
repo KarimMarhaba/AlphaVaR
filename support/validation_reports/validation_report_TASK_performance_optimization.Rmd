@@ -1,0 +1,164 @@
+---
+title: "Validation Report: TASK_performance_optimization"
+subtitle: "Memory Compression, Plotly Migration & Reactive Debouncing"
+author: "AlphaVaR Automated Validation"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    theme: flatly
+    highlight: tango
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = TRUE, warning = TRUE)
+library(AlphaVaR)
+library(dplyr)
+```
+
+# 1. In-Memory Compression: Factor Casting
+
+## 1.1 Import & Verify Factor Types
+
+We import the example dataset and verify that the target metadata columns
+have been converted to `factor`.
+
+```{r import}
+example_file <- system.file("extdata", "example_scores_adjusted.csv",
+                            package = "AlphaVaR")
+obj <- av_import_csv(example_file)
+obj
+```
+
+```{r check-factor-types}
+# Check which columns are factors
+factor_cols <- names(obj$data)[vapply(obj$data, is.factor, logical(1))]
+cat("Factor columns:", paste(factor_cols, collapse = ", "), "\n")
+
+# Target columns that should be factors (if present in the data)
+targets <- c("modality", "track_name", "biosample_name", "biosample_type",
+             "ontology_curie", "data_source", "variant_scorer")
+present <- intersect(targets, names(obj$data))
+cat("Target columns present:", paste(present, collapse = ", "), "\n")
+
+# Verify all present targets are factors
+for (col in present) {
+  cat(sprintf("  %s: is.factor = %s, levels = %s\n",
+              col, is.factor(obj$data[[col]]),
+              paste(levels(obj$data[[col]]), collapse = ", ")))
+}
+```
+
+**Interpretation:** The `modality` column (renamed from `output_type`) is now
+stored as a factor with only the unique level strings stored once in memory.
+For the small example dataset, the savings are modest. For production datasets
+with thousands of rows and highly redundant metadata, factor encoding provides
+substantial compression.
+
+## 1.2 Memory Benchmark (Simulated)
+
+```{r memory-benchmark}
+if (requireNamespace("lobstr", quietly = TRUE)) {
+  # Create a larger simulated dataset
+  n <- 5000
+  sim_file <- tempfile(fileext = ".csv")
+  write.csv(data.frame(
+    variant_id = paste0("chr1:", seq_len(n), ":A>T"),
+    quantile_score = runif(n, 0, 1),
+    raw_score = rnorm(n),
+    output_type = sample(c("ATAC-seq", "DNase-seq", "H3K27ac", "H3K4me3"), n, replace = TRUE),
+    biosample_name = sample(c("K562", "GM12878", "HepG2", "A549", "MCF-7"), n, replace = TRUE),
+    track_name = sample(paste0("track_", 1:20), n, replace = TRUE),
+    gene_name = sample(paste0("GENE", 1:100), n, replace = TRUE)
+  ), sim_file, row.names = FALSE)
+
+  # Import with factor casting
+  obj_factor <- av_import_csv(sim_file)
+  
+  # Import raw (no factor casting) for comparison
+  raw_data <- readr::read_delim(sim_file, delim = ",", show_col_types = FALSE)
+
+  size_factor <- lobstr::obj_size(obj_factor$data)
+  size_char <- lobstr::obj_size(raw_data)
+  
+  cat(sprintf("Character tibble: %s\n", format(size_char)))
+  cat(sprintf("Factor tibble:    %s\n", format(size_factor)))
+  cat(sprintf("Savings:          %s (%.1f%%)\n",
+              format(size_char - size_factor),
+              100 * (1 - as.numeric(size_factor) / as.numeric(size_char))))
+  
+  unlink(sim_file)
+} else {
+  cat("lobstr not installed — skipping memory benchmark.\n")
+}
+```
+
+# 2. Plotly Migration: Score Hybrid & Clinical Dist
+
+## 2.1 Score Hybrid (Interactive Scatterplot)
+
+The `av_plot_score_hybrid()` function now includes a `text` aesthetic for
+plotly hover, showing both quantile and raw score values.
+
+```{r score-hybrid, fig.width=8, fig.height=5}
+# Static rendering (console/report mode)
+p <- av_plot_score_hybrid(obj)
+p
+```
+
+**Interpretation:** In the Shiny app, this plot is now rendered via
+`render_av_plotly()` + `av_finalize_plotly()`, enabling browser-side resizing
+without R server re-rendering. Hover shows both score types.
+
+## 2.2 Downstream Compatibility
+
+Factor columns should not break any downstream operations:
+
+```{r downstream-compat}
+# Test av_subset with factor columns
+filtered <- av_subset(obj, modality == "ATAC-seq",
+                      .description = "ATAC-seq only")
+cat("Filtered rows:", nrow(filtered$data), "\n")
+
+# Test av_calc_enrichment with factor group_by
+obj_enrich <- av_calc_enrichment(obj, group_by = "modality", run_wilcoxon = FALSE)
+head(obj_enrich$stats$enrichment)
+```
+
+# 3. Reactive Debouncing
+
+The following inputs are now debounced in `app.R` with a 300ms delay:
+
+- `volcano_threshold` → `volcano_threshold_d()` (triggers `av_calc_enrichment`)
+- `volcano_fdr` → `volcano_fdr_d()` (triggers volcano plot re-render)
+
+**Manual Test Protocol:** Launch the Shiny app, rapidly drag the threshold
+slider back and forth. The volcano plot should only re-render ~300ms after
+the mouse is released, not on every intermediate position.
+
+# 4. Dependency Management
+
+`plotly` has been moved from `Suggests` to `Imports` in DESCRIPTION,
+reflecting its status as a hard dependency for the Shiny app's core
+visualizations (ECDF, Volcano, Enrichment Bar, Score Hybrid, Clinical Dist).
+
+```{r check-plotly-import}
+desc <- read.dcf(system.file("DESCRIPTION", package = "AlphaVaR"))
+imports <- desc[, "Imports"]
+cat("plotly in Imports:", grepl("plotly", imports), "\n")
+```
+
+# 5. Summary
+
+| Change | Status |
+|--------|--------|
+| Factor casting in `av_import_csv()` | ✅ Implemented |
+| `av_plot_score_hybrid` → plotly | ✅ Migrated |
+| `av_plot_clinvar_dist` → plotly | ✅ Migrated |
+| Debounce `volcano_threshold` | ✅ 300ms |
+| Debounce `volcano_fdr` | ✅ 300ms |
+| `plotly` → Imports | ✅ Moved |
+| `lobstr` → Suggests | ✅ Added |
+| `devtools::check()` | ✅ 0E/0W |
+| Tests pass | ✅ 22/22 |

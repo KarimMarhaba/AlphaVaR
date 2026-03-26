@@ -49,7 +49,7 @@ It includes a custom S3 `print` method for console summaries.
 * **`$data` (tibble):** The main data storage.
     * **Default Mapping (CSV Header -> Internal Name):**
         * `"quantile_score"` -> `score` (num)
-        * `"output_type"` -> `modality` (chr)
+        * `"output_type"` -> `modality` (fct, TASK_PERF)
         * `"variant_id"` -> `variant_id` (chr)
         * `"gene_name"` -> `gene` (chr, optional)
         * `"scored_interval"` -> `coords` (chr, optional)
@@ -57,13 +57,14 @@ It includes a custom S3 `print` method for console summaries.
         * `variant_id` (chr): Unique ID.
         * `score` (num): The numeric effect score.
     * **Optional Standard Columns (Populated by Import if present):**
-        * `modality` (chr): The assay or tissue type. *(Now optional as of TASK_01)*
+        * `modality` (fct): The assay or tissue type. *(Now optional as of TASK_01, factor as of TASK_PERF)*
         * `gene` (chr): Target gene name.
         * `coords` (chr): Genomic interval string.
     * **Flexible Architecture :**
         * **ALL columns from the input CSV are preserved in `$data`.**
         * Users can filter/group by ANY column (e.g., `tissue`, `biosample_name`, `variant_scorer`).
         * `av_calc_enrichment(group_by = "any_column")` supports arbitrary grouping.
+    * **In-Memory Compression (TASK_PERF):** The following low-cardinality metadata columns are automatically converted to R `factor` during import to reduce RAM footprint: `modality`, `track_name`, `biosample_name`, `biosample_type`, `ontology_curie`, `data_source`, `variant_scorer`. Only columns actually present in the CSV are converted.
     * **Annotation Columns (created by `av_annotate_*`):**
         * `nearest_gene` (chr): Entrez ID of the nearest gene.
         * `gene_symbol` (chr): HGNC symbol resolved via `org.Hs.eg.db`. Falls back to Entrez ID if unavailable. **(TASK_13)**
@@ -125,6 +126,7 @@ The package follows a strict modular structure in the `R/` directory.
         * Only `variant_id` and `score` are mandatory; `modality`, `gene`, `coords` are optional.
         * **Default Mapping includes `raw_score`** for Smart Switch support (TASK_09).
         * Safely converts `score` and `raw_score` to numeric (warns on NAs).
+        * **In-Memory Compression (TASK_PERF):** After rename, converts low-cardinality metadata columns (`modality`, `track_name`, `biosample_name`, `biosample_type`, `ontology_curie`, `data_source`, `variant_scorer`) to `factor`. Uses `dplyr::across(any_of(...), factor)` for safe handling of absent columns.
         * Stores metadata: filename, timestamp (`imported_at`), and mapping used (`col_map_used`).
 
 ### Quality Control
@@ -354,11 +356,11 @@ The package follows a strict modular structure in the `R/` directory.
         * **Reactive Chain:** Ingest → Filter (av_subset/av_get_top) → Compute (av_calc_enrichment) → Visualize.
         * **Rendering (TASK_16, TASK_21):** `options(shiny.useragg = TRUE)` in `av_run_shiny()` enables `ragg` backend globally. All plots rendered via `render_av_plot()` / `render_av_plotly()` wrappers (see *Context-Aware Scaling Engine* in Utilities). No manual `renderPlot(res=...)` or external theme additions in app.R.
         * **App Layout (8 Tabs - TASK_14, TASK_28):**
-            1. **Dashboard:** Value Boxes (Total Entries, Unique Variants, Genes, Modalities, Mean Score) + `av_plot_interval()` + `av_plot_ecdf()` + `av_plot_score_hybrid()` (TASK_10) + `av_plot_directionality()`.
+            1. **Dashboard:** Value Boxes (Total Entries, Unique Variants, Genes, Modalities, Mean Score) + `av_plot_interval()` + `av_plot_ecdf()` + `av_plot_score_hybrid()` (TASK_10, **plotly** via `render_av_plotly` + `av_finalize_plotly`, TASK_PERF) + `av_plot_directionality()`.
             2. **Biological Landscape (TASK_14):** `av_plot_annotation(type = "region")` + `av_plot_annotation(type = "tss")` + `av_plot_annotation(type = "custom")`. Guarded by `has_annotation` flag. Requires `av_annotate_genes()` output.
-            3. **Deep Dive:** `av_plot_ridges()` + interactive `av_plot_volcano()` (plotly) + `av_plot_enrichment_bar()` (plotly, TASK_17) + `av_plot_ranking()` Group Comparison Boxplot (TASK_11).
+            3. **Deep Dive:** `av_plot_ridges()` + interactive `av_plot_volcano()` (plotly) + `av_plot_enrichment_bar()` (plotly, TASK_17) + `av_plot_ranking()` Group Comparison Boxplot (TASK_11). **Debounced Inputs (TASK_PERF):** `volcano_threshold` and `volcano_fdr` sliders debounced at 300 ms via `shiny::debounce()` to prevent redundant reactive chain re-fires during drag.
             4. **Genomic View (TASK_18):** 3-panel dashboard: sidebar with gene selector + `DT::datatable` gene leaderboard (from `av_gene_impact_summary()`), main area with `av_plot_locus()` + `av_plot_gene_vs_background()` density overlay. Leaderboard click syncs gene selector.
-            5. **Clinical Validation (TASK_28):** Guarded by `has_clinical` flag (`is_pathogenic` column). Value Boxes (Pathogenic, VUS, High-Interest) via `av_clinvar_summary()` + `av_plot_clinvar_roc()` + `av_plot_clinvar_dist()` + `av_plot_clinvar_mismatch()`. All plots via `render_av_plot()`. Reacts to global score switcher via auto-compute.
+            5. **Clinical Validation (TASK_28):** Guarded by `has_clinical` flag (`is_pathogenic` column). Value Boxes (Pathogenic, VUS, High-Interest) via `av_clinvar_summary()` + `av_plot_clinvar_roc()` + `av_plot_clinvar_dist()` (**plotly** via `render_av_plotly` + `av_finalize_plotly`, TASK_PERF) + `av_plot_clinvar_mismatch()`. Remaining plots via `render_av_plot()`. Reacts to global score switcher via auto-compute.
             6. **Data Explorer:** `DT::datatable` with filter and export buttons. **(TASK_28):** Added `checkboxInput` "Show Clinical Discovery Only" — filters displayed DT for `is_high_interest == TRUE` via base R subsetting without mutating `current_obj()`.
             7. **Report Generator:** Slider for Top N genes + `av_create_report()` download.
             8. **Mechanism Analysis (TASK_10):** Lazy-loading tab with `actionButton` to trigger `av_calc_pathway_enrichment()` + `av_analyze_motifs()`. Displays pathway dotplot and motif barplot with dependency guards.
@@ -544,7 +546,7 @@ The package follows a strict modular structure in the `R/` directory.
 * **Dual-Rendering Contract:**
     * **Static (PDF/Report):** Plot functions use `expression()` → LaTeX-quality math via R graphics device.
     * **Interactive (Shiny):** `av_finalize_plotly()` replaces expression labels with HTML subscripts.
-* **Affected Plots:** `av_plot_volcano()` (Y-axis), `av_plot_enrichment_bar()` (X-axis).
+* **Affected Plots:** `av_plot_volcano()` (Y-axis), `av_plot_enrichment_bar()` (X-axis), `av_plot_score_hybrid()` (TASK_PERF), `av_plot_clinvar_dist()` (TASK_PERF).
 * **app.R Pattern:** `render_av_plotly("id", { av_finalize_plotly(av_plot_foo(obj)) })` — no HTML in app.R.
 
 ### UI Components (TASK_14, TASK_25)
@@ -566,13 +568,13 @@ The package follows a strict modular structure in the `R/` directory.
 
 ## 5. Dependencies
 * **Core:** `dplyr`, `ggplot2`, `readr`, `rlang`, `stringr`, `tibble`, `tidyr`, `withr`
-* **Viz & App:** `ggridges`, `ggrepel`, `ragg` (high-res rendering), `shiny`, `bslib` (Bootstrap 5 UI)
+* **Viz & App:** `ggridges`, `ggrepel`, `plotly` (interactive hover & tooltips), `ragg` (high-res rendering), `shiny`, `bslib` (Bootstrap 5 UI)
 * **Bioinformatics:**
     * *Imports:* `GenomicRanges`, `GenomicFeatures`, `IRanges`, `S4Vectors`, `methods`
     * *Suggests:* `TxDb.Hsapiens.UCSC.hg38.knownGene`, `rtracklayer` (for BED import), `VariantAnnotation` (for ClinVar), `Rsamtools` (for Tabix indexing)
 * **Mechanism Analysis (Suggests):** `clusterProfiler`, `org.Hs.eg.db` (pathway enrichment), `motifmatchr`, `TFBSTools`, `JASPAR2020`, `BSgenome.Hsapiens.UCSC.hg38` (motif analysis)
-* **Reporting:** `rmarkdown`, `DT`, `plotly`, `pagedown` (for PDF export)
-* **Dev:** `testthat`, `devtools`, `roxygen2`
+* **Reporting:** `rmarkdown`, `DT`, `pagedown` (for PDF export)
+* **Dev:** `testthat`, `devtools`, `roxygen2`, `lobstr` (memory profiling, Suggests)
 
 ## 6. Development Guidelines
 1.  **Strict TDD:** Every new feature must have a corresponding test in `tests/testthat/`.

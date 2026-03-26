@@ -161,7 +161,8 @@ ui <- page_sidebar(
         av_ui_plot_card(
           output_id = "dashboard_saturation",
           plot_id = "score_hybrid",
-          height = "450px"
+          height = "450px",
+          output_type = "plotly"
         )
       ),
       
@@ -405,7 +406,8 @@ ui <- page_sidebar(
           av_ui_plot_card(
             output_id = "clinical_dist",
             plot_id = "clinvar_dist",
-            height = "450px"
+            height = "450px",
+            output_type = "plotly"
           )
         ),
         
@@ -534,6 +536,14 @@ server <- function(input, output, session) {
   filters <- reactiveVal(list())
   filter_counter <- reactiveVal(0)
   mechanism_results <- reactiveVal(NULL)
+  
+  # --- Debounced Inputs (Performance: prevent reactive cascades) ---
+  volcano_threshold_d <- shiny::debounce(
+    shiny::reactive(input$volcano_threshold), millis = 300
+  )
+  volcano_fdr_d <- shiny::debounce(
+    shiny::reactive(input$volcano_fdr), millis = 300
+  )
   
   # --- TASK_10: Score Switcher Observer ---
   observeEvent(input$metric_type, {
@@ -889,7 +899,7 @@ server <- function(input, output, session) {
   })
   
   # --- TASK_10: Saturation QC Plot ---
-  output$dashboard_saturation <- render_av_plot("dashboard_saturation", {
+  output$dashboard_saturation <- render_av_plotly("dashboard_saturation", {
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
     
@@ -897,18 +907,15 @@ server <- function(input, output, session) {
     has_both_scores <- all(c("score", "raw_score") %in% names(obj$data))
     
     if (!has_both_scores) {
-      plot.new()
-      text(0.5, 0.5, 
-           "Saturation check requires both 'score' and 'raw_score' columns.\nNot available in this dataset.", 
-           col = "grey50", cex = 1.1)
-      return()
+      return(plotly::plotly_empty() |>
+               plotly::layout(title = "Saturation check requires both 'score' and 'raw_score' columns."))
     }
     
     tryCatch(
-      av_plot_score_hybrid(obj),
+      av_finalize_plotly(av_plot_score_hybrid(obj)),
       error = function(e) {
-        plot.new()
-        text(0.5, 0.5, paste("Error:", e$message), col = "red")
+        plotly::plotly_empty() |>
+          plotly::layout(title = paste("Error:", e$message))
       }
     )
   })
@@ -1205,7 +1212,7 @@ server <- function(input, output, session) {
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
     
-    threshold <- input$volcano_threshold
+    threshold <- volcano_threshold_d()
     if (is.null(threshold)) threshold <- 0.5
     
     group_by <- input$volcano_group_by
@@ -1222,7 +1229,7 @@ server <- function(input, output, session) {
     obj <- volcano_enrichment_obj()
     req(obj, !is.null(obj$stats$enrichment))
     
-    fdr_cutoff <- input$volcano_fdr
+    fdr_cutoff <- volcano_fdr_d()
     if (is.null(fdr_cutoff)) fdr_cutoff <- 0.05
     
     # Get selected groups to highlight/filter
@@ -1470,14 +1477,14 @@ server <- function(input, output, session) {
   })
   
   # --- Distribution Plot ---
-  output$clinical_dist <- render_av_plot("clinical_dist", {
+  output$clinical_dist <- render_av_plotly("clinical_dist", {
     obj <- current_obj()
     req(obj, "is_pathogenic" %in% names(obj$data))
     tryCatch(
-      av_plot_clinvar_dist(obj),
+      av_finalize_plotly(av_plot_clinvar_dist(obj)),
       error = function(e) {
-        plot.new()
-        text(0.5, 0.5, paste("Error:", e$message), col = "red")
+        plotly::plotly_empty() |>
+          plotly::layout(title = paste("Error:", e$message))
       }
     )
   })

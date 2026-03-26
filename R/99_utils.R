@@ -6,6 +6,7 @@
 #' @keywords internal
 #' @importFrom dplyr %>%
 #' @importFrom ragg agg_png
+#' @importFrom plotly ggplotly plotly_empty renderPlotly layout
 #' @importFrom utils head modifyList
 NULL
 

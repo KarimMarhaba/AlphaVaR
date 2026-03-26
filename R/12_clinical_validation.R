@@ -359,7 +359,20 @@ av_plot_clinvar_dist <- function(obj, group_by = NULL) {
         .data$is_vus ~ "VUS",
         TRUE ~ "Other"
       ),
-      val = .data[[score_col]]
+      val = .data[[score_col]],
+      # Hover text for plotly (both score types)
+      hover_text = paste0(
+        "Category: ", dplyr::case_when(
+          .data$is_pathogenic ~ "Pathogenic",
+          stringr::str_detect(.data$clinical_significance,
+                               "(?i)Benign") ~ "Benign",
+          .data$is_vus ~ "VUS",
+          TRUE ~ "Other"
+        ), "\n",
+        "Quantile: ", round(.data$score, 4), "\n",
+        "Raw: ", round(.data$raw_score, 4), "\n",
+        "Variant: ", .data$variant_id
+      )
     ) |>
     dplyr::filter(.data$category %in% c("Pathogenic", "VUS", "Benign"))
 
@@ -401,7 +414,8 @@ av_plot_clinvar_dist <- function(obj, group_by = NULL) {
 
   # --- Build plot ---
   p <- ggplot2::ggplot(plot_dat, ggplot2::aes(x = category, y = val,
-                                                fill = category)) +
+                                                fill = category,
+                                                text = hover_text)) +
     ggplot2::geom_violin(alpha = 0.6, trim = FALSE) +
     ggplot2::geom_boxplot(width = 0.15, fill = "white", alpha = 0.8,
                            outlier.size = 0.5) +
