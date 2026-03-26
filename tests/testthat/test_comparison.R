@@ -304,8 +304,8 @@ test_that("av_as_subsets clears stats in sub-objects", {
     tissue = rep(c("Brain", "Heart", "Liver"), each = 10)
   )
   obj <- AlphaVarSet(dat)
-  # Add some fake stats
-  obj$stats$enrichment <- tibble::tibble(group = "test", p_adj = 0.01)
+  # Add some fake stats in the new comparison architecture
+  obj$stats$comparisons <- list(enrichment = list(fisher_tidy = tibble::tibble(group = "test", p_adj = 0.01)))
 
   result <- av_as_subsets(obj, "tissue")
 
@@ -894,4 +894,17 @@ test_that("av_recode_groups warns on unmatched values set to NA", {
   )
 
   expect_equal(sum(is.na(result$data$recoded)), 4)
+})
+
+# ==============================================================================
+# PART: Empty comparison template schema (utils_stats.R)
+# ==============================================================================
+
+test_that(".empty_comparison_tidy includes epsilon_sq and kw_p columns", {
+  tpl <- AlphaVaR:::.empty_comparison_tidy()
+  expect_true("epsilon_sq" %in% names(tpl))
+  expect_true("kw_p" %in% names(tpl))
+  expect_true("effect_size" %in% names(tpl))
+  expect_true("significance_stars" %in% names(tpl))
+  expect_equal(nrow(tpl), 0)
 })

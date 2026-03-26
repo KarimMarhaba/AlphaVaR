@@ -112,15 +112,14 @@ test_that("av_subset sets $stats to NULL (lazy stats pattern)", {
   )
   obj <- AlphaVarSet(dat)
 
-  # Manually add fake stats
-  obj$stats$enrichment <- data.frame(fake = TRUE)
-  obj$stats$wilcoxon <- data.frame(fake = TRUE)
+  # Manually add fake stats in the new comparison architecture
+  obj$stats$comparisons <- list(enrichment = list(fisher_tidy = data.frame(fake = TRUE)))
   expect_true(length(obj$stats) > 0)
 
   # After subset, stats MUST be NULL/empty
   subset_obj <- av_subset(obj, modality == "Brain")
   expect_equal(length(subset_obj$stats), 0)
-  expect_null(subset_obj$stats$enrichment)
+  expect_null(subset_obj$stats$comparisons)
 })
 
 test_that("av_subset appends to $meta$filter_history", {
@@ -162,16 +161,16 @@ test_that("av_calc_enrichment works with any grouping column", {
 
   # Group by default (modality)
   obj_mod <- av_calc_enrichment(obj, group_by = "modality")
-  expect_true("enrichment" %in% names(obj_mod$stats))
-  expect_equal(nrow(obj_mod$stats$enrichment), 3)  # 3 modalities
+  expect_true("enrichment" %in% names(obj_mod$stats$comparisons))
+  expect_equal(nrow(obj_mod$stats$comparisons[["enrichment"]]$fisher_tidy), 3)  # 3 modalities
 
   # Group by custom column 'tissue'
   obj_tissue <- av_calc_enrichment(obj, group_by = "tissue")
-  expect_equal(nrow(obj_tissue$stats$enrichment), 6)  # 6 tissues
+  expect_equal(nrow(obj_tissue$stats$comparisons[["enrichment"]]$fisher_tidy), 6)  # 6 tissues
 
   # Group by custom column 'variant_scorer'
   obj_scorer <- av_calc_enrichment(obj, group_by = "variant_scorer")
-  expect_equal(nrow(obj_scorer$stats$enrichment), 2)  # 2 scorers
+  expect_equal(nrow(obj_scorer$stats$comparisons[["enrichment"]]$fisher_tidy), 2)  # 2 scorers
 })
 
 test_that("av_calc_enrichment handles small/empty subsets gracefully", {
@@ -236,7 +235,7 @@ v10,0.05,Liver,GENE5,chr5:200-300,Lobe,scorer_A"
 
   # Now calculate enrichment by gene
   cortex_obj <- av_calc_enrichment(cortex_obj, group_by = "gene")
-  expect_true("enrichment" %in% names(cortex_obj$stats))
+  expect_true("enrichment" %in% names(cortex_obj$stats$comparisons))
 
   # Filter history should be tracked
   history <- av_get_filter_history(cortex_obj)
@@ -262,7 +261,7 @@ test_that("workflow: user can drill down by tissue then by gene", {
     av_calc_enrichment(group_by = "gene")
 
   # Should have enrichment stats
-  expect_true("enrichment" %in% names(result$stats))
+  expect_true("enrichment" %in% names(result$stats$comparisons))
 
   # Should have filter history
   expect_equal(length(result$meta$filter_history), 1)

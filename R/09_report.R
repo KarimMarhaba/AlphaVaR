@@ -20,7 +20,7 @@ av_create_report <- function(obj, output_file = "AlphaVariant_Report.html",
   validate_AlphaVarSet(obj)
   
   # 1. Check if Stats are present, if not, compute them on the fly
-  if (is.null(obj$stats$enrichment)) {
+  if (is.null(obj$stats$comparisons[["enrichment"]])) {
     message("Statistics not found. Computing now (defaults)...")
     obj <- av_calc_enrichment(obj)
   }

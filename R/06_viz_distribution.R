@@ -54,10 +54,11 @@ av_plot_ridges <- function(obj, abs_score = TRUE, group_by = "modality", filter_
   
   # Sorting Logic: Use Wilcoxon results if available and grouping by modality
   subtitle_text <- paste0("Grouped by: ", group_by, " (sorted alphabetically)")
-  
-  if (!is.null(obj$stats$wilcoxon) && group_by == "modality") {
+  wilcoxon_tidy <- obj$stats$comparisons[["enrichment"]]$results_tidy
+
+  if (!is.null(wilcoxon_tidy) && group_by == "modality") {
     # Extract order from stats
-    order_levels <- obj$stats$wilcoxon |>
+    order_levels <- wilcoxon_tidy |>
       dplyr::arrange(median_diff) |>
       dplyr::pull(group)
     
@@ -146,8 +147,9 @@ av_plot_ranking <- function(obj, abs_score = TRUE, group_by = "modality",
   }
   
   # Sorting logic
-  if (!is.null(obj$stats$wilcoxon) && group_by == "modality") {
-    order_levels <- obj$stats$wilcoxon |> dplyr::arrange(median_diff) |> dplyr::pull(group)
+  wilcoxon_tidy_rank <- obj$stats$comparisons[["enrichment"]]$results_tidy
+  if (!is.null(wilcoxon_tidy_rank) && group_by == "modality") {
+    order_levels <- wilcoxon_tidy_rank |> dplyr::arrange(median_diff) |> dplyr::pull(group)
     available_levels <- unique(plot_dat$group_var)
     order_levels <- order_levels[order_levels %in% available_levels]
     plot_dat$group_var <- factor(plot_dat$group_var, levels = order_levels)

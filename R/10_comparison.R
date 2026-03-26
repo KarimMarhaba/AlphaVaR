@@ -19,8 +19,10 @@
 #'   \describe{
 #'     \item{method}{Character. e.g., "Wilcoxon-Mann-Whitney (BH)" or
 #'       "Kruskal-Wallis + Pairwise Wilcoxon (BH)".}
-#'     \item{global_p}{Numeric. Global Kruskal-Wallis p-value (3+ groups).
-#'       \code{NA_real_} for 2-group comparisons (no valid omnibus concept).}
+#'     \item{global_p}{Numeric. For multi-item comparisons with 3+ groups,
+#'       this is the \emph{minimum} p-value across all item-specific
+#'       Kruskal-Wallis tests (not a single omnibus test across items).
+#'       \code{NA_real_} for 2-group comparisons.}
 #'     \item{results_tidy}{A tibble with columns: \code{item}, \code{group_1},
 #'       \code{group_2}, \code{median_1}, \code{median_2}, \code{diff},
 #'       \code{p_val}, \code{p_adj}, \code{effect_size}, \code{effect_type},
@@ -447,9 +449,9 @@ av_compare_against_reference <- function(obj, group_by, compare_by,
     # Filter to valid groups only
     item_data <- item_data[item_data[[group_by]] %in% valid_groups, ]
 
-    # Kruskal-Wallis omnibus test
+    # Kruskal-Wallis omnibus test (2-argument form for stability)
     kt <- tryCatch(
-      stats::kruskal.test(val ~ factor(item_data[[group_by]]), data = item_data),
+      stats::kruskal.test(x = item_data$val, g = factor(item_data[[group_by]])),
       error = function(e) list(p.value = NA_real_, statistic = NA_real_)
     )
 
@@ -547,79 +549,8 @@ av_compare_against_reference <- function(obj, group_by, compare_by,
 }
 
 
-# =============================================================================
-# Internal helpers: Safe Wilcoxon & Rank-Biserial
-# =============================================================================
-
-#' Safe Wilcoxon test wrapper
-#' @keywords internal
-#' @noRd
-.safe_wilcox <- function(x, y) {
-  tryCatch(
-    stats::wilcox.test(x, y, exact = FALSE),
-    error = function(e) list(p.value = NA_real_, statistic = NA_real_),
-    warning = function(w) {
-      suppressWarnings(stats::wilcox.test(x, y, exact = FALSE))
-    }
-  )
-}
-
-#' Calculate Rank-Biserial Correlation from Wilcoxon U statistic
-#'
-#' r = 1 - 2U / (n1 * n2). Positive r indicates the first sample is
-#' stochastically larger than the second.
-#'
-#' @param U The Wilcoxon U (W) statistic. May be NA.
-#' @param n1 Sample size of first group.
-#' @param n2 Sample size of second group.
-#' @return Numeric, bounded from -1 to 1, or NA_real_.
-#' @keywords internal
-#' @noRd
-.calc_rank_biserial <- function(U, n1, n2) {
-  U_val <- if (!is.null(U) && !is.na(U)) unname(U) else NA_real_
-  if (!is.na(U_val) && n1 > 0 && n2 > 0) {
-    1 - (2 * U_val) / (n1 * n2)
-  } else {
-    NA_real_
-  }
-}
-
-
-# =============================================================================
-# Internal: p-value to significance stars
-# =============================================================================
-#' @keywords internal
-.p_to_stars <- function(p) {
-  dplyr::case_when(
-    is.na(p)  ~ "NA",
-    p < 0.001 ~ "***",
-    p < 0.01  ~ "**",
-    p < 0.05  ~ "*",
-    TRUE      ~ "ns"
-  )
-}
-
-
-# =============================================================================
-# Internal: empty tidy tibble template
-# =============================================================================
-#' @keywords internal
-.empty_comparison_tidy <- function() {
-  tibble::tibble(
-    item = character(),
-    group_1 = character(),
-    group_2 = character(),
-    median_1 = numeric(),
-    median_2 = numeric(),
-    diff = numeric(),
-    p_val = numeric(),
-    p_adj = numeric(),
-    effect_size = numeric(),
-    effect_type = character(),
-    method = character(),
-    significance_stars = character()
-  )
-}
+# NOTE: Statistical helpers (.safe_wilcox, .calc_rank_biserial, .p_to_stars,
+# .empty_comparison_tidy) are centralized in R/utils_stats.R.
 
 
 # =============================================================================

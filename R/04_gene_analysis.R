@@ -180,7 +180,7 @@ av_gene_impact_summary <- function(obj, threshold = 0.5, fdr_cutoff = 0.05) {
   tmp_obj <- av_calc_enrichment(tmp_obj, group_by = "gene",
                                 threshold = threshold, run_wilcoxon = FALSE)
 
-  enrichment <- tmp_obj$stats$enrichment
+  enrichment <- tmp_obj$stats$comparisons[["enrichment"]]$fisher_tidy
   if (!is.null(enrichment) && nrow(enrichment) > 0) {
     enr_slim <- enrichment |>
       dplyr::select(gene = group, p_adj)

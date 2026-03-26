@@ -1,0 +1,103 @@
+# =============================================================================
+# Centralized Statistical Helpers (Single Source of Truth)
+#
+# These internal functions are shared across:
+#   - R/03_core_stats.R  (av_calc_enrichment)
+#   - R/10_comparison.R  (av_compare_groups, av_compare_against_reference)
+#
+# Extracted from 10_comparison.R during Clean-Sweep Refactoring.
+# =============================================================================
+
+
+#' Safe Wilcoxon test wrapper
+#'
+#' Catches both errors (returns NA result) and warnings (suppresses the
+#' "cannot compute exact p-value with ties" message and re-runs).
+#'
+#' @param x Numeric vector (first sample).
+#' @param y Numeric vector (second sample).
+#' @return A list with at least \code{p.value} and \code{statistic}.
+#' @keywords internal
+#' @noRd
+.safe_wilcox <- function(x, y) {
+  tryCatch(
+    stats::wilcox.test(x, y, exact = FALSE),
+    error = function(e) list(p.value = NA_real_, statistic = NA_real_),
+    warning = function(w) {
+      suppressWarnings(stats::wilcox.test(x, y, exact = FALSE))
+    }
+  )
+}
+
+
+#' Calculate Rank-Biserial Correlation from Wilcoxon U statistic
+#'
+#' \eqn{r = 1 - 2U / (n_1 \cdot n_2)}. Positive r indicates the first sample
+#' is stochastically larger than the second (i.e., has higher ranks).
+#' Bounded from -1 to 1.
+#'
+#' @param U The Wilcoxon U (W) statistic. May be \code{NULL} or \code{NA}.
+#' @param n1 Sample size of first group.
+#' @param n2 Sample size of second group.
+#' @return Numeric scalar, bounded \code{[-1, 1]}, or \code{NA_real_}.
+#' @keywords internal
+#' @noRd
+.calc_rank_biserial <- function(U, n1, n2) {
+  U_val <- if (!is.null(U) && !is.na(U)) unname(U) else NA_real_
+  if (!is.na(U_val) && n1 > 0 && n2 > 0) {
+    1 - (2 * U_val) / (n1 * n2)
+  } else {
+    NA_real_
+  }
+}
+
+
+#' Convert p-values to significance stars
+#'
+#' @param p Numeric vector of p-values.
+#' @return Character vector: \code{"***"} (< 0.001), \code{"**"} (< 0.01),
+#'   \code{"*"} (< 0.05), \code{"ns"} (>= 0.05), or \code{"NA"}.
+#' @keywords internal
+#' @noRd
+.p_to_stars <- function(p) {
+  dplyr::case_when(
+    is.na(p)  ~ "NA",
+    p < 0.001 ~ "***",
+    p < 0.01  ~ "**",
+    p < 0.05  ~ "*",
+    TRUE      ~ "ns"
+  )
+}
+
+
+#' Empty comparison tidy tibble template
+#'
+#' Canonical schema for all comparison result tables (\code{results_tidy}).
+#' Used as fallback when no valid comparisons exist (e.g., all items skipped).
+#'
+#' Columns \code{epsilon_sq} and \code{kw_p} are included for schema
+#' consistency. They are \code{NA} for 2-group comparisons and for
+#' enrichment analyses (where Kruskal-Wallis is not applicable).
+#'
+#' @return A zero-row tibble with the canonical comparison schema.
+#' @keywords internal
+#' @noRd
+.empty_comparison_tidy <- function() {
+  tibble::tibble(
+    item = character(),
+    group_1 = character(),
+    group_2 = character(),
+    median_1 = numeric(),
+    median_2 = numeric(),
+    diff = numeric(),
+    p_val = numeric(),
+    p_adj = numeric(),
+    effect_size = numeric(),
+    effect_type = character(),
+    method = character(),
+    significance_stars = character(),
+    # Present in all schemas; NA for 2-group and enrichment comparisons
+    epsilon_sq = numeric(),
+    kw_p = numeric()
+  )
+}

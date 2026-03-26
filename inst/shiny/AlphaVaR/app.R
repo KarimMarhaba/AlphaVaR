@@ -578,7 +578,7 @@ server <- function(input, output, session) {
     preload <- getShinyOption("alphavar_preload")
     if (!is.null(preload) && is.null(original_obj())) {
       # Calculate enrichment if not already present
-      if (is.null(preload$stats$enrichment)) {
+      if (is.null(preload$stats$comparisons[["enrichment"]])) {
         preload <- tryCatch(
           av_calc_enrichment(preload, run_wilcoxon = FALSE),
           error = function(e) preload
@@ -1227,41 +1227,44 @@ server <- function(input, output, session) {
   
   output$volcano_plot <- render_av_plotly("volcano_plot", {
     obj <- volcano_enrichment_obj()
-    req(obj, !is.null(obj$stats$enrichment))
-    
+    req(obj, !is.null(obj$stats$comparisons[["enrichment"]]))
+
     fdr_cutoff <- volcano_fdr_d()
     if (is.null(fdr_cutoff)) fdr_cutoff <- 0.05
-    
+
     # Get selected groups to highlight/filter
     selected_groups <- input$volcano_filter_groups
-    
+
     # Filter enrichment results to selected groups only
     if (!is.null(selected_groups) && length(selected_groups) > 0) {
-      obj$stats$enrichment <- obj$stats$enrichment |>
+      obj$stats$comparisons[["enrichment"]]$fisher_tidy <-
+        obj$stats$comparisons[["enrichment"]]$fisher_tidy |>
         dplyr::filter(group %in% selected_groups)
     }
-    
-    if (is.null(obj$stats$enrichment) || nrow(obj$stats$enrichment) == 0) {
+
+    fisher_tidy <- obj$stats$comparisons[["enrichment"]]$fisher_tidy
+    if (is.null(fisher_tidy) || nrow(fisher_tidy) == 0) {
       return(plotly::plotly_empty() |>
                plotly::layout(title = "No groups selected"))
     }
-    
+
     tryCatch(
       av_finalize_plotly(av_plot_volcano(obj, fdr_threshold = fdr_cutoff)),
       error = function(e) plotly::plotly_empty()
     )
   })
-  
+
   # --- Enrichment Bar Chart (TASK_17) ---
   output$enrichment_bar_plot <- render_av_plotly("enrichment_bar_plot", {
     obj <- volcano_enrichment_obj()
-    req(obj, !is.null(obj$stats$enrichment))
-    
-    if (nrow(obj$stats$enrichment) == 0) {
+    req(obj, !is.null(obj$stats$comparisons[["enrichment"]]))
+
+    fisher_tidy <- obj$stats$comparisons[["enrichment"]]$fisher_tidy
+    if (is.null(fisher_tidy) || nrow(fisher_tidy) == 0) {
       return(plotly::plotly_empty() |>
                plotly::layout(title = "No enrichment data"))
     }
-    
+
     tryCatch(
       av_finalize_plotly(av_plot_enrichment_bar(obj)),
       error = function(e) plotly::plotly_empty()
@@ -1543,7 +1546,7 @@ server <- function(input, output, session) {
     cat("Current Dataset:\n")
     cat("- Entries:", nrow(obj$data), "\n")
     cat("- Filter steps:", length(obj$meta$filter_history), "\n")
-    cat("- Statistics computed:", !is.null(obj$stats$enrichment), "\n")
+    cat("- Statistics computed:", !is.null(obj$stats$comparisons[["enrichment"]]), "\n")
   })
   
   output$download_report <- downloadHandler(

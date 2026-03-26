@@ -330,7 +330,7 @@ for (i in seq_along(top_gene_names)) {
   cat("*This volcano plot shows the global enrichment statistics with variants from this gene highlighted.*\n\n")
   
   # Run enrichment on gene subset if not already present
-  if (is.null(params$obj$stats$enrichment)) {
+  if (is.null(params$obj$stats$comparisons[["enrichment"]])) {
     cat("*Note: Run av_calc_enrichment() on main object for volcano plot.*\n\n")
   } else {
     # Get modalities present in this gene
@@ -375,8 +375,8 @@ if (!is.null(params$obj$meta$filter_history)) {
 ## Enrichment Table
 
 ```{r enrichment-table}
-if (!is.null(params$obj$stats$enrichment)) {
-  res <- params$obj$stats$enrichment %>% 
+if (!is.null(params$obj$stats$comparisons[["enrichment"]])) {
+  res <- params$obj$stats$comparisons[["enrichment"]]$fisher_tidy |>
     mutate(
       significance = ifelse(p_adj < 0.05, "Significant", "NS"),
       p_adj_formatted = format(p_adj, scientific = TRUE, digits = 3)
@@ -398,7 +398,7 @@ if (!is.null(params$obj$stats$enrichment)) {
 *Primary enrichment visualization: bars rank groups by statistical significance.*
 
 ```{r enrichment-bar-plot, fig.height=6}
-if (!is.null(params$obj$stats$enrichment)) {
+if (!is.null(params$obj$stats$comparisons[["enrichment"]])) {
   p_bar <- av_plot_enrichment_bar(params$obj)
   print(p_bar)
 }
@@ -409,7 +409,7 @@ if (!is.null(params$obj$stats$enrichment)) {
 *Secondary view: Log2 Odds Ratio vs significance for outlier detection.*
 
 ```{r volcano-plot, fig.height=6}
-if (!is.null(params$obj$stats$enrichment)) {
+if (!is.null(params$obj$stats$comparisons[["enrichment"]])) {
   p_vol <- av_plot_volcano(params$obj) 
   print(plotly::ggplotly(p_vol, tooltip = c("label", "x", "y")))
 }

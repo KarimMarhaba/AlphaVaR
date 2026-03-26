@@ -27,12 +27,12 @@ av_plot_volcano <- function(obj, label_top_n = 15, highlight = NULL,
   validate_AlphaVarSet(obj)
 
   # 1. Check if stats exist
-  if (is.null(obj$stats$enrichment)) {
+  if (is.null(obj$stats$comparisons[["enrichment"]])) {
     stop("No enrichment statistics found. Please run av_calc_enrichment() first.")
   }
 
-  res <- obj$stats$enrichment
-  enrich_params <- obj$stats$params
+  res <- obj$stats$comparisons[["enrichment"]]$fisher_tidy
+  enrich_params <- obj$stats$comparisons[["enrichment"]]$params
 
   # Determine score mode label
   score_col <- get_sc(obj)
@@ -151,12 +151,12 @@ av_plot_volcano <- function(obj, label_top_n = 15, highlight = NULL,
 av_plot_enrichment_bar <- function(obj, fdr_threshold = 0.05, top_n = 20) {
   validate_AlphaVarSet(obj)
 
-  if (is.null(obj$stats$enrichment)) {
+  if (is.null(obj$stats$comparisons[["enrichment"]])) {
     stop("No enrichment statistics found. Please run av_calc_enrichment() first.")
   }
 
-  res <- obj$stats$enrichment
-  enrich_params <- obj$stats$params
+  res <- obj$stats$comparisons[["enrichment"]]$fisher_tidy
+  enrich_params <- obj$stats$comparisons[["enrichment"]]$params
 
   # Determine score mode label
   score_col <- get_sc(obj)

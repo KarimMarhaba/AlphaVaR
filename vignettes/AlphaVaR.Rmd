@@ -124,7 +124,7 @@ high-scoring variants:
 obj <- av_calc_enrichment(obj, group_by = "modality", threshold = 0.5)
 
 # View Fisher test results
-obj$stats$enrichment
+obj$stats$comparisons[["enrichment"]]$fisher_tidy
 ```
 
 The enrichment analysis includes:

@@ -8,29 +8,52 @@ av_calc_enrichment(
   obj,
   group_by = "modality",
   threshold = 0.5,
+  abs_score = TRUE,
   run_wilcoxon = TRUE
 )
 }
 \arguments{
 \item{obj}{An object of class \code{AlphaVarSet}.}
 
-\item{group_by}{The column to group by (default "modality").}
+\item{group_by}{The column to group by (default \code{"modality"}).}
 
-\item{threshold}{The score threshold for Fisher's test (default 0.5).}
+\item{threshold}{The score threshold for Fisher's test (default 0.5).
+Applied to absolute scores regardless of \code{abs_score}.}
 
-\item{run_wilcoxon}{Logical, whether to run the Wilcoxon test (time consuming).}
+\item{abs_score}{Logical. If \code{TRUE} (default), uses absolute scores
+for the Wilcoxon test. Set to \code{FALSE} to use raw (directional) scores.}
+
+\item{run_wilcoxon}{Logical, whether to run the Wilcoxon test (default
+\code{TRUE}). Set to \code{FALSE} for speed when only Fisher results are
+needed (e.g., in the Shiny app).}
 }
 \value{
-The updated \code{AlphaVarSet} object with results in \code{obj$stats}.
+The updated \code{AlphaVarSet} object with results stored in
+\code{obj$stats$comparisons[["enrichment"]]} as a list containing:
+\describe{
+\item{method}{Character. \code{"Fisher Exact + Wilcoxon Rank Sum"}.}
+\item{global_p}{\code{NA_real_} (not applicable for enrichment analysis).}
+\item{results_tidy}{A tibble with the Wilcoxon results in the canonical
+comparison schema (columns: \code{group}, \code{median_diff}, \code{p_val},
+\code{p_adj}, \code{effect_size}, \code{effect_type},
+\code{significance_stars}). \code{NULL} if
+\code{run_wilcoxon = FALSE}.}
+\item{fisher_tidy}{A tibble with the Fisher results (columns:
+\code{group}, \code{n_obs}, \code{n_hits}, \code{or}, \code{log2OR},
+\code{p_adj}, \code{neg_log10_fdr}).}
+\item{params}{List. The parameters used: \code{threshold},
+\code{group_by}, \code{abs_score}, \code{score_col}.}
+}
 }
 \description{
 Performs Fisher's Exact Test and Wilcoxon Rank Sum Test on the variants.
-Uses the active score column (quantile or raw) set via av_set_active_score().
-Results are stored in the \code{stats} slot of the object.
+Uses the active score column (quantile or raw) set via
+\code{av_set_active_score()}. Results are stored in the unified comparison
+architecture at \code{obj$stats$comparisons[["enrichment"]]}.
 }
 \examples{
 example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 obj <- av_import_csv(example_file)
 obj <- av_calc_enrichment(obj, group_by = "modality", threshold = 0.5)
-obj$stats$enrichment
+obj$stats$comparisons[["enrichment"]]$fisher_tidy
 }

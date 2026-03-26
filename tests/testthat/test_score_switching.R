@@ -183,16 +183,19 @@ test_that("av_calc_enrichment uses active score column", {
   
   # Calculate with quantile score
   obj_q <- av_calc_enrichment(obj, group_by = "modality", threshold = 0.5)
-  
+
   # Calculate with raw score
   obj <- av_set_active_score(obj, "raw")
   obj_r <- av_calc_enrichment(obj, group_by = "modality", threshold = 5)
-  
+
   # Results should be different
-  expect_false(identical(obj_q$stats$enrichment, obj_r$stats$enrichment))
-  
+  expect_false(identical(
+    obj_q$stats$comparisons[["enrichment"]]$fisher_tidy,
+    obj_r$stats$comparisons[["enrichment"]]$fisher_tidy
+  ))
+
   # Params should indicate which score was used
-  expect_equal(obj_r$stats$params$score_col, "raw_score")
+  expect_equal(obj_r$stats$comparisons[["enrichment"]]$params$score_col, "raw_score")
 })
 
 test_that("av_import_csv imports raw_score when present", {

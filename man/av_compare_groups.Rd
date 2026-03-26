@@ -26,8 +26,10 @@ The updated \code{AlphaVarSet} object with results stored in
 \describe{
 \item{method}{Character. e.g., "Wilcoxon-Mann-Whitney (BH)" or
 "Kruskal-Wallis + Pairwise Wilcoxon (BH)".}
-\item{global_p}{Numeric. Global Kruskal-Wallis p-value (3+ groups).
-\code{NA_real_} for 2-group comparisons (no valid omnibus concept).}
+\item{global_p}{Numeric. For multi-item comparisons with 3+ groups,
+this is the \emph{minimum} p-value across all item-specific
+Kruskal-Wallis tests (not a single omnibus test across items).
+\code{NA_real_} for 2-group comparisons.}
 \item{results_tidy}{A tibble with columns: \code{item}, \code{group_1},
 \code{group_2}, \code{median_1}, \code{median_2}, \code{diff},
 \code{p_val}, \code{p_adj}, \code{effect_size}, \code{effect_type},
