@@ -79,7 +79,7 @@ It includes a custom S3 `print` method for console summaries.
         * `is_vus` (lgl): TRUE if Uncertain_significance. **(TASK_23)**
         * `is_high_interest` (lgl): Discovery flag. TRUE if `score > threshold` AND NOT `is_pathogenic`. Highlights variants where AlphaGenome predicts high impact but ClinVar disagrees or has no entry. **(TASK_23)**
 * **`$stats` (list):** Storage for computed statistics to enable caching.
-    * `$enrichment`: Result of Fisher's Exact Test.
+    * ~~`$enrichment`~~: **MIGRATED (TASK_correct_3_10)** — Fisher's Exact Test results now stored at `$stats$comparisons[["enrichment"]]`. Direct `$stats$enrichment` is no longer populated.
     * `$wilcoxon`: Result of Wilcoxon Rank Sum Test.
     * `$comparisons` (named list): Results of `av_compare_groups()` / `av_compare_against_reference()`. Each entry is named `"<group_by>_by_<compare_by>"` (all-vs-all) or `"<group_by>_vs_<ref>_by_<compare_by>"` (many-to-one) and contains: **(TASK_GROUP_REFACTOR)**
         * `method` (chr): Statistical method used (e.g., "Wilcoxon-Mann-Whitney (BH)", "Kruskal-Wallis + Pairwise Wilcoxon (BH)", "Many-to-One Wilcoxon vs <ref> (BH)").
@@ -134,14 +134,24 @@ The package follows a strict modular structure in the `R/` directory.
     * `av_qc_summary(obj)`: Returns basic metrics (variant count, modalities, genes, mean score, missing values) as a tibble to verify import health.
     * `av_plot_qc_dist(obj, type = "histogram")`: Visualizes raw score distribution (histogram or density) to spot artifacts or skew.
 
+### Statistical Helpers (Shared Utilities)
+* **`R/utils_stats.R`**: **(NEW — TASK_correct_3_10)**
+    * Centralized statistical helper functions shared by `R/03_core_stats.R` and `R/10_comparison.R`. Eliminates code duplication.
+    * `.safe_wilcox(x, y, ...)`: Safe wrapper around `stats::wilcox.test()`. Returns `list(p_value, statistic)` on success, `list(p_value = NA_real_, statistic = NA_real_)` on failure (insufficient data, ties, etc.). Suppresses "cannot compute exact p-value with ties" warnings.
+    * `.calc_rank_biserial(u_stat, n1, n2)`: Computes rank-biserial correlation r = 1 − 2U/(n₁·n₂). Returns `NA_real_` if either group size is 0.
+    * `.p_to_stars(p)`: Converts numeric p-values to significance stars: `***` (< 0.001), `**` (< 0.01), `*` (< 0.05), `ns` (≥ 0.05), `""` (NA).
+    * `.empty_comparison_tidy()`: Returns a zero-row tibble with the canonical `results_tidy` column schema (item, group_1, group_2, median_1, median_2, diff, p_val, p_adj, effect_size, effect_type, method, significance_stars). Used for graceful empty returns.
+
 ### Statistics (The Engine)
 * **`R/03_core_stats.R`**:
-    * `av_calc_enrichment(obj, group_by = "modality", threshold = 0.5, run_wilcoxon = TRUE)`:
+    * `av_calc_enrichment(obj, group_by = "modality", threshold = 0.5, run_wilcoxon = TRUE, abs_score = TRUE)`: **(Updated — TASK_correct_3_10)**
         * **Flexible Grouping (TASK_01):** `group_by` accepts ANY column name in `$data` (e.g., `"tissue"`, `"biosample_name"`, `"variant_scorer"`).
-        * **Fisher's Exact Test:** Computes enrichment of high scores (`abs(score) >= threshold`) vs background. Includes Haldane correction for Log2 Odds Ratio to handle zeros.
-        * **Wilcoxon Rank Sum:** Compares distribution of one group vs. all others (Group vs Rest). Includes safety checks (requires >= 5 obs).
+        * **`abs_score` parameter (TASK_correct_3_10):** When `TRUE` (default), uses `abs(score) >= threshold` for enrichment classification. When `FALSE`, uses raw directional score.
+        * **Fisher's Exact Test:** Computes enrichment of high scores vs background. Uses `lapply()` pattern over groups. Includes Haldane correction for Log2 Odds Ratio to handle zeros.
+        * **Wilcoxon Rank Sum:** Compares distribution of one group vs. all others (Group vs Rest). Delegates to `.safe_wilcox()` from `R/utils_stats.R`. Includes safety checks (requires >= 5 obs).
         * **Empty Data Handling:** Returns empty tibbles with warning if data has 0 rows (graceful degradation after aggressive subsetting).
-        * Stores results in `$stats$enrichment` and `$stats$wilcoxon` (tibbles with FDR adjustments).
+        * **`score_col` in params:** Stores the active score column name (`get_sc(obj)`) in `$stats$params$score_col` for downstream reproducibility.
+        * Stores results in `$stats$comparisons[["enrichment"]]` (enrichment tibble), `$stats$wilcoxon` (Wilcoxon tibble), and `$stats$params`. **(Storage path migrated from `$stats$enrichment` — TASK_correct_3_10)**
 
 ### Group Comparison Engine (Multi-Group, TASK_REFACTOR_COMPARISON)
 * **`R/10_comparison.R`**:
@@ -157,7 +167,7 @@ The package follows a strict modular structure in the `R/` directory.
             * `method` (chr): e.g., "Kruskal-Wallis + Pairwise Wilcoxon (BH)" or "Wilcoxon-Mann-Whitney (BH)".
             * `global_p` (num): Minimum Kruskal-Wallis p-value across items (3+ groups). **`NA_real_` for 2-group** (no valid omnibus concept).
             * `results_tidy` (tibble): Columns: `item`, `group_1`, `group_2`, `median_1`, `median_2`, `diff`, `p_val`, `p_adj`, `effect_size` (rank-biserial r), `effect_type`, `method`, `significance_stars`. KW items additionally have `kw_p` and `epsilon_sq` (per-item, not global median).
-            * `params` (list): **Scoped** parameters for THIS comparison: `group_by`, `compare_by`, `groups`, `abs_score`, `min_n`. No longer at global `obj$stats$comparison_params`.
+            * `params` (list): **Scoped** parameters for THIS comparison: `group_by`, `compare_by`, `groups`, `abs_score`, `min_n`, `score_col`. No longer at global `obj$stats$comparison_params`. **(score_col added — TASK_grouping_ui Phase A)**
             * `dropped_groups` (named list): Item → character vector of groups excluded due to `n < min_n`.
         * **Effect Sizes:**
             * **Rank-Biserial Correlation** (r = 1 − 2U/(n₁·n₂)) for each pairwise Wilcoxon test. Positive r → group_1 stochastically larger. Bounded −1 to 1.
@@ -166,7 +176,7 @@ The package follows a strict modular structure in the `R/` directory.
     * `av_compare_against_reference(obj, group_by, compare_by, reference_level, abs_score = TRUE, min_n = 5)`: **(NEW — TASK_GROUP_REFACTOR)**
         * **Many-to-One Testing:** Tests each non-reference group against a single reference level using pairwise Wilcoxon tests with BH correction.
         * **Use Case:** Targeted biological hypotheses (e.g., "Is each region type enriched compared to intergenic?"). Tests only k−1 comparisons per item instead of k(k−1)/2, maximizing power under BH.
-        * **Output:** Same structure as `av_compare_groups()`. Comparison named `"<group_by>_vs_<reference_level>_by_<compare_by>"`. `params$reference_level` stores the reference.
+        * **Output:** Same structure as `av_compare_groups()`. Comparison named `"<group_by>_vs_<reference_level>_by_<compare_by>"`. `params$reference_level` stores the reference. `params$score_col` stores the active score column. **(score_col added — TASK_grouping_ui Phase A)**
         * **Safety:** Validates `reference_level` exists in the data. Rejects numeric `compare_by`.
     * `av_recode_groups(obj, source_col, new_col, mapping)`: **(TASK_REFACTOR_05, updated TASK_GROUP_REFACTOR)**
         * Recodes categorical group labels into broader biological categories.
@@ -185,6 +195,15 @@ The package follows a strict modular structure in the `R/` directory.
         * **N-Group Set Theory:** Identifies global intersection (items in Top N of ALL groups).
         * **Output:** Named list with `shared`, `unique_per_group` (named list), `top_per_group` (named list), `n`.
         * **Backwards Compatibility:** 2-group calls still produce `unique_A`/`unique_B`/`top_A`/`top_B` aliases.
+    * `av_tag_cohort(obj, filtered_obj, cohort_name, col_name = "custom_cohort", bg_label = "Unassigned", scope = c("rows", "variants"))`: **(NEW — TASK_cohort_builder)**
+        * **Cohort Builder Engine:** Tags rows of `obj` with `cohort_name` based on the subset captured in `filtered_obj`.
+        * **`scope = "variants"`:** Collects `unique(filtered_obj$data$variant_id)` and tags ALL rows in `obj` with matching `variant_id` via `%in%`. Supports variant-level group definitions independent of modality.
+        * **`scope = "rows"`:** Builds a composite key from `variant_id` + `modality` + any other shared character/factor columns, then uses `dplyr::semi_join()` for exact row matching. Supports genuine modality-specific tagging (e.g., "High ATAC only").
+        * **Column Initialisation:** If `col_name` column absent, initialises entire column with `bg_label` ("Unassigned") as character type before tagging.
+        * **Overwrite Tracking:** Counts rows where label is overwritten (prior non-bg value → new cohort name). Stores count in `attr(result, "cohort_overwrite_count")` (integer). Zero for fresh background rows.
+        * **Side Effects:** Clears `$stats` slot (stale on group structure change). Appends one entry to `$meta$filter_history` with description "Tagged N rows as 'cohort_name'".
+        * **Input Validation:** Errors if `cohort_name` is empty or whitespace-only (after trimming).
+        * **Use Case:** Define complex multi-filter groups (e.g., "ATAC > 0.8 AND brain tissue") and materialise them as a named column. The column can then be passed to `av_compare_groups(group_by = "custom_cohort")` for differential analysis.
     * `av_plot_comparison(obj, label_top_n = 10, plot_type = "boxplot", sig_threshold = 0.05, comparison_name = NULL)`:
         * Publication-ready visualization of differential effects.
         * **Features:** Side-by-side boxplots/ridges, significance stars (*/**/***), color-blind friendly palette.
@@ -355,15 +374,24 @@ The package follows a strict modular structure in the `R/` directory.
         * **Strict Separation:** Server contains ONLY `av_*` function calls, zero calculation logic.
         * **Reactive Chain:** Ingest → Filter (av_subset/av_get_top) → Compute (av_calc_enrichment) → Visualize.
         * **Rendering (TASK_16, TASK_21):** `options(shiny.useragg = TRUE)` in `av_run_shiny()` enables `ragg` backend globally. All plots rendered via `render_av_plot()` / `render_av_plotly()` wrappers (see *Context-Aware Scaling Engine* in Utilities). No manual `renderPlot(res=...)` or external theme additions in app.R.
-        * **App Layout (8 Tabs - TASK_14, TASK_28):**
+        * **App Layout (9 Tabs - TASK_14, TASK_28, TASK_grouping_ui):**
             1. **Dashboard:** Value Boxes (Total Entries, Unique Variants, Genes, Modalities, Mean Score) + `av_plot_interval()` + `av_plot_ecdf()` + `av_plot_score_hybrid()` (TASK_10, **plotly** via `render_av_plotly` + `av_finalize_plotly`, TASK_PERF) + `av_plot_directionality()`.
             2. **Biological Landscape (TASK_14):** `av_plot_annotation(type = "region")` + `av_plot_annotation(type = "tss")` + `av_plot_annotation(type = "custom")`. Guarded by `has_annotation` flag. Requires `av_annotate_genes()` output.
-            3. **Deep Dive:** `av_plot_ridges()` + interactive `av_plot_volcano()` (plotly) + `av_plot_enrichment_bar()` (plotly, TASK_17) + `av_plot_ranking()` Group Comparison Boxplot (TASK_11). **Debounced Inputs (TASK_PERF):** `volcano_threshold` and `volcano_fdr` sliders debounced at 300 ms via `shiny::debounce()` to prevent redundant reactive chain re-fires during drag.
+            3. **Single-Group Enrichment (renamed from "Deep Dive" — TASK_grouping_ui Phase A):** `av_plot_ridges()` + interactive `av_plot_volcano()` (plotly) + `av_plot_enrichment_bar()` (plotly, TASK_17) + `av_plot_ranking()` Group Comparison Boxplot (TASK_11). **Debounced Inputs (TASK_PERF):** `volcano_threshold` and `volcano_fdr` sliders debounced at 300 ms via `shiny::debounce()` to prevent redundant reactive chain re-fires during drag.
             4. **Genomic View (TASK_18):** 3-panel dashboard: sidebar with gene selector + `DT::datatable` gene leaderboard (from `av_gene_impact_summary()`), main area with `av_plot_locus()` + `av_plot_gene_vs_background()` density overlay. Leaderboard click syncs gene selector.
             5. **Clinical Validation (TASK_28):** Guarded by `has_clinical` flag (`is_pathogenic` column). Value Boxes (Pathogenic, VUS, High-Interest) via `av_clinvar_summary()` + `av_plot_clinvar_roc()` + `av_plot_clinvar_dist()` (**plotly** via `render_av_plotly` + `av_finalize_plotly`, TASK_PERF) + `av_plot_clinvar_mismatch()`. Remaining plots via `render_av_plot()`. Reacts to global score switcher via auto-compute.
             6. **Data Explorer:** `DT::datatable` with filter and export buttons. **(TASK_28):** Added `checkboxInput` "Show Clinical Discovery Only" — filters displayed DT for `is_high_interest == TRUE` via base R subsetting without mutating `current_obj()`.
             7. **Report Generator:** Slider for Top N genes + `av_create_report()` download.
             8. **Mechanism Analysis (TASK_10):** Lazy-loading tab with `actionButton` to trigger `av_calc_pathway_enrichment()` + `av_analyze_motifs()`. Displays pathway dotplot and motif barplot with dependency guards.
+            9. **Group Comparison (TASK_grouping_ui Phase A + Phase B):** Multi-mode differential analysis dashboard.
+                * **Sidebar Controls:** Mode selector (`selectInput`: Pairwise / Reference / Intersection), `group_by` dropdown (dynamic — categorical columns with 2+ levels), `compare_by` / `item_by` dropdown (dynamic — categorical columns), conditional `ref_level` selector (visible only in Reference mode), `min_n` numeric input (default 5), `abs_score` checkbox.
+                * **Pairwise Mode:** Calls `av_compare_groups()`. Displays results as `DT::datatable` with BH-adjusted p-values, effect sizes, and significance stars.
+                * **Reference Mode:** Calls `av_compare_against_reference()`. Same DT output, filtered to comparisons against `reference_level`.
+                * **Intersection Mode (Phase B):** `numericInput("comp_top_n")` for top-N threshold. Calls `av_get_intersection()`. Displays shared items (green card) + per-group unique items (individual cards) via `bslib::layout_column_wrap()`. `current_intersection_res` reactiveVal stores results.
+                * **Drill-Down (Phase B):** Row click on DT table → inline boxplot via `render_av_plot()`. Direct data filter (base R subsetting, no `av_subset()` NSE) for plot subset. Displayed below the DT table.
+                * **Staleness Warning:** Detects when `group_by`/`compare_by` inputs change after computation. Displays `"Results may be stale"` alert until re-run.
+                * **Dropped Groups Alert:** Shows warning when groups are excluded due to `n < min_n`.
+                * **`comp_main_content` renderUI:** Routes between DT+drill-down view (pairwise/reference) and card grid view (intersection) based on selected mode.
         * **Sidebar (Filter Builder):**
             * **Global Score Switcher (TASK_10):** Dropdown at top for Quantile ↔ Raw score toggle via `av_set_active_score()`.
             * Dynamic filter cards with add/remove functionality.
@@ -372,6 +400,14 @@ The package follows a strict modular structure in the `R/` directory.
             * Aggregation methods: Max, Mean, Sum, Hit Count.
             * Filters chain sequentially via `av_subset()` / `av_get_top()`.
             * **Persistent UI:** Filter card values are preserved when adding new filters.
+            * **Cohort Builder Card (TASK_cohort_builder):** Below the Download button.
+                * `textInput("cohort_name")`: User-defined cohort label.
+                * `radioButtons("cohort_scope", choices = c("Exact Rows Only" = "rows", "All Rows for Variant" = "variants"))`: Scope selector.
+                * `actionButton("save_cohort_btn", "Tag Current Data")`: Calls `av_tag_cohort(original_obj(), current_obj(), ...)`, updates `original_obj()`, increments `filter_trigger()`.
+                * `actionButton("reset_cohort_btn", "Reset Cohorts")`: Removes `custom_cohort` column from `original_obj()`, increments `filter_trigger()`.
+                * `uiOutput("cohort_summary")`: Live row-count table per cohort label.
+                * **Rehydration Pattern:** `filter_trigger <- reactiveVal(0)` — incrementing triggers `observeEvent(filter_trigger())` which calls `.apply_filters_to_base()` to re-apply the current filter chain on top of the mutated `original_obj()`.
+                * **Helper:** `.apply_filters_to_base()` — extracted server-side helper containing the filter application logic, shared by both `observeEvent(input$apply_filters)` and `observeEvent(filter_trigger())`.
         * **Interactive Plot Controls:**
             * Each distribution plot has a collapsible sidebar with:
               - **Group By dropdown:** Select any categorical column for grouping/coloring.

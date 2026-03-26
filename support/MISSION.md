@@ -72,8 +72,8 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 1. **Unify Score Extraction:** Finalize `av_get_scores()` and `get_sc()` to handle `raw` and `quantile` scores efficiently. [DONE]
 2. **Namespace Discipline:** Implement `AnnotationDbi` logic in all `R/` functions for gene mapping (strictly avoiding `library()` calls).
 3. **Terminology Standardization:** System-wide correction of "Entries" vs. "Variants" for scientific precision. [DONE]
-4. **Statistical Engine Refactoring:** Decouple grouping and statistical logic into `R/av_group.R` and `R/av_stats.R`. [READY]
-5. **Performance Optimization:** Optimize memory management and loading times (vectorization over loops). [THINKING]
+4. **Statistical Engine Refactoring:** Decouple grouping and statistical logic into `R/av_group.R` and `R/av_stats.R`. [WORKING]
+5. **Performance Optimization:** Optimize memory management and loading times (vectorization over loops). [DONE]
 6. **Architectural Audit:** AI-driven check of all core files against `ARCHITECTURE.md` and `MISSION.md`. [NEEDS_TEXT_PREPARATION]
 
 ### Sprint 2: The Interpretation Layer (Pouria’s Focus)
@@ -86,7 +86,7 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 
 ### Sprint 3: UI/UX & Reporting (The Facade)
 13. **Reactive Calculation Logic:** Implement on-the-fly calculation vs. placeholders for missing results in Shiny/Reports. [POSSIBLE]
-14. **Grouping Integration:** Expose the refactored statistical engine in the Shiny UI and Reports. [PRIOR_WORK_NEEDED]
+14. **Grouping Integration:** Expose the refactored statistical engine in the Shiny UI and Reports. [WORKING]
 15. **Oxford-Standard Reporting:** Overhaul the General Report Template for a high-impact aesthetic. [PRIOR_WORK_NEEDED]
 16. **Modular Report Builder:** Enable user-defined selection of analysis modules in the Shiny interface. [PRIOR_WORK_NEEDED]
 17. **Interactive Visualization:** Convert all static plots to `plotly` or `highcharter`. [POSSIBLE]
@@ -115,6 +115,48 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 
 ## 5. Decision Log (Scientific & Strategic)
 *Only critical scientific or architectural decisions. Implementation details are omitted.*
+
+* **2026-03-26: Group Comparison Interactive Drill-Down (TASK_phase_b)**
+    * *Decision 1:* Drill-down via DT row click → inline boxplot rendered with `render_av_plot()`, using direct base R data filtering (not `av_subset()`) for the plot subset.
+    * *Reason:* `av_subset()` triggers NSE evaluation and filter history mutation — inappropriate for transient UI drill-downs that should not alter the analysis state. Direct `dplyr::filter()` on a temporary copy keeps the reactive graph clean.
+    * *Decision 2:* Intersection mode displays shared items in a single green card + per-group unique items in individual cards via `bslib::layout_column_wrap()`.
+    * *Reason:* The visual distinction between "globally shared" and "group-unique" items is the core scientific insight of set-theoretic analysis. Color-coding (green = shared) provides immediate biological interpretability.
+    * *Decision 3:* `comp_main_content` as a `renderUI` router switching between DT+drill-down (pairwise/reference) and card-grid (intersection) views.
+    * *Reason:* The three comparison modes have fundamentally different output types (tabular vs. set-theoretic). A single output area that switches layout via `renderUI` is cleaner than three hidden/shown output blocks.
+    * *Decision 4:* `current_intersection_res` as a standalone `reactiveVal` (not embedded in `$stats`).
+    * *Reason:* Intersection results are ephemeral UI state, not persistent analysis output. Storing them in `$stats` would pollute the data object with transient display metadata.
+
+* **2026-03-25: Group Comparison UI (TASK_grouping_ui Phase A)**
+    * *Decision 1:* Renamed "Deep Dive" tab → "Single-Group Enrichment" and created a new "Group Comparison" tab (Tab 9).
+    * *Reason:* "Deep Dive" conflated two distinct analytical paradigms: single-group enrichment (Fisher's test — "Is this group enriched?") and multi-group comparison (Wilcoxon/KW — "Do these groups differ?"). Splitting them clarifies the statistical intent for the user.
+    * *Decision 2:* Three-mode architecture (Pairwise / Reference / Intersection) via `selectInput` in sidebar.
+    * *Reason:* Each mode answers a distinct biological question: (1) all-vs-all systematic screen, (2) targeted enrichment against a neutral baseline, (3) shared high-impact features across groups. A unified tab with mode switching avoids tab proliferation while maintaining clear intent.
+    * *Decision 3:* Added `score_col` to `params` in `av_compare_groups()` and `av_compare_against_reference()`.
+    * *Reason:* The active score column (`get_sc(obj)`) can change between quantile and raw mode. Without recording which score was used, stored comparison results are ambiguous — a reviewer cannot determine if effect sizes reflect quantile or raw magnitudes.
+    * *Decision 4:* Staleness warning UI pattern — detect when `group_by`/`compare_by` inputs diverge from stored `params` and display alert.
+    * *Reason:* Users frequently adjust dropdowns without re-running the analysis. Without explicit staleness detection, the DT table silently shows results for a previous configuration — a reproducibility hazard.
+
+* **2026-03-25: Clean Sweep Stats Refactoring (TASK_correct_3_10)**
+    * *Decision 1:* Created `R/utils_stats.R` with 4 centralized helpers (`.safe_wilcox`, `.calc_rank_biserial`, `.p_to_stars`, `.empty_comparison_tidy`) shared by `R/03_core_stats.R` and `R/10_comparison.R`.
+    * *Reason:* Both files had independent, slightly divergent implementations of Wilcoxon testing and rank-biserial calculation. Duplication violated DRY and risked inconsistent p-values between enrichment and comparison outputs. Centralization ensures identical statistical behavior.
+    * *Decision 2:* Migrated enrichment storage from `$stats$enrichment` → `$stats$comparisons[["enrichment"]]`.
+    * *Reason:* The old `$stats$enrichment` path was a legacy artifact from before the `$stats$comparisons` named-list architecture (TASK_GROUP_REFACTOR). Unifying all statistical results under `$stats$comparisons` simplifies downstream consumers — they no longer need to check two different paths. 7+ downstream files (viz, gene, report, shiny, vignette) were patched.
+    * *Decision 3:* Added `abs_score` parameter to `av_calc_enrichment()`.
+    * *Reason:* The enrichment engine always used `abs(score) >= threshold`, ignoring directionality. For directional analyses (e.g., gain-of-function enrichment), users need the option to use signed scores directly. Consistent with `av_compare_groups(abs_score = ...)`.
+    * *Decision 4:* Removed 4 redundant helper functions from `R/10_comparison.R` (moved to `R/utils_stats.R`). Fixed Kruskal-Wallis formula to use correct `score ~ group` specification.
+    * *Reason:* The KW formula had an incorrect variable reference in edge cases. Consolidating helpers made the bug visible and fixable in one place.
+
+* **2026-03-26: Cohort Builder Module (TASK_cohort_builder)**
+    * *Decision 1:* Introduced `av_tag_cohort(obj, filtered_obj, cohort_name, col_name, bg_label, scope)` as a new export in `R/10_comparison.R`.
+    * *Reason:* Users need to define complex multi-filter groups (e.g., "ATAC > 0.8 AND RNAseq > 0.9") for differential analysis. The existing `av_compare_groups()` only works on existing columns — it cannot compose groups defined by multi-step filtering chains. `av_tag_cohort()` bridges this gap by materialising the result of any filter chain into a persistent column.
+    * *Decision 2:* Two-scope architecture: `scope = "variants"` (tags all rows for matched `variant_id`s via `%in%`) vs. `scope = "rows"` (tags only exact rows via composite key `dplyr::semi_join`).
+    * *Reason:* The `$data` tibble is long-format — one row per variant–modality. `scope = "variants"` supports the common case of defining variant-level groups regardless of modality. `scope = "rows"` supports genuine modality-specific labelling (e.g., "High ATAC only"), which is essential for cross-modality differential analysis.
+    * *Decision 3:* Overwrite count tracked via `attr(result, "cohort_overwrite_count")` (integer).
+    * *Reason:* Silent reassignment of rows from one cohort to another is a data integrity risk. The attribute surfaces this to the user (and Shiny server) without adding noise to `$meta` or `$stats`.
+    * *Decision 4:* `$stats` is cleared on every `av_tag_cohort()` call.
+    * *Reason:* Any stored comparison result is now stale — the group structure of the data has changed. Consistent with `av_subset()` / `av_get_top()` behavior.
+    * *Decision 5:* Shiny rehydration via `filter_trigger <- reactiveVal(0)` (increment pattern) rather than direct mutation of `current_obj()`.
+    * *Reason:* `av_tag_cohort()` modifies `original_obj()` (the unfiltered base). The existing filter chain must be re-applied on top. Incrementing a `reactiveVal` triggers the existing `observeEvent(filter_trigger())` handler cleanly, without duplicating the filter application logic.
 
 * **2026-03-25: Group Comparison Refactor (TASK_GROUP_REFACTOR)**
     * *Decision 1:* `global_p` set to `NA_real_` for 2-group comparisons (was: min of unadjusted p-values).
