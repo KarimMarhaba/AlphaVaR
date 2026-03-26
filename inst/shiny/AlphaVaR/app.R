@@ -239,9 +239,9 @@ ui <- page_sidebar(
       )
     ),
     
-    # --- Tab 3: Deep Dive (Distributions) ---
+    # --- Tab 3: Single-Group Enrichment (formerly Deep Dive) ---
     nav_panel(
-      title = "Deep Dive",
+      title = "Single-Group Enrichment",
       icon = icon("chart-area"),
       
       layout_column_wrap(
@@ -311,6 +311,58 @@ ui <- page_sidebar(
                        inline = TRUE),
           checkboxInput("bp_jitter", "Show data points", value = FALSE),
           checkboxInput("bp_abs_score", "Absolute scores", value = TRUE)
+        )
+      )
+    ),
+    
+    # --- Tab 3b: Group Comparison (Differential Analysis, Phase A) ---
+    nav_panel(
+      title = "Group Comparison",
+      icon = icon("chart-column"),
+      
+      layout_sidebar(
+        sidebar = sidebar(
+          width = 300,
+          open = TRUE,
+          title = "Analysis Settings",
+          
+          selectInput("comp_mode", "Analysis Mode",
+            choices = c(
+              "All vs All (Pairwise)" = "pairwise",
+              "Compare vs. Reference" = "reference",
+              "Top N Intersection" = "intersection"
+            )
+          ),
+          selectInput("comp_group_by", "Split Data By (Groups)",
+            choices = NULL
+          ),
+          selectInput("comp_item_by", "Compare Items (e.g., genes)",
+            choices = NULL
+          ),
+          # Conditional: only visible when mode == "reference"
+          conditionalPanel(
+            condition = "input.comp_mode == 'reference'",
+            selectInput("comp_ref_level", "Reference Level",
+              choices = NULL
+            )
+          ),
+          numericInput("comp_min_n", "Min. items per group",
+            value = 5, min = 2, max = 50
+          ),
+          checkboxInput("comp_abs_score", "Use Absolute Scores",
+            value = TRUE
+          ),
+          actionButton("comp_run_btn", "Run Analysis",
+            class = "btn-primary w-100", icon = icon("play")
+          )
+        ),
+        
+        # Main panel: warnings + results table
+        uiOutput("comp_stale_warning"),
+        uiOutput("comp_dropped_info"),
+        uiOutput("comp_empty_state"),
+        bslib::card(
+          DT::DTOutput("comp_results_table")
         )
       )
     ),
@@ -1114,7 +1166,7 @@ server <- function(input, output, session) {
   })
   
   # =========================================================================
-  # Tab 3: DEEP DIVE - Ridge Plot & Volcano
+  # Tab 3: SINGLE-GROUP ENRICHMENT (formerly Deep Dive) - Ridge Plot & Volcano
   # =========================================================================
   
   # --- Ridge Plot Controls ---
@@ -1272,7 +1324,7 @@ server <- function(input, output, session) {
   })
 
   # =========================================================================
-  # Tab 2: DEEP DIVE - Boxplot (TASK_11)
+  # Tab 3: SINGLE-GROUP ENRICHMENT - Boxplot (TASK_11)
   # =========================================================================
 
   # Update group_by dropdown for boxplot
@@ -1324,6 +1376,199 @@ server <- function(input, output, session) {
         text(0.5, 0.5, paste("Error:", e$message), col = "red")
       }
     )
+  })
+
+  # =========================================================================
+  # Tab 3b: GROUP COMPARISON - Differential Analysis (Phase A)
+  # =========================================================================
+
+  # --- Dynamic input updates: populate dropdowns with categorical columns ---
+  observe({
+    obj <- current_obj()
+    req(obj)
+    cat_cols <- names(obj$data)[vapply(obj$data, function(x) {
+      is.character(x) || is.factor(x)
+    }, logical(1))]
+    updateSelectInput(session, "comp_group_by", choices = cat_cols,
+      selected = if ("modality" %in% cat_cols) "modality" else cat_cols[1])
+    updateSelectInput(session, "comp_item_by", choices = cat_cols,
+      selected = if ("gene" %in% cat_cols) "gene" else cat_cols[1])
+  })
+
+  # --- Update reference level choices when group_by changes ---
+  observe({
+    obj <- current_obj()
+    req(obj, input$comp_group_by)
+    if (input$comp_group_by %in% names(obj$data)) {
+      lvls <- sort(unique(as.character(obj$data[[input$comp_group_by]])))
+      lvls <- lvls[!is.na(lvls)]
+      updateSelectInput(session, "comp_ref_level", choices = lvls)
+    }
+  })
+
+  # --- Helper: build comparison name from current inputs ---
+  .comp_name <- reactive({
+    req(input$comp_group_by, input$comp_item_by)
+    if (input$comp_mode == "reference" && !is.null(input$comp_ref_level)) {
+      paste0(input$comp_group_by, "_vs_", input$comp_ref_level,
+             "_by_", input$comp_item_by)
+    } else {
+      paste0(input$comp_group_by, "_by_", input$comp_item_by)
+    }
+  })
+
+  # --- Helper: get current comparison result (if exists) ---
+  .comp_result <- reactive({
+    obj <- current_obj()
+    req(obj)
+    cn <- .comp_name()
+    obj$stats$comparisons[[cn]]
+  })
+
+  # --- Trigger: Run Analysis ---
+  observeEvent(input$comp_run_btn, {
+    obj <- current_obj()
+    req(obj, input$comp_group_by, input$comp_item_by)
+
+    mode <- input$comp_mode
+
+    # Intersection mode: Phase B placeholder
+    if (mode == "intersection") {
+      showNotification(
+        "Intersection visualization coming in Phase B.",
+        type = "warning"
+      )
+      req(FALSE)
+    }
+
+    shiny::withProgress(message = "Calculating differential stats...", {
+      updated_obj <- tryCatch({
+        if (mode == "pairwise") {
+          av_compare_groups(
+            obj,
+            group_by  = input$comp_group_by,
+            compare_by = input$comp_item_by,
+            abs_score  = input$comp_abs_score,
+            min_n      = input$comp_min_n
+          )
+        } else if (mode == "reference") {
+          req(input$comp_ref_level)
+          av_compare_against_reference(
+            obj,
+            group_by        = input$comp_group_by,
+            compare_by      = input$comp_item_by,
+            reference_level = input$comp_ref_level,
+            abs_score       = input$comp_abs_score,
+            min_n           = input$comp_min_n
+          )
+        }
+      }, error = function(e) {
+        showNotification(
+          paste("Analysis error:", e$message),
+          type = "error", duration = 10
+        )
+        NULL
+      })
+
+      if (!is.null(updated_obj)) {
+        current_obj(updated_obj)
+      }
+    })
+  })
+
+  # --- Empty State ---
+  output$comp_empty_state <- renderUI({
+    res <- .comp_result()
+    if (is.null(res)) {
+      tags$div(
+        class = "text-center text-muted py-5",
+        icon("chart-column", class = "fa-3x mb-3"),
+        tags$p("Select analysis parameters and click",
+               tags$strong("Run Analysis"), "to begin."),
+        tags$p(class = "small",
+               "Supports Pairwise (All vs All) and Reference-based comparisons.")
+      )
+    }
+  })
+
+  # --- Stale Warning ---
+  output$comp_stale_warning <- renderUI({
+    obj <- current_obj()
+    req(obj)
+    res <- .comp_result()
+    req(res)
+    active_score <- get_sc(obj)
+    stored_score <- res$params$score_col
+    if (!is.null(stored_score) && stored_score != active_score) {
+      tags$div(
+        class = "alert alert-warning d-flex align-items-center",
+        role = "alert",
+        icon("triangle-exclamation", class = "me-2"),
+        tags$div(
+          tags$strong("Score mode changed."),
+          "Results were computed on", tags$code(stored_score),
+          "but active score is", tags$code(active_score), ".",
+          "Click", tags$strong("Run Analysis"), "to update."
+        )
+      )
+    }
+  })
+
+  # --- Dropped Groups Info ---
+  output$comp_dropped_info <- renderUI({
+    res <- .comp_result()
+    req(res)
+    dropped <- res$dropped_groups
+    if (length(dropped) > 0) {
+      n_items <- length(dropped)
+      n_total_drops <- sum(vapply(dropped, length, integer(1)))
+      tags$div(
+        class = "alert alert-info",
+        role = "alert",
+        icon("circle-info", class = "me-2"),
+        paste0(n_items, " item(s) had groups dropped due to insufficient ",
+               "sample size (n < ", res$params$min_n, "). ",
+               n_total_drops, " group(s) excluded in total.")
+      )
+    }
+  })
+
+  # --- DT Rendering ---
+  output$comp_results_table <- DT::renderDT({
+    res <- .comp_result()
+    req(res)
+    tidy <- res$results_tidy
+    req(nrow(tidy) > 0)
+
+    # Check staleness — hide table if stale
+    obj <- current_obj()
+    req(obj)
+    active_score <- get_sc(obj)
+    stored_score <- res$params$score_col
+    if (!is.null(stored_score) && stored_score != active_score) {
+      return(NULL)
+    }
+
+    # Determine which columns to hide (by 0-indexed position)
+    all_cols <- names(tidy)
+    hide_cols <- c("method", "effect_type", "epsilon_sq", "kw_p")
+    hide_idx <- which(all_cols %in% hide_cols) - 1L  # 0-indexed
+
+    DT::datatable(
+      tidy,
+      selection = "single",
+      rownames = FALSE,
+      options = list(
+        scrollX = TRUE,
+        pageLength = 25,
+        order = list(list(which(all_cols == "p_adj") - 1L, "asc")),
+        columnDefs = list(
+          list(visible = FALSE, targets = as.list(hide_idx))
+        )
+      )
+    ) |>
+      DT::formatSignif(columns = c("p_val", "p_adj", "diff", "effect_size"),
+                        digits = 4)
   })
 
   # =========================================================================

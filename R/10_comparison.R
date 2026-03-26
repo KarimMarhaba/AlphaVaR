@@ -104,7 +104,8 @@ av_compare_groups <- function(obj, group_by, compare_by, abs_score = TRUE, min_n
       results_tidy = .empty_comparison_tidy(),
       params = list(
         group_by = group_by, compare_by = compare_by,
-        groups = character(), abs_score = abs_score, min_n = min_n
+        groups = character(), abs_score = abs_score, min_n = min_n,
+        score_col = get_sc(obj)
       ),
       dropped_groups = list()
     )
@@ -173,7 +174,8 @@ av_compare_groups <- function(obj, group_by, compare_by, abs_score = TRUE, min_n
       compare_by = compare_by,
       groups = groups,
       abs_score = abs_score,
-      min_n = min_n
+      min_n = min_n,
+      score_col = score_col
     ),
     dropped_groups = result$dropped_groups
   )
@@ -357,7 +359,8 @@ av_compare_against_reference <- function(obj, group_by, compare_by,
       groups = c(test_groups, reference_level),
       reference_level = reference_level,
       abs_score = abs_score,
-      min_n = min_n
+      min_n = min_n,
+      score_col = score_col
     ),
     dropped_groups = dropped
   )

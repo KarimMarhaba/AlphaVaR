@@ -216,6 +216,7 @@ test_that("av_compare_groups stores scoped params correctly", {
   expect_equal(sort(comp$params$groups), c("Brain", "Heart"))
   expect_true(comp$params$abs_score)
   expect_equal(comp$params$min_n, 5)
+  expect_equal(comp$params$score_col, "score")
 
   # Old global path must NOT exist
   expect_null(result$stats$comparison_params)
@@ -819,6 +820,7 @@ test_that("av_compare_against_reference works with valid reference level", {
 
   # params should contain reference_level
   expect_equal(comp$params$reference_level, "intergenic")
+  expect_equal(comp$params$score_col, "score")
 
   # Proper column structure
   expected_cols <- c("item", "group_1", "group_2", "p_val", "p_adj",
