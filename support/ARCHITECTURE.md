@@ -98,6 +98,11 @@ It includes a custom S3 `print` method for console summaries.
         * `$roc` (list): `auc`, `ci_lower`, `ci_upper`, `sensitivities`, `specificities` from `pROC::roc()`.
         * `$wilcoxon` (list): `p_value`, `median_pathogenic`, `median_benign`, `n_pathogenic`, `n_benign` from Pathogenic vs Benign rank-sum test.
         * `$summary` (tibble): Aggregated counts: `n_pathogenic`, `n_vus`, `n_high_interest`, `n_total` (and `group` if grouped).
+    * `$summary` (named list): Results of `av_summarize()` / `av_summarize_regulatory_impact()`. **(NEW — TASK_regulatory_impact)**
+        * Each entry is keyed by the `group_by` column used (e.g., `"variant_id"`, `"modality"`).
+        * Each entry is a tibble with one row per group, containing: `max_abs_score`, `n_tracks`, `n_tissues`, `n_sig_tracks`, `direction_sign`, `direction_consistency`, `lead_category` (chr, only if `lead_by` specified), `mean_score` (balanced if `balance_by`), `median_score` (balanced if `balance_by`).
+        * **Balance-bypass contract:** `max_abs_score`, `n_sig_tracks`, and `lead_category` always reflect the raw unbalanced data. Only `mean_score` and `median_score` are affected by `balance_by`.
+        * **Pleiotropy columns (appended by `av_calc_pleiotropy`):** `pleiotropy_index` (numeric, CV = sd/mean of tissue scores; `NA` for single-tissue variants), `top_tissue` (character, `biosample_name` with highest absolute score). **(TASK_pleiotropy)**
     * **CRITICAL:** Stats are cleared (set to `list()`) by `av_subset()` and `av_get_top()` to prevent stale statistics on subsets.
 * **`$meta` (list):** Metadata like filename, import timestamp, mapping used.
     * `$active_score` (chr): The currently active score column - `"score"` (quantile) or `"raw_score"` (directional). Default: `"score"`. **(TASK_09)**
@@ -458,6 +463,35 @@ The package follows a strict modular structure in the `R/` directory.
         * Discovery scatter plot. X = `raw_score`, Y = `score`. `is_high_interest` variants highlighted in red.
         * **Gene Guard:** Labels top 5 affected genes via `ggrepel` only if `gene` column exists. Subtitle fallback otherwise.
         * Requires both `score` and `raw_score` columns.
+
+### Prioritization Engine (TASK_regulatory_impact)
+* **`R/15_prioritization.R`**: **(NEW)**
+    * `av_summarize(obj, group_by, balance_by = NULL, lead_by = NULL, q_threshold = 0.95)`:
+        * **Generic aggregation engine** — groups by any column and computes a full battery of summary metrics.
+        * **Compute-All Policy:** Always computes all metrics simultaneously (no `method` toggle).
+        * **Two-Path Architecture:**
+            * *Bypass path* (unaffected by `balance_by`): `max_abs_score`, `n_tracks`, `n_tissues`, `n_sig_tracks`, `direction_sign`, `direction_consistency`, `lead_category`.
+            * *Balance-sensitive path* (two-step aggregation): `mean_score`, `median_score`.
+        * **`balance_by` logic:** If provided, first aggregates within `c(group_by, balance_by)`, then aggregates across balance categories. Corrects for track-imbalance (e.g., CHIP_HISTONE having 15× more tracks than CAGE).
+        * **`lead_by`:** If provided, identifies the category (from this column) that produced the single track with the highest absolute score. Returned as character via `as.character()` (factor-safe).
+        * **Direction metrics:** `direction_sign` (+1 or −1) and `direction_consistency` (0.5–1.0) computed from `raw_score`. Gracefully returns `NA` if `raw_score` is absent.
+        * **Storage:** `obj$stats$summary[[group_by]]` (tibble, one row per group).
+        * **Return:** Updated `AlphaVarSet` object.
+    * `av_summarize_regulatory_impact(obj, q_threshold = 0.95)`:
+        * **Medical wrapper** for variant-level causal prioritization.
+        * Calls `av_summarize(group_by = "variant_id", balance_by = "modality", lead_by = "modality", q_threshold = q_threshold)`.
+        * **Biological question answered:** "Which variant is causal, via which modality, in which tissues, and what is the direction of effect?"
+        * **Return:** Updated `AlphaVarSet` object with results in `obj$stats$summary[["variant_id"]]`.
+
+### Pleiotropy & Tissue Mapping (TASK_pleiotropy)
+* **`R/16_pleiotropy.R`**: **(NEW)**
+    * `av_calc_pleiotropy(obj)`:
+        * Calculates the **Coefficient of Variation (CV)** of tissue-level max absolute scores to quantify whether a variant acts systemically (low CV) or is tissue-specific (high CV).
+        * **Prerequisites:** `obj$stats$summary[["variant_id"]]` must exist (run `av_summarize_regulatory_impact` first). Column `biosample_name` must be present.
+        * **Algorithm:** (1) Private `dplyr` aggregation: `group_by(variant_id, biosample_name) |> summarize(tissue_score = max(abs(score)))`. (2) `group_by(variant_id) |> summarize(pleiotropy_index = sd/mean, top_tissue = biosample_name[which.max])`.
+        * **Output:** Appends `pleiotropy_index` (numeric, `NA` for single-tissue) and `top_tissue` (character, factor-safe via `as.character()`) to `obj$stats$summary[["variant_id"]]` via `left_join`.
+        * **Design choice:** Does NOT call `av_summarize()` internally — the intermediate tissue aggregation is a private computation (multi-column `group_by` is not supported by the engine, and `max()` is a bypass metric where `balance_by` is meaningless).
+        * **Return:** Updated `AlphaVarSet` object.
 
 ### Mechanism Analysis 
 * **`R/14_mechanism.R`**:

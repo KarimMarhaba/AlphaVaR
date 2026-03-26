@@ -58,5 +58,7 @@ utils::globalVariables(c(
   # TASK_REGULATORY_IMPACT: Summarize / Prioritization engine
   "max_abs_score", "mean_score", "median_score", "n_tracks", "n_tissues",
   "n_sig_tracks", "direction_consistency", "direction_sign",
-  "lead_category", "inner_mean", "inner_median"
+  "lead_category", "inner_mean", "inner_median",
+  # TASK_PLEIOTROPY: Pleiotropy index & tissue mapping
+  "tissue_score", "pleiotropy_index", "top_tissue"
 ))

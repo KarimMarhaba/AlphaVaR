@@ -77,22 +77,22 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 6. **Architectural Audit:** AI-driven check of all core files against `ARCHITECTURE.md` and `MISSION.md`. [NEEDS_TEXT_PREPARATION]
 
 ### Sprint 2: The Interpretation Layer (Pouria’s Focus)
-7. **Evidence Scoring System:** Implement `av_score_evidence()` combining AlphaGenome, TSS distance, and conservation scores. [NOT]
-8. **Tissue Enrichment:** Develop `av_enrich_tissue()` for automated track aggregation (supporting Cardio, Neuro, and Crohn's sets). [READY]
-9. **Causal Gene Prioritization:** Create weighted priority scores based on TSS distance and predicted impact. [READY]
-10. **Pleiotropy Index:** Implement variance-based metrics across tissues (Systemic vs. Specific impact). [PRIOR_WORK_NEEDED]
-11. **Regulatory Impact Module:** Consensus-scoring to identify the most likely lead causal variant. [READY]
+7. **Evidence Scoring System:** Implement `av_score_evidence()` combining AlphaGenome, TSS distance, and conservation scores. [DO_NOT]
+8. **Tissue Enrichment:** Develop `av_enrich_tissue()` for automated track aggregation (supporting Cardio, Neuro, and Crohn's sets). [DONE — via av_calc_pleiotropy top_tissue + av_summarize balance_by]
+9. **Causal Gene Prioritization:** Create weighted priority scores based on TSS distance and predicted impact. [WORKING]
+10. **Pleiotropy Index:** Implement variance-based metrics across tissues (Systemic vs. Specific impact). [DONE]
+11. **Regulatory Impact Module:** Consensus-scoring to identify the most likely lead causal variant. [DONE]
 12. **Model Compatibility:** Validate `av_*` functions across various AlphaGenome scoring models and track versions. [NEEDS_EXAMPLE_DATASETS]
 
 ### Sprint 3: UI/UX & Reporting (The Facade)
 13. **Reactive Calculation Logic:** Implement on-the-fly calculation vs. placeholders for missing results in Shiny/Reports. [POSSIBLE]
-14. **Grouping Integration:** Expose the refactored statistical engine in the Shiny UI and Reports. [WORKING]
+14. **Grouping Integration:** Expose the refactored statistical engine in the Shiny UI and Reports. [DONE]
 15. **Oxford-Standard Reporting:** Overhaul the General Report Template for a high-impact aesthetic. [PRIOR_WORK_NEEDED]
 16. **Modular Report Builder:** Enable user-defined selection of analysis modules in the Shiny interface. [PRIOR_WORK_NEEDED]
 17. **Interactive Visualization:** Convert all static plots to `plotly` or `highcharter`. [POSSIBLE]
 18. **Genomic Locus Optimization:** Compact design for Locus View including gene information on hover. [POSSIBLE]
 19. **Hybrid Plot Validation:** Fix X-axis saturation logic in `av_plot_comparison()` to ensure accuracy. [POSSIBLE]
-20. **Comparative Validation View:** Integrate external scores (PhyloP/CADD) in Shiny and Reports. [NOT]
+20. **Comparative Validation View:** Integrate external scores (PhyloP/CADD) in Shiny and Reports. [DO_NOT]
 21. **Dashboard Polish:** Add tooltips and functional triggers to header buttons. [POSSIBLE]
 22. **User Support System:** Integrate step-by-step pop-ups, Help Tab, and a Bug Reporting button. [PRIOR_WORK_NEEDED]
 
@@ -115,6 +115,26 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 
 ## 5. Decision Log (Scientific & Strategic)
 *Only critical scientific or architectural decisions. Implementation details are omitted.*
+
+* **2026-03-26: Pleiotropy Index & Tissue Mapping (TASK_pleiotropy_and_tissue_mapping)**
+    * *Decision 1:* Used private `dplyr` aggregation inside `av_calc_pleiotropy()` instead of calling `av_summarize(group_by = c("variant_id", "biosample_name"))`.
+    * *Reason:* `av_summarize()` accepts only a single `group_by` string. Extending it to multi-column grouping would add complexity for a niche use case. The intermediate tissue aggregation is a private implementation detail, not a reusable summary. Additionally, the metric used (`max(abs(score))`) is a bypass-class metric where `balance_by` is meaningless.
+    * *Decision 2:* Pleiotropy Index defined as `CV = sd(tissue_scores) / mean(tissue_scores)`. Single-tissue variants return `NA_real_`.
+    * *Reason:* CV is the standard statistical measure for relative variability, directly interpretable by clinicians. `NA` for single-tissue is mathematically correct (undefined variability) — setting to `0` would falsely imply "perfectly systemic." High CV = tissue-specific; Low CV = systemic/pleiotropic.
+    * *Decision 3:* Results appended to existing `obj$stats$summary[["variant_id"]]` via `left_join`, not stored in a separate slot.
+    * *Reason:* The variant summary table is the single source of truth for variant-level metrics. Fragmenting into separate slots would force downstream consumers (Shiny, reports) to join multiple tables. The `left_join` pattern preserves the flat, query-friendly tibble contract.
+
+* **2026-03-26: Prioritization Engine — av_summarize (TASK_regulatory_impact)**
+    * *Decision 1:* Implemented `av_summarize()` as a generic backend engine (not coupled to `variant_id` or `modality`) with an optional `balance_by` two-step weighted aggregation.
+    * *Reason:* Real AlphaGenome data has severe track-imbalance — CHIP_HISTONE has ~15,000 tracks vs CAGE ~500. A naive mean over all tracks is dominated by whichever modality has the most tracks, not by biological signal strength. The two-step aggregation (mean within each balance category → mean across categories) gives each modality equal voice, matching the biological intent.
+    * *Decision 2:* `max_abs_score`, `n_sig_tracks`, and `lead_category` bypass `balance_by` smoothing and always reflect absolute raw-track values.
+    * *Reason:* These metrics answer "what is the single strongest signal?" — a question that must not be smoothed. The maximum is a global property; balancing would lower it artificially. `n_sig_tracks` is a raw count for clinical reporting (e.g., "9,488 tracks exceed the 95th percentile").
+    * *Decision 3:* Did NOT refactor `av_aggregate_genes()`. New engine lives in `R/15_prioritization.R`.
+    * *Reason:* `av_aggregate_genes()` serves a different biological purpose (gene-level absolute burden). Refactoring it would break `av_gene_impact_summary()`, `av_get_top()` return schema, and existing downstream API.
+    * *Decision 4:* `lead_category` extracted via `slice_max()` and cast to `as.character()`.
+    * *Reason:* `modality` is a factor column (TASK_PERF in-memory compression). During grouped extraction, factor levels can lose their mapping. Explicit `as.character()` ensures predictable string output regardless of factor encoding.
+    * *Decision 5:* `direction_consistency` gracefully returns `NA` when `raw_score` is absent.
+    * *Reason:* Not all AlphaGenome exports include raw scores. Hard failure would break pipelines for users with quantile-only data. The `NA` fallback allows downstream consumers to `filter(!is.na(direction_consistency))` for directional analyses.
 
 * **2026-03-26: Group Comparison Interactive Drill-Down (TASK_phase_b)**
     * *Decision 1:* Drill-down via DT row click → inline boxplot rendered with `render_av_plot()`, using direct base R data filtering (not `av_subset()`) for the plot subset.
