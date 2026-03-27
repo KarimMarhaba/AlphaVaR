@@ -265,6 +265,150 @@ ui <- page_sidebar(
       )
     ),
     
+    # --- Tab 2b: Causal Prioritization (TASK_shiny_tab_prioritization) ---
+    nav_panel(
+      title = "Causal Prioritization",
+      icon = icon("bullseye"),
+      
+      layout_sidebar(
+        sidebar = sidebar(
+          width = 300,
+          open = TRUE,
+          title = "Prioritization Settings",
+          
+          actionButton("run_prioritization",
+                       "Run Full Prioritization Pipeline",
+                       class = "btn-primary w-100 mb-3",
+                       icon = icon("play")),
+          helpText(
+            "Runs: Regulatory Impact \u2192 Pleiotropy \u2192",
+            "Gene Annotation \u2192 Evidence Scoring.",
+            "Heavy computation \u2014 click once, then adjust sliders."
+          ),
+          
+          hr(),
+          
+          selectInput("prio_method", "Scoring Method:",
+                      choices = c("Simple (Data-Driven)" = "simple",
+                                  "Expert (Heuristic Weights)" = "expert"),
+                      selected = "simple"),
+          
+          # --- Expert Mode Sliders ---
+          conditionalPanel(
+            condition = "input.prio_method == 'expert'",
+            
+            tags$h6("Region Weights", class = "text-muted mt-2"),
+            sliderInput("prio_w_promoter", "Promoter:",
+                        min = 0, max = 1.5, value = 1.0, step = 0.1),
+            sliderInput("prio_w_cds", "CDS / UTR:",
+                        min = 0, max = 1.5, value = 0.9, step = 0.1),
+            sliderInput("prio_w_intron", "Intron:",
+                        min = 0, max = 1.5, value = 0.7, step = 0.1),
+            sliderInput("prio_w_intergenic", "Intergenic:",
+                        min = 0, max = 1.5, value = 0.4, step = 0.1),
+            
+            tags$h6("Modality Weights", class = "text-muted mt-2"),
+            sliderInput("prio_w_procap", "PROCAP / CAGE:",
+                        min = 0, max = 1.5, value = 1.0, step = 0.1),
+            sliderInput("prio_w_atac", "ATAC / CHIP_HISTONE:",
+                        min = 0, max = 1.5, value = 0.8, step = 0.1),
+            sliderInput("prio_w_chip_tf", "CHIP_TF:",
+                        min = 0, max = 1.5, value = 0.5, step = 0.1),
+            
+            tags$h6("Biosample Weights", class = "text-muted mt-2"),
+            sliderInput("prio_w_tissue", "Tissue:",
+                        min = 0, max = 1.5, value = 1.0, step = 0.1),
+            sliderInput("prio_w_primary_cell", "Primary Cell:",
+                        min = 0, max = 1.5, value = 0.9, step = 0.1),
+            sliderInput("prio_w_cell_line", "Cell Line:",
+                        min = 0, max = 1.5, value = 0.6, step = 0.1)
+          )
+        ),
+        
+        # --- Guard: No prioritization yet ---
+        conditionalPanel(
+          condition = "!output.has_prioritization",
+          card(
+            card_body(
+              class = "text-center py-5",
+              tags$h5(class = "text-muted",
+                      icon("triangle-exclamation"),
+                      " No Prioritization Data"),
+              tags$p("Click ",
+                     tags$strong("Run Full Prioritization Pipeline"),
+                     " in the sidebar to compute causal evidence scores."),
+              tags$p(class = "text-muted small",
+                     "This runs: av_summarize_regulatory_impact \u2192 ",
+                     "av_calc_pleiotropy \u2192 av_annotate_genes \u2192 ",
+                     "av_score_evidence.")
+            )
+          )
+        ),
+        
+        # --- Results (shown when prioritization is available) ---
+        conditionalPanel(
+          condition = "output.has_prioritization",
+          
+          # Row 1: Value Boxes
+          layout_column_wrap(
+            width = 1/4,
+            fill = FALSE,
+            value_box(
+              title = "Top Variant",
+              value = textOutput("vb_top_variant"),
+              showcase = icon("crosshairs"),
+              theme = "primary"
+            ),
+            value_box(
+              title = "Target Gene",
+              value = textOutput("vb_target_gene"),
+              showcase = icon("dna"),
+              theme = "success"
+            ),
+            value_box(
+              title = "Top Tissue",
+              value = textOutput("vb_top_tissue"),
+              showcase = icon("heart-pulse"),
+              theme = "info"
+            ),
+            value_box(
+              title = "Tier 1 Variants",
+              value = textOutput("vb_tier1_count"),
+              showcase = icon("award"),
+              theme = "warning"
+            )
+          ),
+          
+          # Row 2: Visualizations (side-by-side)
+          layout_column_wrap(
+            width = 1/2,
+            card(
+              card_header("Pleiotropy vs. Impact"),
+              card_body(
+                plotly::plotlyOutput("prio_pleiotropy_scatter",
+                                    height = "420px")
+              )
+            ),
+            card(
+              card_header("Tissue Enrichment (Fisher)"),
+              card_body(
+                plotly::plotlyOutput("prio_tissue_enrichment_bar",
+                                    height = "420px")
+              )
+            )
+          ),
+          
+          # Row 3: Data Table
+          card(
+            card_header("Variant Prioritization Table"),
+            card_body(
+              DT::DTOutput("prio_summary_table")
+            )
+          )
+        )
+      )
+    ),
+    
     # --- Tab 3: Single-Group Enrichment (formerly Deep Dive) ---
     nav_panel(
       title = "Single-Group Enrichment",
@@ -624,6 +768,9 @@ server <- function(input, output, session) {
   filter_counter <- reactiveVal(0)
   mechanism_results <- reactiveVal(NULL)
   filter_trigger <- reactiveVal(0)  # increment to force filter re-application
+  prioritization_base <- reactiveVal(NULL)      # TASK_prio: Stage 1 cache
+
+  tissue_enrichment_res <- reactiveVal(NULL)     # TASK_prio: isolated tissue enrichment
 
   # --- Filter Application Helper (reusable for apply_filters + cohort save) ---
   .apply_filters_to_base <- function() {
@@ -1276,6 +1423,324 @@ server <- function(input, output, session) {
         text(0.5, 0.5, paste("Error:", e$message), col = "red")
       }
     )
+  })
+  
+  # =========================================================================
+  # Tab 2b: CAUSAL PRIORITIZATION (TASK_shiny_tab_prioritization)
+  # =========================================================================
+  
+  # --- Guard Flag ---
+  output$has_prioritization <- reactive({
+    obj <- current_obj()
+    if (is.null(obj)) return(FALSE)
+    vs <- obj$stats$summary[["variant_id"]]
+    !is.null(vs) && "alphavar_index" %in% names(vs)
+  })
+  outputOptions(output, "has_prioritization", suspendWhenHidden = FALSE)
+  
+  # --- Stage 0: Staleness — reset when filters change ---
+  observeEvent(filter_trigger(), {
+    if (filter_trigger() > 0) {
+      prioritization_base(NULL)
+      tissue_enrichment_res(NULL)
+    }
+  }, priority = -1)
+  
+  observeEvent(input$apply_filters, {
+    prioritization_base(NULL)
+    tissue_enrichment_res(NULL)
+  }, priority = -1)
+  
+  observeEvent(input$reset_filters, {
+    prioritization_base(NULL)
+    tissue_enrichment_res(NULL)
+  }, priority = -1)
+  
+  # --- Stage 1: Heavy pipeline (Button click) ---
+  observeEvent(input$run_prioritization, {
+    obj <- current_obj()
+    req(obj, nrow(obj$data) > 0)
+    
+    shiny::withProgress(message = "Running prioritization pipeline...", {
+      tryCatch({
+        # Step 1: Regulatory impact summary
+        shiny::incProgress(0.1, detail = "Regulatory impact...")
+        obj <- av_summarize_regulatory_impact(obj)
+        
+        # Step 2: Pleiotropy index
+        shiny::incProgress(0.2, detail = "Pleiotropy analysis...")
+        obj <- av_calc_pleiotropy(obj)
+        
+        # Step 3: Gene annotation (only if missing)
+        if (!"dist_to_tss" %in% names(obj$data)) {
+          shiny::incProgress(0.3, detail = "Annotating genes (Bioconductor)...")
+          obj <- av_annotate_genes(obj)
+        }
+        
+        # Step 4: State Isolation — tissue enrichment in a temp copy
+        shiny::incProgress(0.6, detail = "Tissue enrichment...")
+        temp_obj <- av_calc_enrichment(obj, group_by = "biosample_name")
+        tissue_enrichment_res(
+          temp_obj$stats$comparisons[["enrichment"]]
+        )
+        # Do NOT overwrite obj — keep global modality enrichment intact
+        
+        # Save the prepared base
+        shiny::incProgress(0.8, detail = "Caching base...")
+        prioritization_base(obj)
+        
+        shiny::incProgress(0.9, detail = "Done.")
+        showNotification("Prioritization pipeline complete!",
+                         type = "message")
+      }, error = function(e) {
+        showNotification(paste("Pipeline error:", e$message),
+                         type = "error", duration = 10)
+      })
+    })
+  })
+  
+  # --- Stage 2: Fast scoring (Triggered by method/sliders + base) ---
+  
+  # Debounced expert inputs
+  prio_inputs_d <- shiny::debounce(shiny::reactive({
+    list(
+      method          = input$prio_method,
+      w_promoter      = input$prio_w_promoter,
+      w_cds           = input$prio_w_cds,
+      w_intron        = input$prio_w_intron,
+      w_intergenic    = input$prio_w_intergenic,
+      w_procap        = input$prio_w_procap,
+      w_atac          = input$prio_w_atac,
+      w_chip_tf       = input$prio_w_chip_tf,
+      w_tissue        = input$prio_w_tissue,
+      w_primary_cell  = input$prio_w_primary_cell,
+      w_cell_line     = input$prio_w_cell_line
+    )
+  }), millis = 300)
+  
+  observe({
+    base <- prioritization_base()
+    req(base)
+    
+    params <- prio_inputs_d()
+    method <- params$method %||% "simple"
+    
+    tryCatch({
+      if (method == "expert") {
+        scored <- av_score_evidence(
+          base,
+          method = "expert",
+          region_weights = list(
+            "promoter"    = params$w_promoter    %||% 1.0,
+            "cds"         = params$w_cds         %||% 0.9,
+            "5utr"        = params$w_cds         %||% 0.9,
+            "3utr"        = params$w_cds         %||% 0.9,
+            "intron"      = params$w_intron      %||% 0.7,
+            "intergenic"  = params$w_intergenic  %||% 0.4,
+            "default"     = 0.5
+          ),
+          modality_weights = list(
+            "PROCAP"       = params$w_procap  %||% 1.0,
+            "CAGE"         = params$w_procap  %||% 1.0,
+            "ATAC"         = params$w_atac    %||% 0.8,
+            "CHIP_HISTONE" = params$w_atac    %||% 0.8,
+            "CHIP_TF"      = params$w_chip_tf %||% 0.5,
+            "default"      = 0.7
+          ),
+          biosample_weights = list(
+            "tissue"                         = params$w_tissue       %||% 1.0,
+            "primary_cell"                   = params$w_primary_cell %||% 0.9,
+            "in_vitro_differentiated_cells"  = params$w_primary_cell %||% 0.8,
+            "cell_line"                      = params$w_cell_line    %||% 0.6,
+            "organoid"                       = 0.7,
+            "default"                        = 0.5
+          )
+        )
+      } else {
+        scored <- av_score_evidence(base, method = "simple")
+      }
+      
+      current_obj(scored)
+    }, error = function(e) {
+      showNotification(paste("Scoring error:", e$message),
+                       type = "error", duration = 8)
+    })
+  })
+  
+  # --- Value Boxes ---
+  .prio_summary <- reactive({
+    obj <- current_obj()
+    req(obj)
+    vs <- obj$stats$summary[["variant_id"]]
+    req(vs, "alphavar_index" %in% names(vs))
+    vs
+  })
+  
+  output$vb_top_variant <- renderText({
+    vs <- .prio_summary()
+    top <- vs[which.max(vs[["alphavar_index"]]), ]
+    as.character(top[["variant_id"]])
+  })
+  
+  output$vb_target_gene <- renderText({
+    vs <- .prio_summary()
+    top <- vs[which.max(vs[["alphavar_index"]]), ]
+    gene <- as.character(top[["target_gene"]])
+    tier <- as.character(top[["evidence_tier"]])
+    tier_short <- if (grepl("Tier 1", tier)) "[T1]" else "[T2]"
+    paste(gene, tier_short)
+  })
+  
+  output$vb_top_tissue <- renderText({
+    vs <- .prio_summary()
+    top <- vs[which.max(vs[["alphavar_index"]]), ]
+    if ("top_tissue" %in% names(top)) as.character(top[["top_tissue"]]) else "N/A"
+  })
+  
+  output$vb_tier1_count <- renderText({
+    vs <- .prio_summary()
+    if ("evidence_tier" %in% names(vs)) {
+      n <- sum(grepl("Tier 1", vs[["evidence_tier"]]), na.rm = TRUE)
+      as.character(n)
+    } else {
+      "N/A"
+    }
+  })
+  
+  # --- Pleiotropy Scatter ---
+  output$prio_pleiotropy_scatter <- render_av_plotly(
+    "prio_pleiotropy_scatter", {
+    vs <- .prio_summary()
+    req("pleiotropy_index" %in% names(vs), "max_abs_score" %in% names(vs))
+    
+    plot_df <- vs[!is.na(vs[["pleiotropy_index"]]), ]
+    req(nrow(plot_df) > 0)
+    
+    p <- ggplot2::ggplot(
+      plot_df,
+      ggplot2::aes(
+        x     = .data[["pleiotropy_index"]],
+        y     = .data[["max_abs_score"]],
+        text  = paste0(
+          "Variant: ", .data[["variant_id"]],
+          "\nTarget: ", .data[["target_gene"]],
+          "\nIndex: ", round(.data[["alphavar_index"]], 3)
+        )
+      )
+    ) +
+      ggplot2::geom_point(
+        ggplot2::aes(color = .data[["evidence_tier"]]),
+        alpha = 0.7,
+        size = 3
+      ) +
+      ggplot2::scale_color_manual(
+        values = c("Tier 1 (Direct)" = "#18BC9C",
+                   "Tier 2 (Distal)" = "#E74C3C")
+      ) +
+      ggplot2::labs(
+        x     = "Pleiotropy Index (CV)",
+        y     = "Max Absolute Score",
+        color = "Evidence Tier"
+      ) +
+      av_theme_alpha()
+    
+    plotly::ggplotly(p, tooltip = "text") |>
+      plotly::layout(
+        legend = list(orientation = "h", y = -0.15, yanchor = "top")
+      )
+  })
+  
+  # --- Tissue Enrichment Bar Chart ---
+  output$prio_tissue_enrichment_bar <- render_av_plotly(
+    "prio_tissue_enrichment_bar", {
+    enr <- tissue_enrichment_res()
+    req(enr, !is.null(enr$fisher_tidy))
+    
+    fisher_df <- enr$fisher_tidy
+    req(nrow(fisher_df) > 0)
+    
+    # Prepare: -log10 p_adj, top 20
+    fisher_df[["neg_log10_padj"]] <- -log10(
+      pmax(fisher_df[["p_adj"]], 1e-300)
+    )
+    fisher_df <- fisher_df[order(fisher_df[["neg_log10_padj"]],
+                                 decreasing = TRUE), ]
+    fisher_df <- utils::head(fisher_df, 20)
+    fisher_df[["group"]] <- factor(fisher_df[["group"]],
+                                   levels = rev(fisher_df[["group"]]))
+    
+    sig_threshold <- -log10(0.05)
+    
+    p <- ggplot2::ggplot(
+      fisher_df,
+      ggplot2::aes(
+        x = .data[["neg_log10_padj"]],
+        y = .data[["group"]]
+      )
+    ) +
+      ggplot2::geom_col(
+        ggplot2::aes(
+          fill = .data[["neg_log10_padj"]] > sig_threshold
+        ),
+        show.legend = FALSE
+      ) +
+      ggplot2::scale_fill_manual(
+        values = c("TRUE" = "#E74C3C", "FALSE" = "#95A5A6")
+      ) +
+      ggplot2::geom_vline(xintercept = sig_threshold,
+                          linetype = "dashed", color = "grey40") +
+      ggplot2::labs(
+        x = expression(-log[10](p[adj])),
+        y = NULL,
+        title = NULL
+      ) +
+      av_theme_alpha()
+    
+    plotly::ggplotly(p) |>
+      plotly::layout(
+        margin = list(l = 150)
+      )
+  })
+  
+  # --- Variant Summary Data Table ---
+  output$prio_summary_table <- DT::renderDT({
+    vs <- .prio_summary()
+    req(nrow(vs) > 0)
+    
+    # Select display columns
+    display_cols <- c("variant_id", "target_gene", "evidence_tier",
+                      "alphavar_index", "max_abs_score", "n_sig_tracks",
+                      "n_tracks", "pleiotropy_index", "top_tissue",
+                      "distance_to_tss")
+    available <- display_cols[display_cols %in% names(vs)]
+    display_df <- vs[, available, drop = FALSE]
+    
+    # Round numeric columns
+    num_cols <- names(display_df)[vapply(display_df, is.numeric, logical(1))]
+    for (nc in num_cols) {
+      display_df[[nc]] <- round(display_df[[nc]], 4)
+    }
+    
+    DT::datatable(
+      display_df,
+      selection = "single",
+      rownames  = FALSE,
+      options   = list(
+        scrollX    = TRUE,
+        pageLength = 25,
+        order      = list(list(
+          which(available == "alphavar_index") - 1L, "desc"
+        ))
+      ),
+      class = "compact stripe hover"
+    ) |>
+      DT::formatStyle(
+        "evidence_tier",
+        backgroundColor = DT::styleEqual(
+          c("Tier 1 (Direct)", "Tier 2 (Distal)"),
+          c("#d4edda", "#f8d7da")
+        )
+      )
   })
   
   # =========================================================================

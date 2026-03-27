@@ -79,7 +79,7 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 ### Sprint 2: The Interpretation Layer (Pouria’s Focus)
 7. **Evidence Scoring System:** Implement `av_score_evidence()` combining AlphaGenome, TSS distance, and conservation scores. [DO_NOT]
 8. **Tissue Enrichment:** Develop `av_enrich_tissue()` for automated track aggregation (supporting Cardio, Neuro, and Crohn's sets). [DONE — via av_calc_pleiotropy top_tissue + av_summarize balance_by]
-9. **Causal Gene Prioritization:** Create weighted priority scores based on TSS distance and predicted impact. [WORKING]
+9. **Causal Gene Prioritization:** Create weighted priority scores based on TSS distance and predicted impact. [DONE — dual-method alphavar_index: simple (data-driven) + expert (heuristic weights), TASK_6_pillar]
 10. **Pleiotropy Index:** Implement variance-based metrics across tissues (Systemic vs. Specific impact). [DONE]
 11. **Regulatory Impact Module:** Consensus-scoring to identify the most likely lead causal variant. [DONE]
 12. **Model Compatibility:** Validate `av_*` functions across various AlphaGenome scoring models and track versions. [NEEDS_EXAMPLE_DATASETS]
@@ -115,6 +115,18 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 
 ## 5. Decision Log (Scientific & Strategic)
 *Only critical scientific or architectural decisions. Implementation details are omitted.*
+
+* **2026-03-27: Dual-Method AlphaVaR Index (TASK_6_pillar)**
+    * *Decision 1:* Introduced `method = c("simple", "expert")` parameter to `av_score_evidence()` instead of a single formula.
+    * *Reason:* The two use cases have fundamentally different requirements: publications demand a reproducible data-driven formula with no subjective weights ("simple"), while Shiny exploration benefits from user-tunable heuristic weights for hypothesis generation ("expert"). A single formula would force either scientific compromise or UI complexity.
+    * *Decision 2:* Simple mode formula: `max_abs_score × (n_sig_tracks / n_tracks) × decay_factor`.
+    * *Reason:* `confidence_modifier = n_sig_tracks / n_tracks` is a pure data-driven signal-to-noise ratio. A variant that triggers 9,000 / 10,000 tracks at threshold is more robustly causal than one triggering 1 / 1 track. No heuristic assumptions. Publication-defensible.
+    * *Decision 3:* Expert mode applies weights in a specific hierarchy: Tier 1 uses only `region_weight` (modality/biosample = `NA_real_`); Tier 2 uses all three (`region_weight × modality_weight × biosample_weight × decay_factor`).
+    * *Reason:* For Tier 1 variants, direct gene evidence supersedes modality/biosample considerations — the molecular signal is unambiguous. Applying modality/biosample weights to Tier 1 would artificially discount strong signals based on context rather than evidence quality.
+    * *Decision 4:* Weights keyed with underscore-formatted biosample_type strings (e.g., `"primary_cell"`, not `"primary cell"`).
+    * *Reason:* `biosample_type` is stored as a factor with underscore-formatted levels (per TASK_PERF in-memory compression). Using space-formatted keys would cause 100% cache-misses, falling through to the `"default"` weight for every lookup.
+    * *Decision 5:* Transparency columns stored per-method: `confidence_modifier` (simple only), `weight_region`/`weight_modality`/`weight_biosample` (expert only).
+    * *Reason:* Storing the weight decomposition enables downstream debugging and future ML calibration (e.g., "which weight had the most influence on ranking?"). Method-exclusivity prevents column confusion when users switch methods and compare summaries.
 
 * **2026-03-26: Pleiotropy Index & Tissue Mapping (TASK_pleiotropy_and_tissue_mapping)**
     * *Decision 1:* Used private `dplyr` aggregation inside `av_calc_pleiotropy()` instead of calling `av_summarize(group_by = c("variant_id", "biosample_name"))`.
