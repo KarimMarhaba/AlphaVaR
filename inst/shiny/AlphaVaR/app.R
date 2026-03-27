@@ -580,78 +580,7 @@ ui <- page_sidebar(
       )
     ),
     
-    # --- Tab 5: Clinical Validation (TASK_28) ---
-    nav_panel(
-      title = "Clinical Validation",
-      icon = icon("stethoscope"),
-      
-      # Clinical Guard
-      conditionalPanel(
-        condition = "!output.has_clinical",
-        card(
-          card_body(
-            class = "text-center py-5",
-            tags$h5(class = "text-muted", icon("triangle-exclamation"), " No Clinical Data"),
-            tags$p("Run ", tags$code("av_annotate_clinvar(obj, vcf_file)"), " first to annotate variants with ClinVar data."),
-            tags$p(class = "text-muted", "This tab requires columns: ",
-                   tags$code("is_pathogenic"), ", ", tags$code("is_vus"), ", ", tags$code("is_high_interest"), ".")
-          )
-        )
-      ),
-      
-      conditionalPanel(
-        condition = "output.has_clinical",
-        
-        # Top Row: Value Boxes
-        layout_column_wrap(
-          width = 1/3,
-          fill = FALSE,
-          value_box(
-            title = "Pathogenic Hits",
-            value = textOutput("vb_pathogenic"),
-            showcase = icon("virus"),
-            theme = "danger"
-          ),
-          value_box(
-            title = "VUS (Uncertain)",
-            value = textOutput("vb_vus"),
-            showcase = icon("question-circle"),
-            theme = "warning"
-          ),
-          value_box(
-            title = "High-Interest Discoveries",
-            value = textOutput("vb_high_interest"),
-            showcase = icon("star"),
-            theme = "info"
-          )
-        ),
-        
-        # Middle Row: ROC + Distribution
-        layout_column_wrap(
-          width = 1/2,
-          av_ui_plot_card(
-            output_id = "clinical_roc",
-            plot_id = "clinvar_roc",
-            height = "450px"
-          ),
-          av_ui_plot_card(
-            output_id = "clinical_dist",
-            plot_id = "clinvar_dist",
-            height = "450px",
-            output_type = "plotly"
-          )
-        ),
-        
-        # Bottom Row: Discovery Mismatch (full width)
-        av_ui_plot_card(
-          output_id = "clinical_mismatch",
-          plot_id = "clinvar_mismatch",
-          height = "500px"
-        )
-      )
-    ),
-    
-    # --- Tab 6: Data Explorer ---
+    # --- Tab 5: Data Explorer ---
     nav_panel(
       title = "Data Explorer",
       icon = icon("table"),
@@ -659,13 +588,6 @@ ui <- page_sidebar(
       card(
         card_header("Variant Data Table"),
         card_body(
-          conditionalPanel(
-            condition = "output.has_clinical",
-            checkboxInput("show_clinical_discovery",
-                          "Show Clinical Discovery Only (High-Interest Variants)",
-                          value = FALSE),
-            hr()
-          ),
           DTOutput("data_table")
         )
       )
@@ -699,60 +621,7 @@ ui <- page_sidebar(
       )
     ),
     
-    # --- Tab 8: Mechanism Analysis (TASK_10) ---
-    nav_panel(
-      title = "Mechanism",
-      icon = icon("microscope"),
-      
-      card(
-        card_header("Molecular Mechanism Analysis", class = "bg-primary text-white"),
-        card_body(
-          div(
-            class = "alert alert-info",
-            icon("info-circle"), " ",
-            tags$strong("Heavy Analysis:"),
-            " Pathway enrichment and motif disruption require Bioconductor packages.",
-            tags$br(),
-            "Click 'Run Analysis' to start (may take 1-2 minutes)."
-          ),
-          actionButton("run_mechanism", "Run Mechanism Analysis", 
-                       class = "btn-success btn-lg w-100 mb-3",
-                       icon = icon("play")),
-          hr(),
-          layout_column_wrap(
-            width = 1/2,
-            card(
-              av_ui_plot_header("mechanism_pathway"),
-              conditionalPanel(
-                condition = "output.mechanism_ready",
-                plotOutput("mechanism_pathway", height = "500px")
-              ),
-              conditionalPanel(
-                condition = "!output.mechanism_ready",
-                card_body(
-                  tags$p("No analysis results yet. Click 'Run Analysis' above.", 
-                         class = "text-muted text-center")
-                )
-              )
-            ),
-            card(
-              av_ui_plot_header("mechanism_motif"),
-              conditionalPanel(
-                condition = "output.mechanism_ready",
-                plotOutput("mechanism_motif", height = "500px")
-              ),
-              conditionalPanel(
-                condition = "!output.mechanism_ready",
-                card_body(
-                  tags$p("No analysis results yet. Click 'Run Analysis' above.", 
-                         class = "text-muted text-center")
-                )
-              )
-            )
-          )
-        )
-      )
-    )
+    # (end of nav_panels)
   )
 )
 
@@ -766,7 +635,6 @@ server <- function(input, output, session) {
   current_obj <- reactiveVal(NULL)
   filters <- reactiveVal(list())
   filter_counter <- reactiveVal(0)
-  mechanism_results <- reactiveVal(NULL)
   filter_trigger <- reactiveVal(0)  # increment to force filter re-application
   prioritization_base <- reactiveVal(NULL)      # TASK_prio: Stage 1 cache
 
@@ -2402,87 +2270,7 @@ server <- function(input, output, session) {
   })
   
   # =========================================================================
-  # Tab 5: CLINICAL VALIDATION (TASK_28)
-  # =========================================================================
-  
-  # Output flag: does clinical data exist?
-  output$has_clinical <- reactive({
-    obj <- current_obj()
-    if (is.null(obj)) return(FALSE)
-    "is_pathogenic" %in% names(obj$data)
-  })
-  outputOptions(output, "has_clinical", suspendWhenHidden = FALSE)
-  
-  # --- Clinical Summary (cached reactive) ---
-  clinical_summary <- reactive({
-    obj <- current_obj()
-    req(obj, "is_pathogenic" %in% names(obj$data))
-    tryCatch(
-      av_clinvar_summary(obj),
-      error = function(e) NULL
-    )
-  })
-  
-  # --- Value Boxes ---
-  output$vb_pathogenic <- renderText({
-    s <- clinical_summary()
-    if (is.null(s)) return("N/A")
-    format(sum(s$n_pathogenic), big.mark = ",")
-  })
-  
-  output$vb_vus <- renderText({
-    s <- clinical_summary()
-    if (is.null(s)) return("N/A")
-    format(sum(s$n_vus), big.mark = ",")
-  })
-  
-  output$vb_high_interest <- renderText({
-    s <- clinical_summary()
-    if (is.null(s)) return("N/A")
-    format(sum(s$n_high_interest), big.mark = ",")
-  })
-  
-  # --- ROC Plot ---
-  output$clinical_roc <- render_av_plot("clinical_roc", {
-    obj <- current_obj()
-    req(obj, "is_pathogenic" %in% names(obj$data))
-    tryCatch(
-      av_plot_clinvar_roc(obj),
-      error = function(e) {
-        plot.new()
-        text(0.5, 0.5, paste("Error:", e$message), col = "red")
-      }
-    )
-  })
-  
-  # --- Distribution Plot ---
-  output$clinical_dist <- render_av_plotly("clinical_dist", {
-    obj <- current_obj()
-    req(obj, "is_pathogenic" %in% names(obj$data))
-    tryCatch(
-      av_finalize_plotly(av_plot_clinvar_dist(obj)),
-      error = function(e) {
-        plotly::plotly_empty() |>
-          plotly::layout(title = paste("Error:", e$message))
-      }
-    )
-  })
-  
-  # --- Mismatch Discovery Plot ---
-  output$clinical_mismatch <- render_av_plot("clinical_mismatch", {
-    obj <- current_obj()
-    req(obj, "is_pathogenic" %in% names(obj$data))
-    tryCatch(
-      av_plot_clinvar_mismatch(obj),
-      error = function(e) {
-        plot.new()
-        text(0.5, 0.5, paste("Error:", e$message), col = "red")
-      }
-    )
-  })
-  
-  # =========================================================================
-  # Tab 6: DATA EXPLORER
+  # Tab 5: DATA EXPLORER
   # =========================================================================
   
   output$data_table <- renderDT({
@@ -2490,12 +2278,6 @@ server <- function(input, output, session) {
     req(obj)
     
     display_data <- obj$data
-    
-    # Clinical discovery spotlight (does NOT mutate current_obj)
-    if (isTRUE(input$show_clinical_discovery) &&
-        "is_high_interest" %in% names(display_data)) {
-      display_data <- display_data[display_data$is_high_interest == TRUE, , drop = FALSE]
-    }
     
     DT::datatable(
       display_data,
@@ -2561,100 +2343,6 @@ server <- function(input, output, session) {
     }
   )
   
-  # =========================================================================
-  # Tab 8: MECHANISM ANALYSIS (TASK_10)
-  # =========================================================================
-  
-  # Output flag for conditional UI
-  output$mechanism_ready <- reactive({
-    !is.null(mechanism_results())
-  })
-  outputOptions(output, "mechanism_ready", suspendWhenHidden = FALSE)
-  
-  # Run mechanism analysis on button click
-  observeEvent(input$run_mechanism, {
-    obj <- current_obj()
-    req(obj, nrow(obj$data) > 0)
-    
-    # Check dependencies
-    has_pathway_deps <- requireNamespace("clusterProfiler", quietly = TRUE) &&
-                        requireNamespace("org.Hs.eg.db", quietly = TRUE)
-    has_motif_deps <- requireNamespace("motifmatchr", quietly = TRUE) &&
-                      requireNamespace("BSgenome.Hsapiens.UCSC.hg38", quietly = TRUE) &&
-                      requireNamespace("JASPAR2020", quietly = TRUE)
-    
-    if (!has_pathway_deps && !has_motif_deps) {
-      showNotification(
-        "Missing dependencies: clusterProfiler, motifmatchr, or related packages.\nInstall Bioconductor packages to enable mechanism analysis.",
-        type = "error",
-        duration = 10
-      )
-      return()
-    }
-    
-    withProgress(message = "Running mechanism analysis...", {
-      tryCatch({
-        # Pathway enrichment
-        if (has_pathway_deps) {
-          # Ensure gene annotation exists
-          if (!"nearest_gene" %in% colnames(obj$data)) {
-            incProgress(0.1, detail = "Annotating genes...")
-            obj <- av_annotate_genes(obj)
-          }
-          incProgress(0.3, detail = "Pathway enrichment...")
-          obj <- av_calc_pathway_enrichment(obj, threshold = 0.5, abs_score = TRUE)
-        }
-        
-        # Motif analysis
-        if (has_motif_deps) {
-          incProgress(0.5, detail = "Motif disruption...")
-          obj <- av_analyze_motifs(obj, threshold = 0.5)
-        }
-        
-        incProgress(0.9, detail = "Finalizing...")
-        current_obj(obj)
-        mechanism_results(obj$stats$mechanism)
-        
-        showNotification("Mechanism analysis complete!", type = "message")
-      }, error = function(e) {
-        showNotification(paste("Analysis error:", e$message), type = "error", duration = 10)
-      })
-    })
-  })
-  
-  # Pathway plot
-  output$mechanism_pathway <- render_av_plot("mechanism_pathway", {
-    results <- mechanism_results()
-    req(results, !is.null(results$pathways))
-    
-    obj <- current_obj()
-    req(obj)
-    
-    tryCatch(
-      av_plot_mechanism(obj, type = "pathway", top_n = 15),
-      error = function(e) {
-        plot.new()
-        text(0.5, 0.5, paste("Error:", e$message), col = "red")
-      }
-    )
-  })
-  
-  # Motif plot
-  output$mechanism_motif <- render_av_plot("mechanism_motif", {
-    results <- mechanism_results()
-    req(results, !is.null(results$motifs))
-    
-    obj <- current_obj()
-    req(obj)
-    
-    tryCatch(
-      av_plot_mechanism(obj, type = "motif", top_n = 15),
-      error = function(e) {
-        plot.new()
-        text(0.5, 0.5, paste("Error:", e$message), col = "red")
-      }
-    )
-  })
 }
 
 # ============================================================================

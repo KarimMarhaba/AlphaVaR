@@ -12,23 +12,15 @@ Roxygen: list(markdown = TRUE)
 RoxygenNote: 7.3.3
 Suggests: 
     AnnotationDbi,
-    BSgenome.Hsapiens.UCSC.hg38,
-    pROC,
-    clusterProfiler,
     DT,
-    JASPAR2020,
     knitr,
     lobstr,
     mockery,
-    motifmatchr,
     org.Hs.eg.db,
     pagedown,
-    Rsamtools,
     SummarizedExperiment,
     testthat (>= 3.0.0),
-    TFBSTools,
-    TxDb.Hsapiens.UCSC.hg38.knownGene,
-    VariantAnnotation
+    TxDb.Hsapiens.UCSC.hg38.knownGene
 Config/testthat/edition: 3
 Imports: 
     BiocGenerics,
@@ -65,14 +57,9 @@ Remotes:
     bioc::S4Vectors,
     bioc::TxDb.Hsapiens.UCSC.hg38.knownGene,
     bioc::rtracklayer,
-    bioc::clusterProfiler,
-    bioc::org.Hs.eg.db,
-    bioc::motifmatchr,
-    bioc::TFBSTools,
-    bioc::JASPAR2020,
-    bioc::BSgenome.Hsapiens.UCSC.hg38,
     bioc::GenomeInfoDb,
-    bioc::SummarizedExperiment
+    bioc::SummarizedExperiment,
+    bioc::org.Hs.eg.db
 VignetteBuilder: knitr
 URL: https://github.com/KarimMarhaba/AlphaVaR
 BugReports: https://github.com/KarimMarhaba/AlphaVaR/issues

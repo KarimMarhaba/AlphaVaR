@@ -8,9 +8,8 @@
 ### Workflow Pipeline
 1.  **Ingest:** `av_import_csv()` reads raw data -> creates `AlphaVarSet`.
 2.  **Process:** `av_calc_enrichment()` adds stats -> `av_annotate_*` adds biology.
-3.  **Validate:** `av_qc_summary()` & `av_compare_scores()` check quality.
-4.  **Explore:** `av_subset()` / `av_get_top()` enable dynamic drill-down with filter history tracking.
-5.  **Output:** User generates insights via `av_create_report()`, `av_explore()` / `av_run_shiny()`, or plots.
+3.  **Explore:** `av_subset()` / `av_get_top()` enable dynamic drill-down with filter history tracking.
+4.  **Output:** User generates insights via `av_create_report()`, `av_explore()` / `av_run_shiny()`, or plots.
 
 ### Recommended Entry Point
 ```r
@@ -28,9 +27,19 @@ av_explore("variant_scores.csv")  # One-liner: import -> stats -> interactive ap
 * **Code-Sync:** Every interactive setting in Shiny (e.g., threshold slider) maps directly to a function argument in the Core.
 * **Report Builder:** Users can toggle "Modules" (Checkboxes) to select which sections of the individual report should be rendered.
 * **Plot Help System (TASK_14):** Every plot card has a "?" popover with description and interpretation guide.
+* **Causal Prioritization Tab (TASK_shiny_tab_prioritization):** Tab 2b ("Causal Prioritization") — a two-stage reactive pipeline for causal variant identification.
+    * **Tab position:** Inserted between "Biological Landscape" (Tab 2) and "Single-Group Enrichment" (Tab 3).
+    * **Stage 1 (Heavy — Button-triggered):** `observeEvent(input$run_prioritization)` runs the full 4-step pipeline: `av_summarize_regulatory_impact()` → `av_calc_pleiotropy()` → `av_annotate_genes()` (skipped if `dist_to_tss` already present) → tissue enrichment via `av_calc_enrichment(group_by = "biosample_name")`.
+        * Tissue enrichment stored in standalone `reactiveVal` `tissue_enrichment_res` (NOT written to `obj$stats`) to avoid overwriting the global modality enrichment in `current_obj()`.
+        * Pipeline result cached in standalone `reactiveVal` `prioritization_base` — the pre-scored `AlphaVarSet`.
+    * **Stage 2 (Fast — Reactive on slider/method change):** `observe()` on `prioritization_base()` + debounced `prio_inputs_d` (300 ms) calls `av_score_evidence(method = "simple"|"expert")` and writes the final scored object to `current_obj()`.
+    * **Guard Panel:** `output$has_prioritization` (a `reactive()` checking for `alphavar_index` in `$stats$summary[["variant_id"]]`, exposed via `outputOptions(..., suspendWhenHidden = FALSE)`) drives a `conditionalPanel` that shows a placeholder until the pipeline has run.
+    * **Staleness Reset:** `prioritization_base` and `tissue_enrichment_res` are reset to `NULL` on `filter_trigger()`, `input$apply_filters`, and `input$reset_filters` (all at `priority = -1` to fire after filter logic).
+    * **UI Outputs:** 4 value boxes (top variant, target gene + tier badge, top tissue, Tier 1 count), Pleiotropy scatter (plotly), Tissue enrichment bar (plotly), Evidence ranking DT (`alphavar_index`, `evidence_tier`, `target_gene`, `pleiotropy_index`, `top_tissue`).
+    * **Expert Mode:** `conditionalPanel(condition = "input.prio_method == 'expert'")` reveals 10 sliders for region/modality/biosample weights, wired to `av_score_evidence(method = "expert", region_weights = ..., modality_weights = ..., biosample_weights = ...)` in Stage 2.
     * **Registry:** `av_plot_info` in `R/00_metadata.R` — named list with 19 entries (title, desc, interpretation).
     * **UI Wrapper:** `av_ui_plot_card(output_id, plot_id, ...)` generates `bslib::card()` with `bslib::popover()` header.
-    * **Header-only:** `av_ui_plot_header(plot_id)` for cards with custom body (e.g., Mechanism conditionalPanels).
+    * **Header-only:** `av_ui_plot_header(plot_id)` for cards with custom body (e.g., conditionalPanels).
     * **Roxygen Sync:** `@eval AlphaVaR:::av_doc_plot_info("id")` in plot function headers writes `@section Interpretation:` into .Rd files — same text as the Shiny popover (Single Source of Truth).
 
 ### C. Reporting Engine (RMarkdown)
@@ -71,13 +80,7 @@ It includes a custom S3 `print` method for console summaries.
         * `dist_to_tss` (num): Strand-aware distance to the exact 1-bp TSS coordinate (+ strand: gene start; - strand: gene end). **(TASK_13)**
         * `region_type` (chr): Hierarchical classification (winner-takes-all): `"cds"` > `"5utr"` > `"3utr"` > `"intron"` > `"promoter"` > `"intergenic"`. **(TASK_13)**
         * *Dynamic columns:* Boolean flags for custom regions (e.g., `is_HAR`, `in_peak`).
-    * **Clinical Columns (created by `av_annotate_clinvar`):**
-        * `clinvar_id` (chr): The ClinVar variation ID(s), semicolon-separated if multiple.
-        * `clinical_significance` (chr): Raw significance string (e.g., "Pathogenic|Likely pathogenic"), semicolon-separated if multiple.
-        * `clinvar_trait` (chr): Associated disease/trait name(s).
-        * `is_pathogenic` (lgl): TRUE if (Pathogenic | Likely_pathogenic) AND NOT (Conflicting | Benign). ACMG-aligned.
-        * `is_vus` (lgl): TRUE if Uncertain_significance. **(TASK_23)**
-        * `is_high_interest` (lgl): Discovery flag. TRUE if `score > threshold` AND NOT `is_pathogenic`. Highlights variants where AlphaGenome predicts high impact but ClinVar disagrees or has no entry. **(TASK_23)**
+
 * **`$stats` (list):** Storage for computed statistics to enable caching.
     * ~~`$enrichment`~~: **MIGRATED (TASK_correct_3_10)** — Fisher's Exact Test results now stored at `$stats$comparisons[["enrichment"]]`. Direct `$stats$enrichment` is no longer populated.
     * `$wilcoxon`: Result of Wilcoxon Rank Sum Test.
@@ -89,15 +92,7 @@ It includes a custom S3 `print` method for console summaries.
         * `dropped_groups` (named list): Items (keyed by item name) → character vectors of groups excluded due to `n < min_n`. Empty list if none.
     * `$region_comparisons` (named list): Results of `.compute_region_comparison()`. Each entry is named by the region column (e.g., `"is_HAR"`) and contains `list(method, p_value, effect_size, effect_type, median_inside, median_outside, n_inside, n_outside)`. **(TASK_REFACTOR_05)**
     * `$params`: Parameters used for calculation.
-    * `$mechanism` (list): Pathway enrichment and motif analysis results (TASK_06).
-        * `$pathways` (tibble): GO/KEGG enrichment results (ID, Description, GeneRatio, p.adjust, Count).
-        * `$motifs` (tibble): TF motif disruption results (variant_id, motif_name, delta_score).
-        * `$params` / `$motif_params`: Parameters used for each analysis.
-    * `$clinical_full` (tibble): Full uncollapsed ClinVar overlap table (one row per variant×ClinVar-hit pair). Columns: `variant_id`, `clinvar_id`, `clinical_significance`, `clinvar_trait`. Used for downstream enrichment analyses. **(TASK_23)**
-    * `$clinical_validation` (list): Clinical validation statistics. **(TASK_27)**
-        * `$roc` (list): `auc`, `ci_lower`, `ci_upper`, `sensitivities`, `specificities` from `pROC::roc()`.
-        * `$wilcoxon` (list): `p_value`, `median_pathogenic`, `median_benign`, `n_pathogenic`, `n_benign` from Pathogenic vs Benign rank-sum test.
-        * `$summary` (tibble): Aggregated counts: `n_pathogenic`, `n_vus`, `n_high_interest`, `n_total` (and `group` if grouped).
+
     * `$summary` (named list): Results of `av_summarize()` / `av_summarize_regulatory_impact()`. **(NEW — TASK_regulatory_impact)**
         * Each entry is keyed by the `group_by` column used (e.g., `"variant_id"`, `"modality"`).
         * Each entry is a tibble with one row per group, containing: `max_abs_score`, `n_tracks`, `n_tissues`, `n_sig_tracks`, `direction_sign`, `direction_consistency`, `lead_category` (chr, only if `lead_by` specified), `mean_score` (balanced if `balance_by`), `median_score` (balanced if `balance_by`).
@@ -285,33 +280,6 @@ The package follows a strict modular structure in the `R/` directory.
         * **Pre-requisite:** Requires `av_annotate_genes()` output for `"region"` and `"tss"` types; `av_annotate_regions()` output for `"custom"` type.
         * **Shiny Integration:** "Biological Landscape" tab (position 2, after Dashboard) with three cards.
 
-### Scientific Validation 
-* **`R/08_validation.R`**:
-    * `av_benchmark_scores(obj, external_df, join_by, external_score_col, metric_name, max_n, sample_seed)`: **(TASK_05)**
-        * Primary benchmarking function for cross-method validation.
-        * Performs **inner join** with external data (e.g., CADD, PhyloP, GERP++).
-        * Calculates **both Spearman and Pearson** correlation coefficients.
-        * **Memory-safe:** Auto-samples large datasets (>5000 rows) with warning.
-        * **Output:** Returns list with `$joined_data`, `$stats` (rho, R, p_value, n_overlap), `$metric_name`.
-    * `av_plot_benchmark_scatter(benchmark_result, show_quadrants, percentile)`: **(TASK_05)**
-        * Publication-ready scatterplot with correlation annotation.
-        * **Smart density:** Uses `geom_hex()` for N>1000, `geom_point()` otherwise.
-        * **Quadrant lines:** Optional vline/hline at percentile cutoffs to highlight novelty candidates.
-    * `av_analyze_discordance(benchmark_result, percentile, cutoff_internal, cutoff_external)`: **(TASK_05)**
-        * Classifies variants into 4 quadrants: `consensus_high`, `consensus_low`, `novelty_candidate`, `missed`.
-        * Supports percentile-based or absolute cutoffs.
-        * **Output:** Returns list with classified `$data`, `$cutoffs`, `$summary` counts.
-    * `av_compare_scores(obj, external_df, ...)`: *(Legacy, soft-deprecated)*
-        * Performs an **inner join** with external data (e.g., CADD, PhyloP).
-        * Calculates correlation (Spearman/Pearson) and returns a standalone list result (does not modify the main `AlphaVarSet`).
-    * `av_plot_compare_scatter(comparison_result)`: 
-        * Scatterplot with linear regression line (`geom_smooth`). 
-        * Automatically annotates the plot with correlation stats (rho, p-value).
-    * `av_analyze_overlap(comparison_result, top_percentile, high_is_good)`: 
-        * Calculates intersection of top hits to check for model agreement.
-        * **Smart feature:** `high_is_good` parameter handles metrics where low values indicate high impact (e.g., p-values vs. raw scores).
-    * `av_plot_compare_venn(overlap_result)`: 
-        * Draws a 2-circle Venn diagram using `ggplot2::geom_polygon` (custom implementation to avoid heavy external dependencies).
 
 ### Visualization & Exports 
 * **`R/06_viz_distributions.R`**:
@@ -392,16 +360,14 @@ The package follows a strict modular structure in the `R/` directory.
         * **Strict Separation:** Server contains ONLY `av_*` function calls, zero calculation logic.
         * **Reactive Chain:** Ingest → Filter (av_subset/av_get_top) → Compute (av_calc_enrichment) → Visualize.
         * **Rendering (TASK_16, TASK_21):** `options(shiny.useragg = TRUE)` in `av_run_shiny()` enables `ragg` backend globally. All plots rendered via `render_av_plot()` / `render_av_plotly()` wrappers (see *Context-Aware Scaling Engine* in Utilities). No manual `renderPlot(res=...)` or external theme additions in app.R.
-        * **App Layout (9 Tabs - TASK_14, TASK_28, TASK_grouping_ui):**
+        * **App Layout (7 Tabs - TASK_14, TASK_28, TASK_grouping_ui):**
             1. **Dashboard:** Value Boxes (Total Entries, Unique Variants, Genes, Modalities, Mean Score) + `av_plot_interval()` + `av_plot_ecdf()` + `av_plot_score_hybrid()` (TASK_10, **plotly** via `render_av_plotly` + `av_finalize_plotly`, TASK_PERF) + `av_plot_directionality()`.
             2. **Biological Landscape (TASK_14):** `av_plot_annotation(type = "region")` + `av_plot_annotation(type = "tss")` + `av_plot_annotation(type = "custom")`. Guarded by `has_annotation` flag. Requires `av_annotate_genes()` output.
             3. **Single-Group Enrichment (renamed from "Deep Dive" — TASK_grouping_ui Phase A):** `av_plot_ridges()` + interactive `av_plot_volcano()` (plotly) + `av_plot_enrichment_bar()` (plotly, TASK_17) + `av_plot_ranking()` Group Comparison Boxplot (TASK_11). **Debounced Inputs (TASK_PERF):** `volcano_threshold` and `volcano_fdr` sliders debounced at 300 ms via `shiny::debounce()` to prevent redundant reactive chain re-fires during drag.
             4. **Genomic View (TASK_18):** 3-panel dashboard: sidebar with gene selector + `DT::datatable` gene leaderboard (from `av_gene_impact_summary()`), main area with `av_plot_locus()` + `av_plot_gene_vs_background()` density overlay. Leaderboard click syncs gene selector.
-            5. **Clinical Validation (TASK_28):** Guarded by `has_clinical` flag (`is_pathogenic` column). Value Boxes (Pathogenic, VUS, High-Interest) via `av_clinvar_summary()` + `av_plot_clinvar_roc()` + `av_plot_clinvar_dist()` (**plotly** via `render_av_plotly` + `av_finalize_plotly`, TASK_PERF) + `av_plot_clinvar_mismatch()`. Remaining plots via `render_av_plot()`. Reacts to global score switcher via auto-compute.
-            6. **Data Explorer:** `DT::datatable` with filter and export buttons. **(TASK_28):** Added `checkboxInput` "Show Clinical Discovery Only" — filters displayed DT for `is_high_interest == TRUE` via base R subsetting without mutating `current_obj()`.
-            7. **Report Generator:** Slider for Top N genes + `av_create_report()` download.
-            8. **Mechanism Analysis (TASK_10):** Lazy-loading tab with `actionButton` to trigger `av_calc_pathway_enrichment()` + `av_analyze_motifs()`. Displays pathway dotplot and motif barplot with dependency guards.
-            9. **Group Comparison (TASK_grouping_ui Phase A + Phase B):** Multi-mode differential analysis dashboard.
+            5. **Data Explorer:** `DT::datatable` with filter and export buttons.
+            6. **Report Generator:** Slider for Top N genes + `av_create_report()` download.
+            7. **Group Comparison (TASK_grouping_ui Phase A + Phase B):** Multi-mode differential analysis dashboard.
                 * **Sidebar Controls:** Mode selector (`selectInput`: Pairwise / Reference / Intersection), `group_by` dropdown (dynamic — categorical columns with 2+ levels), `compare_by` / `item_by` dropdown (dynamic — categorical columns), conditional `ref_level` selector (visible only in Reference mode), `min_n` numeric input (default 5), `abs_score` checkbox.
                 * **Pairwise Mode:** Calls `av_compare_groups()`. Displays results as `DT::datatable` with BH-adjusted p-values, effect sizes, and significance stars.
                 * **Reference Mode:** Calls `av_compare_against_reference()`. Same DT output, filtered to comparisons against `reference_level`.
@@ -436,46 +402,6 @@ The package follows a strict modular structure in the `R/` directory.
         * **Breadcrumbs:** Displays analysis path (e.g., "All Data (500) -> Brain (100) -> Top 10 genes (50)").
         * **On-demand stats:** `av_calc_enrichment()` runs automatically after each filter.
 
-### Clinical Integration
-* **`R/12_clinical.R`**:
-    * `av_annotate_clinvar(obj, vcf_file, genome = "hg38", threshold = 0.95)`: **(TASK_23: Refactored)**
-        * **Idempotent** clinical prioritization engine. Removes prior clinical columns before re-annotating.
-        * **Non-Destructive Tabix Engine:** 3-tier VCF handling: (1) `.vcf.gz` + `.tbi` → direct TabixFile, (2) `.vcf.gz` without `.tbi` → temp index, (3) raw `.vcf` → bgzip + index in `tempdir()`. User's source file is never modified.
-        * **Targeted Query:** `ScanVcfParam(which = gr_query)` for performance. Safe fallback when query chromosomes are absent from index.
-        * **Soft Genome Check:** Parses VCF header for genome build. Warns on mismatch; does not error.
-        * **Chromosome Harmonization:** Reconciles `chr` prefix mismatches via `GenomeInfoDb::seqlevelsStyle()`.
-        * **Clinical Logic (ACMG-aligned):**
-            * `is_pathogenic`: (Pathogenic | Likely_pathogenic) AND NOT (Conflicting | Benign).
-            * `is_vus`: Uncertain_significance.
-            * `is_high_interest`: Discovery flag — `score > threshold` AND NOT `is_pathogenic`. Highlights variants where AlphaGenome predicts high impact but ClinVar disagrees or has no entry.
-        * **Dual Storage:** Collapsed strings in `obj$data`; full uncollapsed overlap tibble in `obj$stats$clinical_full`.
-        * **Internal Helpers:** `.av_prepare_vcf()`, `.av_soft_genome_check()`, `.av_flatten_info_field()`.
-    * **Test Fixture:** `inst/extdata/mock_clinvar.vcf` — 5-entry synthetic VCF (Pathogenic, Likely_pathogenic, Benign, VUS, Conflicting). Position-sorted for tabix compatibility.
-
-### Clinical Validation (TASK_27: Sprint B)
-* **`R/12_clinical_validation.R`**:
-    * `av_calc_clinical_validation(obj, group_by = NULL)`: **(TASK_27)**
-        * **Statistical Brain:** Computes ROC analysis, Wilcoxon test, and summary counts for clinical validation.
-        * **ROC Engine:** Uses `pROC::roc()` with `is_pathogenic` as binary label and `get_sc(obj)` as predictor. Stores AUC and 95% CI (DeLong's method) in `$stats$clinical_validation$roc`.
-        * **Wilcoxon:** Pathogenic vs Benign rank-sum test (alternative = "greater"). Stored in `$stats$clinical_validation$wilcoxon`.
-        * **Summary:** Aggregates `is_pathogenic`, `is_vus`, `is_high_interest` counts with optional `group_by`. Stored in `$stats$clinical_validation$summary`.
-        * **Smart Switch:** Uses `get_sc(obj)` for all score-dependent calculations.
-        * **Guards:** Requires >= 1 pathogenic + >= 1 non-pathogenic for ROC. Wilcoxon requires >= 5 per group.
-        * **Dependency:** `pROC` in Suggests with `requireNamespace()` check.
-    * `av_clinvar_summary(obj)`: **(TASK_27)**
-        * Accessor returning `$stats$clinical_validation$summary` as tidy tibble.
-        * Auto-computes via `av_calc_clinical_validation()` if stats missing.
-    * `av_plot_clinvar_roc(obj)`: **(TASK_27)**
-        * Publication-ready ROC curve with AUC +/- 95% CI annotation.
-        * Pure Viz: reads from `$stats$clinical_validation$roc`. Auto-computes if missing.
-    * `av_plot_clinvar_dist(obj, group_by = NULL)`: **(TASK_27)**
-        * Violin + boxplot overlay. Y = active score via `get_sc(obj)`, X = clinical significance category (Benign, VUS, Pathogenic).
-        * Reads Wilcoxon p-value from `$stats$clinical_validation$wilcoxon`. Significance stars annotated.
-        * Optional faceting via `group_by`.
-    * `av_plot_clinvar_mismatch(obj)`: **(TASK_27)**
-        * Discovery scatter plot. X = `raw_score`, Y = `score`. `is_high_interest` variants highlighted in red.
-        * **Gene Guard:** Labels top 5 affected genes via `ggrepel` only if `gene` column exists. Subtitle fallback otherwise.
-        * Requires both `score` and `raw_score` columns.
 
 ### Prioritization Engine (TASK_regulatory_impact)
 * **`R/15_prioritization.R`**: **(NEW)**
@@ -537,25 +463,6 @@ The package follows a strict modular structure in the `R/` directory.
         * **Internal Helpers:** `.extract_variant_evidence()`, `.try_tier1()`, `.try_tier2()`, `.extract_variant_dist()`, `.compute_index_simple()`, `.compute_index_expert()`, `.extract_variant_value()`, `.lookup_weight()`, `.lookup_biosample_type()`.
         * **Return:** Updated `AlphaVarSet` object.
 
-### Mechanism Analysis 
-* **`R/14_mechanism.R`**:
-    * `av_calc_pathway_enrichment(obj, threshold = 0.5, abs_score = TRUE, ontology = "BP")`:
-        * Performs GO/KEGG pathway enrichment on genes associated with high-scoring variants.
-        * **Engine:** Uses `clusterProfiler::enrichGO` or `enrichKEGG` (Bioconductor).
-        * **Algorithm:** Foreground = genes with `abs(score) >= threshold`; Background = all genes in dataset.
-        * **Correction:** Benjamini-Hochberg FDR adjustment.
-        * **Output:** Stores results in `$stats$mechanism$pathways` (tidy tibble).
-        * **Dependencies:** `clusterProfiler`, `org.Hs.eg.db` (in Suggests; conditional loading).
-    * `av_analyze_motifs(obj, threshold = 0.5, delta_threshold = 3)`:
-        * Identifies TF motifs disrupted by high-scoring variants.
-        * **Engine:** Uses `motifmatchr` with JASPAR2020 Core motif database.
-        * **Algorithm:** Scans reference sequences around variants, calculates binding score delta.
-        * **Output:** Stores results in `$stats$mechanism$motifs` (tidy tibble).
-        * **Dependencies:** `motifmatchr`, `BSgenome.Hsapiens.UCSC.hg38`, `TFBSTools`, `JASPAR2020` (in Suggests).
-    * `av_plot_mechanism(obj, type = "pathway", top_n = 15)`:
-        * **Pathway Dotplot:** Y-axis = Description, X-axis = GeneRatio, Color = p.adjust, Size = Count.
-        * **Motif Barplot:** TF names ranked by variant count, colored by disruption direction.
-        * **Pre-requisite:** Requires corresponding analysis results in `$stats$mechanism`.
 
 ### Reporting
 * **`R/09_report.R`**:
@@ -578,10 +485,9 @@ The package follows a strict modular structure in the `R/` directory.
     4. **Gene Deep-Dive (Dynamic Loop):** Top N genes with local boxplots, ridge plots, highlighted volcano, variant tables.
     5. **Statistical Enrichment:** Fisher table + `av_plot_enrichment_bar()` (primary, TASK_17) + interactive volcano (secondary).
     6. **Gene Burden Analysis:** Top 20 bar chart + full table.
-    7. **Clinical Validation (TASK_28):** Conditional section (guarded by `is_pathogenic`). Summary table via `av_clinvar_summary()`, ROC curve, score distribution by clinical significance, Top 10 High-Interest Discovery Variants table.
-    8. **Interactive Variant Table:** Searchable DT with flexible columns.
-    9. **Appendix: Filter History:** Breadcrumb table.
-* **Section numbering:** Dynamic via inline R (`if (has_clinical) '9' else '8'`) to maintain correct numbering regardless of clinical data presence.
+    7. **Interactive Variant Table:** Searchable DT with flexible columns.
+    8. **Appendix: Filter History:** Breadcrumb table.
+* **Section numbering:** Fixed section numbers (no conditional numbering).
 * **Technical Features:**
     * Programmatic gene loop using `results='asis'` (not copy-pasted sections).
     * `theme_pub()` custom theme for consistent styling (delegates to `AlphaVaR:::av_theme_alpha()` as of TASK_15).
@@ -602,7 +508,7 @@ The package follows a strict modular structure in the `R/` directory.
     3. **Detailed Workflow:** Import → QC → Enrichment → Visualization → Gene Burden → Locus.
     4. **Dynamic Exploration:** `av_subset()`, `av_get_top()`, breadcrumbs.
     5. **Reporting:** `av_create_report()`, `av_export_pdf()`.
-    6. **Advanced Features:** Comparison, annotation, mechanism (with `eval=FALSE` guards).
+    6. **Advanced Features:** Comparison and annotation (with `eval=FALSE` guards).
     7. **Session Info.**
 * **Bioconductor Compliance:**
     * All chunks executable (uses `system.file()` for example data).
@@ -639,7 +545,7 @@ The package follows a strict modular structure in the `R/` directory.
 * **`.av_scaled_size(base)`:** `base * getOption("av_scale_factor", 1)`. Used in `geom_text()`, `annotate()`, and `ggrepel::geom_text_repel()` calls across all viz files to scale text proportionally.
 * **`.av_estimate_height(obj, base_height, per_element, count_col)`:** Calculates dynamic render height from data dimensions (e.g., number of unique facets × per_element + base_height).
 * **Dependency:** `withr` added to `Imports` in DESCRIPTION.
-* **Files Modified:** `R/99_utils.R`, `R/06_viz_distribution.R`, `R/06_viz_enrichment.R`, `R/07_viz_genome.R`, `R/09_plots_annotation.R`, `R/14_mechanism.R`, `inst/shiny/AlphaVaR/app.R`.
+* **Files Modified:** `R/99_utils.R`, `R/06_viz_distribution.R`, `R/06_viz_enrichment.R`, `R/07_viz_genome.R`, `R/09_plots_annotation.R`, `inst/shiny/AlphaVaR/app.R`.
 * **Legacy Code Removed from app.R (TASK_21):**
     * `container_width_raw`, `container_width`, `debounce`, `render_scale` reactive chain.
     * All `sf <- render_scale()` calls in render blocks.
@@ -660,7 +566,7 @@ The package follows a strict modular structure in the `R/` directory.
 * **Dual-Rendering Contract:**
     * **Static (PDF/Report):** Plot functions use `expression()` → LaTeX-quality math via R graphics device.
     * **Interactive (Shiny):** `av_finalize_plotly()` replaces expression labels with HTML subscripts.
-* **Affected Plots:** `av_plot_volcano()` (Y-axis), `av_plot_enrichment_bar()` (X-axis), `av_plot_score_hybrid()` (TASK_PERF), `av_plot_clinvar_dist()` (TASK_PERF).
+* **Affected Plots:** `av_plot_volcano()` (Y-axis), `av_plot_enrichment_bar()` (X-axis), `av_plot_score_hybrid()` (TASK_PERF).
 * **app.R Pattern:** `render_av_plotly("id", { av_finalize_plotly(av_plot_foo(obj)) })` — no HTML in app.R.
 
 ### UI Components (TASK_14, TASK_25)
@@ -680,13 +586,19 @@ The package follows a strict modular structure in the `R/` directory.
 * **Gene Leaderboard (DT)** (`app.R`):
     * `paging = FALSE`, `fixedHeader = TRUE`, `scrollY = "400px"` — all genes visible without pagination, synced header on scroll.
 
-## 5. Dependencies
+### Causal Prioritization Reactive Architecture (TASK_shiny_tab_prioritization)
+*Two-stage reactive design separating heavy Bioconductor computation from fast scoring updates.*
+
+* **`prioritization_base` (`reactiveVal`):** Caches the `AlphaVarSet` after Stage 1 (regulatory impact + pleiotropy + gene annotation). This is the "frozen" base for Stage 2 scoring. Decoupling it from `current_obj()` prevents the expensive pipeline from re-running on every slider change.
+* **`tissue_enrichment_res` (`reactiveVal`):** Stores the enrichment tibble from `av_calc_enrichment(group_by = "biosample_name")`, computed on a **temporary copy** (`temp_obj`) and extracted directly — never written to the main `obj$stats`. This is the State Isolation Contract: tissue enrichment must not overwrite the global modality enrichment cached in `current_obj()`.
+* **Staleness Invalidation:** Both `reactiveVal`s are set to `NULL` whenever the user's filter state changes (via `filter_trigger()`, `apply_filters`, or `reset_filters`), each with `priority = -1` to guarantee execution after the filter application logic. This prevents a scored result from a previous filter state from silently persisting.
+* **`output$has_prioritization` guard:** A `reactive()` checking `"alphavar_index" %in% names(obj$stats$summary[["variant_id"]])`, surfaced via `outputOptions(..., suspendWhenHidden = FALSE)`. Required because `conditionalPanel` in the UI evaluates a JavaScript expression referencing a server-side output — `suspendWhenHidden = FALSE` keeps the reactive alive even when the panel is hidden.
+* **Stage 2 debounce:** Expert-mode sliders are bundled into `prio_inputs_d <- shiny::debounce(reactive({...}), millis = 300)` to prevent `av_score_evidence()` from firing on every incremental slider tick.
 * **Core:** `dplyr`, `ggplot2`, `readr`, `rlang`, `stringr`, `tibble`, `tidyr`, `withr`
 * **Viz & App:** `ggridges`, `ggrepel`, `plotly` (interactive hover & tooltips), `ragg` (high-res rendering), `shiny`, `bslib` (Bootstrap 5 UI)
 * **Bioinformatics:**
     * *Imports:* `GenomicRanges`, `GenomicFeatures`, `IRanges`, `S4Vectors`, `methods`
-    * *Suggests:* `TxDb.Hsapiens.UCSC.hg38.knownGene`, `rtracklayer` (for BED import), `VariantAnnotation` (for ClinVar), `Rsamtools` (for Tabix indexing)
-* **Mechanism Analysis (Suggests):** `clusterProfiler`, `org.Hs.eg.db` (pathway enrichment), `motifmatchr`, `TFBSTools`, `JASPAR2020`, `BSgenome.Hsapiens.UCSC.hg38` (motif analysis)
+    * *Suggests:* `TxDb.Hsapiens.UCSC.hg38.knownGene`, `rtracklayer` (for BED import), `org.Hs.eg.db` (for gene symbol resolution)
 * **Reporting:** `rmarkdown`, `DT`, `pagedown` (for PDF export)
 * **Dev:** `testthat`, `devtools`, `roxygen2`, `lobstr` (memory profiling, Suggests)
 

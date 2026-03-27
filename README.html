@@ -605,10 +605,10 @@ padding-top: 0px;
 <p><strong>AlphaVaR</strong> provides a robust statistical framework to
 analyze variant effect scores derived from AlphaGenome. It bridges the
 gap between raw deep learning scores and biological insight.</p>
-<p>The package covers the full workflow from data ingestion to clinical
-reporting: <strong>Annotation</strong> (Phase 1),
-<strong>Validation</strong> (Phase 2), <strong>Visualization</strong>
-(Phase 3), and <strong>Clinical Integration</strong> (Phase 4).</p>
+<p>The package covers the full workflow from data ingestion to
+biological insight: <strong>Annotation</strong> (Phase 1),
+<strong>Statistical Analysis</strong> (Phase 2), and
+<strong>Visualization</strong> (Phase 3).</p>
 <h2 id="workflow-overview">Workflow Overview</h2>
 <p>How <code>AlphaVaR</code> processes your data:</p>
 <pre class="mermaid"><code>graph TD
@@ -633,7 +633,7 @@ reporting: <strong>Annotation</strong> (Phase 1),
     subgraph Processing [&quot;2. Processing &amp; Annotation&quot;]
         QC[&quot;QC &amp; Validation&lt;br/&gt;av_qc_summary()&quot;]:::calc
         Stats[&quot;Calc Enrichment&lt;br/&gt;av_calc_enrichment()&quot;]:::calc
-        Bio[&quot;Annotate Biology&lt;br/&gt;av_annotate_genes()&lt;br/&gt;av_annotate_clinvar()&quot;]:::calc
+        Bio[&quot;Annotate Biology&lt;br/&gt;av_annotate_genes()&quot;]:::calc
     end
 
     %% 5. OUTPUTS

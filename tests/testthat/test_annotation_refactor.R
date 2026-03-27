@@ -214,7 +214,7 @@ test_that("existing columns (nearest_gene, dist_to_tss, region_type) are preserv
   obj <- .mock_avs()
   res <- av_annotate_genes(obj)
 
-  # nearest_gene must still contain Entrez IDs (used by av_calc_pathway_enrichment)
+  # nearest_gene must still contain Entrez IDs
   expect_type(res$data$nearest_gene, "character")
   # dist_to_tss must exist
   expect_true("dist_to_tss" %in% names(res$data))

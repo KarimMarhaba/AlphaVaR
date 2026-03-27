@@ -293,17 +293,6 @@ if (requireNamespace("TxDb.Hsapiens.UCSC.hg38.knownGene", quietly = TRUE)) {
 }
 ```
 
-### Mechanism Analysis
-
-Pathway enrichment and motif disruption analysis (requires additional packages):
-
-```{r mechanism, eval=FALSE}
-if (requireNamespace("clusterProfiler", quietly = TRUE)) {
-  obj <- av_calc_pathway_enrichment(obj, threshold = 0.5)
-  av_plot_mechanism(obj, type = "pathway")
-}
-```
-
 ## Summary
 
 AlphaVaR provides a complete workflow for variant effect score analysis:

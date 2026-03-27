@@ -39,7 +39,6 @@ test_that("all core plot functions have registry entries", {
     "volcano", "enrichment_bar", "score_hybrid",
     "locus", "interval",
     "annotation_region", "annotation_tss", "annotation_custom",
-    "mechanism_pathway", "mechanism_motif",
     "qc_dist"
   )
 

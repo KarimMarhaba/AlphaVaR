@@ -36,21 +36,16 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 * **Dynamic Subsetting (`13_exploration`):** sophisticated "drill-down" engine (`av_subset`, `av_get_top`) allowing users to filter millions of rows by any attribute (Gene, Locus, Modality) while tracking filter history.
 * **Export & Interoperability (`10_exports`):** Functions to export clean datasets, formatted tables for publications, or serialized objects for sharing between collaborators.
 
-### B. Quality Control & Validation
+### B. Quality Control
 * **Technical QC (`02_qc`):** Automated health checks for data distribution, identifying missing values, batch effects, or "saturation artifacts" (Ceiling Effect detection).
-* **External Validation (`08_validation`):** Benchmarking tools to cross-reference in-silico predictions against experimental truth sets (e.g., MPRA data) or known biology.
-* **Clinical Assessment (`12_clinical`):** Direct integration with ClinVar to flag variants that are already known to be pathogenic or likely pathogenic, adding immediate medical context.
 
 ### C. Statistical Analytics
 * **Enrichment Engine (`03_core_stats`):** A battery of statistical tests (Fisher’s Exact, Wilcoxon Rank-Sum) to determine if specific tissues, genes, or regions are significantly enriched for high-impact variants.
 * **Group Comparison (`10_comparison`):** Differential analysis module to contrast two subsets (e.g., "Brain vs. Liver" or "Promoter vs. Enhancer") and identify driver features.
 * **Gene Impact Analysis (`04_gene_analysis`):** Aggregates variant-level scores into gene-level indices to identify high-impact genes where functionally relevant variants cluster. Includes gene leaderboard with enrichment p-values (TASK_18).
 
-### D. Genomic & Functional Annotation
+### D. Genomic Annotation
 * **Genomic Context (`05_annotation`):** Maps variants to their genomic coordinates (Promoters, Introns, Exons) using `TxDb` and `OrgDb` references.
-* **Mechanism Discovery (`14_mechanism`):**
-    * **Pathway Analysis:** Performs Gene Ontology (GO) and KEGG enrichment to understand affected biological processes.
-    * **Motif Disruption:** Uses `motifmatchr` (JASPAR/HOCOMOCO) to predict if variants break or create Transcription Factor Binding Sites (TFBS).
 
 ### E. Advanced Visualization
 * **Distributional Logic (`06_viz_distribution`):** Ridge plots and Box-Whisker plots (with jitter/stats) to visualize score spreads and identify outliers across tissues.
@@ -61,7 +56,6 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 * **The Dashboard (`11_shiny`):** A production-grade Shiny application featuring:
     * **Global Switcher:** Toggle between Quantile and Raw scores instantly.
     * **Deep Dive Tab:** Interactive filtering and plotting.
-    * **Mechanism Tab:** On-demand pathway/motif calculation.
 * **Automated Reporting (`09_report`):** A "One-Click" Report Builder that compiles the current analysis state into a fully reproducible PDF or HTML document for the thesis.
 
 ---
@@ -78,8 +72,8 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 
 ### Sprint 2: The Interpretation Layer (Pouria’s Focus)
 7. **Evidence Scoring System:** Implement `av_score_evidence()` combining AlphaGenome, TSS distance, and conservation scores. [DO_NOT]
-8. **Tissue Enrichment:** Develop `av_enrich_tissue()` for automated track aggregation (supporting Cardio, Neuro, and Crohn's sets). [DONE — via av_calc_pleiotropy top_tissue + av_summarize balance_by]
-9. **Causal Gene Prioritization:** Create weighted priority scores based on TSS distance and predicted impact. [DONE — dual-method alphavar_index: simple (data-driven) + expert (heuristic weights), TASK_6_pillar]
+8. **Tissue Enrichment:** Develop `av_enrich_tissue()` for automated track aggregation (supporting Cardio, Neuro, and Crohn's sets). [DONE]
+9. **Causal Gene Prioritization:** Create weighted priority scores based on TSS distance and predicted impact. [DONE]
 10. **Pleiotropy Index:** Implement variance-based metrics across tissues (Systemic vs. Specific impact). [DONE]
 11. **Regulatory Impact Module:** Consensus-scoring to identify the most likely lead causal variant. [DONE]
 12. **Model Compatibility:** Validate `av_*` functions across various AlphaGenome scoring models and track versions. [NEEDS_EXAMPLE_DATASETS]
@@ -92,7 +86,7 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 17. **Interactive Visualization:** Convert all static plots to `plotly` or `highcharter`. [POSSIBLE]
 18. **Genomic Locus Optimization:** Compact design for Locus View including gene information on hover. [POSSIBLE]
 19. **Hybrid Plot Validation:** Fix X-axis saturation logic in `av_plot_comparison()` to ensure accuracy. [POSSIBLE]
-20. **Comparative Validation View:** Integrate external scores (PhyloP/CADD) in Shiny and Reports. [DO_NOT]
+20. **Comparative Validation View:** Integrate external scores (PhyloP/CADD) in Shiny and Reports. [REMOVED — TASK_backend_purge]
 21. **Dashboard Polish:** Add tooltips and functional triggers to header buttons. [POSSIBLE]
 22. **User Support System:** Integrate step-by-step pop-ups, Help Tab, and a Bug Reporting button. [PRIOR_WORK_NEEDED]
 
@@ -257,8 +251,5 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 * **2026-02-05: Strict Separation of Concerns**
     * *Decision:* The Shiny App (`app.R`) must contain NO calculation logic. It may only call `av_*` functions from the package.
     * *Reason:* Ensures that the interactive analysis is mathematically identical to the static report/console analysis. Critical for reproducibility.
-* **2026-02-01: Mechanism via Bioconductor**
-    * *Decision:* Use standard Bioconductor packages (`motifmatchr`, `clusterProfiler`) instead of custom implementations.
-    * *Reason:* "Oxford Standard" requires using established, peer-reviewed algorithms rather than re-inventing the wheel.
 ```
 
