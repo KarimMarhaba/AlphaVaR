@@ -60,5 +60,9 @@ utils::globalVariables(c(
   "n_sig_tracks", "direction_consistency", "direction_sign",
   "lead_category", "inner_mean", "inner_median",
   # TASK_PLEIOTROPY: Pleiotropy index & tissue mapping
-  "tissue_score", "pleiotropy_index", "top_tissue"
+  "tissue_score", "pleiotropy_index", "top_tissue",
+  # TASK_TARGET_GENE_MAPPING: Evidence scoring & target gene
+  "target_gene", "n_target_genes", "evidence_tier",
+  "distance_to_tss", "alphavar_index", "decay_factor",
+  "gene_evidence_score"
 ))

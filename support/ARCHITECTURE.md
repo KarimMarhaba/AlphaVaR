@@ -103,6 +103,13 @@ It includes a custom S3 `print` method for console summaries.
         * Each entry is a tibble with one row per group, containing: `max_abs_score`, `n_tracks`, `n_tissues`, `n_sig_tracks`, `direction_sign`, `direction_consistency`, `lead_category` (chr, only if `lead_by` specified), `mean_score` (balanced if `balance_by`), `median_score` (balanced if `balance_by`).
         * **Balance-bypass contract:** `max_abs_score`, `n_sig_tracks`, and `lead_category` always reflect the raw unbalanced data. Only `mean_score` and `median_score` are affected by `balance_by`.
         * **Pleiotropy columns (appended by `av_calc_pleiotropy`):** `pleiotropy_index` (numeric, CV = sd/mean of tissue scores; `NA` for single-tissue variants), `top_tissue` (character, `biosample_name` with highest absolute score). **(TASK_pleiotropy)**
+        * **Evidence columns (appended by `av_score_evidence`):** **(TASK_target_gene_mapping)**
+            * `target_gene` (chr): The identified causal target gene name (Tier 1 = highest-scoring AlphaGenome gene; Tier 2 = nearest gene by TSS).
+            * `n_target_genes` (int): Number of qualifying Tier 1 gene candidates. 0 for Tier 2 variants.
+            * `evidence_tier` (chr): `"Tier 1 (Direct)"` or `"Tier 2 (Distal)"`.
+            * `distance_to_tss` (num): Distance from variant to TSS (bp). Real value for both tiers.
+            * `alphavar_index` (num): Final causal probability score = `max_abs_score * decay_factor`. Tier 1 decay_factor = 1.0; Tier 2 = `exp(-log(2) * dist / half_life)`.
+        * **Sorting:** After `av_score_evidence()`, the summary table is sorted descending by `alphavar_index`.
     * **CRITICAL:** Stats are cleared (set to `list()`) by `av_subset()` and `av_get_top()` to prevent stale statistics on subsets.
 * **`$meta` (list):** Metadata like filename, import timestamp, mapping used.
     * `$active_score` (chr): The currently active score column - `"score"` (quantile) or `"raw_score"` (directional). Default: `"score"`. **(TASK_09)**
@@ -491,6 +498,17 @@ The package follows a strict modular structure in the `R/` directory.
         * **Algorithm:** (1) Private `dplyr` aggregation: `group_by(variant_id, biosample_name) |> summarize(tissue_score = max(abs(score)))`. (2) `group_by(variant_id) |> summarize(pleiotropy_index = sd/mean, top_tissue = biosample_name[which.max])`.
         * **Output:** Appends `pleiotropy_index` (numeric, `NA` for single-tissue) and `top_tissue` (character, factor-safe via `as.character()`) to `obj$stats$summary[["variant_id"]]` via `left_join`.
         * **Design choice:** Does NOT call `av_summarize()` internally — the intermediate tissue aggregation is a private computation (multi-column `group_by` is not supported by the engine, and `max()` is a bypass metric where `balance_by` is meaningless).
+        * **Return:** Updated `AlphaVarSet` object.
+
+* **`R/17_evidence.R`**: **(NEW — TASK_target_gene_mapping)**
+    * `av_score_evidence(obj, q_threshold = 0.95, decay_half_life = 50000, gene_types = c("protein_coding", "lncRNA"))`:
+        * Implements the **Hybrid Target Gene Algorithm** to identify the most likely causal target gene per variant and compute the final `alphavar_index`.
+        * **Prerequisites:** `obj$stats$summary[["variant_id"]]` must exist. Column `dist_to_tss` must be present (from `av_annotate_genes()`).
+        * **Tier 1 (Direct Link):** Filters `obj$data` for tracks with `abs(score) >= q_threshold`, non-NA `gene`, and qualifying `gene_type`. Ranks genes by `mean(abs(score))`. `decay_factor = 1.0`.
+        * **Tier 2 (Proximity Fallback):** If no Tier 1 genes found, uses `gene_symbol` (fallback: `nearest_gene`) from annotation data. Applies exponential decay: `decay_factor = exp(-log(2) * dist / half_life)`.
+        * **AlphaVaR Index:** `alphavar_index = max_abs_score * decay_factor`.
+        * **Output:** Appends 5 columns to `obj$stats$summary[["variant_id"]]` via `left_join`: `target_gene`, `n_target_genes`, `evidence_tier`, `distance_to_tss`, `alphavar_index`. Sorts descending by `alphavar_index`.
+        * **Hybrid Scoring:** Uses `get_sc(obj)` for threshold and ranking (respects raw/quantile mode).
         * **Return:** Updated `AlphaVarSet` object.
 
 ### Mechanism Analysis 
