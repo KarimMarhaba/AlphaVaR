@@ -64,5 +64,8 @@ utils::globalVariables(c(
   # TASK_TARGET_GENE_MAPPING: Evidence scoring & target gene
   "target_gene", "n_target_genes", "evidence_tier",
   "distance_to_tss", "alphavar_index", "decay_factor",
-  "gene_evidence_score"
+  "gene_evidence_score",
+  # TASK_6_PILLAR: Dual-method index variables
+  "confidence_modifier", "weight_biosample", "weight_modality",
+  "weight_region"
 ))

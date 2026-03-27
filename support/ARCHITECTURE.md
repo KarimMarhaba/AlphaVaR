@@ -103,12 +103,18 @@ It includes a custom S3 `print` method for console summaries.
         * Each entry is a tibble with one row per group, containing: `max_abs_score`, `n_tracks`, `n_tissues`, `n_sig_tracks`, `direction_sign`, `direction_consistency`, `lead_category` (chr, only if `lead_by` specified), `mean_score` (balanced if `balance_by`), `median_score` (balanced if `balance_by`).
         * **Balance-bypass contract:** `max_abs_score`, `n_sig_tracks`, and `lead_category` always reflect the raw unbalanced data. Only `mean_score` and `median_score` are affected by `balance_by`.
         * **Pleiotropy columns (appended by `av_calc_pleiotropy`):** `pleiotropy_index` (numeric, CV = sd/mean of tissue scores; `NA` for single-tissue variants), `top_tissue` (character, `biosample_name` with highest absolute score). **(TASK_pleiotropy)**
-        * **Evidence columns (appended by `av_score_evidence`):** **(TASK_target_gene_mapping)**
+        * **Evidence columns (appended by `av_score_evidence`):** **(TASK_target_gene_mapping, UPGRADED — TASK_6_pillar)**
             * `target_gene` (chr): The identified causal target gene name (Tier 1 = highest-scoring AlphaGenome gene; Tier 2 = nearest gene by TSS).
             * `n_target_genes` (int): Number of qualifying Tier 1 gene candidates. 0 for Tier 2 variants.
             * `evidence_tier` (chr): `"Tier 1 (Direct)"` or `"Tier 2 (Distal)"`.
             * `distance_to_tss` (num): Distance from variant to TSS (bp). Real value for both tiers.
-            * `alphavar_index` (num): Final causal probability score = `max_abs_score * decay_factor`. Tier 1 decay_factor = 1.0; Tier 2 = `exp(-log(2) * dist / half_life)`.
+            * `alphavar_index` (num): Final causal priority score. Formula depends on `method` parameter:
+                * **Simple:** `max_abs_score × confidence_modifier [× decay_factor for Tier 2]`.
+                * **Expert:** `max_abs_score × region_weight [× modality_weight × biosample_weight × decay_factor for Tier 2]`.
+            * `confidence_modifier` (num): `n_sig_tracks / n_tracks`. **Only present when `method = "simple"`.**
+            * `weight_region` (num): Applied region type weight. **Only present when `method = "expert"`.**
+            * `weight_modality` (num): Applied modality weight (`NA` for Tier 1). **Only present when `method = "expert"`.**
+            * `weight_biosample` (num): Applied biosample type weight (`NA` for Tier 1). **Only present when `method = "expert"`.**
         * **Sorting:** After `av_score_evidence()`, the summary table is sorted descending by `alphavar_index`.
     * **CRITICAL:** Stats are cleared (set to `list()`) by `av_subset()` and `av_get_top()` to prevent stale statistics on subsets.
 * **`$meta` (list):** Metadata like filename, import timestamp, mapping used.
@@ -500,15 +506,35 @@ The package follows a strict modular structure in the `R/` directory.
         * **Design choice:** Does NOT call `av_summarize()` internally — the intermediate tissue aggregation is a private computation (multi-column `group_by` is not supported by the engine, and `max()` is a bypass metric where `balance_by` is meaningless).
         * **Return:** Updated `AlphaVarSet` object.
 
-* **`R/17_evidence.R`**: **(NEW — TASK_target_gene_mapping)**
-    * `av_score_evidence(obj, q_threshold = 0.95, decay_half_life = 50000, gene_types = c("protein_coding", "lncRNA"))`:
-        * Implements the **Hybrid Target Gene Algorithm** to identify the most likely causal target gene per variant and compute the final `alphavar_index`.
-        * **Prerequisites:** `obj$stats$summary[["variant_id"]]` must exist. Column `dist_to_tss` must be present (from `av_annotate_genes()`).
+* **`R/17_evidence.R`**: **(NEW — TASK_target_gene_mapping, UPGRADED — TASK_6_pillar)**
+    * `av_score_evidence(obj, method = c("simple", "expert"), q_threshold = 0.95, decay_half_life = 50000, gene_types = c("protein_coding", "lncRNA"), region_weights, modality_weights, biosample_weights)`:
+        * Implements the **Hybrid Target Gene Algorithm** to identify the most likely causal target gene per variant and compute the final `alphavar_index` using one of two scoring methods.
+        * **Prerequisites:** `obj$stats$summary[["variant_id"]]` must exist (run `av_summarize_regulatory_impact` + `av_calc_pleiotropy` first). Column `dist_to_tss` must be present (from `av_annotate_genes()`).
         * **Tier 1 (Direct Link):** Filters `obj$data` for tracks with `abs(score) >= q_threshold`, non-NA `gene`, and qualifying `gene_type`. Ranks genes by `mean(abs(score))`. `decay_factor = 1.0`.
         * **Tier 2 (Proximity Fallback):** If no Tier 1 genes found, uses `gene_symbol` (fallback: `nearest_gene`) from annotation data. Applies exponential decay: `decay_factor = exp(-log(2) * dist / half_life)`.
-        * **AlphaVaR Index:** `alphavar_index = max_abs_score * decay_factor`.
-        * **Output:** Appends 5 columns to `obj$stats$summary[["variant_id"]]` via `left_join`: `target_gene`, `n_target_genes`, `evidence_tier`, `distance_to_tss`, `alphavar_index`. Sorts descending by `alphavar_index`.
+        * **Dual-Method AlphaVaR Index (TASK_6_pillar):**
+            * **Simple (default):** Data-driven 3-factor model for publications.
+                * Tier 1: `max_abs_score × confidence_modifier`
+                * Tier 2: `max_abs_score × confidence_modifier × decay_factor`
+                * `confidence_modifier = n_sig_tracks / n_tracks` (guard: 0 when `n_tracks == 0`).
+                * Transparency column: `confidence_modifier`.
+            * **Expert:** Heuristic-weighted model for Shiny UI / interactive exploration.
+                * Tier 1: `max_abs_score × region_weight` (modality/biosample = `NA_real_`).
+                * Tier 2: `max_abs_score × biosample_weight × modality_weight × region_weight × decay_factor`.
+                * Transparency columns: `weight_region`, `weight_modality`, `weight_biosample`.
+                * Weight lookups: `region_type` from `obj$data`, `lead_category` from summary, `top_tissue` → `biosample_type` via reverse lookup in `obj$data`.
+                * All weights have `"default"` fallback keys for unknown values.
+        * **Default Weights (Expert):**
+            * `region_weights`: promoter=1.0, cds=0.9, 5utr=0.9, 3utr=0.9, intron=0.7, intergenic=0.4, default=0.5.
+            * `modality_weights`: PROCAP=1.0, CAGE=1.0, ATAC=0.8, CHIP_HISTONE=0.8, CHIP_TF=0.5, default=0.7.
+            * `biosample_weights`: tissue=1.0, primary_cell=0.9, in_vitro_differentiated_cells=0.8, cell_line=0.6, organoid=0.7, default=0.5.
+        * **Output:** Appends columns to `obj$stats$summary[["variant_id"]]` via `left_join`:
+            * Both methods: `target_gene`, `n_target_genes`, `evidence_tier`, `distance_to_tss`, `alphavar_index`.
+            * Simple only: `confidence_modifier`.
+            * Expert only: `weight_region`, `weight_modality`, `weight_biosample`.
+        * Sorts descending by `alphavar_index`.
         * **Hybrid Scoring:** Uses `get_sc(obj)` for threshold and ranking (respects raw/quantile mode).
+        * **Internal Helpers:** `.extract_variant_evidence()`, `.try_tier1()`, `.try_tier2()`, `.extract_variant_dist()`, `.compute_index_simple()`, `.compute_index_expert()`, `.extract_variant_value()`, `.lookup_weight()`, `.lookup_biosample_type()`.
         * **Return:** Updated `AlphaVarSet` object.
 
 ### Mechanism Analysis 

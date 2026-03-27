@@ -1,5 +1,5 @@
 # Tests for av_score_evidence()
-# TASK: Causal Evidence Scoring & Target Gene Mapping (Sprint B)
+# TASK: Dual-Method Causal Evidence Scoring (TASK_6_pillar)
 
 # ===========================================================================
 # Test Fixtures
@@ -12,6 +12,7 @@
 #'   var_TIER2: Only ATAC tracks, no gene annotations → Tier 2
 #'
 #' Both variants have been through av_annotate_genes() (dist_to_tss present).
+#' Mock data includes biosample_name, biosample_type, region_type for expert mode.
 .create_evidence_mock <- function() {
   mock_data <- tibble::tibble(
     variant_id = c(
@@ -47,9 +48,7 @@
     )),
     # Annotation columns from av_annotate_genes()
     dist_to_tss = c(
-      # var_TIER1: all tracks have same annotation (variant-level)
       rep(15000, 8),
-      # var_TIER2: 120kb from nearest gene
       rep(120000, 4)
     ),
     nearest_gene = c(
@@ -60,6 +59,18 @@
       rep("NearGene1", 8),
       rep("NearGene2", 4)
     ),
+    region_type = c(
+      rep("cds", 8),
+      rep("intergenic", 4)
+    ),
+    biosample_name = c(
+      "Brain", "Heart", "Liver", "Brain", "Heart", "Liver", "Brain", "Heart",
+      "Kidney", "Kidney", "Spleen", "Spleen"
+    ),
+    biosample_type = factor(c(
+      rep("tissue", 6), "primary_cell", "primary_cell",
+      "cell_line", "cell_line", "tissue", "tissue"
+    )),
     coords = c(
       rep("chr1:100-100", 8),
       rep("chr2:200-200", 4)
@@ -85,8 +96,11 @@
     variant_id = c("var_TIER1", "var_TIER2"),
     max_abs_score = c(0.99, 0.90),
     n_tracks = c(8L, 4L),
+    n_sig_tracks = c(4L, 2L),
+    direction_consistency = c(0.7, 0.8),
+    lead_category = c("ATAC", "CHIP_HISTONE"),
     pleiotropy_index = c(0.02, 0.05),
-    top_tissue = c("Brain", "Liver")
+    top_tissue = c("Brain", "Kidney")
   )
 
   obj
@@ -110,7 +124,9 @@
       stats = list(summary = list(
         variant_id = tibble::tibble(
           variant_id = "var_X",
-          max_abs_score = 0.95
+          max_abs_score = 0.95,
+          n_tracks = 1L,
+          n_sig_tracks = 1L
         )
       )),
       meta = list(filename = "mock.csv", active_score = "score",
@@ -134,6 +150,9 @@
     dist_to_tss = rep(5000, 6),
     nearest_gene = rep("111", 6),
     gene_symbol = rep("NearbyGene", 6),
+    region_type = rep("promoter", 6),
+    biosample_name = rep("Brain", 6),
+    biosample_type = factor(rep("tissue", 6)),
     coords = rep("chr5:500-500", 6)
   )
 
@@ -143,7 +162,11 @@
       stats = list(summary = list(
         variant_id = tibble::tibble(
           variant_id = "var_MIXED",
-          max_abs_score = 0.99
+          max_abs_score = 0.99,
+          n_tracks = 6L,
+          n_sig_tracks = 5L,
+          lead_category = "RNA_SEQ",
+          top_tissue = "Brain"
         )
       )),
       meta = list(filename = "mock.csv", active_score = "score",
@@ -182,13 +205,13 @@ test_that("av_score_evidence errors on non-AlphaVarSet input", {
 
 test_that("Tier 1 correctly identifies target gene by mean(abs(score))", {
   obj <- .create_evidence_mock()
-  res <- av_score_evidence(obj)
+  res <- av_score_evidence(obj, method = "simple")
   tbl <- res$stats$summary[["variant_id"]]
 
   row_t1 <- tbl[tbl$variant_id == "var_TIER1", ]
 
-  # GeneA mean abs: mean(0.98, 0.96, 0.94) = 0.96
-  # GeneB mean abs: mean(0.80, 0.75, 0.70) = 0.75
+  # GeneA mean abs: mean(0.98, 0.96) = 0.97 (only tracks >= 0.95 qualify)
+  # GeneB: none pass threshold
   # GeneA should win
   expect_equal(row_t1$target_gene, "GeneA")
   expect_equal(row_t1$evidence_tier, "Tier 1 (Direct)")
@@ -196,36 +219,18 @@ test_that("Tier 1 correctly identifies target gene by mean(abs(score))", {
 
 test_that("Tier 1 n_target_genes reflects number of qualifying genes", {
   obj <- .create_evidence_mock()
-  res <- av_score_evidence(obj)
+  res <- av_score_evidence(obj, method = "simple")
   tbl <- res$stats$summary[["variant_id"]]
 
   row_t1 <- tbl[tbl$variant_id == "var_TIER1", ]
-  # GeneA and GeneB: but only GeneA passes threshold (0.95)
-  # GeneA tracks: 0.98, 0.96, 0.94 → all >= 0.95? 0.94 < 0.95!
-  # Wait — threshold is on abs(score), and q_threshold default is 0.95
-
-  # GeneA: 0.98 >= 0.95 ✓, 0.96 >= 0.95 ✓, 0.94 < 0.95 ✗
-  # GeneB: 0.80, 0.75, 0.70 → all < 0.95
-  # So tracks passing: GeneA has 2 tracks (0.98, 0.96)
-  # GeneB has 0 tracks passing
-  # n_target_genes should be 1 (only GeneA)
+  # Only GeneA passes threshold (0.98, 0.96 >= 0.95; 0.94 < 0.95)
+  # GeneB: 0.80, 0.75, 0.70 → all below
   expect_equal(row_t1$n_target_genes, 1L)
-})
-
-test_that("Tier 1 applies decay_factor = 1.0 (no distance penalty)", {
-  obj <- .create_evidence_mock()
-  res <- av_score_evidence(obj)
-  tbl <- res$stats$summary[["variant_id"]]
-
-  row_t1 <- tbl[tbl$variant_id == "var_TIER1", ]
-
-  # alphavar_index = max_abs_score * 1.0
-  expect_equal(row_t1$alphavar_index, 0.99)
 })
 
 test_that("Tier 1 distance_to_tss is extracted from real data (not hardcoded)", {
   obj <- .create_evidence_mock()
-  res <- av_score_evidence(obj)
+  res <- av_score_evidence(obj, method = "simple")
   tbl <- res$stats$summary[["variant_id"]]
 
   row_t1 <- tbl[tbl$variant_id == "var_TIER1", ]
@@ -240,7 +245,7 @@ test_that("Tier 1 distance_to_tss is extracted from real data (not hardcoded)", 
 
 test_that("Tier 2 correctly falls back to annotated gene", {
   obj <- .create_evidence_mock()
-  res <- av_score_evidence(obj)
+  res <- av_score_evidence(obj, method = "simple")
   tbl <- res$stats$summary[["variant_id"]]
 
   row_t2 <- tbl[tbl$variant_id == "var_TIER2", ]
@@ -251,17 +256,17 @@ test_that("Tier 2 correctly falls back to annotated gene", {
   expect_equal(row_t2$n_target_genes, 0L)
 })
 
-test_that("Tier 2 applies exponential distance decay correctly", {
+test_that("Tier 2 applies exponential distance decay correctly (simple)", {
   obj <- .create_evidence_mock()
   half_life <- 50000
-  res <- av_score_evidence(obj, decay_half_life = half_life)
+  res <- av_score_evidence(obj, method = "simple", decay_half_life = half_life)
   tbl <- res$stats$summary[["variant_id"]]
 
   row_t2 <- tbl[tbl$variant_id == "var_TIER2", ]
 
-  # distance = 120000, max_abs_score = 0.90
+  # confidence_modifier = n_sig_tracks / n_tracks = 2 / 4 = 0.5
   expected_decay <- exp(-log(2) * (120000 / half_life))
-  expected_index <- 0.90 * expected_decay
+  expected_index <- 0.90 * 0.5 * expected_decay
 
   expect_equal(row_t2$alphavar_index, expected_index, tolerance = 1e-8)
   expect_equal(row_t2$distance_to_tss, 120000)
@@ -272,7 +277,7 @@ test_that("Tier 2 prefers gene_symbol over nearest_gene", {
   # Clear gene_symbol for var_TIER2 → should fallback to nearest_gene
   obj$data$gene_symbol[obj$data$variant_id == "var_TIER2"] <- NA_character_
 
-  res <- av_score_evidence(obj)
+  res <- av_score_evidence(obj, method = "simple")
   tbl <- res$stats$summary[["variant_id"]]
   row_t2 <- tbl[tbl$variant_id == "var_TIER2", ]
 
@@ -280,43 +285,216 @@ test_that("Tier 2 prefers gene_symbol over nearest_gene", {
 })
 
 # ===========================================================================
+# Simple Mode: Confidence Modifier
+# ===========================================================================
+
+test_that("simple mode applies confidence_modifier to Tier 1", {
+  obj <- .create_evidence_mock()
+  res <- av_score_evidence(obj, method = "simple")
+  tbl <- res$stats$summary[["variant_id"]]
+
+  row_t1 <- tbl[tbl$variant_id == "var_TIER1", ]
+
+  # confidence_modifier = n_sig_tracks / n_tracks = 4 / 8 = 0.5
+  # Tier 1: alphavar_index = max_abs_score * confidence_modifier
+  expect_equal(row_t1$alphavar_index, 0.99 * 0.5, tolerance = 1e-8)
+})
+
+test_that("simple mode stores confidence_modifier column", {
+  obj <- .create_evidence_mock()
+  res <- av_score_evidence(obj, method = "simple")
+  tbl <- res$stats$summary[["variant_id"]]
+
+  expect_true("confidence_modifier" %in% names(tbl))
+
+  row_t1 <- tbl[tbl$variant_id == "var_TIER1", ]
+  expect_equal(row_t1$confidence_modifier, 4 / 8, tolerance = 1e-8)
+
+  row_t2 <- tbl[tbl$variant_id == "var_TIER2", ]
+  expect_equal(row_t2$confidence_modifier, 2 / 4, tolerance = 1e-8)
+})
+
+test_that("simple mode does not produce weight_* columns", {
+  obj <- .create_evidence_mock()
+  res <- av_score_evidence(obj, method = "simple")
+  tbl <- res$stats$summary[["variant_id"]]
+
+  expect_false("weight_biosample" %in% names(tbl))
+  expect_false("weight_modality" %in% names(tbl))
+  expect_false("weight_region" %in% names(tbl))
+})
+
+test_that("simple mode handles n_tracks == 0 gracefully", {
+  obj <- .create_evidence_mock()
+  obj$stats$summary[["variant_id"]]$n_tracks[1] <- 0L
+  obj$stats$summary[["variant_id"]]$n_sig_tracks[1] <- 0L
+
+  res <- av_score_evidence(obj, method = "simple")
+  tbl <- res$stats$summary[["variant_id"]]
+
+  row_t1 <- tbl[tbl$variant_id == "var_TIER1", ]
+  expect_equal(row_t1$confidence_modifier, 0)
+  expect_equal(row_t1$alphavar_index, 0)
+})
+
+# ===========================================================================
+# Expert Mode: Weight Lookups
+# ===========================================================================
+
+test_that("expert mode applies region_weight for Tier 1", {
+  obj <- .create_evidence_mock()
+  res <- av_score_evidence(obj, method = "expert")
+  tbl <- res$stats$summary[["variant_id"]]
+
+  row_t1 <- tbl[tbl$variant_id == "var_TIER1", ]
+
+  # var_TIER1 region_type = "cds" → region_weight = 0.9
+  # Tier 1: alphavar_index = max_abs_score * region_weight
+  expect_equal(row_t1$alphavar_index, 0.99 * 0.9, tolerance = 1e-8)
+})
+
+test_that("expert mode stores NA_real_ for bypassed Tier 1 weights", {
+  obj <- .create_evidence_mock()
+  res <- av_score_evidence(obj, method = "expert")
+  tbl <- res$stats$summary[["variant_id"]]
+
+  row_t1 <- tbl[tbl$variant_id == "var_TIER1", ]
+
+  expect_equal(row_t1$weight_region, 0.9, tolerance = 1e-8)
+  expect_true(is.na(row_t1$weight_modality))
+  expect_true(is.na(row_t1$weight_biosample))
+})
+
+test_that("expert mode applies all weights for Tier 2", {
+  obj <- .create_evidence_mock()
+  half_life <- 50000
+  res <- av_score_evidence(obj, method = "expert", decay_half_life = half_life)
+  tbl <- res$stats$summary[["variant_id"]]
+
+  row_t2 <- tbl[tbl$variant_id == "var_TIER2", ]
+
+  # var_TIER2:
+  # region_type = "intergenic" → region_weight = 0.4
+  # lead_category = "CHIP_HISTONE" → modality_weight = 0.8
+  # top_tissue = "Kidney" → biosample_type of "Kidney" in data = "cell_line"
+  #   → biosample_weight = 0.6
+  # distance_decay = exp(-log(2) * 120000 / 50000)
+  expected_decay <- exp(-log(2) * (120000 / half_life))
+  expected_index <- 0.90 * 0.6 * 0.8 * 0.4 * expected_decay
+
+  expect_equal(row_t2$alphavar_index, expected_index, tolerance = 1e-8)
+  expect_equal(row_t2$weight_region, 0.4, tolerance = 1e-8)
+  expect_equal(row_t2$weight_modality, 0.8, tolerance = 1e-8)
+  expect_equal(row_t2$weight_biosample, 0.6, tolerance = 1e-8)
+})
+
+test_that("expert mode correctly extracts biosample_type from top_tissue", {
+  obj <- .create_evidence_mock()
+  res <- av_score_evidence(obj, method = "expert")
+  tbl <- res$stats$summary[["variant_id"]]
+
+  # var_TIER2: top_tissue = "Kidney", biosample_type of Kidney rows = "cell_line"
+  row_t2 <- tbl[tbl$variant_id == "var_TIER2", ]
+  expect_equal(row_t2$weight_biosample, 0.6, tolerance = 1e-8)
+})
+
+test_that("expert mode falls back to default when biosample_type is NA", {
+  obj <- .create_evidence_mock()
+  # Set top_tissue to something not in the data
+  obj$stats$summary[["variant_id"]]$top_tissue[2] <- "UnknownTissue"
+
+  res <- av_score_evidence(obj, method = "expert")
+  tbl <- res$stats$summary[["variant_id"]]
+
+  row_t2 <- tbl[tbl$variant_id == "var_TIER2", ]
+  # Should fall back to biosample_weights$default = 0.5
+  expect_equal(row_t2$weight_biosample, 0.5, tolerance = 1e-8)
+})
+
+test_that("expert mode falls back to default for unknown region_type", {
+  obj <- .create_evidence_mock()
+  obj$data$region_type[obj$data$variant_id == "var_TIER2"] <- "unknown_region"
+
+  res <- av_score_evidence(obj, method = "expert")
+  tbl <- res$stats$summary[["variant_id"]]
+
+  row_t2 <- tbl[tbl$variant_id == "var_TIER2", ]
+  # region_weights$default = 0.5
+  expect_equal(row_t2$weight_region, 0.5, tolerance = 1e-8)
+})
+
+test_that("expert mode falls back to default for unknown lead_category", {
+  obj <- .create_evidence_mock()
+  obj$stats$summary[["variant_id"]]$lead_category[2] <- "UNKNOWN_MODALITY"
+
+  res <- av_score_evidence(obj, method = "expert")
+  tbl <- res$stats$summary[["variant_id"]]
+
+  row_t2 <- tbl[tbl$variant_id == "var_TIER2", ]
+  # modality_weights$default = 0.7
+  expect_equal(row_t2$weight_modality, 0.7, tolerance = 1e-8)
+})
+
+test_that("expert mode does not produce confidence_modifier column", {
+  obj <- .create_evidence_mock()
+  res <- av_score_evidence(obj, method = "expert")
+  tbl <- res$stats$summary[["variant_id"]]
+
+  expect_false("confidence_modifier" %in% names(tbl))
+})
+
+test_that("expert mode custom weights override defaults", {
+  obj <- .create_evidence_mock()
+  custom_rw <- list("cds" = 0.5, "default" = 0.1)
+  res <- av_score_evidence(obj, method = "expert", region_weights = custom_rw)
+  tbl <- res$stats$summary[["variant_id"]]
+
+  row_t1 <- tbl[tbl$variant_id == "var_TIER1", ]
+  # Tier 1: alphavar_index = max_abs_score * region_weight = 0.99 * 0.5
+  expect_equal(row_t1$alphavar_index, 0.99 * 0.5, tolerance = 1e-8)
+  expect_equal(row_t1$weight_region, 0.5, tolerance = 1e-8)
+
+  # var_TIER2 region_type = "intergenic" → not in custom → default = 0.1
+  row_t2 <- tbl[tbl$variant_id == "var_TIER2", ]
+  expect_equal(row_t2$weight_region, 0.1, tolerance = 1e-8)
+})
+
+# ===========================================================================
 # Decay Mathematics
 # ===========================================================================
 
-test_that("decay formula at distance=0 gives index = max_abs_score", {
+test_that("decay formula at distance=0 gives index = max_abs_score * modifier", {
   obj <- .create_evidence_mock()
-  # Set dist_to_tss=0 for Tier 2 to test formula edge case
   obj$data$dist_to_tss[obj$data$variant_id == "var_TIER2"] <- 0
 
-  res <- av_score_evidence(obj)
+  res <- av_score_evidence(obj, method = "simple")
   tbl <- res$stats$summary[["variant_id"]]
   row_t2 <- tbl[tbl$variant_id == "var_TIER2", ]
 
-  # exp(-log(2) * 0 / any_half_life) = exp(0) = 1
-  expect_equal(row_t2$alphavar_index, 0.90)
+  # confidence_modifier = 2/4 = 0.5, decay at 0 = 1.0
+  expect_equal(row_t2$alphavar_index, 0.90 * 0.5, tolerance = 1e-8)
 })
 
-test_that("decay at half_life distance gives 50% of max_abs_score", {
+test_that("decay at half_life distance gives 50% reduction", {
   obj <- .create_evidence_mock()
   obj$data$dist_to_tss[obj$data$variant_id == "var_TIER2"] <- 50000
 
-  res <- av_score_evidence(obj, decay_half_life = 50000)
+  res <- av_score_evidence(obj, method = "simple", decay_half_life = 50000)
   tbl <- res$stats$summary[["variant_id"]]
   row_t2 <- tbl[tbl$variant_id == "var_TIER2", ]
 
-  expect_equal(row_t2$alphavar_index, 0.90 * 0.5, tolerance = 1e-8)
+  # confidence_modifier = 0.5, decay = 0.5
+  expect_equal(row_t2$alphavar_index, 0.90 * 0.5 * 0.5, tolerance = 1e-8)
 })
 
 test_that("custom decay_half_life is respected", {
   obj <- .create_evidence_mock()
-  # Use very small half-life → heavy penalty
-  res_short <- av_score_evidence(obj, decay_half_life = 1000)
+
+  res_short <- av_score_evidence(obj, method = "simple", decay_half_life = 1000)
   tbl_short <- res_short$stats$summary[["variant_id"]]
   idx_short <- tbl_short$alphavar_index[tbl_short$variant_id == "var_TIER2"]
 
-  # Use very large half-life → almost no penalty
-
-  res_long <- av_score_evidence(obj, decay_half_life = 1e8)
+  res_long <- av_score_evidence(obj, method = "simple", decay_half_life = 1e8)
   tbl_long <- res_long$stats$summary[["variant_id"]]
   idx_long <- tbl_long$alphavar_index[tbl_long$variant_id == "var_TIER2"]
 
@@ -329,29 +507,20 @@ test_that("custom decay_half_life is respected", {
 
 test_that("gene_types parameter filters non-qualifying gene types", {
   obj <- .create_evidence_mock_gene_types()
-  # Default gene_types = c("protein_coding", "lncRNA")
-  # PseudoGene (processed_pseudogene) should be excluded
-  res <- av_score_evidence(obj)
+  res <- av_score_evidence(obj, method = "simple")
   tbl <- res$stats$summary[["variant_id"]]
 
   row <- tbl[tbl$variant_id == "var_MIXED", ]
-  # ProtGene mean abs of qualifying tracks: only those >= 0.95
-  # ProtGene: 0.98, 0.97, 0.96 → all >= 0.95 → mean = 0.97
-  # LncGene: 0.99, 0.95 → both >= 0.95 → mean = 0.97
-  # PseudoGene: 0.50 → excluded by gene_types + below threshold
-  # Tie between ProtGene and LncGene at 0.97
-  # With tie, expect consistent behavior (first by gene alphabetically or by slice_max)
   expect_true(row$target_gene %in% c("LncGene", "ProtGene"))
   expect_equal(row$evidence_tier, "Tier 1 (Direct)")
 })
 
 test_that("restricting gene_types to protein_coding excludes lncRNA", {
   obj <- .create_evidence_mock_gene_types()
-  res <- av_score_evidence(obj, gene_types = "protein_coding")
+  res <- av_score_evidence(obj, method = "simple", gene_types = "protein_coding")
   tbl <- res$stats$summary[["variant_id"]]
 
   row <- tbl[tbl$variant_id == "var_MIXED", ]
-  # LncGene excluded → only ProtGene qualifies
   expect_equal(row$target_gene, "ProtGene")
 })
 
@@ -361,20 +530,21 @@ test_that("restricting gene_types to protein_coding excludes lncRNA", {
 
 test_that("new columns are merged into existing summary", {
   obj <- .create_evidence_mock()
-  res <- av_score_evidence(obj)
+  res <- av_score_evidence(obj, method = "simple")
   tbl <- res$stats$summary[["variant_id"]]
 
   # Original columns preserved
   expect_true(all(c("max_abs_score", "n_tracks", "pleiotropy_index") %in% names(tbl)))
   # New columns added
   expect_true(all(c("target_gene", "n_target_genes", "evidence_tier",
-                     "distance_to_tss", "alphavar_index") %in% names(tbl)))
+                     "distance_to_tss", "alphavar_index",
+                     "confidence_modifier") %in% names(tbl)))
 })
 
 test_that("merge does not duplicate rows", {
   obj <- .create_evidence_mock()
   n_before <- nrow(obj$stats$summary[["variant_id"]])
-  res <- av_score_evidence(obj)
+  res <- av_score_evidence(obj, method = "simple")
   n_after <- nrow(res$stats$summary[["variant_id"]])
 
   expect_equal(n_before, n_after)
@@ -382,19 +552,15 @@ test_that("merge does not duplicate rows", {
 
 test_that("result is sorted descending by alphavar_index", {
   obj <- .create_evidence_mock()
-  res <- av_score_evidence(obj)
+  res <- av_score_evidence(obj, method = "simple")
   tbl <- res$stats$summary[["variant_id"]]
 
-  # Tier 1 (var_TIER1) index = 0.99 (no decay)
-  # Tier 2 (var_TIER2) index = 0.90 * decay < 0.99
-  # So var_TIER1 should be first
-  expect_equal(tbl$variant_id[1], "var_TIER1")
   expect_true(tbl$alphavar_index[1] >= tbl$alphavar_index[2])
 })
 
 test_that("av_score_evidence returns an AlphaVarSet", {
   obj <- .create_evidence_mock()
-  res <- av_score_evidence(obj)
+  res <- av_score_evidence(obj, method = "simple")
   expect_s3_class(res, "AlphaVarSet")
 })
 
@@ -415,7 +581,7 @@ test_that("av_score_evidence respects active raw_score mode", {
   )
   obj$meta$active_score <- "raw_score"
 
-  res <- av_score_evidence(obj)
+  res <- av_score_evidence(obj, method = "simple")
   tbl <- res$stats$summary[["variant_id"]]
 
   row_t1 <- tbl[tbl$variant_id == "var_TIER1", ]
@@ -438,7 +604,7 @@ test_that("variant with gene_column but all below threshold falls to Tier 2", {
   has_gene <- !is.na(obj$data$gene) & obj$data$variant_id == "var_TIER1"
   obj$data$score[has_gene] <- 0.50  # below 0.95 threshold
 
-  res <- av_score_evidence(obj)
+  res <- av_score_evidence(obj, method = "simple")
   tbl <- res$stats$summary[["variant_id"]]
   row <- tbl[tbl$variant_id == "var_TIER1", ]
 
@@ -453,9 +619,60 @@ test_that("variant with NA dist_to_tss gets NA alphavar_index for Tier 2", {
   # Set dist_to_tss to NA for var_TIER2
   obj$data$dist_to_tss[obj$data$variant_id == "var_TIER2"] <- NA_real_
 
-  res <- av_score_evidence(obj)
+  res <- av_score_evidence(obj, method = "simple")
   tbl <- res$stats$summary[["variant_id"]]
   row_t2 <- tbl[tbl$variant_id == "var_TIER2", ]
 
   expect_true(is.na(row_t2$alphavar_index))
+})
+
+test_that("expert mode with missing region_type column falls back to default", {
+  obj <- .create_evidence_mock()
+  obj$data$region_type <- NULL
+
+  res <- av_score_evidence(obj, method = "expert")
+  tbl <- res$stats$summary[["variant_id"]]
+
+  # Should use region_weights$default = 0.5 for all variants
+  row_t1 <- tbl[tbl$variant_id == "var_TIER1", ]
+  expect_equal(row_t1$weight_region, 0.5, tolerance = 1e-8)
+})
+
+test_that("expert mode with missing biosample_type column falls back to default", {
+  obj <- .create_evidence_mock()
+  obj$data$biosample_type <- NULL
+
+  res <- av_score_evidence(obj, method = "expert")
+  tbl <- res$stats$summary[["variant_id"]]
+
+  row_t2 <- tbl[tbl$variant_id == "var_TIER2", ]
+  # biosample_weights$default = 0.5
+  expect_equal(row_t2$weight_biosample, 0.5, tolerance = 1e-8)
+})
+
+test_that("method defaults to simple when not specified", {
+  obj <- .create_evidence_mock()
+  res <- av_score_evidence(obj)
+  tbl <- res$stats$summary[["variant_id"]]
+
+  # Simple mode → confidence_modifier present, no weight_* columns
+  expect_true("confidence_modifier" %in% names(tbl))
+  expect_false("weight_region" %in% names(tbl))
+})
+
+# ===========================================================================
+# Expert Mode: Biosample Type Extraction (factor safety)
+# ===========================================================================
+
+test_that("expert mode extracts biosample_type from factor column correctly", {
+  obj <- .create_evidence_mock()
+  # biosample_type is already a factor in mock (via import compression)
+  expect_true(is.factor(obj$data$biosample_type))
+
+  res <- av_score_evidence(obj, method = "expert")
+  tbl <- res$stats$summary[["variant_id"]]
+
+  # var_TIER2: top_tissue = "Kidney", biosample_type of Kidney = "cell_line"
+  row_t2 <- tbl[tbl$variant_id == "var_TIER2", ]
+  expect_equal(row_t2$weight_biosample, 0.6, tolerance = 1e-8)
 })
