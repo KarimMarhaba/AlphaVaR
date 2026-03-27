@@ -82,7 +82,7 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 13. **Reactive Calculation Logic:** Implement on-the-fly calculation vs. placeholders for missing results in Shiny/Reports. [POSSIBLE]
 14. **Grouping Integration:** Expose the refactored statistical engine in the Shiny UI and Reports. [DONE]
 15. **Oxford-Standard Reporting:** Overhaul the General Report Template for a high-impact aesthetic. [PRIOR_WORK_NEEDED]
-16. **Modular Report Builder:** Enable user-defined selection of analysis modules in the Shiny interface. [PRIOR_WORK_NEEDED]
+16. **Modular Report Builder:** Enable user-defined selection of analysis modules in the Shiny interface. [DONE — Phase A: Backend Engine & Console API (TASK_24)]
 17. **Interactive Visualization:** Convert all static plots to `plotly` or `highcharter`. [POSSIBLE]
 18. **Genomic Locus Optimization:** Compact design for Locus View including gene information on hover. [POSSIBLE]
 19. **Hybrid Plot Validation:** Fix X-axis saturation logic in `av_plot_comparison()` to ensure accuracy. [POSSIBLE]
@@ -109,6 +109,18 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 
 ## 5. Decision Log (Scientific & Strategic)
 *Only critical scientific or architectural decisions. Implementation details are omitted.*
+
+* **2026-03-28: Modular Report Builder -- Phase A Backend Engine (TASK_24)**
+    * *Decision 1:* Introduced a Block Registry pattern (`av_report_registry()`) as a central declarative schema for all report blocks, rather than hardcoding block behavior into the Rmd template.
+    * *Reason:* A registry enables validation, introspection, and future UI generation (Phase B) from a single source of truth. Adding new block types requires only a registry entry, not Rmd template modification.
+    * *Decision 2:* Hard error on missing stats in the modular engine (no auto-compute), unlike the legacy engine which auto-calls `av_calc_enrichment()`.
+    * *Reason:* Auto-compute in a modular context is dangerous -- the user may have customized their block order and the auto-compute would silently use default parameters. Explicit is better than implicit for reproducible science. The error message directs the user to the exact `av_*()` function they need to call.
+    * *Decision 3:* `AlphaVarReportSpec` implemented as an S3 class (plain list with class attribute) rather than S4/R6.
+    * *Reason:* Consistent with the existing `AlphaVarSet` S3 pattern. YAML serialization is trivial for plain lists. S4 would add unnecessary complexity for a declarative spec object with no mutable state.
+    * *Decision 4:* `yaml` package added to Imports for template serialization.
+    * *Reason:* YAML is human-readable and diff-friendly (unlike RDS), enabling version control of report templates. The `yaml` package is lightweight and has no transitive dependencies.
+    * *Decision 5:* Legacy `report_master.Rmd` and `av_create_report(custom_template = NULL)` behavior preserved unchanged.
+    * *Reason:* Zero breaking changes. Existing user scripts, vignettes, and Shiny report download all continue working. The modular engine activates only when explicitly invoked via `AlphaVarReportSpec` or `.yaml` file.
 
 * **2026-03-27: Dual-Method AlphaVaR Index (TASK_6_pillar)**
     * *Decision 1:* Introduced `method = c("simple", "expert")` parameter to `av_score_evidence()` instead of a single formula.

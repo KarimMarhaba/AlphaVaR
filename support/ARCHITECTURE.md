@@ -43,7 +43,8 @@ av_explore("variant_scores.csv")  # One-liner: import -> stats -> interactive ap
     * **Roxygen Sync:** `@eval AlphaVaR:::av_doc_plot_info("id")` in plot function headers writes `@section Interpretation:` into .Rd files — same text as the Shiny popover (Single Source of Truth).
 
 ### C. Reporting Engine (RMarkdown)
-* **Standard Report:** Pre-configured call to `av_create_report(obj, type = "standard")`.
+* **Standard Report:** Pre-configured call to `av_create_report(obj)` (legacy engine with `report_master.Rmd`).
+* **Modular Report (TASK_24):** User builds an `AlphaVarReportSpec` via console API (`av_report_template_default()`, `av_report_add_block()`, etc.) or loads from YAML. `av_create_report(obj, custom_template = spec)` renders via the modular engine (`report_modular.Rmd`). Blocks are defined in a registry (`av_report_registry()`).
 * **Custom/Individual Report:** Parameterized rendering. Shiny (or the R-User) passes a `config` list to the Rmd, which then conditionally includes specific analyses.
 
 
@@ -465,19 +466,45 @@ The package follows a strict modular structure in the `R/` directory.
 
 
 ### Reporting
-* **`R/09_report.R`**:
-    * `av_create_report(obj, output_file, open = TRUE, custom_template = NULL, top_n_genes = 5)`:
-        * Renders a comprehensive HTML report via `rmarkdown`.
-        * **Smart feature:** Automatically calculates statistics (`av_calc_enrichment`) if missing.
-        * **Template Logic:** Auto-detects `report_master.Rmd` in package installation or dev directories.
-        * **Filter History Support:** Displays breadcrumb trail and statistical scope notices when reporting on subsets.
-        * **(TASK_03) Gene Deep-Dive:** `top_n_genes` parameter controls the number of genes analyzed in detail.
-    * `av_export_pdf(obj, output_file, open = TRUE)`:
-        * Converts the HTML report to a static PDF using headless Chrome.
-        * **Dependency:** Requires `pagedown` and a local Chrome/Chromium installation.
-        * **Workflow:** Generates a temporary HTML, prints to PDF, and cleans up.
 
-### Report Template (`inst/rmd/report_master.Rmd`) 
+#### Dispatch Layer (`R/09_report.R`)
+* `av_create_report(obj, output_file, open = TRUE, custom_template = NULL, top_n_genes = 5)`:
+    * **Type Detection (TASK_24):** The `custom_template` argument now accepts three types:
+        1. **`AlphaVarReportSpec` object** -> Modular engine (`report_modular.Rmd`).
+        2. **`.yaml` / `.yml` file path** -> Loads spec via `av_report_load_template()`, then modular engine.
+        3. **`.Rmd` file path** -> Legacy engine (direct `rmarkdown::render()`).
+        4. **`NULL` (default)** -> Legacy engine with `report_master.Rmd` + auto-compute of missing stats.
+    * **Legacy path:** Unchanged. Auto-detects `report_master.Rmd` in package installation or dev directories. Automatically calculates statistics (`av_calc_enrichment`) if missing.
+    * **Modular path:** Passes `obj` + `AlphaVarReportSpec` to `report_modular.Rmd`. Does NOT auto-compute stats (hard error on missing stats -- user must run `av_calc_enrichment()` etc. first).
+    * **Filter History Support:** Displays breadcrumb trail and statistical scope notices when reporting on subsets.
+    * **(TASK_03) Gene Deep-Dive:** `top_n_genes` parameter controls the number of genes analyzed in detail.
+    * **Internal Helpers:** `.locate_modular_template()`, `.locate_legacy_template()` (both search installed package and dev directories).
+* `av_export_pdf(obj, output_file, open = TRUE)`:
+    * Converts the HTML report to a static PDF using headless Chrome.
+    * **Dependency:** Requires `pagedown` and a local Chrome/Chromium installation.
+    * **Workflow:** Generates a temporary HTML via `av_create_report()`, prints to PDF, and cleans up.
+
+#### Modular Report Builder Backend (`R/09_report_builder.R`) — TASK_24
+* **Block Registry** (`av_report_registry()`):
+    * Returns a named list of 25+ block types. Each entry has: `type` (one of `"section"`, `"text"`, `"plot"`, `"table"`, `"composite"`), `function_name` (the `av_*` function to call, or `NULL` for section/text), `label`, `params` (named list with `type`/`default`), and `requires_stats` (character vector of dot-path stat checks, e.g., `"comparisons.enrichment"`).
+    * **Block IDs:** `section_header`, `text_markdown`, `summary_qc`, `plot_qc_dist`, `plot_ridges`, `plot_ranking`, `plot_ecdf`, `plot_directionality`, `plot_score_hybrid`, `plot_volcano`, `plot_enrichment_bar`, `table_enrichment`, `plot_interval`, `plot_locus`, `plot_annotation_region`, `plot_annotation_tss`, `plot_annotation_custom`, `table_gene_impact`, `plot_gene_vs_background`, `plot_comparison`, `plot_prioritization`, `table_variant_data`, `gene_deep_dive`.
+* **`AlphaVarReportSpec` S3 Class:**
+    * Constructor: `new_report_spec(title, blocks)` (internal). Class vector: `c("AlphaVarReportSpec", "list")`.
+    * Validator: `validate_report_spec(spec)` -- checks all `block_id` values exist in registry, params are lists.
+    * Print method: `print.AlphaVarReportSpec()` -- shows block count and type summary.
+* **Console API:**
+    * `av_report_template_default()` -- Returns spec mirroring legacy `report_master.Rmd` structure.
+    * `av_report_add_block(spec, block_id, params, title, position)` -- Inserts block at `position` or appends.
+    * `av_report_remove_block(spec, position)` -- Removes block by integer index.
+    * `av_report_save_template(spec, file)` -- Exports to YAML via `yaml::write_yaml()`.
+    * `av_report_load_template(file)` -- Imports YAML, validates against registry, returns `AlphaVarReportSpec`.
+* **Rendering Internals (non-exported):**
+    * `.check_required_stats(obj, block_id, requires_stats)` -- Traverses dot-paths (e.g., `"comparisons.enrichment"` -> `obj$stats$comparisons[["enrichment"]]`). Aborts with `rlang::abort()` if missing.
+    * `.render_block_rmd(block, block_index, registry)` -- Generates an Rmd text string for a single block (unique chunk labels via `block_index`).
+    * `.build_function_call_code()`, `.build_enrichment_table_code()`, `.build_variant_table_code()`, `.build_gene_deep_dive_rmd()` -- Internal code generators for complex block types.
+
+#### Legacy Report Template (`inst/rmd/report_master.Rmd`)
+* **Status:** Preserved unchanged for backward compatibility.
 * **Structure:**
     1. **Executive Summary (QC):** "Number of Entries" terminology, metadata table, QC distribution.
     2. **Global Genomic Context:** `av_plot_locus()` for top gene at the top.
@@ -492,6 +519,12 @@ The package follows a strict modular structure in the `R/` directory.
     * Programmatic gene loop using `results='asis'` (not copy-pasted sections).
     * `theme_pub()` custom theme for consistent styling (delegates to `AlphaVaR:::av_theme_alpha()` as of TASK_15).
     * `top_n_genes` parameter (default 5) for modularity.
+
+#### Modular Report Template (`inst/rmd/report_modular.Rmd`) — TASK_24
+* **Params:** `obj` (AlphaVarSet), `spec` (AlphaVarReportSpec).
+* **Reproducibility Header:** Active score type, data dimensions, filter history breadcrumbs, template info (block count + types), generation timestamp.
+* **Block Rendering Loop:** Iterates over `spec$blocks`, calls `.check_required_stats()` (hard error on missing stats), then `.render_block_rmd()`, then `knitr::knit_child(text = ...)` for dynamic insertion.
+* **Design Principle:** No auto-compute of statistics. If a block requires `comparisons.enrichment` and it is missing, the render aborts with a clear error message directing the user to call the appropriate `av_calc_*()` function.
 
 ### Example Data (`inst/extdata/`) 
 * **`example_scores_adjusted.csv`:** 100-row dataset for vignettes and `@examples`.
@@ -599,7 +632,7 @@ The package follows a strict modular structure in the `R/` directory.
 * **Bioinformatics:**
     * *Imports:* `GenomicRanges`, `GenomicFeatures`, `IRanges`, `S4Vectors`, `methods`
     * *Suggests:* `TxDb.Hsapiens.UCSC.hg38.knownGene`, `rtracklayer` (for BED import), `org.Hs.eg.db` (for gene symbol resolution)
-* **Reporting:** `rmarkdown`, `DT`, `pagedown` (for PDF export)
+* **Reporting:** `rmarkdown`, `DT`, `pagedown` (for PDF export), `yaml` (for modular report template serialization, TASK_24)
 * **Dev:** `testthat`, `devtools`, `roxygen2`, `lobstr` (memory profiling, Suggests)
 
 ## 6. Development Guidelines

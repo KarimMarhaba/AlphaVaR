@@ -1,68 +1,103 @@
 #' Create Analysis Report
 #'
 #' Generates a comprehensive HTML report from an \code{AlphaVarSet} object.
-#' Automatically runs core statistics if they haven't been computed yet.
+#'
+#' The \code{custom_template} parameter supports three modes:
+#' \describe{
+#'   \item{NULL (default)}{Uses the legacy static \code{report_master.Rmd} and
+#'     auto-computes enrichment stats if missing.}
+#'   \item{YAML file (.yaml / .yml)}{Loads an \code{AlphaVarReportSpec} and
+#'     renders via the modular engine (\code{report_modular.Rmd}). Missing
+#'     stats cause a hard error — no auto-computation.}
+#'   \item{Rmd file (.Rmd / .rmd)}{Legacy fallback — uses the raw Rmd directly.}
+#' }
+#'
+#' You may also pass an \code{AlphaVarReportSpec} object directly.
 #'
 #' @param obj An \code{AlphaVarSet} object.
 #' @param output_file Path where the HTML file should be saved.
 #' @param open Logical. Open the file in browser after creating?
-#' @param custom_template Optional path to a specific Rmd template.
-#'        Useful for testing or custom branding.
-#' @param top_n_genes Integer. Number of top genes to include in the
-#'        Gene Deep-Dive section (default 5).
+#' @param custom_template Path to a YAML template, an Rmd file, or an
+#'   \code{AlphaVarReportSpec} object. \code{NULL} uses the legacy report.
+#' @param top_n_genes Integer. Number of top genes for the Gene Deep-Dive
+#'   in legacy mode (default 5). Ignored when using a YAML/spec template.
 #'
 #' @return The path to the created file (invisibly).
 #' @importFrom rmarkdown render
 #' @importFrom tools file_path_as_absolute
 #' @export
-av_create_report <- function(obj, output_file = "AlphaVariant_Report.html", 
-                             open = TRUE, custom_template = NULL, top_n_genes = 5) {
+av_create_report <- function(obj, output_file = "AlphaVariant_Report.html",
+                             open = TRUE, custom_template = NULL,
+                             top_n_genes = 5) {
   validate_AlphaVarSet(obj)
-  
-  # 1. Check if Stats are present, if not, compute them on the fly
-  if (is.null(obj$stats$comparisons[["enrichment"]])) {
-    message("Statistics not found. Computing now (defaults)...")
-    obj <- av_calc_enrichment(obj)
-  }
-  
-  # 2. Locate Template
-  if (!is.null(custom_template)) {
-    template_path <- custom_template
-  } else {
-    # Try system install location first
-    template_path <- system.file("rmd", "report_master.Rmd", package = "AlphaVaR")
-    
-    # Fallback for development (if package not installed yet)
-    if (template_path == "") {
-      # Check typical relative locations during dev
-      candidates <- c(
-        "inst/rmd/report_master.Rmd",       # Working dir = Package Root
-        "../../inst/rmd/report_master.Rmd"  # Working dir = tests/testthat
-      )
-      
-      found <- Filter(file.exists, candidates)
-      if (length(found) > 0) {
-        template_path <- found[1]
-      }
+
+  # --- Dispatch: determine rendering mode ---
+  use_modular <- FALSE
+  spec <- NULL
+
+  if (inherits(custom_template, "AlphaVarReportSpec")) {
+    # Direct spec object passed
+    spec <- custom_template
+    validate_report_spec(spec)
+    use_modular <- TRUE
+
+  } else if (is.character(custom_template) && length(custom_template) == 1L) {
+    ext <- tolower(tools::file_ext(custom_template))
+    if (ext %in% c("yaml", "yml")) {
+      # YAML template file
+      spec <- av_report_load_template(custom_template)
+      use_modular <- TRUE
     }
+    # else: .Rmd or other — falls through to legacy path below
   }
-  
-  if (template_path == "" || !file.exists(template_path)) {
-    stop("Report template not found. Try reinstalling the package or providing 'custom_template'.")
+
+  if (use_modular) {
+    # ---- Modular rendering engine ----
+    template_path <- .locate_modular_template()
+
+    if (template_path == "" || !file.exists(template_path)) {
+      stop("Modular report template (report_modular.Rmd) not found. ",
+           "Try reinstalling the package.")
+    }
+
+    message(paste("Rendering modular report to:", output_file))
+
+    rmarkdown::render(
+      input = template_path,
+      output_file = basename(output_file),
+      output_dir = dirname(output_file),
+      params = list(obj = obj, spec = spec),
+      quiet = TRUE
+    )
+
+  } else {
+    # ---- Legacy rendering engine (report_master.Rmd) ----
+
+    # Auto-compute enrichment stats if missing (legacy behavior)
+    if (is.null(obj$stats$comparisons[["enrichment"]])) {
+      message("Statistics not found. Computing now (defaults)...")
+      obj <- av_calc_enrichment(obj)
+    }
+
+    template_path <- .locate_legacy_template(custom_template)
+
+    if (template_path == "" || !file.exists(template_path)) {
+      stop("Report template not found. Try reinstalling the package ",
+           "or providing 'custom_template'.")
+    }
+
+    message(paste("Rendering report to:", output_file))
+
+    rmarkdown::render(
+      input = template_path,
+      output_file = basename(output_file),
+      output_dir = dirname(output_file),
+      params = list(obj = obj, top_n_genes = top_n_genes),
+      quiet = TRUE
+    )
   }
-  
-  message(paste("Rendering report to:", output_file))
-  
-  # 3. Render
-  rmarkdown::render(
-    input = template_path,
-    output_file = basename(output_file), # Render in local dir first
-    output_dir = dirname(output_file),
-    params = list(obj = obj, top_n_genes = top_n_genes),
-    quiet = TRUE
-  )
-  
-  # 4. Open
+
+  # Open
   if (open) {
     if (interactive()) {
       utils::browseURL(output_file)
@@ -70,8 +105,43 @@ av_create_report <- function(obj, output_file = "AlphaVariant_Report.html",
       message("Report created. Open manually.")
     }
   }
-  
+
   invisible(output_file)
+}
+
+
+#' Locate the modular Rmd template
+#' @noRd
+.locate_modular_template <- function() {
+  path <- system.file("rmd", "report_modular.Rmd", package = "AlphaVaR")
+  if (path == "") {
+    candidates <- c(
+      "inst/rmd/report_modular.Rmd",
+      "../../inst/rmd/report_modular.Rmd"
+    )
+    found <- Filter(file.exists, candidates)
+    if (length(found) > 0L) path <- found[1L]
+  }
+  path
+}
+
+
+#' Locate the legacy (static) Rmd template
+#' @param custom_template Path provided by user, or NULL.
+#' @noRd
+.locate_legacy_template <- function(custom_template = NULL) {
+  if (!is.null(custom_template)) return(custom_template)
+
+  path <- system.file("rmd", "report_master.Rmd", package = "AlphaVaR")
+  if (path == "") {
+    candidates <- c(
+      "inst/rmd/report_master.Rmd",
+      "../../inst/rmd/report_master.Rmd"
+    )
+    found <- Filter(file.exists, candidates)
+    if (length(found) > 0L) path <- found[1L]
+  }
+  path
 }
 
 #' Export HTML Report as PDF

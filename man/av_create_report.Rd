@@ -19,16 +19,28 @@ av_create_report(
 
 \item{open}{Logical. Open the file in browser after creating?}
 
-\item{custom_template}{Optional path to a specific Rmd template.
-Useful for testing or custom branding.}
+\item{custom_template}{Path to a YAML template, an Rmd file, or an
+\code{AlphaVarReportSpec} object. \code{NULL} uses the legacy report.}
 
-\item{top_n_genes}{Integer. Number of top genes to include in the
-Gene Deep-Dive section (default 5).}
+\item{top_n_genes}{Integer. Number of top genes for the Gene Deep-Dive
+in legacy mode (default 5). Ignored when using a YAML/spec template.}
 }
 \value{
 The path to the created file (invisibly).
 }
 \description{
 Generates a comprehensive HTML report from an \code{AlphaVarSet} object.
-Automatically runs core statistics if they haven't been computed yet.
+}
+\details{
+The \code{custom_template} parameter supports three modes:
+\describe{
+\item{NULL (default)}{Uses the legacy static \code{report_master.Rmd} and
+auto-computes enrichment stats if missing.}
+\item{YAML file (.yaml / .yml)}{Loads an \code{AlphaVarReportSpec} and
+renders via the modular engine (\code{report_modular.Rmd}). Missing
+stats cause a hard error — no auto-computation.}
+\item{Rmd file (.Rmd / .rmd)}{Legacy fallback — uses the raw Rmd directly.}
+}
+
+You may also pass an \code{AlphaVarReportSpec} object directly.
 }
