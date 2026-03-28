@@ -78,16 +78,16 @@ Before writing ANY code, you must audit the chat-specific `.github/prompts/TASK_
 4. **Documentation**
     - Update ARCHITECTURE.md if structure changed
     - Update MISSION.md Decision Log if scientific choice made
-5. **System Hygiene**: Move .prompt.md to `support/ARCHIVE/`
-6. **Commit**
+5. **Handover**
+    - Create a summary markdown document of all technical changes you made for the Lead R Software Architect (AI). If you deviated from the intial plan/prompt explain why and how.
+    - Reminder: Instruct the user to upload the updated ARCHITECTURE.md and MISSION.md to Gemini and start a new chat session to maintain context synchronization.
+
+> **🛑 HARD STOP**: After executing Step 5 (Handover), you are **strictly forbidden** from doing any further code changes without explicit user approval. You MUST end your response by invoking the `run_in_terminal` tool to execute `cat .github/prompts/TASK_[].md` again. This is NOT optional — you must actually call the terminal tool, not just mention it in text. This rule exists to prevent runaway AI feedback loops under full terminal autonomy. If after approval of the command you realize the prompt has not changed, proceed with steps 6 and 7.
+
+6. **System Hygiene**: Move .prompt.md to `support/ARCHIVE/`
+7. **Commit**
 ```bash
 git add -A && git commit -m "feat(TASK_XX): [description]"
 ```
-
-> **🛑 HARD STOP**: After executing `git commit` (Step 6), you are **strictly forbidden** from doing any further code changes without explicit user approval. You must immediately generate the Handover document (Step 7), and You MUST end your response by invoking the `run_in_terminal` tool to execute `cat .github/prompts/TASK_[].md` again. This is NOT optional — you must actually call the terminal tool, not just mention it in text. This rule exists to prevent runaway AI feedback loops under full terminal autonomy.
-
-7. **Handover**
-    - Create a summary markdown document of all technical changes you made for the Lead R Software Architect (AI). If you deviated from the intial plan/prompt explain why and how.
-    - Reminder: Instruct the user to upload the updated ARCHITECTURE.md and MISSION.md to Gemini and start a new chat session to maintain context synchronization.
 
 **Never consider a task "done" without explicitly offering to run POST_TASK.**

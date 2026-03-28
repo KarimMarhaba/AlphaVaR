@@ -378,6 +378,7 @@ av_doc_plot_info <- function(plot_id) {
 #' @param plot_id Character. The ID in \code{av_plot_info} for metadata.
 #'
 #' @return A \code{bslib::card_header()} shiny.tag.
+#' @export
 #' @keywords internal
 av_ui_plot_header <- function(plot_id) {
   info <- av_get_plot_info(plot_id)
@@ -431,6 +432,7 @@ av_ui_plot_header <- function(plot_id) {
 #' @param sidebar Optional. A \code{bslib::sidebar()} element for plot controls.
 #'
 #' @return A \code{bslib::card()} shiny.tag.
+#' @export
 #' @keywords internal
 #' @importFrom bslib card card_header card_body card_footer popover layout_sidebar
 #' @importFrom shiny plotOutput tags tagList icon

@@ -100,6 +100,7 @@ av_theme_alpha <- function(base_size = 13, base_family = "sans", scale_factor = 
 #' @param count_col Character. Column to count unique elements from.
 #'   Default \code{"modality"}.
 #' @return Integer. Estimated height in pixels.
+#' @export
 #' @keywords internal
 .av_estimate_height <- function(obj, base_height = 450L, per_element = 120L,
                                 count_col = "modality") {
@@ -152,6 +153,7 @@ get_sc <- function(obj) {
 #'   a function returning an integer (for reactive/dynamic height), or
 #'   \code{NULL} for the default of 500px.
 #' @return A \code{shiny::renderPlot()} output.
+#' @export
 #' @keywords internal
 render_av_plot <- function(output_id, expr, height = NULL) {
   expr_q <- substitute(expr)
@@ -194,6 +196,7 @@ render_av_plot <- function(output_id, expr, height = NULL) {
 #' @param output_id Character. The Shiny output id.
 #' @param expr An expression producing a plotly object.
 #' @return A \code{plotly::renderPlotly()} output.
+#' @export
 #' @keywords internal
 render_av_plotly <- function(output_id, expr) {
   expr_q <- substitute(expr)
@@ -238,6 +241,7 @@ render_av_plotly <- function(output_id, expr) {
 #' @param tooltip Character vector of aesthetics for plotly tooltips
 #'   (default \code{"text"}).
 #' @return A \code{plotly} object with HTML-formatted axis labels.
+#' @export
 #' @keywords internal
 av_finalize_plotly <- function(p, tooltip = "text") {
   # Convert ggplot → plotly

@@ -18,7 +18,7 @@
 #'
 #' @return A \code{shiny::tagList} suitable for embedding in a
 #'   \code{bslib::nav_panel()}.
-#' @noRd
+#' @export
 av_ui_report_builder <- function() {
   shiny::tagList(
     # --- Toolbar ---
@@ -274,7 +274,7 @@ av_ui_report_builder <- function() {
 #' @param input,output,session Standard Shiny server arguments.
 #' @param current_obj A \code{reactiveVal} holding the current
 #'   \code{AlphaVarSet} object.
-#' @noRd
+#' @export
 av_server_report_builder <- function(input, output, session, current_obj) {
 
   # --- Source of Truth ---

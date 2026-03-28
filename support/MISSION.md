@@ -88,7 +88,7 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 19. **Hybrid Plot Validation:** Fix X-axis saturation logic in `av_plot_comparison()` to ensure accuracy. [POSSIBLE]
 20. **Comparative Validation View:** Integrate external scores (PhyloP/CADD) in Shiny and Reports. [DO_NOT]
 21. **Dashboard Polish:** Add tooltips and functional triggers to header buttons. [POSSIBLE]
-22. **User Support System:** Integrate step-by-step pop-ups, Help Tab, and a Bug Reporting button. [PRIOR_WORK_NEEDED]
+22. **User Support System:** Integrate Help Tab, and a Bug Reporting button. [PRIOR_WORK_NEEDED]
 
 ### Sprint 4: Scientific Launch
 23. **Documentation:** Generate a comprehensive `pkgdown` site for the R package. 
