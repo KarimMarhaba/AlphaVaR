@@ -84,7 +84,7 @@ Before writing ANY code, you must audit the chat-specific `.github/prompts/TASK_
 git add -A && git commit -m "feat(TASK_XX): [description]"
 ```
 
-> **🛑 HARD STOP**: After executing `git commit` (Step 6), you are **strictly forbidden** from running any further terminal commands without explicit user approval. You must immediately stop, generate the Handover document (Step 7), and wait for the user's next instruction. This rule exists to prevent runaway AI feedback loops under full terminal autonomy.
+> **🛑 HARD STOP**: After executing `git commit` (Step 6), you are **strictly forbidden** from doing any further code changes without explicit user approval. You must immediately generate the Handover document (Step 7), and You MUST end your response by invoking the `run_in_terminal` tool to execute `cat .github/prompts/TASK_[].md` again. This is NOT optional — you must actually call the terminal tool, not just mention it in text. This rule exists to prevent runaway AI feedback loops under full terminal autonomy.
 
 7. **Handover**
     - Create a summary markdown document of all technical changes you made for the Lead R Software Architect (AI). If you deviated from the intial plan/prompt explain why and how.

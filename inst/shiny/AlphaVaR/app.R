@@ -6,7 +6,11 @@ library(bslib)
 library(DT)
 library(plotly)
 library(rlang)
-library(AlphaVaR)
+# Load AlphaVaR only if not already loaded (e.g. via devtools::load_all()).
+# This prevents overwriting the dev namespace with the stale installed version.
+if (!isNamespaceLoaded("AlphaVaR")) {
+  library(AlphaVaR)
+}
 
 # ============================================================================
 # UI - Modern bslib Layout (Bootstrap 5)
