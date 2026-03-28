@@ -191,8 +191,7 @@ ui <- page_sidebar(
         av_ui_plot_card(
           output_id = "dashboard_saturation",
           plot_id = "score_hybrid",
-          height = "450px",
-          output_type = "plotly"
+          height = "450px"
         )
       ),
       
@@ -1062,7 +1061,7 @@ server <- function(input, output, session) {
   })
   
   # --- TASK_10: Saturation QC Plot ---
-  output$dashboard_saturation <- render_av_plotly("dashboard_saturation", {
+  output$dashboard_saturation <- render_av_plot("dashboard_saturation", {
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
     
@@ -1070,15 +1069,18 @@ server <- function(input, output, session) {
     has_both_scores <- all(c("score", "raw_score") %in% names(obj$data))
     
     if (!has_both_scores) {
-      return(plotly::plotly_empty() |>
-               plotly::layout(title = "Saturation check requires both 'score' and 'raw_score' columns."))
+      plot.new()
+      text(0.5, 0.5,
+           "Saturation check requires both 'score' and 'raw_score' columns.",
+           col = "grey50", cex = 1.1)
+      return()
     }
     
     tryCatch(
-      av_finalize_plotly(av_plot_score_hybrid(obj)),
+      av_plot_score_hybrid(obj),
       error = function(e) {
-        plotly::plotly_empty() |>
-          plotly::layout(title = paste("Error:", e$message))
+        plot.new()
+        text(0.5, 0.5, paste("Error:", e$message), col = "red")
       }
     )
   })
