@@ -220,9 +220,12 @@ test_that("Report download handler exists in app", {
   if (file.exists(app_file)) {
     code <- paste(readLines(app_file), collapse = "\n")
     
-    # Check for report generation
-    expect_true(grepl("av_create_report", code), 
-                info = "Should use av_create_report for report generation")
+    # Check for report generation (may be in app.R directly or via
+    # av_server_report_builder which is called from app.R)
+    has_report <- grepl("av_create_report", code) ||
+                  grepl("av_server_report_builder", code)
+    expect_true(has_report,
+                info = "Should use av_create_report or av_server_report_builder for report generation")
     expect_true(grepl("downloadHandler", code), 
                 info = "Should have downloadHandler for reports")
   }

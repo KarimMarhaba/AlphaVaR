@@ -64,7 +64,7 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 
 ### Sprint 1: The Foundation (Core Integrity)
 1. **Unify Score Extraction:** Finalize `av_get_scores()` and `get_sc()` to handle `raw` and `quantile` scores efficiently. [DONE]
-2. **Namespace Discipline:** Implement `AnnotationDbi` logic in all `R/` functions for gene mapping (strictly avoiding `library()` calls).
+2. **Namespace Discipline:** Implement `AnnotationDbi` logic in all `R/` functions for gene mapping (strictly avoiding `library()` calls). [DO_NOT]
 3. **Terminology Standardization:** System-wide correction of "Entries" vs. "Variants" for scientific precision. [DONE]
 4. **Statistical Engine Refactoring:** Decouple grouping and statistical logic into `R/av_group.R` and `R/av_stats.R`. [DONE]
 5. **Performance Optimization:** Optimize memory management and loading times (vectorization over loops). [DONE]
@@ -81,18 +81,18 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 ### Sprint 3: UI/UX & Reporting (The Facade)
 13. **Reactive Calculation Logic:** Implement on-the-fly calculation vs. placeholders for missing results in Shiny/Reports. [POSSIBLE]
 14. **Grouping Integration:** Expose the refactored statistical engine in the Shiny UI and Reports. [DONE]
-15. **Oxford-Standard Reporting:** Overhaul the General Report Template for a high-impact aesthetic. [PRIOR_WORK_NEEDED]
-16. **Modular Report Builder:** Enable user-defined selection of analysis modules in the Shiny interface. [DONE — Phase A: Backend Engine & Console API (TASK_24)]
+15. **Oxford-Standard Reporting:** Overhaul the General Report Template for a high-impact aesthetic. [DONE]
+16. **Modular Report Builder:** Enable user-defined selection of analysis modules in the Shiny interface. [DONE]
 17. **Interactive Visualization:** Convert all static plots to `plotly` or `highcharter`. [POSSIBLE]
 18. **Genomic Locus Optimization:** Compact design for Locus View including gene information on hover. [POSSIBLE]
 19. **Hybrid Plot Validation:** Fix X-axis saturation logic in `av_plot_comparison()` to ensure accuracy. [POSSIBLE]
-20. **Comparative Validation View:** Integrate external scores (PhyloP/CADD) in Shiny and Reports. [REMOVED — TASK_backend_purge]
+20. **Comparative Validation View:** Integrate external scores (PhyloP/CADD) in Shiny and Reports. [DO_NOT]
 21. **Dashboard Polish:** Add tooltips and functional triggers to header buttons. [POSSIBLE]
 22. **User Support System:** Integrate step-by-step pop-ups, Help Tab, and a Bug Reporting button. [PRIOR_WORK_NEEDED]
 
 ### Sprint 4: Scientific Launch
 23. **Documentation:** Generate a comprehensive `pkgdown` site for the R package. 
-24. **AI-Assisted Interpretation:** Integrate experimental LLM-based plot and results analysis. 
+24. **AI-Assisted Interpretation:** Integrate experimental LLM-based plot and results analysis. [DO_NOT]
 25. **Data Infrastructure:** Create `inst/extdata` sample sets and run final simulations for CAD, Schizophrenia, and Crohn’s disease.
 26. **Manuscript 1.0:** Draft the primary publication focusing on the tool and interpretation layer.
 
@@ -109,6 +109,14 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 
 ## 5. Decision Log (Scientific & Strategic)
 *Only critical scientific or architectural decisions. Implementation details are omitted.*
+
+* **2026-03-28: Modular Report Builder -- Phase B Shiny UI (TASK_24)**
+    * *Decision 1:* Used `renderUI` + Observer Garbage Collection instead of `insertUI`/`removeUI` or the `sortable` package.
+    * *Reason:* `renderUI` guarantees DOM-state consistency -- the entire block list is re-rendered from `current_spec()` on every mutation. `insertUI`/`removeUI` would require complex state tracking and orphaned observer cleanup. `sortable` adds a JS dependency and cannot be tested with `testServer`.
+    * *Decision 2:* `testServer()` cannot be used with the `renderUI` + dynamic observer pattern (causes infinite reactive invalidation loop). All tests written as pure function unit tests instead.
+    * *Reason:* `testServer` drives reactive graphs synchronously. When `renderUI` reads `current_spec()` and creates observers that write to `current_spec()`, the synchronous flush creates an infinite loop. Pure function tests cover 100% of the mutation logic without this issue.
+    * *Decision 3:* `av_server_report_builder()` called directly in the main server function (no `moduleServer()`).
+    * *Reason:* The existing `app.R` (2300+ lines) uses zero modules. Introducing `moduleServer` for one tab while 6 others remain monolithic creates architectural inconsistency. Direct function call with `input`/`output`/`session` pass-through is consistent with the existing pattern.
 
 * **2026-03-28: Modular Report Builder -- Phase A Backend Engine (TASK_24)**
     * *Decision 1:* Introduced a Block Registry pattern (`av_report_registry()`) as a central declarative schema for all report blocks, rather than hardcoding block behavior into the Rmd template.

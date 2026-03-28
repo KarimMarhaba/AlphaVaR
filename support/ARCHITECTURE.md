@@ -25,7 +25,7 @@ av_explore("variant_scores.csv")  # One-liner: import -> stats -> interactive ap
 ### B. Shiny Explorer (Interactive UI)
 * **Modular UI:** Each tab corresponds to a Phase (02-07).
 * **Code-Sync:** Every interactive setting in Shiny (e.g., threshold slider) maps directly to a function argument in the Core.
-* **Report Builder:** Users can toggle "Modules" (Checkboxes) to select which sections of the individual report should be rendered.
+* **Report Builder (TASK_24, Phase B):** Interactive block builder in Tab 7. Users configure, reorder, save, and render `AlphaVarReportSpec` templates. Architecture: `renderUI` + Observer Garbage Collection (`$destroy()` cycle). Source of Truth: `current_spec` reactiveVal. See `R/11_shiny_report_builder.R`.
 * **Plot Help System (TASK_14):** Every plot card has a "?" popover with description and interpretation guide.
 * **Causal Prioritization Tab (TASK_shiny_tab_prioritization):** Tab 2b ("Causal Prioritization") — a two-stage reactive pipeline for causal variant identification.
     * **Tab position:** Inserted between "Biological Landscape" (Tab 2) and "Single-Group Enrichment" (Tab 3).
@@ -367,7 +367,7 @@ The package follows a strict modular structure in the `R/` directory.
             3. **Single-Group Enrichment (renamed from "Deep Dive" — TASK_grouping_ui Phase A):** `av_plot_ridges()` + interactive `av_plot_volcano()` (plotly) + `av_plot_enrichment_bar()` (plotly, TASK_17) + `av_plot_ranking()` Group Comparison Boxplot (TASK_11). **Debounced Inputs (TASK_PERF):** `volcano_threshold` and `volcano_fdr` sliders debounced at 300 ms via `shiny::debounce()` to prevent redundant reactive chain re-fires during drag.
             4. **Genomic View (TASK_18):** 3-panel dashboard: sidebar with gene selector + `DT::datatable` gene leaderboard (from `av_gene_impact_summary()`), main area with `av_plot_locus()` + `av_plot_gene_vs_background()` density overlay. Leaderboard click syncs gene selector.
             5. **Data Explorer:** `DT::datatable` with filter and export buttons.
-            6. **Report Generator:** Slider for Top N genes + `av_create_report()` download.
+            6. **Report Builder (TASK_24 Phase B):** Interactive block builder powered by `av_server_report_builder()`. Users can add/remove/reorder blocks, configure parameters, save/load YAML templates, and generate HTML reports. See `R/11_shiny_report_builder.R`.
             7. **Group Comparison (TASK_grouping_ui Phase A + Phase B):** Multi-mode differential analysis dashboard.
                 * **Sidebar Controls:** Mode selector (`selectInput`: Pairwise / Reference / Intersection), `group_by` dropdown (dynamic — categorical columns with 2+ levels), `compare_by` / `item_by` dropdown (dynamic — categorical columns), conditional `ref_level` selector (visible only in Reference mode), `min_n` numeric input (default 5), `abs_score` checkbox.
                 * **Pairwise Mode:** Calls `av_compare_groups()`. Displays results as `DT::datatable` with BH-adjusted p-values, effect sizes, and significance stars.
@@ -402,6 +402,19 @@ The package follows a strict modular structure in the `R/` directory.
             * **Volcano Plot Controls:** Additional sliders for Score Threshold (recalculates enrichment) and FDR Cutoff (significance coloring).
         * **Breadcrumbs:** Displays analysis path (e.g., "All Data (500) -> Brain (100) -> Top 10 genes (50)").
         * **On-demand stats:** `av_calc_enrichment()` runs automatically after each filter.
+
+### Shiny Report Builder (`R/11_shiny_report_builder.R`) -- TASK_24 Phase B
+* **`av_ui_report_builder()`:** Generates the Tab 7 UI. Contains toolbar (Add Block, Generate Report, Save/Load YAML) and a `uiOutput("rb_block_list")` container for dynamically rendered block cards.
+* **`av_server_report_builder(input, output, session, current_obj)`:** Wired directly into the main server function (no `moduleServer`). Manages:
+    * **`current_spec` reactiveVal:** Single source of truth (`AlphaVarReportSpec`). Initialized with `av_report_template_default()`.
+    * **`renderUI("rb_block_list")`:** Re-renders all block cards from `current_spec()`. Each block is a `bslib::card()` with label, type badge, Move Up/Down/Delete buttons, and parameter inputs.
+    * **Observer Garbage Collection:** `dynamic_observers` reactiveVal tracks all dynamically created `observeEvent` handles. Before each re-render, all existing observers are `$destroy()`'d to prevent memory leaks.
+    * **Parameter Sync:** Each parameter input has an `observeEvent(..., ignoreInit = TRUE)` that writes the value back to `current_spec()` immediately.
+    * **Block Actions:** Move Up/Down swap adjacent blocks in `current_spec()$blocks`. Delete removes by index. Add opens a modal populated from `av_report_registry()`.
+    * **Export:** `downloadHandler` calls `av_create_report(obj, output_file, open = FALSE, custom_template = current_spec())`.
+    * **YAML Save/Load:** `downloadHandler` for save, `fileInput` + `observeEvent` for load (with `tryCatch` error handling and notification).
+* **`.param_to_shiny_input(input_id, param_name, param_spec, current_value, block_id)`:** Maps registry param types to Shiny widgets: `numeric` -> `numericInput()`, `integer` -> `numericInput(step=1)`, `logical` -> `checkboxInput()`, `character` -> `textInput()` (exception: `text_markdown` `content` -> `textAreaInput(rows=5)`).
+* **`.render_block_card(block, index, n_blocks, registry, ns)`:** Renders a single block as a `bslib::card()` with namespaced input IDs via `ns()`. Disables Up button for first block and Down button for last block.
 
 
 ### Prioritization Engine (TASK_regulatory_impact)

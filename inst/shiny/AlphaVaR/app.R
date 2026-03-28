@@ -593,32 +593,11 @@ ui <- page_sidebar(
       )
     ),
     
-    # --- Tab 7: Report Generator ---
+    # --- Tab 7: Report Builder (Phase B - TASK_24) ---
     nav_panel(
       title = "Report",
       icon = icon("file-pdf"),
-      
-      card(
-        card_header("Generate Analysis Report", class = "bg-primary text-white"),
-        card_body(
-          layout_column_wrap(
-            width = 1/2,
-            div(
-              h5("Report Configuration"),
-              sliderInput("report_top_n", "Top N Genes for Deep-Dive:", 
-                          min = 1, max = 20, value = 5, step = 1),
-              checkboxInput("report_open", "Open report after generation", value = TRUE)
-            ),
-            div(
-              h5("Current Data Summary"),
-              verbatimTextOutput("report_summary")
-            )
-          ),
-          hr(),
-          downloadButton("download_report", "Generate HTML Report", 
-                         class = "btn-success btn-lg w-100")
-        )
-      )
+      av_ui_report_builder()
     ),
     
     # (end of nav_panels)
@@ -2294,40 +2273,11 @@ server <- function(input, output, session) {
   })
   
   # =========================================================================
-  # Tab 7: REPORT GENERATOR
+  # Tab 7: REPORT BUILDER (Phase B - TASK_24)
   # =========================================================================
-  
-  output$report_summary <- renderPrint({
-    obj <- current_obj()
-    req(obj)
-    
-    cat("Current Dataset:\n")
-    cat("- Entries:", nrow(obj$data), "\n")
-    cat("- Filter steps:", length(obj$meta$filter_history), "\n")
-    cat("- Statistics computed:", !is.null(obj$stats$comparisons[["enrichment"]]), "\n")
-  })
-  
-  output$download_report <- downloadHandler(
-    filename = function() {
-      paste0("AlphaVaR_Report_", Sys.Date(), ".html")
-    },
-    content = function(file) {
-      obj <- current_obj()
-      req(obj)
-      
-      top_n <- input$report_top_n
-      
-      withProgress(message = "Generating report...", {
-        av_create_report(
-          obj,
-          output_file = file,
-          open = FALSE,
-          top_n_genes = top_n
-        )
-      })
-    }
-  )
-  
+
+  rb <- av_server_report_builder(input, output, session, current_obj)
+
   # =========================================================================
   # DOWNLOADS
   # =========================================================================
