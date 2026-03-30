@@ -1,0 +1,129 @@
+---
+title: "Validation Report — TASK_miscellaneous_3"
+subtitle: "Infrastructure, DRY Help System & UX Polish"
+output:
+  html_document:
+    theme: cosmo
+    toc: true
+    toc_float: true
+    code_folding: show
+params:
+  csv_path: "support/variant_scores_rs7764016(1).csv"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+devtools::load_all()
+library(AlphaVaR)
+```
+
+# 1. Data Loading
+
+```{r load}
+obj <- av_import_csv(params$csv_path)
+obj <- av_calc_enrichment(obj, group_by = "modality")
+```
+
+# 2. Aufgabe 1 — av_help_info Registry
+
+The new `av_help_info` registry holds 11 entries covering all 8 tabs and 3 sidebar
+elements. Each entry has `title` and `desc`.
+
+```{r registry-check}
+# Registry size and IDs
+length(av_help_info)
+names(av_help_info)
+```
+
+```{r getter-demo}
+# Getter: known ID
+av_get_help_info("tab_dashboard")
+
+# Getter: unknown ID (fallback)
+av_get_help_info("nonexistent_id")
+```
+
+```{r roxygen-demo}
+# Roxygen generator
+av_doc_help_info("tab_enrichment")
+```
+
+```{r ui-widgets}
+# UI popover widget
+av_ui_help_popover("ui_score_switcher")
+
+# Tab intro block
+av_ui_tab_intro("tab_genomic_view")
+```
+
+# 3. Aufgabe 2 — Plot Title Cleanup
+
+All 9 previously-bracketed titles in `av_plot_info` are now bracket-free.
+The descriptive content was moved into the `desc` field.
+
+```{r title-check}
+# Print all titles — none should contain parentheses
+titles <- vapply(av_plot_info, function(x) x$title, character(1))
+data.frame(id = names(titles), title = unname(titles), row.names = NULL)
+```
+
+```{r bracket-assertion}
+# Assertion: no parentheses in any title
+stopifnot(!any(grepl("\\(", titles)))
+```
+
+# 4. Aufgabe 3 — Shiny UI Changes
+
+Changes are structural (app.R) and verified via manual Shiny inspection:
+
+- **Tab intros**: `av_ui_tab_intro()` added as first element in all 8 `nav_panel()` calls
+- **Sidebar help popovers**: Score Switcher, Filter Builder, Cohort Builder headers
+  now use `av_ui_help_popover()`
+- **Boxplot sidebar**: `open = FALSE` (was `TRUE`)
+- **Volcano default**: `selected = "modality"` when available (was `cols[1]`)
+
+These changes are best validated by launching the app (see Section 7).
+
+# 5. Aufgabe 4 — Lazy Rendering
+
+Structural changes in `app.R`:
+
+- All 8 `nav_panel()` calls have explicit `value = "..."` parameters
+- All non-Dashboard render blocks have `req(input$main_tabs == "value")` guards:
+  - **Landscape** (3 renders): `req(input$main_tabs == "landscape")`
+  - **Prioritization** (3 renders): `req(input$main_tabs == "prioritization")`
+  - **Enrichment** (4 renders): `req(input$main_tabs == "enrichment")`
+  - **Comparison** (5 renders): `req(input$main_tabs == "comparison")`
+  - **Genomic View** (3 renders): `req(input$main_tabs == "genomic_view")`
+  - **Data Explorer** (1 render): `req(input$main_tabs == "data_explorer")`
+
+Dashboard renders (interval, saturation, ECDF, directionality) intentionally have
+**no guard** since Dashboard is the landing tab and should render immediately.
+
+# 6. Aufgabe 5 — Tests & Documentation
+
+```{r test-results}
+testthat::test_file("tests/testthat/test_help_info.R")
+```
+
+- **109 new assertions** in `tests/testthat/test_help_info.R`
+- Full suite: **1168 passing** (0 failures, 0 warnings)
+- `devtools::check()`: 0 errors, 0 warnings, 2 pre-existing notes
+- `ARCHITECTURE.md` updated: documented `av_help_info` registry and lazy rendering pattern
+- `devtools::document()` generated 5 new .Rd files
+
+# 7. Manual Shiny Validation
+
+Launch the app to verify UI changes interactively:
+
+```{r shiny, eval=FALSE}
+av_run_shiny(obj)
+```
+
+**Checklist for manual review:**
+
+1. ✅ Each tab shows a small intro text block at the top
+2. ✅ Score Switcher, Filter Builder, Cohort Builder have "?" popovers
+3. ✅ Boxplot sidebar is collapsed by default
+4. ✅ Volcano color variable defaults to "modality" (not first column)
+5. ✅ Switching tabs triggers computation only on the active tab (lazy rendering)

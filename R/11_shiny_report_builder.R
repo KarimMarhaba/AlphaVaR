@@ -22,39 +22,36 @@
 av_ui_report_builder <- function() {
   shiny::tagList(
     # --- Toolbar ---
-    bslib::card(
-      bslib::card_header(
-        shiny::div(
-          class = "d-flex justify-content-between align-items-center",
-          shiny::h5("Report Builder", class = "mb-0"),
-          shiny::div(
-            shiny::actionButton(
-              "rb_add_block", "Add Block",
-              icon = shiny::icon("plus"),
-              class = "btn-outline-primary btn-sm me-2"
-            ),
-            shiny::downloadButton(
-              "rb_download_report", "Generate Report",
-              class = "btn-success btn-sm me-2"
-            ),
-            shiny::downloadButton(
-              "rb_save_yaml", "Save Template",
-              class = "btn-outline-secondary btn-sm me-2"
-            ),
-            shiny::fileInput(
-              "rb_load_yaml", NULL,
-              accept = c(".yaml", ".yml"),
-              buttonLabel = "Load Template",
-              placeholder = "No file selected",
-              width = "220px"
-            )
-          )
+    shiny::div(
+      class = "d-flex justify-content-between align-items-center p-3 border-bottom mb-3",
+      shiny::h5("Report Builder", class = "mb-0"),
+      shiny::div(
+        shiny::actionButton(
+          "rb_add_block", "Add Block",
+          icon = shiny::icon("plus"),
+          class = "btn-outline-primary btn-sm me-2"
+        ),
+        shiny::downloadButton(
+          "rb_download_report", "Generate Report",
+          class = "btn-success btn-sm me-2"
+        ),
+        shiny::downloadButton(
+          "rb_save_yaml", "Save Template",
+          class = "btn-outline-secondary btn-sm me-2"
+        ),
+        shiny::fileInput(
+          "rb_load_yaml", NULL,
+          accept = c(".yaml", ".yml"),
+          buttonLabel = "Load Template",
+          placeholder = "No file selected",
+          width = "220px"
         )
-      ),
-      bslib::card_body(
-        shiny::uiOutput("rb_block_list"),
-        class = "p-2"
       )
+    ),
+    # --- Block List ---
+    shiny::div(
+      class = "p-2",
+      shiny::uiOutput("rb_block_list")
     )
   )
 }
@@ -281,14 +278,16 @@ av_server_report_builder <- function(input, output, session, current_obj) {
   current_spec <- shiny::reactiveVal(av_report_template_default())
 
   # --- Observer Garbage Collection ---
-  dynamic_observers <- shiny::reactiveVal(list())
+  # This holds a plain list (NOT a reactiveVal) to avoid creating a reactive
+
+  # dependency inside renderUI (which would cause an infinite loop).
+  dynamic_observers <- list()
 
   .destroy_observers <- function() {
-    obs <- dynamic_observers()
-    for (ob in obs) {
+    for (ob in dynamic_observers) {
       tryCatch(ob$destroy(), error = function(e) NULL)
     }
-    dynamic_observers(list())
+    dynamic_observers <<- list()
   }
 
   # --- Render Block List ---
@@ -394,6 +393,9 @@ av_server_report_builder <- function(input, output, session, current_obj) {
                 }
 
                 s <- current_spec()
+                old_val <- s$blocks[[param_idx]]$params[[param_name]]
+                if (identical(coerced, old_val)) return()
+
                 if (is.null(s$blocks[[param_idx]]$params)) {
                   s$blocks[[param_idx]]$params <- list()
                 }
@@ -409,7 +411,7 @@ av_server_report_builder <- function(input, output, session, current_obj) {
       })
     }
 
-    dynamic_observers(new_observers)
+    dynamic_observers <<- new_observers
 
     shiny::tagList(cards)
   })
@@ -426,13 +428,13 @@ av_server_report_builder <- function(input, output, session, current_obj) {
     shiny::showModal(shiny::modalDialog(
       title = "Add a Report Block",
       shiny::selectInput(
-        "rb_new_block_id", "Select Block Type:",
+        session$ns("rb_new_block_id"), "Select Block Type:",
         choices = choices,
         selected = "section_header"
       ),
       footer = shiny::tagList(
         shiny::modalButton("Cancel"),
-        shiny::actionButton("rb_confirm_add", "Add",
+        shiny::actionButton(session$ns("rb_confirm_add"), "Add",
                             class = "btn-primary")
       )
     ))
@@ -505,7 +507,6 @@ av_server_report_builder <- function(input, output, session, current_obj) {
 
   # Return reactive for testing / external access
   invisible(list(
-    current_spec = current_spec,
-    dynamic_observers = dynamic_observers
+    current_spec = current_spec
   ))
 }

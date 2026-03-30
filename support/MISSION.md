@@ -79,31 +79,22 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 12. **Model Compatibility:** Validate `av_*` functions across various AlphaGenome scoring models and track versions. [NEEDS_EXAMPLE_DATASETS]
 
 ### Sprint 3: UI/UX & Reporting (The Facade)
-13. **Reactive Calculation Logic:** Implement on-the-fly calculation vs. placeholders for missing results in Shiny/Reports. [POSSIBLE]
+13. **Reactive Calculation Logic:** Implement on-the-fly calculation vs. placeholders for missing results in Shiny/Reports. [TO_DO]
 14. **Grouping Integration:** Expose the refactored statistical engine in the Shiny UI and Reports. [DONE]
 15. **Oxford-Standard Reporting:** Overhaul the General Report Template for a high-impact aesthetic. [DONE]
 16. **Modular Report Builder:** Enable user-defined selection of analysis modules in the Shiny interface. [DONE]
 17. **Interactive Visualization:** Convert all static plots to `plotly` or `highcharter`. [POSSIBLE]
 18. **Genomic Locus Optimization:** Compact design for Locus View including gene information on hover. [POSSIBLE]
-19. **Hybrid Plot Validation:** Fix X-axis saturation logic in `av_plot_comparison()` to ensure accuracy. [POSSIBLE]
+19. **Hybrid Plot Validation:** Fix X-axis saturation logic in `av_plot_comparison()` to ensure accuracy. [DONE]
 20. **Comparative Validation View:** Integrate external scores (PhyloP/CADD) in Shiny and Reports. [DO_NOT]
 21. **Dashboard Polish:** Add tooltips and functional triggers to header buttons. [POSSIBLE]
-22. **User Support System:** Integrate Help Tab, and a Bug Reporting button. [PRIOR_WORK_NEEDED]
+22. **User Support System:** Integrate Help Tab, and a Bug Reporting button. [POSSIBLE]
 
 ### Sprint 4: Scientific Launch
 23. **Documentation:** Generate a comprehensive `pkgdown` site for the R package. 
 24. **AI-Assisted Interpretation:** Integrate experimental LLM-based plot and results analysis. [DO_NOT]
 25. **Data Infrastructure:** Create `inst/extdata` sample sets and run final simulations for CAD, Schizophrenia, and Crohn’s disease.
 26. **Manuscript 1.0:** Draft the primary publication focusing on the tool and interpretation layer.
-
-### Sprint 5: The "Greatness" Extension (Python & Inference)
-27. **Python Package Core:** Initialize the AlphaVaR Python library.
-28. **Latent Space Dynamics:** Implement Euclidean/Cosine distance calculations in the embedding space.
-29. **Vulnerability Landscapes:** Add In-silico Mutagenesis (ISM) for hotspot identification across regions.
-30. **Epistatic Interaction Modeling:** Estimate synergistic effects of multiple variants (Cis/Trans).
-31. **DMS Benchmarking:** Validate predictions against Deep Mutational Scanning datasets.
-32. **Language Bridge:** Develop `av_import_python()` for seamless result integration into R.
-33. **Deployment:** Prepare R package wrappers (rpy2/reticulate) for the Python ecosystem.
 ---
 
 
@@ -272,4 +263,3 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
     * *Decision:* The Shiny App (`app.R`) must contain NO calculation logic. It may only call `av_*` functions from the package.
     * *Reason:* Ensures that the interactive analysis is mathematically identical to the static report/console analysis. Critical for reproducibility.
 ```
-

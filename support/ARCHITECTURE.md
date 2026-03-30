@@ -26,6 +26,7 @@ av_explore("variant_scores.csv")  # One-liner: import -> stats -> interactive ap
 * **Modular UI:** Each tab corresponds to a Phase (02-07).
 * **Code-Sync:** Every interactive setting in Shiny (e.g., threshold slider) maps directly to a function argument in the Core.
 * **Report Builder (TASK_24, Phase B):** Interactive block builder in Tab 7. Users configure, reorder, save, and render `AlphaVarReportSpec` templates. Architecture: `renderUI` + Observer Garbage Collection (`$destroy()` cycle). Source of Truth: `current_spec` reactiveVal. See `R/11_shiny_report_builder.R`.
+* **Lazy Rendering (TASK_miscellaneous_3):** All non-Dashboard render blocks have `req(input$main_tabs == "value")` guards. This prevents computation on hidden tabs. All `nav_panel()` calls use explicit `value` parameters for tab identity.
 * **Plot Help System (TASK_14):** Every plot card has a "?" popover with description and interpretation guide.
 * **Causal Prioritization Tab (TASK_shiny_tab_prioritization):** Tab 2b ("Causal Prioritization") — a two-stage reactive pipeline for causal variant identification.
     * **Tab position:** Inserted between "Biological Landscape" (Tab 2) and "Single-Group Enrichment" (Tab 3).
@@ -38,6 +39,7 @@ av_explore("variant_scores.csv")  # One-liner: import -> stats -> interactive ap
     * **UI Outputs:** 4 value boxes (top variant, target gene + tier badge, top tissue, Tier 1 count), Pleiotropy scatter (plotly), Tissue enrichment bar (plotly), Evidence ranking DT (`alphavar_index`, `evidence_tier`, `target_gene`, `pleiotropy_index`, `top_tissue`).
     * **Expert Mode:** `conditionalPanel(condition = "input.prio_method == 'expert'")` reveals 10 sliders for region/modality/biosample weights, wired to `av_score_evidence(method = "expert", region_weights = ..., modality_weights = ..., biosample_weights = ...)` in Stage 2.
     * **Registry:** `av_plot_info` in `R/00_metadata.R` — named list with 19 entries (title, desc, interpretation).
+    * **Help Registry:** `av_help_info` in `R/00_metadata.R` — named list with 11 entries (title, desc) for tabs and sidebar elements. Getter: `av_get_help_info(id)`. UI widgets: `av_ui_help_popover(id)` (standalone "?" popover), `av_ui_tab_intro(id)` (descriptive text block at tab top). Roxygen: `@eval AlphaVaR:::av_doc_help_info(id)`.
     * **UI Wrapper:** `av_ui_plot_card(output_id, plot_id, ...)` generates `bslib::card()` with `bslib::popover()` header.
     * **Header-only:** `av_ui_plot_header(plot_id)` for cards with custom body (e.g., conditionalPanels).
     * **Roxygen Sync:** `@eval AlphaVaR:::av_doc_plot_info("id")` in plot function headers writes `@section Interpretation:` into .Rd files — same text as the Shiny popover (Single Source of Truth).

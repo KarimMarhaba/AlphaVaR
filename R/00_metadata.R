@@ -1,9 +1,10 @@
 # R/00_metadata.R
-# TASK_14: Plot Metadata Registry & UI Help System
-# Single Source of Truth for plot descriptions and interpretations.
+# TASK_14 + TASK_miscellaneous_3: Unified Metadata Registry & UI Help System
+# Single Source of Truth for ALL help texts — plots, tabs, and UI elements.
 # Used by:
-#   - Shiny App: av_ui_plot_card() renders popover with info
-#   - Roxygen:   @eval AlphaVaR:::av_doc_plot_info("id") writes @section
+#   - Shiny App: av_ui_plot_card() / av_ui_help_popover() render popovers
+#   - Roxygen:   @eval AlphaVaR:::av_doc_plot_info("id") / av_doc_help_info("id")
+#   - pkgdown:   Same Roxygen-generated .Rd content
 
 # ===========================================================================
 # Registry: av_plot_info
@@ -21,11 +22,11 @@ av_plot_info <- list(
   # --- Distribution Plots (06_viz_distribution.R) ---
 
   ridges = list(
-    title = "Score Distributions (Ridge Plot)",
+    title = "Score Distributions",
     desc = paste(
-      "Shows the probability density of variant effect scores for each group",
-      "(e.g., tissue or modality) as stacked ridgelines. Groups are sorted",
-      "by median score to reveal systematic shifts."
+      "Ridge plot showing the probability density of variant effect scores",
+      "for each group (e.g., tissue or modality) as stacked ridgelines.",
+      "Groups are sorted by median score to reveal systematic shifts."
     ),
     interpretation = paste(
       "Groups shifted to the right have systematically higher impact scores.",
@@ -37,9 +38,9 @@ av_plot_info <- list(
   ),
 
   ranking = list(
-    title = "Effect Size Ranking (Boxplot)",
+    title = "Effect Size Ranking",
     desc = paste(
-      "Displays boxplots of variant effect scores per group, sorted by",
+      "Boxplot displaying variant effect scores per group, sorted by",
       "median value. A global median reference line (red dashed) allows",
       "comparison of each group against the overall dataset."
     ),
@@ -53,11 +54,11 @@ av_plot_info <- list(
   ),
 
   ecdf = list(
-    title = "Cumulative Score Distribution (ECDF)",
+    title = "Cumulative Score Distribution",
     desc = paste(
-      "Empirical Cumulative Distribution Function showing the proportion",
-      "of variants at or below each score value. Each curve represents",
-      "one group (e.g., tissue, modality)."
+      "Empirical Cumulative Distribution Function (ECDF) showing the",
+      "proportion of variants at or below each score value. Each curve",
+      "represents one group (e.g., tissue, modality)."
     ),
     interpretation = paste(
       "A curve shifted to the right indicates that group has systematically",
@@ -140,7 +141,7 @@ av_plot_info <- list(
   ),
 
   enrichment_bar = list(
-    title = "Enrichment Significance (Bar Chart)",
+    title = "Enrichment Significance",
     desc = paste(
       "Horizontal bar chart ranking all groups (e.g., tissues, modalities)",
       "by their enrichment significance from Fisher's Exact Test.",
@@ -158,11 +159,11 @@ av_plot_info <- list(
   ),
 
   score_hybrid = list(
-    title = "Hybrid Score Comparison (Quantile vs Raw)",
+    title = "Hybrid Score Comparison",
     desc = paste(
-      "Scatterplot of quantile scores (Y-axis, bounded) against raw scores",
-      "(X-axis, unbounded). Reveals saturation artifacts where the quantile",
-      "score plateaus but raw scores continue to diverge."
+      "Scatterplot comparing quantile scores (Y-axis, bounded) against raw",
+      "scores (X-axis, unbounded). Reveals saturation artifacts where the",
+      "quantile score plateaus but raw scores continue to diverge."
     ),
     interpretation = paste(
       "Points clustered at the top (quantile ~ 1.0) but spread horizontally",
@@ -177,11 +178,12 @@ av_plot_info <- list(
   # --- Genome Plots (07_viz_genome.R) ---
 
   locus = list(
-    title = "Genomic Locus View (Manhattan-style)",
+    title = "Genomic Locus View",
     desc = paste(
-      "Visualizes variants along genomic coordinates for a specific gene.",
-      "Lollipop-style markers show variant positions and their maximum",
-      "absolute score. Faceted by modality or grouping variable."
+      "Manhattan-style visualization of variants along genomic coordinates",
+      "for a specific gene. Lollipop-style markers show variant positions",
+      "and their maximum absolute score. Faceted by modality or grouping",
+      "variable."
     ),
     interpretation = paste(
       "Tall lollipops indicate variants with high predicted impact at that",
@@ -193,7 +195,7 @@ av_plot_info <- list(
   ),
 
   interval = list(
-    title = "Scored Genomic Interval (Browser View)",
+    title = "Scored Genomic Interval",
     desc = paste(
       "UCSC Genome Browser-style visualization showing the scored genomic",
       "interval with transcript models and variant positions. Tracks from",
@@ -265,10 +267,10 @@ av_plot_info <- list(
   # --- QC Plots (02_qc.R) ---
 
   qc_dist = list(
-    title = "Score Distribution (QC)",
+    title = "Score Distribution",
     desc = paste(
-      "Histogram or density plot of the raw score distribution across all",
-      "variants. Used for quality control to identify artifacts, batch",
+      "QC histogram or density plot of the raw score distribution across",
+      "all variants. Used for quality control to identify artifacts, batch",
       "effects, or unexpected distributional patterns."
     ),
     interpretation = paste(
@@ -485,4 +487,267 @@ av_ui_plot_card <- function(output_id,
   }
 
   do.call(bslib::card, card_parts)
+}
+
+
+# ===========================================================================
+# Registry: av_help_info (Non-Plot Elements)
+# ===========================================================================
+
+#' Help Metadata Registry for Tabs and UI Elements
+#'
+#' Internal named list containing metadata for Shiny tabs, sidebar elements,
+#' and other non-plot UI components. Each entry has \code{title} and
+#' \code{desc} (and optionally \code{detail}). This is the single source of
+#' truth for help texts displayed via \code{av_ui_help_popover()} and
+#' written to .Rd files via \code{av_doc_help_info()}.
+#'
+#' @keywords internal
+av_help_info <- list(
+
+
+  # --- Tabs ---
+
+  tab_dashboard = list(
+    title = "Dashboard",
+    desc = paste(
+      "Overview of your variant dataset. Value boxes summarize key metrics",
+      "(total entries, unique variants, genes, modalities, mean score).",
+      "The QC zone shows cumulative score distributions and saturation",
+      "diagnostics. The biology zone shows the scored genomic interval",
+      "and effect directionality across groups."
+    )
+  ),
+
+  tab_landscape = list(
+    title = "Biological Landscape",
+    desc = paste(
+      "Genomic annotation overview showing the distribution of variants",
+      "across functional regions (CDS, UTR, intron, promoter, intergenic),",
+      "their distance to the nearest TSS, and overlap with custom annotations.",
+      "Requires gene annotation via av_annotate_genes() before use."
+    )
+  ),
+
+  tab_prioritization = list(
+    title = "Causal Prioritization",
+    desc = paste(
+      "Two-stage pipeline for identifying causal variants. Stage 1 computes",
+      "regulatory impact, pleiotropy, and gene annotation (button-triggered).",
+      "Stage 2 scores variants using a simple or expert method with",
+      "adjustable weights. Results include the AlphaVaR Index, target gene",
+      "assignment, and evidence tier classification."
+    )
+  ),
+
+  tab_enrichment = list(
+    title = "Single-Group Enrichment",
+    desc = paste(
+      "Explores enrichment of high-impact variants within individual groups",
+      "(tissues, modalities). Shows score distributions as ridge plots,",
+      "Fisher's Exact Test results as volcano and bar charts, and effect",
+      "size rankings as boxplots. Use the sidebar controls to switch",
+      "grouping variables and select specific groups."
+    )
+  ),
+
+  tab_comparison = list(
+    title = "Group Comparison",
+    desc = paste(
+      "Differential analysis comparing variant scores across groups. Three",
+      "modes: Pairwise (all-vs-all Wilcoxon/Kruskal-Wallis), Reference",
+      "(many-to-one against a baseline), and Intersection (shared top-N",
+      "items). Select grouping and comparison variables, then run the",
+      "analysis to see BH-adjusted results."
+    )
+  ),
+
+  tab_genomic_view = list(
+    title = "Genomic View",
+    desc = paste(
+      "Gene-level impact dashboard. The leaderboard ranks genes by maximum",
+      "quantile score and enrichment significance. Selecting a gene shows",
+      "its locus plot (variant positions along genomic coordinates) and a",
+      "density comparison against the locus background. Requires gene",
+      "annotation."
+    )
+  ),
+
+  tab_data_explorer = list(
+    title = "Data Explorer",
+    desc = paste(
+      "Interactive data table of all variants in the current filtered",
+      "dataset. Supports column-level search, sorting, and CSV/Excel",
+      "export via the buttons above the table."
+    )
+  ),
+
+  tab_report = list(
+    title = "Report Builder",
+    desc = paste(
+      "Build custom analysis reports by selecting, reordering, and",
+      "configuring report blocks. Save templates as YAML for reuse,",
+      "or generate an HTML report from the current configuration.",
+      "Each block maps to an av_* function with adjustable parameters."
+    )
+  ),
+
+
+  # --- Sidebar UI Elements ---
+
+  ui_score_switcher = list(
+    title = "Score Metric",
+    desc = paste(
+      "Switch between Quantile Score (statistical rarity, bounded 0-1)",
+      "and Raw Score (predicted physical magnitude, unbounded). Switching",
+      "clears all cached statistics and triggers recalculation. Use the",
+      "Hybrid Score plot on the Dashboard to compare both metrics."
+    )
+  ),
+
+  ui_filter_builder = list(
+    title = "Filter Builder",
+    desc = paste(
+      "Chain multiple filters to drill down into your data. Each filter",
+      "can select Top N entries by a grouping column, match a specific",
+      "value, or apply a score threshold. Filters are applied sequentially",
+      "(pipeline). The analysis path breadcrumbs above the main panel",
+      "track your filter history."
+    )
+  ),
+
+  ui_cohort_builder = list(
+    title = "Cohort Builder",
+    desc = paste(
+      "Tag the current filtered data as a named cohort. 'Exact Rows Only'",
+      "tags only the currently visible rows; 'All Rows for Variant' tags",
+      "all rows sharing the same variant IDs. Tagged cohorts appear as a",
+      "new column that can be used for group comparisons."
+    )
+  )
+)
+
+
+# ===========================================================================
+# Getter: av_get_help_info()
+# ===========================================================================
+
+#' Get Help Metadata from Registry
+#'
+#' Safe getter that returns metadata for a given help ID. Returns a
+#' sensible fallback if the ID is not found.
+#'
+#' @param help_id Character. The ID of the element in \code{av_help_info}.
+#' @return A list with \code{title} and \code{desc}.
+#' @keywords internal
+av_get_help_info <- function(help_id) {
+  if (is.null(help_id) || !nzchar(help_id)) {
+    return(list(
+      title = "Help",
+      desc = "No description available."
+    ))
+  }
+
+  info <- av_help_info[[help_id]]
+
+  if (is.null(info)) {
+    return(list(
+      title = "Help",
+      desc = "No description available for this element."
+    ))
+  }
+
+  info
+}
+
+
+# ===========================================================================
+# Roxygen Generator: av_doc_help_info()
+# ===========================================================================
+
+#' Generate Roxygen @@section from Help Registry
+#'
+#' Returns a character vector suitable for \code{@@eval} in Roxygen headers.
+#' When called as \code{@@eval AlphaVaR:::av_doc_help_info("id")}, it writes
+#' the description text as a static \code{@@section} into the .Rd file.
+#'
+#' @param help_id Character. The ID of the element in \code{av_help_info}.
+#' @return Character vector of Roxygen-formatted lines.
+#' @keywords internal
+av_doc_help_info <- function(help_id) {
+  info <- av_help_info[[help_id]]
+
+  if (is.null(info)) {
+    return("@section Description: No description available for this element.")
+  }
+
+  c(
+    paste0("@section ", info$title, ":"),
+    info$desc
+  )
+}
+
+
+# ===========================================================================
+# UI Helper: av_ui_help_popover()
+# ===========================================================================
+
+#' Create a Standalone Help Popover Icon
+#'
+#' Generates a "?" icon button wrapped in a \code{bslib::popover} that
+#' displays title and description from \code{av_help_info}. Use this for
+#' sidebar elements, tab headers, and other non-plot UI components where
+#' \code{av_ui_plot_card()} is not appropriate.
+#'
+#' @param help_id Character. The ID in \code{av_help_info} for metadata.
+#'
+#' @return A \code{bslib::popover} shiny.tag.
+#' @export
+#' @keywords internal
+#' @importFrom bslib popover
+#' @importFrom shiny tags icon
+av_ui_help_popover <- function(help_id) {
+  info <- av_get_help_info(help_id)
+
+  bslib::popover(
+    shiny::tags$button(
+      type = "button",
+      class = "btn btn-link btn-sm p-0 ms-2",
+      style = "font-size: 1.0em; color: #6c757d; vertical-align: middle;",
+      shiny::icon("circle-question")
+    ),
+    shiny::tags$div(
+      shiny::tags$p(info$desc, class = "mb-0", style = "font-size: 0.9em;")
+    ),
+    title = info$title,
+    placement = "auto"
+  )
+}
+
+
+# ===========================================================================
+# UI Helper: av_ui_tab_intro()
+# ===========================================================================
+
+#' Create a Tab Introduction Text Block
+#'
+#' Generates a small descriptive text block to be placed at the top of a
+#' Shiny tab panel. Pulls text from \code{av_help_info}.
+#'
+#' @param help_id Character. The ID in \code{av_help_info} (e.g.,
+#'   \code{"tab_dashboard"}).
+#'
+#' @return A \code{shiny::tags$div} element.
+#' @export
+#' @keywords internal
+#' @importFrom shiny tags icon
+av_ui_tab_intro <- function(help_id) {
+  info <- av_get_help_info(help_id)
+
+  shiny::tags$div(
+    class = "mb-3 text-muted",
+    style = "font-size: 0.9em;",
+    shiny::icon("circle-info", class = "me-1"),
+    info$desc
+  )
 }

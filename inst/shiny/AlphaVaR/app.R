@@ -29,7 +29,7 @@ ui <- page_sidebar(
     danger = "#E74C3C"
   ),
   fillable = FALSE,
-  
+
   # --- Sidebar: Filter Builder ---
   sidebar = sidebar(
     width = 320,
@@ -47,7 +47,14 @@ ui <- page_sidebar(
     
     # TASK_10: Global Score Switcher
     card(
-      card_header("Score Metric", class = "bg-info text-white"),
+      card_header(
+        class = "bg-info text-white",
+        tags$div(
+          class = "d-flex align-items-center",
+          tags$span("Score Metric"),
+          av_ui_help_popover("ui_score_switcher")
+        )
+      ),
       selectInput(
         "metric_type",
         "Active Score:",
@@ -56,15 +63,21 @@ ui <- page_sidebar(
           "Raw Score (Magnitude)" = "raw"
         ),
         selected = "quantile"
-      ),
-      helpText("Switch between quantile (bounded) and raw (directional) scores. Stats will be recalculated.")
+      )
     ),
     
     hr(),
     
     # Dynamic Filter Cards
     card(
-      card_header("Active Filters", class = "bg-secondary text-white"),
+      card_header(
+        class = "bg-secondary text-white",
+        tags$div(
+          class = "d-flex align-items-center",
+          tags$span("Active Filters"),
+          av_ui_help_popover("ui_filter_builder")
+        )
+      ),
       uiOutput("filter_cards_ui"),
       actionButton("add_filter_btn", "+ Add Filter", 
                    class = "btn-outline-primary btn-sm w-100 mt-2")
@@ -88,7 +101,11 @@ ui <- page_sidebar(
     bslib::card(
       bslib::card_header(
         class = "bg-primary text-white",
-        tags$span(icon("tags"), " Cohort Builder")
+        tags$div(
+          class = "d-flex align-items-center",
+          tags$span(icon("tags"), " Cohort Builder"),
+          av_ui_help_popover("ui_cohort_builder")
+        )
       ),
       bslib::card_body(
         class = "p-2",
@@ -131,7 +148,10 @@ ui <- page_sidebar(
     # --- Tab 1: Dashboard (Home) ---
     nav_panel(
       title = "Dashboard",
+      value = "dashboard",
       icon = icon("gauge-high"),
+      
+      av_ui_tab_intro("tab_dashboard"),
       
       # Value Boxes Row
       layout_column_wrap(
@@ -225,7 +245,10 @@ ui <- page_sidebar(
     # --- Tab 2: Biological Landscape (TASK_14) ---
     nav_panel(
       title = "Biological Landscape",
+      value = "landscape",
       icon = icon("map"),
+      
+      av_ui_tab_intro("tab_landscape"),
       
       # Annotation Guard
       conditionalPanel(
@@ -271,7 +294,10 @@ ui <- page_sidebar(
     # --- Tab 2b: Causal Prioritization (TASK_shiny_tab_prioritization) ---
     nav_panel(
       title = "Causal Prioritization",
+      value = "prioritization",
       icon = icon("bullseye"),
+      
+      av_ui_tab_intro("tab_prioritization"),
       
       layout_sidebar(
         sidebar = sidebar(
@@ -415,7 +441,10 @@ ui <- page_sidebar(
     # --- Tab 3: Single-Group Enrichment (formerly Deep Dive) ---
     nav_panel(
       title = "Single-Group Enrichment",
+      value = "enrichment",
       icon = icon("chart-area"),
+      
+      av_ui_tab_intro("tab_enrichment"),
       
       layout_column_wrap(
         width = 1/2,
@@ -471,7 +500,7 @@ ui <- page_sidebar(
         height = "500px",
         sidebar = sidebar(
           width = 250,
-          open = TRUE,
+          open = FALSE,
           position = "right",
           selectInput("bp_group", "Group by:",
                       choices = NULL),
@@ -491,7 +520,10 @@ ui <- page_sidebar(
     # --- Tab 3b: Group Comparison (Differential Analysis, Phase A) ---
     nav_panel(
       title = "Group Comparison",
+      value = "comparison",
       icon = icon("chart-column"),
+      
+      av_ui_tab_intro("tab_comparison"),
       
       layout_sidebar(
         sidebar = sidebar(
@@ -552,33 +584,56 @@ ui <- page_sidebar(
     # --- Tab 3: Genomic View (Gene Impact Dashboard, TASK_18) ---
     nav_panel(
       title = "Genomic View",
+      value = "genomic_view",
       icon = icon("dna"),
       
-      layout_sidebar(
-        sidebar = sidebar(
-          width = 280,
-          open = TRUE,
-          title = "Gene Selection",
-          selectInput("gene_select", "Select Gene:", choices = NULL),
-          helpText("Genes are sorted by gene impact score (highest first)."),
-          hr(),
-          tags$h6("Gene Leaderboard", class = "text-muted"),
-          DTOutput("gene_leaderboard", height = "350px")
-        ),
-        
-        # Panel A: Locus Plot (dynamic height like Directionality, TASK_24/25)
-        av_ui_plot_card(
-          output_id = "locus_plot",
-          plot_id = "locus",
-          height = "auto",
-          max_height = "800px"
-        ),
-        
-        # Panel B: Gene vs Background Density
-        av_ui_plot_card(
-          output_id = "gene_vs_bg_plot",
-          plot_id = "gene_vs_background",
-          height = "350px"
+      av_ui_tab_intro("tab_genomic_view"),
+      
+      # Warning shown when gene annotation is not available
+      conditionalPanel(
+        condition = "!output.has_genes",
+        tags$div(
+          class = "alert alert-warning m-4",
+          icon("triangle-exclamation"),
+          tags$strong(" No gene mapping available."),
+          tags$p(
+            "Please run gene annotation first.",
+            "Navigate to the ", tags$em("Biological Landscape"),
+            " tab and click ", tags$strong("Annotate Variants"),
+            " to compute genomic annotations."
+          )
+        )
+      ),
+      
+      # Main content shown only when gene data exists
+      conditionalPanel(
+        condition = "output.has_genes",
+        layout_sidebar(
+          sidebar = sidebar(
+            width = 280,
+            open = TRUE,
+            title = "Gene Selection",
+            selectInput("gene_select", "Select Gene:", choices = NULL),
+            helpText("Genes are sorted by gene impact score (highest first)."),
+            hr(),
+            tags$h6("Gene Leaderboard", class = "text-muted"),
+            DTOutput("gene_leaderboard", height = "350px")
+          ),
+          
+          # Panel A: Locus Plot (dynamic height like Directionality, TASK_24/25)
+          av_ui_plot_card(
+            output_id = "locus_plot",
+            plot_id = "locus",
+            height = "auto",
+            max_height = "800px"
+          ),
+          
+          # Panel B: Gene vs Background Density
+          av_ui_plot_card(
+            output_id = "gene_vs_bg_plot",
+            plot_id = "gene_vs_background",
+            height = "350px"
+          )
         )
       )
     ),
@@ -586,7 +641,10 @@ ui <- page_sidebar(
     # --- Tab 5: Data Explorer ---
     nav_panel(
       title = "Data Explorer",
+      value = "data_explorer",
       icon = icon("table"),
+      
+      av_ui_tab_intro("tab_data_explorer"),
       
       card(
         card_header("Variant Data Table"),
@@ -599,7 +657,9 @@ ui <- page_sidebar(
     # --- Tab 7: Report Builder (Phase B - TASK_24) ---
     nav_panel(
       title = "Report",
+      value = "report",
       icon = icon("file-pdf"),
+      av_ui_tab_intro("tab_report"),
       av_ui_report_builder()
     ),
     
@@ -1242,7 +1302,16 @@ server <- function(input, output, session) {
   })
   outputOptions(output, "has_annotation", suspendWhenHidden = FALSE)
   
+  # Output flag: does gene mapping exist? (for Genomic View tab guard)
+  output$has_genes <- reactive({
+    obj <- current_obj()
+    if (is.null(obj)) return(FALSE)
+    "gene" %in% names(obj$data)
+  })
+  outputOptions(output, "has_genes", suspendWhenHidden = FALSE)
+  
   output$landscape_region <- render_av_plot("landscape_region", {
+    req(input$main_tabs == "landscape")
     obj <- current_obj()
     req(obj, "region_type" %in% names(obj$data))
     tryCatch(
@@ -1255,6 +1324,7 @@ server <- function(input, output, session) {
   })
   
   output$landscape_tss <- render_av_plot("landscape_tss", {
+    req(input$main_tabs == "landscape")
     obj <- current_obj()
     req(obj, "dist_to_tss" %in% names(obj$data))
     tryCatch(
@@ -1267,6 +1337,7 @@ server <- function(input, output, session) {
   })
   
   output$landscape_custom <- render_av_plot("landscape_custom", {
+    req(input$main_tabs == "landscape")
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
     tryCatch(
@@ -1313,6 +1384,18 @@ server <- function(input, output, session) {
   observeEvent(input$run_prioritization, {
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
+    
+    # Pre-flight check: required columns
+    required_cols <- c("variant_id", "biosample_name")
+    missing_cols <- setdiff(required_cols, names(obj$data))
+    if (length(missing_cols) > 0) {
+      showNotification(
+        paste("Cannot run pipeline: missing column(s):",
+              paste(missing_cols, collapse = ", ")),
+        type = "error", duration = 10
+      )
+      return()
+    }
     
     shiny::withProgress(message = "Running prioritization pipeline...", {
       tryCatch({
@@ -1463,6 +1546,7 @@ server <- function(input, output, session) {
   # --- Pleiotropy Scatter ---
   output$prio_pleiotropy_scatter <- render_av_plotly(
     "prio_pleiotropy_scatter", {
+    req(input$main_tabs == "prioritization")
     vs <- .prio_summary()
     req("pleiotropy_index" %in% names(vs), "max_abs_score" %in% names(vs))
     
@@ -1506,6 +1590,7 @@ server <- function(input, output, session) {
   # --- Tissue Enrichment Bar Chart ---
   output$prio_tissue_enrichment_bar <- render_av_plotly(
     "prio_tissue_enrichment_bar", {
+    req(input$main_tabs == "prioritization")
     enr <- tissue_enrichment_res()
     req(enr, !is.null(enr$fisher_tidy))
     
@@ -1557,6 +1642,7 @@ server <- function(input, output, session) {
   
   # --- Variant Summary Data Table ---
   output$prio_summary_table <- DT::renderDT({
+    req(input$main_tabs == "prioritization")
     vs <- .prio_summary()
     req(nrow(vs) > 0)
     
@@ -1634,6 +1720,7 @@ server <- function(input, output, session) {
   })
   
   output$ridge_plot <- render_av_plot("ridge_plot", {
+    req(input$main_tabs == "enrichment")
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
     
@@ -1661,7 +1748,8 @@ server <- function(input, output, session) {
   observe({
     cols <- categorical_columns()
     req(length(cols) > 0)
-    updateSelectInput(session, "volcano_group_by", choices = cols, selected = cols[1])
+    default_col <- if ("modality" %in% cols) "modality" else cols[1]
+    updateSelectInput(session, "volcano_group_by", choices = cols, selected = default_col)
   })
   
   # Update checkbox group when column changes
@@ -1709,6 +1797,7 @@ server <- function(input, output, session) {
   })
   
   output$volcano_plot <- render_av_plotly("volcano_plot", {
+    req(input$main_tabs == "enrichment")
     obj <- volcano_enrichment_obj()
     req(obj, !is.null(obj$stats$comparisons[["enrichment"]]))
 
@@ -1739,6 +1828,7 @@ server <- function(input, output, session) {
 
   # --- Enrichment Bar Chart (TASK_17) ---
   output$enrichment_bar_plot <- render_av_plotly("enrichment_bar_plot", {
+    req(input$main_tabs == "enrichment")
     obj <- volcano_enrichment_obj()
     req(obj, !is.null(obj$stats$comparisons[["enrichment"]]))
 
@@ -1778,6 +1868,7 @@ server <- function(input, output, session) {
   })
 
   output$bp_plot <- render_av_plot("bp_plot", {
+    req(input$main_tabs == "enrichment")
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
 
@@ -1936,6 +2027,7 @@ server <- function(input, output, session) {
 
   # --- Empty State (mode-aware) ---
   output$comp_empty_state <- renderUI({
+    req(input$main_tabs == "comparison")
     mode <- input$comp_mode
     if (mode == "intersection") {
       res <- current_intersection_res()
@@ -1966,6 +2058,7 @@ server <- function(input, output, session) {
 
   # --- Stale Warning ---
   output$comp_stale_warning <- renderUI({
+    req(input$main_tabs == "comparison")
     obj <- current_obj()
     req(obj)
     res <- .comp_result()
@@ -1989,6 +2082,7 @@ server <- function(input, output, session) {
 
   # --- Dropped Groups Info ---
   output$comp_dropped_info <- renderUI({
+    req(input$main_tabs == "comparison")
     res <- .comp_result()
     req(res)
     dropped <- res$dropped_groups
@@ -2008,6 +2102,7 @@ server <- function(input, output, session) {
 
   # --- DT Rendering ---
   output$comp_results_table <- DT::renderDT({
+    req(input$main_tabs == "comparison")
     res <- .comp_result()
     req(res)
     tidy <- res$results_tidy
@@ -2046,6 +2141,7 @@ server <- function(input, output, session) {
 
   # --- Dynamic Main Content (switches between table/drilldown and intersection) ---
   output$comp_main_content <- renderUI({
+    req(input$main_tabs == "comparison")
     mode <- input$comp_mode
     if (mode == "intersection") {
       res <- current_intersection_res()
@@ -2178,6 +2274,7 @@ server <- function(input, output, session) {
   
   # --- Gene Leaderboard (DT in sidebar) ---
   output$gene_leaderboard <- DT::renderDT({
+    req(input$main_tabs == "genomic_view")
     impact <- gene_impact_data()
     req(impact, nrow(impact) > 0)
     
@@ -2219,6 +2316,7 @@ server <- function(input, output, session) {
   
   # --- Locus Plot (dynamic height, ncol=1 facets by modality) ---
   output$locus_plot <- render_av_plot("locus_plot", {
+    req(input$main_tabs == "genomic_view")
     obj <- current_obj()
     gene <- input$gene_select
     
@@ -2240,6 +2338,7 @@ server <- function(input, output, session) {
   
   # --- Gene vs Background Density Plot (TASK_18) ---
   output$gene_vs_bg_plot <- render_av_plot("gene_vs_bg_plot", {
+    req(input$main_tabs == "genomic_view")
     obj <- current_obj()
     gene <- input$gene_select
     
@@ -2259,6 +2358,7 @@ server <- function(input, output, session) {
   # =========================================================================
   
   output$data_table <- renderDT({
+    req(input$main_tabs == "data_explorer")
     obj <- current_obj()
     req(obj)
     
@@ -2266,6 +2366,7 @@ server <- function(input, output, session) {
     
     DT::datatable(
       display_data,
+      extensions = "Buttons",
       options = list(
         pageLength = 25,
         scrollX = TRUE,
