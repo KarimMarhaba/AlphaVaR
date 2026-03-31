@@ -21,6 +21,7 @@
 #' }
 #' @importFrom shiny runApp shinyOptions
 #' @importFrom bslib bs_theme
+#' @importFrom shinyjs useShinyjs addClass removeClass
 av_explore <- function(file, col_map = list(), max_upload_mb = 500) {
   # Import data
   message("Importing data...")

@@ -83,7 +83,7 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 14. **Grouping Integration:** Expose the refactored statistical engine in the Shiny UI and Reports. [DONE]
 15. **Oxford-Standard Reporting:** Overhaul the General Report Template for a high-impact aesthetic. [DONE]
 16. **Modular Report Builder:** Enable user-defined selection of analysis modules in the Shiny interface. [DONE]
-17. **Interactive Visualization:** Convert all static plots to `plotly` or `highcharter`. [POSSIBLE]
+17. **Interactive Visualization:** Convert all static plots to `plotly` or `highcharter`. [IN_PROGRESS — ECDF, Volcano, Enrichment Bar, Score Hybrid, Directionality, Ridges, Boxplot, Gene vs BG now plotly in Shiny]
 18. **Genomic Locus Optimization:** Compact design for Locus View including gene information on hover. [POSSIBLE]
 19. **Hybrid Plot Validation:** Fix X-axis saturation logic in `av_plot_comparison()` to ensure accuracy. [DONE]
 20. **Comparative Validation View:** Integrate external scores (PhyloP/CADD) in Shiny and Reports. [DO_NOT]
@@ -100,6 +100,18 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 
 ## 5. Decision Log (Scientific & Strategic)
 *Only critical scientific or architectural decisions. Implementation details are omitted.*
+
+* **2026-03-30: Shiny App Fixes — UX, Performance & Plotly Migration (TASK_shiny_fixes)**
+    * *Decision 1:* Used `bslib::useBusyIndicators()` (native bslib approach) instead of `shinycssloaders`.
+    * *Reason:* The app already uses `bslib::page_sidebar()`. A single-line addition provides automatic pulse/spinner indicators for ALL recalculating outputs. Zero new dependencies, zero per-output wrapping. `shinycssloaders` would add a dependency for functionality that bslib provides natively.
+    * *Decision 2:* Enrichment cache stores **complete pre-enriched `AlphaVarSet` objects** per score type (not just enrichment tibbles).
+    * *Reason:* `av_set_active_score()` clears ALL `$stats` (by design — prevents stale statistics). Caching only the enrichment tibble would require reconstructing the stats slot. Caching the full object allows instant swap on score switch (~0ms vs 2-5s).
+    * *Decision 3:* Expert mode sliders made fully data-driven via `av_get_weight_categories(obj)` + `renderUI()` instead of hardcoded `sliderInput` blocks.
+    * *Reason:* Different AlphaGenome CSVs may have different region types, modalities, and biosample types. Hardcoded sliders would show irrelevant categories or miss new ones. The data-driven approach inspects `obj$data` columns and generates sliders only for categories actually present. Unknown categories receive a default weight of 0.5.
+    * *Decision 4:* Converted 4 static plots to plotly (`dashboard_directionality`, `ridge_plot`, `bp_plot`, `gene_vs_bg_plot`) while keeping error handlers consistent (using `plotly::plotly_empty() |> plotly::layout()` instead of `plot.new(); text()`).
+    * *Reason:* Interactive hover tooltips significantly improve exploration for the directionality histogram (faceted — users need per-bar details), ridge plot (density overlaps), boxplot (outlier identification), and gene vs background (density comparison). The `plotly_empty()` error handler pattern ensures error messages render correctly in plotly outputs (base R `plot.new()` would fail silently in a `plotlyOutput` container).
+    * *Decision 5:* Added `shinyjs` as a new dependency for `addClass`/`removeClass` on the prioritization button.
+    * *Reason:* Native Shiny has no mechanism to toggle CSS classes on existing elements. `shinyjs` is a lightweight dependency (already widely used in the Shiny ecosystem) that enables persistent visual feedback (green "btn-success" class) after pipeline completion — a feature users explicitly requested.
 
 * **2026-03-28: Modular Report Builder -- Phase B Shiny UI (TASK_24)**
     * *Decision 1:* Used `renderUI` + Observer Garbage Collection instead of `insertUI`/`removeUI` or the `sortable` package.

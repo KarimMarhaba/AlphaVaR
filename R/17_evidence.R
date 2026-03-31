@@ -506,3 +506,92 @@ av_score_evidence <- function(obj,
   if (length(bt_vals) == 0) return(NA_character_)
   bt_vals[1]
 }
+
+
+# ===========================================================================
+# Default weight lookup for evidence scoring
+# ===========================================================================
+
+#' @noRd
+.default_evidence_weights <- list(
+  # Region types
+  promoter    = 1.0,
+  cds         = 0.9,
+
+  `5utr`      = 0.8,
+  `3utr`      = 0.7,
+  intron      = 0.7,
+  intergenic  = 0.4,
+  # Modality types
+  PROCAP        = 1.0,
+  CAGE          = 1.0,
+  ATAC          = 0.8,
+  CHIP_HISTONE  = 0.8,
+  CHIP_TF       = 0.5,
+  DNASE         = 0.7,
+  RNA_SEQ       = 0.6,
+  SPLICE        = 0.8,
+  # Biosample types
+  tissue                        = 1.0,
+  primary_cell                  = 0.9,
+  in_vitro_differentiated_cells = 0.8,
+  cell_line                     = 0.6,
+  organoid                      = 0.7
+)
+
+
+# ===========================================================================
+# Data-Driven Weight Category Discovery
+# ===========================================================================
+
+#' Discover Available Weight Categories from an AlphaVarSet
+#'
+#' Inspects `obj$data` columns to determine which region types, modality types,
+#' and biosample types are present in the dataset. Returns a list of named
+#' vectors with default weight values for each discovered category.
+#'
+#' @param obj An `AlphaVarSet` object.
+#' @return A named list with elements `region`, `modality`, and `biosample`.
+#'   Each element is a named numeric vector where names are category labels
+#'   and values are default weights from `.default_evidence_weights`.
+#' @export
+av_get_weight_categories <- function(obj) {
+  validate_AlphaVarSet(obj)
+
+  default_weight <- 0.5
+  data <- obj$data
+
+  # --- Region types ---
+  region_vals <- character(0)
+  if ("region_type" %in% names(data)) {
+    region_vals <- sort(unique(stats::na.omit(as.character(data[["region_type"]]))))
+  }
+  region_weights <- vapply(region_vals, function(k) {
+    .default_evidence_weights[[k]] %||% default_weight
+  }, numeric(1))
+
+
+  # --- Modality types ---
+  modality_vals <- character(0)
+  if ("modality" %in% names(data)) {
+    modality_vals <- sort(unique(stats::na.omit(as.character(data[["modality"]]))))
+  }
+  modality_weights <- vapply(modality_vals, function(k) {
+    .default_evidence_weights[[k]] %||% default_weight
+  }, numeric(1))
+
+  # --- Biosample types ---
+  biosample_vals <- character(0)
+  if ("biosample_type" %in% names(data)) {
+    biosample_vals <- sort(unique(stats::na.omit(as.character(data[["biosample_type"]]))))
+  }
+  biosample_weights <- vapply(biosample_vals, function(k) {
+    .default_evidence_weights[[k]] %||% default_weight
+  }, numeric(1))
+
+  list(
+    region    = region_weights,
+    modality  = modality_weights,
+    biosample = biosample_weights
+  )
+}

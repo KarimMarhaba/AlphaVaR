@@ -5,6 +5,7 @@ library(shiny)
 library(bslib)
 library(DT)
 library(plotly)
+library(shinyjs)
 library(rlang)
 # Load AlphaVaR only if not already loaded (e.g. via devtools::load_all()).
 # This prevents overwriting the dev namespace with the stale installed version.
@@ -29,6 +30,12 @@ ui <- page_sidebar(
     danger = "#E74C3C"
   ),
   fillable = FALSE,
+
+  # --- Busy indicators for all recalculating outputs (bslib native) ---
+  useBusyIndicators(),
+
+  # --- shinyjs for dynamic CSS class toggling (A3 visual confirmation) ---
+  shinyjs::useShinyjs(),
 
   # --- Sidebar: Filter Builder ---
   sidebar = sidebar(
@@ -227,6 +234,7 @@ ui <- page_sidebar(
         av_ui_plot_card(
           output_id = "dashboard_directionality",
           plot_id = "directionality",
+          output_type = "plotly",
           height = "auto",
           max_height = "550px",
           sidebar = sidebar(
@@ -259,7 +267,10 @@ ui <- page_sidebar(
             tags$h5(class = "text-muted", icon("triangle-exclamation"), " No Annotation Data"),
             tags$p("Run ", tags$code("av_annotate_genes(obj)"), " first to annotate variants with genomic context."),
             tags$p(class = "text-muted", "The Biological Landscape tab requires columns: ",
-                   tags$code("region_type"), ", ", tags$code("dist_to_tss"), ".")
+                   tags$code("region_type"), ", ", tags$code("dist_to_tss"), "."),
+            # B1: In-app annotation trigger
+            actionButton("run_annotation", "Annotate Variants",
+                         icon = icon("dna"), class = "btn-primary mt-3")
           )
         )
       ),
@@ -319,38 +330,13 @@ ui <- page_sidebar(
           
           selectInput("prio_method", "Scoring Method:",
                       choices = c("Simple (Data-Driven)" = "simple",
-                                  "Expert (Heuristic Weights)" = "expert"),
+                                  "Custom Weights (Interactive)" = "expert"),
                       selected = "simple"),
           
-          # --- Expert Mode Sliders ---
+          # --- Expert Mode Sliders (C2: Data-driven via renderUI) ---
           conditionalPanel(
             condition = "input.prio_method == 'expert'",
-            
-            tags$h6("Region Weights", class = "text-muted mt-2"),
-            sliderInput("prio_w_promoter", "Promoter:",
-                        min = 0, max = 1.5, value = 1.0, step = 0.1),
-            sliderInput("prio_w_cds", "CDS / UTR:",
-                        min = 0, max = 1.5, value = 0.9, step = 0.1),
-            sliderInput("prio_w_intron", "Intron:",
-                        min = 0, max = 1.5, value = 0.7, step = 0.1),
-            sliderInput("prio_w_intergenic", "Intergenic:",
-                        min = 0, max = 1.5, value = 0.4, step = 0.1),
-            
-            tags$h6("Modality Weights", class = "text-muted mt-2"),
-            sliderInput("prio_w_procap", "PROCAP / CAGE:",
-                        min = 0, max = 1.5, value = 1.0, step = 0.1),
-            sliderInput("prio_w_atac", "ATAC / CHIP_HISTONE:",
-                        min = 0, max = 1.5, value = 0.8, step = 0.1),
-            sliderInput("prio_w_chip_tf", "CHIP_TF:",
-                        min = 0, max = 1.5, value = 0.5, step = 0.1),
-            
-            tags$h6("Biosample Weights", class = "text-muted mt-2"),
-            sliderInput("prio_w_tissue", "Tissue:",
-                        min = 0, max = 1.5, value = 1.0, step = 0.1),
-            sliderInput("prio_w_primary_cell", "Primary Cell:",
-                        min = 0, max = 1.5, value = 0.9, step = 0.1),
-            sliderInput("prio_w_cell_line", "Cell Line:",
-                        min = 0, max = 1.5, value = 0.6, step = 0.1)
+            uiOutput("prio_expert_sliders")
           )
         ),
         
@@ -451,6 +437,7 @@ ui <- page_sidebar(
         av_ui_plot_card(
           output_id = "ridge_plot",
           plot_id = "ridges",
+          output_type = "plotly",
           height = "500px",
           sidebar = sidebar(
             width = 220,
@@ -497,6 +484,7 @@ ui <- page_sidebar(
       av_ui_plot_card(
         output_id = "bp_plot",
         plot_id = "ranking",
+        output_type = "plotly",
         height = "500px",
         sidebar = sidebar(
           width = 250,
@@ -632,6 +620,7 @@ ui <- page_sidebar(
           av_ui_plot_card(
             output_id = "gene_vs_bg_plot",
             plot_id = "gene_vs_background",
+            output_type = "plotly",
             height = "350px"
           )
         )
@@ -682,6 +671,31 @@ server <- function(input, output, session) {
 
   tissue_enrichment_res <- reactiveVal(NULL)     # TASK_prio: isolated tissue enrichment
 
+  # TASK_shiny_fixes A2: Cache enrichment for both score types → instant switch
+  enrichment_cache <- reactiveValues(quantile = NULL, raw = NULL)
+
+  # Helper: pre-compute enrichment for both score types and populate cache.
+  # `obj` should already have enrichment for its current active score.
+  .populate_enrichment_cache <- function(obj) {
+    current_score <- obj$meta$active_score %||% "score"
+    current_type <- if (current_score == "raw_score") "raw" else "quantile"
+    other_type   <- if (current_type == "quantile") "raw" else "quantile"
+
+    # Store enriched object for current score type
+    enrichment_cache[[current_type]] <- obj
+
+    # Compute for the other score type (if raw_score column exists)
+    if ("raw_score" %in% names(obj$data)) {
+      tryCatch({
+        other_obj <- av_set_active_score(obj, score_type = other_type)
+        other_obj <- av_calc_enrichment(other_obj, run_wilcoxon = FALSE)
+        enrichment_cache[[other_type]] <- other_obj
+      }, error = function(e) {
+        enrichment_cache[[other_type]] <- NULL
+      })
+    }
+  }
+
   # --- Filter Application Helper (reusable for apply_filters + cohort save) ---
   .apply_filters_to_base <- function() {
     obj <- original_obj()
@@ -715,6 +729,8 @@ server <- function(input, output, session) {
                       error = function(e) obj)
     }
     current_obj(obj)
+    # A2: Invalidate and repopulate enrichment cache after filter changes
+    .populate_enrichment_cache(obj)
   }
   
   # --- Debounced Inputs (Performance: prevent reactive cascades) ---
@@ -725,27 +741,32 @@ server <- function(input, output, session) {
     shiny::reactive(input$volcano_fdr), millis = 300
   )
   
-  # --- TASK_10: Score Switcher Observer ---
+  # --- TASK_10: Score Switcher Observer (A2: uses enrichment cache) ---
   observeEvent(input$metric_type, {
     obj <- current_obj()
     req(obj)
     
+    score_type <- input$metric_type
+    
     tryCatch({
-      # Switch score type using av_set_active_score
-      score_type <- input$metric_type
-      obj <- av_set_active_score(obj, score_type = score_type)
-      
-      # Stats are cleared automatically by av_set_active_score
-      # Recalculate enrichment with new score
-      if (nrow(obj$data) > 0) {
-        obj <- av_calc_enrichment(obj, run_wilcoxon = FALSE)
+      # A2: Try to swap from pre-computed cache first (instant)
+      cached <- enrichment_cache[[score_type]]
+      if (!is.null(cached)) {
+        current_obj(cached)
+      } else {
+        # Fallback: compute synchronously if cache miss
+        obj <- av_set_active_score(obj, score_type = score_type)
+        if (nrow(obj$data) > 0) {
+          obj <- av_calc_enrichment(obj, run_wilcoxon = FALSE)
+        }
+        current_obj(obj)
+        # Store in cache for next time
+        enrichment_cache[[score_type]] <- obj
       }
-      
-      current_obj(obj)
       
       score_label <- if (score_type == "quantile") "Quantile Score" else "Raw Score"
       showNotification(
-        paste0("Switched to ", score_label, ". Statistics recalculated."),
+        paste0("Switched to ", score_label, "."),
         type = "message"
       )
     }, error = function(e) {
@@ -766,6 +787,8 @@ server <- function(input, output, session) {
       }
       original_obj(preload)
       current_obj(preload)
+      # A2: Pre-compute enrichment for both score types
+      .populate_enrichment_cache(preload)
     }
   })
   
@@ -777,6 +800,8 @@ server <- function(input, output, session) {
       obj <- av_calc_enrichment(obj, run_wilcoxon = FALSE)
       original_obj(obj)
       current_obj(obj)
+      # A2: Pre-compute enrichment for both score types
+      .populate_enrichment_cache(obj)
       showNotification("Data imported successfully!", type = "message")
     }, error = function(e) {
       showNotification(paste("Import error:", e$message), type = "error")
@@ -1260,7 +1285,7 @@ server <- function(input, output, session) {
     updateCheckboxGroupInput(session, "dir_filter_groups", selected = character(0))
   })
   
-  output$dashboard_directionality <- render_av_plot("dashboard_directionality", {
+  output$dashboard_directionality <- render_av_plotly("dashboard_directionality", {
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
     
@@ -1274,20 +1299,15 @@ server <- function(input, output, session) {
       filter_groups <- NULL
     }
     
-    tryCatch(
-      av_plot_directionality(obj, facet_by = facet_by, filter_groups = filter_groups),
+    tryCatch({
+      p <- av_plot_directionality(obj, facet_by = facet_by, filter_groups = filter_groups)
+      av_finalize_plotly(p)
+    },
       error = function(e) {
-        plot.new()
-        text(0.5, 0.5, paste("Error:", e$message), col = "red")
+        plotly::plotly_empty() |>
+          plotly::layout(title = list(text = paste("Error:", e$message)))
       }
     )
-  }, height = function() {
-    obj <- current_obj()
-    col <- input$dir_facet_by
-    if (is.null(col) || col == "") col <- "modality"
-    # ncol=2 → rows = ceiling(n_groups / 2), each row needs ~180px
-    .av_estimate_height(obj, base_height = 300L, per_element = 180L,
-                        count_col = col) / 2L
   })
   
   # =========================================================================
@@ -1301,6 +1321,26 @@ server <- function(input, output, session) {
     "region_type" %in% names(obj$data) && "dist_to_tss" %in% names(obj$data)
   })
   outputOptions(output, "has_annotation", suspendWhenHidden = FALSE)
+  
+  # B1: In-app annotation trigger
+
+  observeEvent(input$run_annotation, {
+    obj <- current_obj()
+    req(obj)
+    withProgress(message = "Annotating variants (Bioconductor)...", {
+      incProgress(0.1, detail = "Loading gene models...")
+      tryCatch({
+        obj <- av_annotate_genes(obj)
+        current_obj(obj)
+        # Update enrichment cache with annotated object
+        .populate_enrichment_cache(obj)
+        showNotification("Annotation complete!", type = "message", duration = 6)
+      }, error = function(e) {
+        showNotification(paste("Annotation error:", e$message),
+                         type = "error", duration = 10)
+      })
+    })
+  })
   
   # Output flag: does gene mapping exist? (for Genomic View tab guard)
   output$has_genes <- reactive({
@@ -1381,9 +1421,42 @@ server <- function(input, output, session) {
   }, priority = -1)
   
   # --- Stage 1: Heavy pipeline (Button click) ---
+
+  # C2: Dynamic expert sliders — data-driven from av_get_weight_categories()
+  output$prio_expert_sliders <- renderUI({
+    obj <- current_obj()
+    req(obj)
+    cats <- av_get_weight_categories(obj)
+
+    .make_sliders <- function(weights, heading) {
+      if (length(weights) == 0) return(NULL)
+      tagList(
+        tags$h6(heading, class = "text-muted mt-2"),
+        lapply(names(weights), function(key) {
+          label <- gsub("_", " ", key)
+          label <- paste0(toupper(substring(label, 1, 1)), substring(label, 2))
+          sliderInput(
+            inputId = paste0("prio_w_", key),
+            label   = paste0(label, ":"),
+            min     = 0, max = 2.0, value = weights[[key]], step = 0.05
+          )
+        })
+      )
+    }
+
+    tagList(
+      .make_sliders(cats$region,    "Region Weights"),
+      .make_sliders(cats$modality,  "Modality Weights"),
+      .make_sliders(cats$biosample, "Biosample Weights")
+    )
+  })
+
   observeEvent(input$run_prioritization, {
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
+    
+    # A3: Reset visual confirmation from previous run
+    shinyjs::removeClass("run_prioritization", "btn-success")
     
     # Pre-flight check: required columns
     required_cols <- c("variant_id", "biosample_name")
@@ -1427,7 +1500,9 @@ server <- function(input, output, session) {
         
         shiny::incProgress(0.9, detail = "Done.")
         showNotification("Prioritization pipeline complete!",
-                         type = "message")
+                         type = "message", duration = 8)
+        # A3: Persistent visual confirmation — button turns green
+        shinyjs::addClass("run_prioritization", "btn-success")
       }, error = function(e) {
         showNotification(paste("Pipeline error:", e$message),
                          type = "error", duration = 10)
@@ -1437,21 +1512,22 @@ server <- function(input, output, session) {
   
   # --- Stage 2: Fast scoring (Triggered by method/sliders + base) ---
   
-  # Debounced expert inputs
+  # C2: Dynamic debounced expert inputs — collect all slider values by key
   prio_inputs_d <- shiny::debounce(shiny::reactive({
-    list(
-      method          = input$prio_method,
-      w_promoter      = input$prio_w_promoter,
-      w_cds           = input$prio_w_cds,
-      w_intron        = input$prio_w_intron,
-      w_intergenic    = input$prio_w_intergenic,
-      w_procap        = input$prio_w_procap,
-      w_atac          = input$prio_w_atac,
-      w_chip_tf       = input$prio_w_chip_tf,
-      w_tissue        = input$prio_w_tissue,
-      w_primary_cell  = input$prio_w_primary_cell,
-      w_cell_line     = input$prio_w_cell_line
-    )
+    method <- input$prio_method %||% "simple"
+    weights <- list(method = method)
+
+    if (method == "expert") {
+      obj <- current_obj()
+      if (!is.null(obj)) {
+        cats <- av_get_weight_categories(obj)
+        all_keys <- c(names(cats$region), names(cats$modality), names(cats$biosample))
+        for (key in all_keys) {
+          weights[[key]] <- input[[paste0("prio_w_", key)]]
+        }
+      }
+    }
+    weights
   }), millis = 300)
   
   observe({
@@ -1463,34 +1539,33 @@ server <- function(input, output, session) {
     
     tryCatch({
       if (method == "expert") {
+        # Build weight lists dynamically from slider inputs
+        cats <- av_get_weight_categories(base)
+
+        region_w <- lapply(names(cats$region), function(k) {
+          params[[k]] %||% cats$region[[k]]
+        })
+        names(region_w) <- names(cats$region)
+        region_w[["default"]] <- 0.5
+
+        modality_w <- lapply(names(cats$modality), function(k) {
+          params[[k]] %||% cats$modality[[k]]
+        })
+        names(modality_w) <- names(cats$modality)
+        modality_w[["default"]] <- 0.7
+
+        biosample_w <- lapply(names(cats$biosample), function(k) {
+          params[[k]] %||% cats$biosample[[k]]
+        })
+        names(biosample_w) <- names(cats$biosample)
+        biosample_w[["default"]] <- 0.5
+
         scored <- av_score_evidence(
           base,
           method = "expert",
-          region_weights = list(
-            "promoter"    = params$w_promoter    %||% 1.0,
-            "cds"         = params$w_cds         %||% 0.9,
-            "5utr"        = params$w_cds         %||% 0.9,
-            "3utr"        = params$w_cds         %||% 0.9,
-            "intron"      = params$w_intron      %||% 0.7,
-            "intergenic"  = params$w_intergenic  %||% 0.4,
-            "default"     = 0.5
-          ),
-          modality_weights = list(
-            "PROCAP"       = params$w_procap  %||% 1.0,
-            "CAGE"         = params$w_procap  %||% 1.0,
-            "ATAC"         = params$w_atac    %||% 0.8,
-            "CHIP_HISTONE" = params$w_atac    %||% 0.8,
-            "CHIP_TF"      = params$w_chip_tf %||% 0.5,
-            "default"      = 0.7
-          ),
-          biosample_weights = list(
-            "tissue"                         = params$w_tissue       %||% 1.0,
-            "primary_cell"                   = params$w_primary_cell %||% 0.9,
-            "in_vitro_differentiated_cells"  = params$w_primary_cell %||% 0.8,
-            "cell_line"                      = params$w_cell_line    %||% 0.6,
-            "organoid"                       = 0.7,
-            "default"                        = 0.5
-          )
+          region_weights    = region_w,
+          modality_weights  = modality_w,
+          biosample_weights = biosample_w
         )
       } else {
         scored <- av_score_evidence(base, method = "simple")
@@ -1719,7 +1794,7 @@ server <- function(input, output, session) {
     updateCheckboxGroupInput(session, "ridge_filter_groups", selected = character(0))
   })
   
-  output$ridge_plot <- render_av_plot("ridge_plot", {
+  output$ridge_plot <- render_av_plotly("ridge_plot", {
     req(input$main_tabs == "enrichment")
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
@@ -1734,11 +1809,13 @@ server <- function(input, output, session) {
       filter_groups <- NULL
     }
     
-    tryCatch(
-      suppressMessages(av_plot_ridges(obj, abs_score = TRUE, group_by = group_by, filter_groups = filter_groups)),
+    tryCatch({
+      p <- suppressMessages(av_plot_ridges(obj, abs_score = TRUE, group_by = group_by, filter_groups = filter_groups))
+      av_finalize_plotly(p)
+    },
       error = function(e) {
-        plot.new()
-        text(0.5, 0.5, paste("Error:", e$message), col = "red")
+        plotly::plotly_empty() |>
+          plotly::layout(title = list(text = paste("Error:", e$message)))
       }
     )
   })
@@ -1867,7 +1944,7 @@ server <- function(input, output, session) {
     updateSelectizeInput(session, "bp_filter", choices = groups, selected = NULL)
   })
 
-  output$bp_plot <- render_av_plot("bp_plot", {
+  output$bp_plot <- render_av_plotly("bp_plot", {
     req(input$main_tabs == "enrichment")
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
@@ -1886,16 +1963,18 @@ server <- function(input, output, session) {
     add_jitter <- isTRUE(input$bp_jitter)
     abs_score <- isTRUE(input$bp_abs_score)
 
-    tryCatch(
-      av_plot_ranking(obj,
+    tryCatch({
+      p <- av_plot_ranking(obj,
                       abs_score = abs_score,
                       group_by = group_by,
                       filter_groups = filter_groups,
                       orientation = orientation,
-                      add_jitter = add_jitter),
+                      add_jitter = add_jitter)
+      av_finalize_plotly(p)
+    },
       error = function(e) {
-        plot.new()
-        text(0.5, 0.5, paste("Error:", e$message), col = "red")
+        plotly::plotly_empty() |>
+          plotly::layout(title = list(text = paste("Error:", e$message)))
       }
     )
   })
@@ -2337,18 +2416,20 @@ server <- function(input, output, session) {
   })
   
   # --- Gene vs Background Density Plot (TASK_18) ---
-  output$gene_vs_bg_plot <- render_av_plot("gene_vs_bg_plot", {
+  output$gene_vs_bg_plot <- render_av_plotly("gene_vs_bg_plot", {
     req(input$main_tabs == "genomic_view")
     obj <- current_obj()
     gene <- input$gene_select
     
     req(obj, gene, "gene" %in% names(obj$data))
     
-    tryCatch(
-      av_plot_gene_vs_background(obj, gene_name = gene),
+    tryCatch({
+      p <- av_plot_gene_vs_background(obj, gene_name = gene)
+      av_finalize_plotly(p)
+    },
       error = function(e) {
-        plot.new()
-        text(0.5, 0.5, paste("Error:", e$message), col = "red")
+        plotly::plotly_empty() |>
+          plotly::layout(title = list(text = paste("Error:", e$message)))
       }
     )
   })

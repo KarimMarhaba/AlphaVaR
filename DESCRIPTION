@@ -44,6 +44,7 @@ Imports:
     S4Vectors,
     scales,
     shiny,
+    shinyjs,
     stats,
     stringr,
     tibble,

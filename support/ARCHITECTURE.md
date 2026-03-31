@@ -364,10 +364,10 @@ The package follows a strict modular structure in the `R/` directory.
         * **Reactive Chain:** Ingest → Filter (av_subset/av_get_top) → Compute (av_calc_enrichment) → Visualize.
         * **Rendering (TASK_16, TASK_21):** `options(shiny.useragg = TRUE)` in `av_run_shiny()` enables `ragg` backend globally. All plots rendered via `render_av_plot()` / `render_av_plotly()` wrappers (see *Context-Aware Scaling Engine* in Utilities). No manual `renderPlot(res=...)` or external theme additions in app.R.
         * **App Layout (7 Tabs - TASK_14, TASK_28, TASK_grouping_ui):**
-            1. **Dashboard:** Value Boxes (Total Entries, Unique Variants, Genes, Modalities, Mean Score) + `av_plot_interval()` + `av_plot_ecdf()` + `av_plot_score_hybrid()` (TASK_10, **plotly** via `render_av_plotly` + `av_finalize_plotly`, TASK_PERF) + `av_plot_directionality()`.
-            2. **Biological Landscape (TASK_14):** `av_plot_annotation(type = "region")` + `av_plot_annotation(type = "tss")` + `av_plot_annotation(type = "custom")`. Guarded by `has_annotation` flag. Requires `av_annotate_genes()` output.
-            3. **Single-Group Enrichment (renamed from "Deep Dive" — TASK_grouping_ui Phase A):** `av_plot_ridges()` + interactive `av_plot_volcano()` (plotly) + `av_plot_enrichment_bar()` (plotly, TASK_17) + `av_plot_ranking()` Group Comparison Boxplot (TASK_11). **Debounced Inputs (TASK_PERF):** `volcano_threshold` and `volcano_fdr` sliders debounced at 300 ms via `shiny::debounce()` to prevent redundant reactive chain re-fires during drag.
-            4. **Genomic View (TASK_18):** 3-panel dashboard: sidebar with gene selector + `DT::datatable` gene leaderboard (from `av_gene_impact_summary()`), main area with `av_plot_locus()` + `av_plot_gene_vs_background()` density overlay. Leaderboard click syncs gene selector.
+            1. **Dashboard:** Value Boxes (Total Entries, Unique Variants, Genes, Modalities, Mean Score) + `av_plot_interval()` + `av_plot_ecdf()` + `av_plot_score_hybrid()` (TASK_10, **plotly** via `render_av_plotly` + `av_finalize_plotly`, TASK_PERF) + `av_plot_directionality()` (**plotly** — TASK_shiny_fixes).
+            2. **Biological Landscape (TASK_14):** `av_plot_annotation(type = "region")` + `av_plot_annotation(type = "tss")` + `av_plot_annotation(type = "custom")`. Guarded by `has_annotation` flag. Requires `av_annotate_genes()` output. **(TASK_shiny_fixes):** In-app `actionButton("run_annotation")` with `withProgress()` added inside the guard panel — users can trigger annotation without returning to the console.
+            3. **Single-Group Enrichment (renamed from "Deep Dive" — TASK_grouping_ui Phase A):** `av_plot_ridges()` (**plotly** — TASK_shiny_fixes) + interactive `av_plot_volcano()` (plotly) + `av_plot_enrichment_bar()` (plotly, TASK_17) + `av_plot_ranking()` Group Comparison Boxplot (**plotly** — TASK_shiny_fixes, TASK_11). **Debounced Inputs (TASK_PERF):** `volcano_threshold` and `volcano_fdr` sliders debounced at 300 ms via `shiny::debounce()` to prevent redundant reactive chain re-fires during drag.
+            4. **Genomic View (TASK_18):** 3-panel dashboard: sidebar with gene selector + `DT::datatable` gene leaderboard (from `av_gene_impact_summary()`), main area with `av_plot_locus()` + `av_plot_gene_vs_background()` density overlay (**plotly** — TASK_shiny_fixes). Leaderboard click syncs gene selector.
             5. **Data Explorer:** `DT::datatable` with filter and export buttons.
             6. **Report Builder (TASK_24 Phase B):** Interactive block builder powered by `av_server_report_builder()`. Users can add/remove/reorder blocks, configure parameters, save/load YAML templates, and generate HTML reports. See `R/11_shiny_report_builder.R`.
             7. **Group Comparison (TASK_grouping_ui Phase A + Phase B):** Multi-mode differential analysis dashboard.
@@ -478,6 +478,13 @@ The package follows a strict modular structure in the `R/` directory.
         * **Hybrid Scoring:** Uses `get_sc(obj)` for threshold and ranking (respects raw/quantile mode).
         * **Internal Helpers:** `.extract_variant_evidence()`, `.try_tier1()`, `.try_tier2()`, `.extract_variant_dist()`, `.compute_index_simple()`, `.compute_index_expert()`, `.extract_variant_value()`, `.lookup_weight()`, `.lookup_biosample_type()`.
         * **Return:** Updated `AlphaVarSet` object.
+    * `av_get_weight_categories(obj)`: **(NEW — TASK_shiny_fixes)**
+        * **Data-driven weight discovery:** Inspects `obj$data` columns (`region_type`, `modality`, `biosample_type`) and returns a named list of discovered categories with default weights for each.
+        * **Return:** `list(region = list(...), modality = list(...), biosample = list(...))` — each sub-list is a named numeric vector (category name → default weight).
+        * **Default Weights Source:** Internal `.default_evidence_weights` named list. Known categories get their configured default; unknown categories get `0.5`.
+        * **Use Case:** Powers the dynamic `renderUI` expert slider panel in the Shiny Prioritization tab. Ensures sliders adapt to whatever categories are present in the user's CSV — no hardcoded slider assumptions.
+    * `.default_evidence_weights`: **(NEW — TASK_shiny_fixes)**
+        * Internal (non-exported) named list consolidating all default weight values used by both `av_score_evidence(method = "expert")` and `av_get_weight_categories()`. Single source of truth for default heuristic weights.
 
 
 ### Reporting
@@ -642,8 +649,28 @@ The package follows a strict modular structure in the `R/` directory.
 * **Staleness Invalidation:** Both `reactiveVal`s are set to `NULL` whenever the user's filter state changes (via `filter_trigger()`, `apply_filters`, or `reset_filters`), each with `priority = -1` to guarantee execution after the filter application logic. This prevents a scored result from a previous filter state from silently persisting.
 * **`output$has_prioritization` guard:** A `reactive()` checking `"alphavar_index" %in% names(obj$stats$summary[["variant_id"]])`, surfaced via `outputOptions(..., suspendWhenHidden = FALSE)`. Required because `conditionalPanel` in the UI evaluates a JavaScript expression referencing a server-side output — `suspendWhenHidden = FALSE` keeps the reactive alive even when the panel is hidden.
 * **Stage 2 debounce:** Expert-mode sliders are bundled into `prio_inputs_d <- shiny::debounce(reactive({...}), millis = 300)` to prevent `av_score_evidence()` from firing on every incremental slider tick.
+    * **Expert Method Label (TASK_shiny_fixes):** Renamed from `"Expert (Heuristic Weights)"` → `"Custom Weights (Interactive)"` for clarity.
+    * **Dynamic Expert Sliders (TASK_shiny_fixes):** The hardcoded 10-slider block was replaced with `renderUI("prio_expert_sliders")` that calls `av_get_weight_categories(current_obj())` to discover available categories from the data. Sliders are generated per-category with `min=0, max=2.0, step=0.05`. Input IDs follow the pattern `prio_w_{category_key}`. The `prio_inputs_d` reactive and Stage 2 `av_score_evidence()` call dynamically collect and build weight lists from whatever sliders exist.
+
+### Shiny UX Infrastructure (TASK_shiny_fixes)
+*Performance, feedback, and caching improvements to the Shiny app.*
+
+* **`bslib::useBusyIndicators()`:** Added to the UI body (single line). Since the app uses `bslib::page_sidebar()`, this automatically provides pulse/spinner indicators on ALL recalculating outputs (plots, tables, plotly). No per-output wrapper needed. Replaces any need for `shinycssloaders`.
+* **`shinyjs` Integration:** `shinyjs` added to `DESCRIPTION` Imports. `useShinyjs()` in UI. Used for:
+    * `addClass("run_prioritization", "btn-success")` after successful pipeline completion — persistent green button as visual "done" signal.
+    * `removeClass("run_prioritization", "btn-success")` at the start of the next pipeline run — clears the signal.
+    * `@importFrom shinyjs useShinyjs addClass removeClass` in `R/11_shiny.R`.
+* **Enrichment Cache (Score-Switch Optimization):**
+    * **Problem:** `av_set_active_score()` clears ALL `$stats`. Switching scores required a full `av_calc_enrichment()` recompute (2-5s UI freeze).
+    * **Solution:** `enrichment_cache <- reactiveValues(quantile = NULL, raw = NULL)` stores **complete pre-enriched `AlphaVarSet` objects** for each score type.
+    * **`.populate_enrichment_cache(obj)`:** Server-side helper that computes enrichment for both score types and stores the full objects in the cache. Called on: initial preload, CSV upload, filter application, and score switch (fallback only).
+    * **Score switch observer:** Reads from cache first. If cache hit, swaps the entire pre-enriched object in ~0ms. If cache miss (should not happen normally), falls back to synchronous compute.
+    * **Cache invalidation:** Cache is repopulated on every filter change and upload — ensures cached objects always reflect the current filter state.
+* **Notification Duration:** Prioritization pipeline completion notification increased to `duration = 8` (was default ~5) for better visibility.
+* **Annotation Button (TASK_shiny_fixes):** `actionButton("run_annotation", "Annotate Variants", icon = icon("dna"))` added inside the Biological Landscape guard `conditionalPanel`. Server `observeEvent` wraps `av_annotate_genes()` in `withProgress()` + `tryCatch()`.
+
 * **Core:** `dplyr`, `ggplot2`, `readr`, `rlang`, `stringr`, `tibble`, `tidyr`, `withr`
-* **Viz & App:** `ggridges`, `ggrepel`, `plotly` (interactive hover & tooltips), `ragg` (high-res rendering), `shiny`, `bslib` (Bootstrap 5 UI)
+* **Viz & App:** `ggridges`, `ggrepel`, `plotly` (interactive hover & tooltips), `ragg` (high-res rendering), `shiny`, `shinyjs` (visual feedback — addClass/removeClass), `bslib` (Bootstrap 5 UI, native busy indicators)
 * **Bioinformatics:**
     * *Imports:* `GenomicRanges`, `GenomicFeatures`, `IRanges`, `S4Vectors`, `methods`
     * *Suggests:* `TxDb.Hsapiens.UCSC.hg38.knownGene`, `rtracklayer` (for BED import), `org.Hs.eg.db` (for gene symbol resolution)
