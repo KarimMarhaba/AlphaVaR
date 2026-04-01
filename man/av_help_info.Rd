@@ -5,7 +5,7 @@
 \alias{av_help_info}
 \title{Help Metadata Registry for Tabs and UI Elements}
 \format{
-An object of class \code{list} of length 11.
+An object of class \code{list} of length 13.
 }
 \usage{
 av_help_info

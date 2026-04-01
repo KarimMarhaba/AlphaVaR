@@ -624,6 +624,36 @@ av_help_info <- list(
       "all rows sharing the same variant IDs. Tagged cohorts appear as a",
       "new column that can be used for group comparisons."
     )
+  ),
+
+
+  # --- Sidebar Settings Panels (TASK_33) ---
+
+  ui_comp_settings = list(
+    title = "Group Comparison Settings",
+    desc = paste(
+      "Configure differential analysis between groups. Three modes:",
+      "Pairwise tests all groups against each other (Wilcoxon/Kruskal-Wallis),",
+      "Reference compares each group against a chosen baseline,",
+      "and Intersection finds shared top-N items across groups.",
+      "Select a grouping variable to define groups and a comparison",
+      "variable (e.g., gene) to test for differential effects.",
+      "P-values are adjusted with Benjamini-Hochberg correction."
+    )
+  ),
+
+  ui_prio_settings = list(
+    title = "Causal Prioritization Settings",
+    desc = paste(
+      "Two-stage causal variant identification pipeline.",
+      "Stage 1 (button-triggered): computes regulatory impact, pleiotropy,",
+      "gene annotation, and tissue-level enrichment.",
+      "Stage 2 (reactive): scores variants using either Simple",
+      "(data-driven, no tuning) or Custom Weights (interactive sliders",
+      "for region, modality, and biosample weights).",
+      "Results include the AlphaVaR Index, target gene assignment,",
+      "and evidence tier classification."
+    )
   )
 )
 

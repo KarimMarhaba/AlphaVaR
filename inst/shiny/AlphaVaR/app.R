@@ -37,6 +37,18 @@ ui <- page_sidebar(
   # --- shinyjs for dynamic CSS class toggling (A3 visual confirmation) ---
   shinyjs::useShinyjs(),
 
+  # --- TASK_33: Global CSS Fixes ---
+  tags$head(tags$style(HTML("
+    /* Sidebar help icons: white on dark card headers */
+    .sidebar .card-header .btn-link {
+      color: white !important;
+    }
+    /* bslib busy spinners: white on Dashboard value boxes */
+    .bslib-value-box {
+      --shiny-spinner-color: white;
+    }
+  "))),
+
   # --- Sidebar: Filter Builder ---
   sidebar = sidebar(
     width = 320,
@@ -314,7 +326,11 @@ ui <- page_sidebar(
         sidebar = sidebar(
           width = 300,
           open = TRUE,
-          title = "Prioritization Settings",
+          title = tags$div(
+            class = "d-flex align-items-center",
+            tags$span("Prioritization Settings"),
+            av_ui_help_popover("ui_prio_settings")
+          ),
           
           actionButton("run_prioritization",
                        "Run Full Prioritization Pipeline",
@@ -517,7 +533,11 @@ ui <- page_sidebar(
         sidebar = sidebar(
           width = 300,
           open = TRUE,
-          title = "Analysis Settings",
+          title = tags$div(
+            class = "d-flex align-items-center",
+            tags$span("Analysis Settings"),
+            av_ui_help_popover("ui_comp_settings")
+          ),
           
           selectInput("comp_mode", "Analysis Mode",
             choices = c(
