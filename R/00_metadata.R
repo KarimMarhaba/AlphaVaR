@@ -1,5 +1,4 @@
 # R/00_metadata.R
-# TASK_14 + TASK_miscellaneous_3: Unified Metadata Registry & UI Help System
 # Single Source of Truth for ALL help texts — plots, tabs, and UI elements.
 # Used by:
 #   - Shiny App: av_ui_plot_card() / av_ui_help_popover() render popovers

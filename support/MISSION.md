@@ -79,12 +79,12 @@ R package bridging Deep Learning (AlphaGenome) → Clinical Application (Neurops
 12. **Model Compatibility:** Validate `av_*` functions across various AlphaGenome scoring models and track versions. [NEEDS_EXAMPLE_DATASETS]
 
 ### Sprint 3: UI/UX & Reporting (The Facade)
-13. **Reactive Calculation Logic:** Implement on-the-fly calculation vs. placeholders for missing results in Shiny/Reports. [TO_DO]
+13. **Reactive Calculation Logic:** Implement on-the-fly calculation vs. placeholders for missing results in Shiny/Reports. [DONE]
 14. **Grouping Integration:** Expose the refactored statistical engine in the Shiny UI and Reports. [DONE]
 15. **Oxford-Standard Reporting:** Overhaul the General Report Template for a high-impact aesthetic. [DONE]
 16. **Modular Report Builder:** Enable user-defined selection of analysis modules in the Shiny interface. [DONE]
-17. **Interactive Visualization:** Convert all static plots to `plotly` or `highcharter`. [IN_PROGRESS — ECDF, Volcano, Enrichment Bar, Score Hybrid, Directionality, Ridges, Boxplot, Gene vs BG now plotly in Shiny]
-18. **Genomic Locus Optimization:** Compact design for Locus View including gene information on hover. [POSSIBLE]
+17. **Interactive Visualization:** Convert all static plots to `plotly` or `highcharter`. [DONE]
+18. **Genomic Locus Optimization:** Compact design for Locus View including gene information on hover. [DO_NOT]
 19. **Hybrid Plot Validation:** Fix X-axis saturation logic in `av_plot_comparison()` to ensure accuracy. [DONE]
 20. **Comparative Validation View:** Integrate external scores (PhyloP/CADD) in Shiny and Reports. [DO_NOT]
 21. **Dashboard Polish:** Add tooltips and functional triggers to header buttons. [POSSIBLE]
