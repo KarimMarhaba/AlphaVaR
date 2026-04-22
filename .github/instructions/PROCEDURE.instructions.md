@@ -22,7 +22,7 @@ Elite R Senior Architect for high-impact Dr. med. thesis.
 
 ## Session Architecture (Single-Request Multi-Task Protocol)
 
-The user sends **one single message** (one Premium request) to initiate a session. The assistant then processes multiple tasks autonomously from `support/tasklist.md`, controlled entirely via Accept/Skip on `cat` gates. No further chat messages are required from the user.
+The user sends **one single message** (one Premium request) to initiate a session. The assistant then processes multiple tasks autonomously from `support/admin/tasklist.md`, controlled entirely via Accept/Skip on `cat` gates. No further chat messages are required from the user.
 
 **The chat is a clean audit trail.** Only tool-calls and terse progress notes appear in the chat. All substantive discussion (analysis, proposals, feedback, reviews) happens in external files.
 
@@ -31,7 +31,7 @@ The user sends **one single message** (one Premium request) to initiate a sessio
 | File | Purpose | Lifecycle |
 |---|---|---|
 | `.github/instructions/PROCEDURE.instructions.md` | This file. Master protocol (auto-attached) | Permanent |
-| `support/tasklist.md` | Checkbox task list | Permanent, updated per task |
+| `support/admin/tasklist.md` | Checkbox task list | Permanent, updated per task |
 | `support/TASK_[name]_feedback.md` | **Inbox**: assistant's current message + user's feedback | Created per task, wiped each iteration, deleted on completion |
 | `support/TASK_[name]_history.md` | **Audit Log**: timestamped append-only archive | Created per task, moved to `support/ARCHIVE/` on completion |
 | `.github/prompts/TASK_[name].prompt.md` | Implementation prompt | Created per task, moved to `support/ARCHIVE/` on finalization |
@@ -46,7 +46,7 @@ The user sends **one single message** (one Premium request) to initiate a sessio
 - [x] ~~TASK_24B: Report Builder modal NS fix~~
 ```
 
-Find next open task: `grep '^\- \[ \]' support/tasklist.md | head -1`
+Find next open task: `grep '^\- \[ \]' support/admin/tasklist.md | head -1`
 
 ### Inbox/Log Mechanics
 
@@ -76,7 +76,7 @@ SESSION_LOOP:
 │
 ├─ @assistant: read .github/instructions/PROCEDURE.instructions.md (this file)
 │
-├─ TASK_LOOP: while unchecked tasks exist in support/tasklist.md
+├─ TASK_LOOP: while unchecked tasks exist in support/admin/tasklist.md
 │  │
 │  ├─ @assistant: parse next open task (grep '- [ ]')
 │  ├─ @assistant: extract TASK_[name] from tasklist entry
@@ -146,7 +146,7 @@ SESSION_LOOP:
 │  │  ├─ @assistant: delete _feedback.md
 │  │  ├─ @assistant: git add -A && git commit -m "feat(TASK_[name]): [desc]"
 │  │  │
-│  │  └─ NEXT_TASK_GATE: cat support/tasklist.md
+│  │  └─ NEXT_TASK_GATE: cat support/admin/tasklist.md
 │  │     ├─ Accept → continue to next unchecked task (loop TASK_LOOP)
 │  │     └─ Skip   → exit TASK_LOOP
 │  │
@@ -166,8 +166,8 @@ SESSION_LOOP:
 When reviewing a task proposal or prompt (whether in DRAFT mode or during Prompt QA), the assistant MUST evaluate against:
 
 ### 1. Contextual Alignment
-- Scan `support/ARCHITECTURE.md` for: data structure constraints (`AlphaVarSet` contract, `$data`/`$stats`/`$meta` slots), file architecture (which `R/*.R` file owns which function), Shiny interface patterns, Report engine architecture.
-- Scan `support/MISSION.md` for: strategic alignment with roadmap items, prior decisions in the Decision Log, feature specification completeness.
+- Scan `support/admin/ARCHITECTURE.md` for: data structure constraints (`AlphaVarSet` contract, `$data`/`$stats`/`$meta` slots), file architecture (which `R/*.R` file owns which function), Shiny interface patterns, Report engine architecture.
+- Scan `support/admin/MISSION.md` for: strategic alignment with roadmap items, prior decisions in the Decision Log, feature specification completeness.
 - Inspect existing `R/*.R` files to identify reusable `av_` internal functions. Flag any code duplication risks.
 
 ### 2. Technical Feasibility
@@ -298,8 +298,8 @@ When implementation is complete and the user has added `<!-- STATUS: DONE -->`, 
 If existing code was modified, the assistant MUST scan the entire project to identify where this code is used. Ensure all dependencies/calls are updated and compatible.
 
 ### Step 4: Documentation
-- Update `support/ARCHITECTURE.md` if structure changed
-- Update `support/MISSION.md` Decision Log if scientific choice made
+- Update `support/admin/ARCHITECTURE.md` if structure changed
+- Update `support/admin/MISSION.md` Decision Log if scientific choice made
 
 ### Step 5: Handover
 - Create `support/ARCHIVE/handover_TASK_[name].md` summarizing all technical changes for the Lead R Software Architect (AI)

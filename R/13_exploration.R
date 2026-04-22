@@ -22,7 +22,6 @@
 #' allowing users to trace their analysis path.
 #'
 #' Statistics are intentionally cleared because global stats computed on the
-
 #' full dataset would be misleading when applied to a subset. Use
 #' \code{av_calc_enrichment()} after subsetting to compute fresh statistics.
 #'
