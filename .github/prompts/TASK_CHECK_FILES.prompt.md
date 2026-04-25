@@ -92,28 +92,14 @@ For each function marked with INT ✅, verify the claim:
 ### Step 4: Write to Feedback Inbox
 Write the complete file review into `support/TASK_CHECK_FILES_feedback.md`.
 
-### Step 5: Manual/Visual Check Instructions
-At the end of each file review, provide **console commands** the user can run to manually test each function. These should be copy-paste-ready R code that:
-- Creates a minimal test object (or loads the example CSV)
-- Calls each function with representative arguments
-- Shows the output for visual inspection
-
-Example format:
-```r
-# --- Manual Check: av_theme_alpha ---
-library(ggplot2)
-p <- ggplot(mtcars, aes(mpg, hp)) + geom_point() + av_theme_alpha()
-p  # Inspect: black text, clean grids, bold title?
-```
-
-### Step 6: Wait for User Feedback
+### Step 5: Wait for User Feedback
 Issue `cat support/TASK_CHECK_FILES_feedback.md` gate. User will:
 - Run the manual checks
 - Fill in MVC column (✅/⚠️/❌)
 - Optionally add notes or questions
 - Accept (= feedback written) or Skip (= file accepted, move to next)
 
-### Step 7: Update Tracking Files
+### Step 6: Update Tracking Files
 After a file is accepted:
 1. **Update `check_log.md`** — append findings, questions, known issues
 2. **Update `publication_readiness_checklist.md`** — fill in verdict columns for reviewed functions
@@ -124,7 +110,7 @@ After a file is accepted:
 - **No code changes during review.** This is an audit, not a fix-it task. Issues found are logged, not fixed.
 - **Fixes go into separate tasks.** If a blocking issue is found, create a new task in `support/admin/tasklist.md`.
 - **The user controls the MVC column.** The assistant never fills in MVC — only the user does after manual testing.
-- **Gemini co-reviews.** The user may paste Gemini feedback into the inbox. The assistant must read it and take a position (agree/disagree with reasoning).
+- **AI co-reviews.** The user may paste feedback from another AI into the inbox. The assistant must read it and take a position (agree/disagree with reasoning).
 
 ## Test Expectations
 
