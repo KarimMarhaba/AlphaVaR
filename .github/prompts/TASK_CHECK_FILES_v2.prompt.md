@@ -1,5 +1,6 @@
 ---
-mode: agent
+name: Checkprompt_v2
+description: Enables Dual-agent checking inside positron
 ---
 <!-- STATUS: DRAFT -->
 <!-- PHASE: IMPLEMENTATION -->
@@ -8,7 +9,7 @@ mode: agent
 
 ## Objective
 
-Systematically review every R function in the AlphaVaR package (~110 functions across 23 files) to assess whether the statistical logic, code quality, and integration are ready for inclusion in a medical doctoral thesis. The review follows a structured checklist with 8 quality dimensions per function. This v2 prompt governs a **dual-agent workflow** where two independent AI agents (Claude Sonnet 4.6 and Gemini Pro 3.1) each audit a given R file in separate, isolated chats and converge on consensus through structured iteration.
+Systematically review every R function in the AlphaVaR package (~110 functions across 23 files) to assess whether the statistical logic, code quality, and integration are ready for inclusion in a medical doctoral thesis. The review follows a structured checklist with 7+1 quality dimensions per function. This v2 prompt governs a **dual-agent workflow** where two independent AI agents (Claude Sonnet 4.6 and Opus 4.6) each audit a given R file in separate, isolated Copilot chats and converge on consensus through structured iteration.
 
 ## Context & Motivation
 
@@ -22,50 +23,53 @@ The package was largely co-developed with AI assistants (GitHub Copilot, Gemini)
 
 ## Dual-Agent Architecture
 
-Two agents operate in **parallel, isolated chats** on the same R file:
+Two agents operate in **sequential, isolated Copilot chats** on the same R file. **Agent A always reviews first. Agent B always reviews second.**
 
-| Agent | Model | Role | Chat |
-|-------|-------|------|------|
-| **Agent A** | Claude Sonnet 4.6 (GitHub Copilot) | Independent Reviewer | Own isolated chat |
-| **Agent B** | Gemini Pro 3.1 (Positron) | Independent Reviewer | Own isolated chat |
+| Agent | Model | Review Order | Role |
+|-------|-------|-------------|------|
+| **Agent A** | Claude Sonnet 4.6 | First | Independent reviewer + tracking updates |
+| **Agent B** | Opus 4.6 | Second | Independent reviewer + cross-agent response in one pass |
 
 ### Communication Model
 
 - Agents **never communicate directly**. The user mediates via shared feedback files.
 - Each agent writes its review into the **same per-file feedback file** (`support/check/feedback_[FILENAME].md`).
-- When an agent opens the feedback file and finds the other agent's review already present, it MUST:
-  1. Write its own **complete, independent review** of every function (never skip this).
-  2. Below its own review, add a **Response Section** addressing each point the other agent raised.
-- Iteration continues until **bilateral consensus** is reached on all dimensions of all functions.
+- **Agent A** writes first into an empty feedback file (Round 1 independent review only).
+- **Agent B** always finds Agent A's review present. Agent B writes its own complete independent review AND cross-agent responses **in a single pass**, then adds a **Consensus Summary** at the end.
+- For functions where both agents agree on all 7 dimensions → **Fast-Track Consensus** — no further iteration needed.
+- For functions with disagreements → Agent A responds in Round 2 (cross-agent only), Agent B responds in Round 3, etc.
 
 ### Consensus Protocol
+
+Consensus is evaluated on **7 dimensions only**: SC, RT, AI, INT, RED, CQ, HSS. **MVC is excluded** — it is filled exclusively by the user after manual testing.
 
 For each quality dimension of each function, agents signal agreement explicitly:
 
 - **`[AGREE - SC]`**: Agent agrees with the other agent's SC verdict.
 - **`[DISAGREE - SC]: <reasoning>`**: Agent disagrees and explains why.
 
-Consensus is evaluated on **7 dimensions only**: SC, RT, AI, INT, RED, CQ, HSS. **MVC is excluded** — it is filled exclusively by the user after manual testing and is never subject to agent consensus.
-
-A function is **fully resolved** when all 7 agent-assessed dimensions carry bilateral `[AGREE]` markers from both agents. The notation for a fully resolved function:
+A function is **fully resolved** when all 7 agent-assessed dimensions carry bilateral `[AGREE]` markers:
 
 ```markdown
 ### ✅ CONSENSUS REACHED: `function_name`
 All 7 dimensions: Agent A ✅ AGREE / Agent B ✅ AGREE
 MVC: 🔲 (pending user check)
+Final Verdict: ✅ Pass / ⚠️ Minor Issue / ❌ Needs Fix
 ```
-
-The user terminates the iteration manually once all functions in the file reach full consensus.
 
 ### Fast-Track Consensus
 
-If both agents independently arrive at identical verdicts on all 7 dimensions for a function in Round 1 (i.e., both agents give the same ✅/⚠️/❌ on every dimension without any DISAGREE), that function is **immediately resolved**. No further cross-agent iteration is needed for that function. Agent A (Sonnet) may proceed directly to the tracking update for fast-tracked functions, even while other functions in the same file are still under discussion.
+If both agents independently arrive at identical verdicts on all 7 dimensions for a function in Round 1, that function is **immediately resolved**. No further cross-agent iteration is needed.
+
+### Auto-Finalization (Agent A only)
+
+When Agent A reads Agent B's responses and finds that **ALL functions** now have bilateral `[AGREE]` on all 7 dimensions, Agent A proceeds **directly** to tracking updates without waiting for explicit user confirmation. The user sees the completed tracking at the gate and can accept or reject.
 
 ## Supporting Files
 
 | File | Purpose | Location |
 |------|---------|----------|
-| **Checklist** | Master tracking spreadsheet — one row per function, 8 quality columns | `support/check/publication_readiness_checklist.md` |
+| **Checklist** | Master tracking spreadsheet — one row per function, 7+1 quality columns | `support/check/publication_readiness_checklist.md` |
 | **Check Log** | Detailed notes, questions, and findings per function | `support/check/check_log.md` |
 | **Per-File Feedback** | Current review + cross-agent discussion for one R file | `support/check/feedback_[FILENAME].md` |
 | **Per-File History** | Append-only archive of all rounds for one R file | `support/check/history_[FILENAME].md` |
@@ -89,7 +93,7 @@ Rule: Strip `R/` prefix and `.R` extension from the filename.
 | **RED** | Redundancy | Duplicates logic in another function? Could be consolidated? |
 | **CQ** | Code Quality | Idiomatic R? Elegant? Bioinformatics best practices? Unnecessary complexity? |
 | **HSS** | Hybrid Score Support | Uses `get_sc(obj)` instead of hardcoded `"score"`? Respects active score? ➖ = N/A |
-| **MVC** | Manual/Visual Check | User-filled after running function in console and visually inspecting output |
+| **MVC** | Manual/Visual Check | 🔲 User-filled only. Never assess this dimension. |
 
 ## Review Order (Bottom-Up Dependency)
 
@@ -146,34 +150,12 @@ Each agent, when assigned an R file, MUST execute the following steps **strictly
 **Verdict: ✅ Pass / ⚠️ Minor Issue / ❌ Needs Fix**
 ```
 
-#### 2b. Record the function's completion marker before moving on:
+#### 2b. Cross-Agent Response (Agent B in Round 1, both agents in Round 2+):
+
+If the other agent's review is already in the feedback file, add a response section **immediately after your own assessment** for each function:
 
 ```markdown
----
-✏️ Function #N (`function_name`) — review complete. Proceeding to #N+1.
----
-```
-
-#### 2c. Only AFTER completing the marker, proceed to the next function.
-
-### Step 3: Integration Verification
-For each function marked with INT ✅, verify the claim using **lightweight** checks only:
-- Use `grep -rl "function_name" R/` (file names only, no line content) to confirm at least one caller.
-- Use `grep -c "function_name" NAMESPACE` to verify export status.
-- Do NOT use full `grep_search` or dump line contents — keep context footprint minimal.
-- For internal functions: verify at least one caller file exists.
-
-### Step 4: Cross-Agent Response (Round 2+ ONLY)
-
-**This step applies ONLY in Round 2 and later.** In Round 1, you write your independent review (Steps 1–3) and skip this step entirely.
-
-**In Round 2+, do NOT repeat your independent review.** You have already completed it in Round 1. Instead, ONLY respond to the other agent's findings:
-
-1. Read the other agent's complete review from the feedback file.
-2. For EACH function reviewed by the other agent, write a response section:
-
-```markdown
-### Response to [Other Agent] on `function_name`
+### Response to Agent [A/B] on `function_name`
 
 | Dimension | Other Agent | My Verdict | Status |
 |-----------|-------------|------------|--------|
@@ -182,34 +164,42 @@ For each function marked with INT ✅, verify the claim using **lightweight** ch
 | ... | ... | ... | ... |
 ```
 
-3. If you agree with all dimensions, mark them all with `[AGREE - DIM]`.
-4. If you disagree, explain your reasoning. The other agent will respond in the next round.
-5. **Do NOT re-run Steps 1–3.** Your original review stands unless you explicitly revise a verdict in your response.
+#### 2c. Record the function's completion marker before moving on:
+
+```markdown
+---
+✏️ Function #N (`function_name`) — review complete. Proceeding to #N+1.
+---
+```
+
+#### 2d. Only AFTER completing the marker, proceed to the next function.
+
+### Step 3: Integration Verification
+For each function marked with INT ✅, verify the claim using **lightweight** checks only:
+- Use `grep -rl "function_name" R/` (file names only, no line content) to confirm at least one caller.
+- Use `grep -c "function_name" NAMESPACE` to verify export status.
+- Do NOT use full `grep_search` or dump line contents — keep context footprint minimal.
+
+### Step 4: Consensus Summary (Agent B only, end of Round 1)
+
+Agent B MUST end its Round 1 review with a clear summary:
+
+```markdown
+## Consensus Summary
+
+### ✅ Fast-Track Consensus (all 7 dims match):
+- `function_a` — ✅ Pass
+- `function_c` — ⚠️ Minor Issue
+
+### ⚠️ Open Disagreements (need Round 2):
+- `function_b` — SC, RT disagree
+- `function_d` — CQ disagrees
+```
+
+This gives the user an instant overview of what's resolved and what needs further iteration.
 
 ### Step 5: Write to Per-File Feedback
 Write the complete review into `support/check/feedback_[FILENAME].md`.
-
-Structure of the feedback file:
-
-```markdown
-# Review: R/[filename].R
-
-## Agent [A/B] — Round N — YYYY-MM-DD HH:MM
-
-### Independent Review
-
-[Function-by-function reviews from Step 2]
-
-### Cross-Agent Response (if applicable)
-
-[Responses from Step 4]
-
----
-
-## Agent [B/A] — Round M — YYYY-MM-DD HH:MM
-
-[Other agent's section]
-```
 
 ### Step 6: Gate — Wait for User
 
@@ -218,79 +208,60 @@ Issue the gate command:
 ./support/admin/av_gate support/check/feedback_[FILENAME].md
 ```
 
-The other agent will find the feedback file at its known path (`support/check/feedback_[FILENAME].md`) — no manual routing is needed. The user will:
-- Review the feedback file.
-- Fill in MVC columns after manual testing.
-- Accept (= continue iteration) or terminate (= consensus reached).
+### Step 7: Update Tracking Files (Agent A only, after consensus)
 
-### Step 7: Update Tracking Files (After Consensus)
+**Responsibility: Agent A only.** Agent B does NOT update tracking files.
 
-**Responsibility: Agent A (Claude Sonnet) only.** Agent B (Gemini) does NOT update tracking files.
+Agent A updates tracking files when all 7 dimensions for all functions show bilateral `[AGREE]`:
+1. **Update `check_log.md`** — append findings, questions, known issues.
+2. **Update `publication_readiness_checklist.md`** — fill in verdict columns.
+3. **Archive**: Append final feedback content to history.
+4. **Escalate**: If any function received ❌, create task in `support/admin/tasklist.md`.
 
-Agent A updates tracking files only after Agent B (Gemini) has marked `[AGREE]` on all 7 dimensions for all functions in the file (or for fast-tracked functions immediately):
-1. **Update `check_log.md`** — append findings, questions, known issues. Small fixes and minor bugs are logged here.
-2. **Update `publication_readiness_checklist.md`** — fill in verdict columns for reviewed functions.
-3. **Archive**: Append final feedback content to `support/check/history_[FILENAME].md`.
-4. **Escalate blocking issues**: If any function received a ❌ verdict, create a corresponding task entry in `support/admin/tasklist.md`.
+**Auto-finalization**: If Agent A reads Agent B's response and finds complete bilateral agreement, Agent A proceeds directly to tracking updates in the same response. **The chat stays open** — Agent A still issues a gate afterward. The user reviews the tracking updates and can accept (truly done) or write feedback into the feedback file for further discussion.
 
-## Inbox/Log Mechanics (Per-File)
+## User Feedback
 
-**Write Cycle (Agent) — executed at the start of every gate iteration:**
-1. `READ` `support/check/feedback_[FILENAME].md` (get other agent's review or user feedback)
-2. `APPEND` current content to `support/check/history_[FILENAME].md` (with `## Round N — Agent [A/B] — YYYY-MM-DD HH:MM` header)
-3. `WRITE` own review/response into `support/check/feedback_[FILENAME].md` (append, do NOT clear the other agent's content)
-4. Gate: `./support/admin/av_gate support/check/feedback_[FILENAME].md`
+The user may write feedback, questions, or objections directly into the feedback file at any time, marked with:
 
-**Important:** Feedback files are NOT wiped between iterations. Both agents' reviews accumulate in the file because it is the sole cross-chat communication channel.
+```markdown
+### User Feedback — YYYY-MM-DD HH:MM
 
-### Feedback File Pruning (Agent A only)
+[Questions, objections, clarifications, MVC results, etc.]
+```
 
-Agent A (Sonnet) prunes the feedback file to keep context manageable. **Pruning is only permitted when ALL of the following conditions are met:**
-1. Agent A can see **Agent B's (Gemini's) response** already present in the feedback file.
-2. Agent A has already **read the full file content** into its own context.
-3. Agent A has already **archived the full content** to `support/check/history_[FILENAME].md`.
-
-**If Agent B's response is NOT yet in the file, do NOT prune.** This ensures Gemini always reads the complete file before any content is removed.
-
-**Pruning procedure (after all 3 conditions are verified):**
-1. Replace the feedback file content with ONLY:
-   - The latest round's cross-agent responses.
-   - All still-open `[DISAGREE]` points from any round.
-   - All `✅ CONSENSUS REACHED` summaries for resolved functions.
-2. Remove all prior rounds' full independent reviews (they are preserved in history).
-
-This keeps the feedback file slim while preserving all necessary context for the next iteration.
+When an agent finds a `### User Feedback` section, it MUST address all user points before proceeding. User feedback takes priority over cross-agent discussion.
 
 ## Constraints
 
 - **No code changes during review.** This is an audit, not a fix-it task. Issues found are logged, not fixed.
-- **Issue triage:** Minor issues (style, naming, small logic tweaks) → log in `support/check/check_log.md`. Major/blocking issues (wrong statistics, broken integration, missing HSS) → create a new task in `support/admin/tasklist.md`.
-- **The user controls the MVC column.** The agent never fills in MVC — only the user does after manual testing.
-- **Independent review is mandatory — but only in Round 1.** In Round 1, even if the other agent's review is already present, you MUST write your own complete review FIRST, then respond. In Round 2+, only write cross-agent responses.
-- **No shortcuts.** Every function must have its own individual assessment block. No tables summarizing multiple functions.
-- **Terminal commands are tools, not gates.** Only `./support/admin/av_gate` triggers a gate. Commands like `grep`, `ls`, `cat` (for reading) are normal tools and do NOT trigger gates.
-- **Tracking file updates are Agent A's (Sonnet) responsibility only.** Agent B (Gemini) never writes to checklist or check_log.
-
-## Test Expectations
-
-- No code is written → no `devtools::test()` expectations.
-- Success = all ~110 functions reviewed, checklist fully populated, bilateral consensus reached on all dimensions, all ❌ items have corresponding tasks in tasklist.
+- **Issue triage:** Minor issues → `check_log.md`. Major issues → `support/admin/tasklist.md`.
+- **The user controls the MVC column.** Never assess MVC.
+- **Independent review is mandatory in Round 1.** Agent B must write its own review even though Agent A's is present. In Round 2+, only write cross-agent responses.
+- **No shortcuts.** Every function gets its own assessment block.
+- **Gate discipline.** Only `./support/admin/av_gate` is a gate.
+- **Tracking updates are Agent A's job only.**
+- **Agent A first, Agent B second.** Strict ordering.
+- **Chats never close automatically.** Every response ends with a gate. Only the user can terminate a chat. Even after auto-finalization, the gate keeps the session alive.
+- **User feedback takes priority.** If the user writes into the feedback file, agents must address it before continuing.
 
 ## Execution Protocol
 
-For each assigned R file:
-1. Read the R source file.
-2. Review all functions **one by one** (write to `support/check/feedback_[FILENAME].md`).
-3. If other agent's review exists: write cross-agent response.
-4. Gate: `./support/admin/av_gate support/check/feedback_[FILENAME].md`
-5. Process user feedback / other agent's response on Accept.
-6. Iterate until bilateral consensus on all functions.
-7. On consensus: update checklist + check_log, archive to history.
+**Best-case flow (3 gates per file):**
+1. **Gate 1 — Agent A**: Independent review → user accepts → starts Agent B
+2. **Gate 2 — Agent B**: Independent review + cross-agent response + Consensus Summary → user accepts → goes back to Agent A
+3. **Gate 3 — Agent A**: Reads Agent B, auto-finalizes if full consensus → tracking updates → **gate stays open** → user reviews and accepts or writes feedback
+
+**If disagreements exist:** Additional gates for Round 2+ cross-agent responses until convergence.
+
+**If user has feedback:** User writes into feedback file → accepts gate → agent reads and addresses feedback in next iteration.
 
 After ALL files reviewed → Completion Protocol.
 
 ## 🔴 THE CARDINAL RULE
 
 > Every response MUST end with a gate command: `./support/admin/av_gate <file_path>`.
-> Accept = continue iteration. The user terminates manually when consensus is reached.
+> The chat stays open until the user explicitly terminates. Chats never close automatically.
+> Accept = continue iteration. The user terminates manually when done.
 > All other terminal commands (`grep`, `ls`, `cat` for reading) are tools, NOT gates.
+
