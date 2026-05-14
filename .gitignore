@@ -9,3 +9,9 @@ inst/doc
 /.quarto/
 
 support/
+
+# Python virtual environments and secrets
+.venv/
+**/.env
+__pycache__/
+*.pyc

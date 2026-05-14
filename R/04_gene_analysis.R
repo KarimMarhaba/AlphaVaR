@@ -117,7 +117,7 @@ av_get_variants_in_gene <- function(obj, gene_name) {
 
 
 # ===========================================================================
-# Gene Impact Summary (Research API)
+# Gene Impact Summary
 # ===========================================================================
 
 #' Gene Impact Summary (Integrated Ranking)

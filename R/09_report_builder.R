@@ -303,8 +303,7 @@ av_report_registry <- function() {
 #'   with at minimum `block_id` (a key from `av_report_registry()`).
 #' @return An object of class \code{AlphaVarReportSpec}.
 #' @noRd
-new_report_spec <- function(title = "AlphaGenome Variant Analysis Report",
-                            blocks = list()) {
+new_report_spec <- function(title = "AlphaGenome Variant Analysis Report", blocks = list()) {
   spec <- list(
     title  = title,
     blocks = blocks
@@ -496,8 +495,7 @@ av_report_template_default <- function() {
 #' spec <- av_report_template_default()
 #' spec <- av_report_add_block(spec, "plot_ridges",
 #'   params = list(group_by = "biosample_type"))
-av_report_add_block <- function(spec, block_id, params = list(),
-                                title = NULL, position = NULL) {
+av_report_add_block <- function(spec, block_id, params = list(), title = NULL, position = NULL) {
   if (!inherits(spec, "AlphaVarReportSpec")) {
     rlang::abort("Input must be an `AlphaVarReportSpec`.")
   }
@@ -754,6 +752,8 @@ av_report_load_template <- function(file) {
     paste0(call_str, "\n",
            "if (inherits(result, 'data.frame')) {\n",
            "  DT::datatable(result, options = list(pageLength = 15, scrollX = TRUE))\n",
+           "} else if (inherits(result, 'AlphaVarQC')) {\n",
+           "  DT::datatable(result$overview, options = list(pageLength = 15, scrollX = TRUE))\n",
            "} else {\n",
            "  result\n",
            "}\n")

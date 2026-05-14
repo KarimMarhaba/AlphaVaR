@@ -229,9 +229,7 @@ av_compare_groups <- function(obj, group_by, compare_by, abs_score = TRUE, min_n
 #' @importFrom stats wilcox.test p.adjust median
 #' @importFrom rlang warn .data
 #' @export
-av_compare_against_reference <- function(obj, group_by, compare_by,
-                                         reference_level,
-                                         abs_score = TRUE, min_n = 5) {
+av_compare_against_reference <- function(obj, group_by, compare_by, reference_level, abs_score = TRUE, min_n = 5) {
   validate_AlphaVarSet(obj)
 
   # --- Input validation ---
@@ -827,9 +825,7 @@ av_recode_groups <- function(obj, source_col, new_col, mapping) {
 #'
 #' @importFrom dplyr filter group_by summarise arrange desc slice_head pull mutate
 #' @export
-av_get_intersection <- function(obj, group_by, compare_by, n = 50,
-                                abs_score = TRUE,
-                                aggregation_method = c("max", "median", "mean")) {
+av_get_intersection <- function(obj, group_by, compare_by, n = 50, abs_score = TRUE, aggregation_method = c("max", "median", "mean")) {
   validate_AlphaVarSet(obj)
   aggregation_method <- match.arg(aggregation_method)
 
@@ -961,12 +957,7 @@ av_get_intersection <- function(obj, group_by, compare_by, n = 50,
 #'
 #' @importFrom dplyr semi_join mutate if_else
 #' @export
-av_tag_cohort <- function(obj,
-                          filtered_obj,
-                          cohort_name,
-                          col_name  = "custom_cohort",
-                          bg_label  = "Unassigned",
-                          scope     = c("rows", "variants")) {
+av_tag_cohort <- function(obj, filtered_obj, cohort_name, col_name  = "custom_cohort", bg_label  = "Unassigned", scope     = c("rows", "variants")) {
   validate_AlphaVarSet(obj)
   validate_AlphaVarSet(filtered_obj)
   scope <- match.arg(scope)

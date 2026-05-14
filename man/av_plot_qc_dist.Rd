@@ -4,18 +4,21 @@
 \alias{av_plot_qc_dist}
 \title{Plot Score Distribution (QC)}
 \usage{
-av_plot_qc_dist(obj, type = "histogram")
+av_plot_qc_dist(obj, type = c("histogram", "density"))
 }
 \arguments{
 \item{obj}{An object of class \code{AlphaVarSet}.}
 
-\item{type}{Plot type: "histogram" or "density".}
+\item{type}{Plot type: \code{"histogram"} (default) or \code{"density"}.}
 }
 \value{
 A ggplot object.
 }
 \description{
-Visualizes the distribution of raw scores to check for artifacts or skew.
+Visualizes the distribution of the active score column to check for
+artifacts, batch effects, or unexpected distributional patterns.
+The plot title and axis labels reflect the currently active score mode
+(\code{"Quantile Score"} or \code{"Raw Score"}).
 }
 \section{Interpretation}{
 

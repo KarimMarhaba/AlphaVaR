@@ -119,10 +119,7 @@ av_plot_ridges <- function(obj, abs_score = TRUE, group_by = "modality", filter_
 #' obj <- av_import_csv(example_file)
 #' av_plot_ranking(obj)
 #' av_plot_ranking(obj, orientation = "vertical", add_jitter = TRUE)
-av_plot_ranking <- function(obj, abs_score = TRUE, group_by = "modality",
-                            filter_groups = NULL,
-                            orientation = c("horizontal", "vertical"),
-                            add_jitter = FALSE) {
+av_plot_ranking <- function(obj, abs_score = TRUE, group_by = "modality", filter_groups = NULL, orientation = c("horizontal", "vertical"), add_jitter = FALSE) {
   validate_AlphaVarSet(obj)
   orientation <- match.arg(orientation)
   dat <- obj$data
@@ -219,8 +216,7 @@ av_plot_ranking <- function(obj, abs_score = TRUE, group_by = "modality",
 #' obj <- av_import_csv(example_file)
 #' av_plot_ecdf(obj)
 #' av_plot_ecdf(obj, group_by = "gene", filter_groups = c("NPAS3", "FOXP2"))
-av_plot_ecdf <- function(obj, abs_score = TRUE, group_by = "modality",
-                         filter_groups = NULL) {
+av_plot_ecdf <- function(obj, abs_score = TRUE, group_by = "modality", filter_groups = NULL) {
   validate_AlphaVarSet(obj)
   dat <- obj$data
   score_col <- get_sc(obj)
@@ -305,8 +301,7 @@ av_plot_ecdf <- function(obj, abs_score = TRUE, group_by = "modality",
 #' example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 #' obj <- av_import_csv(example_file)
 #' av_plot_directionality(obj)
-av_plot_directionality <- function(obj, facet_by = "modality", filter_groups = NULL,
-                                   loss_color = "#B22222", gain_color = "#2E8B57") {
+av_plot_directionality <- function(obj, facet_by = "modality", filter_groups = NULL, loss_color = "#B22222", gain_color = "#2E8B57") {
   validate_AlphaVarSet(obj)
   dat <- obj$data
   score_col <- get_sc(obj)
@@ -403,8 +398,7 @@ av_plot_directionality <- function(obj, facet_by = "modality", filter_groups = N
 #'   distinct pull select
 #' @eval AlphaVaR:::av_doc_plot_info("comparison")
 #' @export
-av_plot_comparison <- function(obj, label_top_n = 10, plot_type = c("boxplot", "ridges"),
-                               sig_threshold = 0.05, comparison_name = NULL) {
+av_plot_comparison <- function(obj, label_top_n = 10, plot_type = c("boxplot", "ridges"), sig_threshold = 0.05, comparison_name = NULL) {
   validate_AlphaVarSet(obj)
   plot_type <- match.arg(plot_type)
 
@@ -584,10 +578,7 @@ av_plot_comparison <- function(obj, label_top_n = 10, plot_type = c("boxplot", "
 #'   scale_fill_manual scale_color_manual labs theme_minimal theme annotate
 #' @eval AlphaVaR:::av_doc_plot_info("prioritization")
 #' @export
-av_plot_prioritization <- function(obj, region_col,
-                                   plot_type = c("violin", "ecdf"),
-                                   abs_score = TRUE, show_pvalue = TRUE,
-                                   inside_color = "#E41A1C", outside_color = "#377EB8") {
+av_plot_prioritization <- function(obj, region_col, plot_type = c("violin", "ecdf"), abs_score = TRUE, show_pvalue = TRUE, inside_color = "#E41A1C", outside_color = "#377EB8") {
   validate_AlphaVarSet(obj)
   plot_type <- match.arg(plot_type)
 
@@ -708,11 +699,7 @@ av_plot_prioritization <- function(obj, region_col,
 #' example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 #' obj <- av_import_csv(example_file)
 #' av_plot_gene_vs_background(obj, gene_name = "NPAS3")
-av_plot_gene_vs_background <- function(obj, gene_name,
-                                        abs_score = TRUE,
-                                        threshold = 0.5,
-                                        gene_color = "#E74C3C",
-                                        bg_color = "#95A5A6") {
+av_plot_gene_vs_background <- function(obj, gene_name, abs_score = TRUE, threshold = 0.5, gene_color = "#E74C3C", bg_color = "#95A5A6") {
   validate_AlphaVarSet(obj)
 
   if (!"gene" %in% names(obj$data)) {

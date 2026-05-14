@@ -70,8 +70,7 @@ av_ui_report_builder <- function() {
 #' @param block_id The block_id (needed for special-case logic).
 #' @return A Shiny input tag.
 #' @noRd
-.param_to_shiny_input <- function(input_id, param_name, param_spec,
-                                  current_value, block_id) {
+.param_to_shiny_input <- function(input_id, param_name, param_spec, current_value, block_id) {
   label <- gsub("_", " ", param_name)
   label <- paste0(toupper(substr(label, 1, 1)), substr(label, 2, nchar(label)))
 
@@ -138,8 +137,7 @@ av_ui_report_builder <- function() {
 #'   \code{identity} (no namespacing).
 #' @return A bslib::card tag.
 #' @noRd
-.render_block_card <- function(block, index, n_blocks, registry,
-                               ns = identity) {
+.render_block_card <- function(block, index, n_blocks, registry, ns = identity) {
   reg_entry <- registry[[block$block_id]]
 
   label <- if (!is.null(block$title)) {

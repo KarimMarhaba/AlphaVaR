@@ -268,9 +268,10 @@ av_plot_info <- list(
   qc_dist = list(
     title = "Score Distribution",
     desc = paste(
-      "QC histogram or density plot of the raw score distribution across",
-      "all variants. Used for quality control to identify artifacts, batch",
-      "effects, or unexpected distributional patterns."
+      "QC histogram or density plot of the active score distribution across",
+      "all entries. The plot reflects the currently active score mode",
+      "(quantile or raw). Used for quality control to identify artifacts,",
+      "batch effects, or unexpected distributional patterns."
     ),
     interpretation = paste(
       "A roughly symmetric distribution centered near zero is expected for",
@@ -296,6 +297,44 @@ av_plot_info <- list(
       "(adj. P < 0.05) confirms that this enrichment is unlikely due to",
       "chance. A broad gene distribution with a long right tail suggests",
       "a few extreme variants driving the signal."
+    )
+  ),
+
+  # --- Causal Prioritization Plots (06_viz_causal_prioritization.R) ---
+
+  pleiotropy_impact = list(
+    title = "Variant Impact vs. Tissue Pleiotropy",
+    desc = paste(
+      "Scatter plot comparing the maximum absolute regulatory impact score",
+      "(y-axis) against the pleiotropy index (Coefficient of Variation of",
+      "tissue-level scores, x-axis) for each variant, coloured by evidence",
+      "tier. Top variants by AlphaVaR Index are labelled."
+    ),
+    interpretation = paste(
+      "Variants in the upper-left quadrant (high impact, low pleiotropy) have",
+      "strong, tissue-specific regulatory effects — prime candidates for",
+      "context-specific causal variants. Variants in the upper-right quadrant",
+      "(high impact, high pleiotropy) show broad systemic effects across many",
+      "tissues. Green points (Tier 1) have direct gene-score evidence;",
+      "red points (Tier 2) rely on proximity-based target gene assignment."
+    )
+  ),
+
+  tissue_enrichment = list(
+    title = "Tissue Enrichment (Biosample Significance)",
+    desc = paste(
+      "Horizontal bar chart ranking the top 20 tissues/biosamples by their",
+      "enrichment significance from Fisher's Exact Test (BH-adjusted p-value).",
+      "Bars extending beyond the dashed line are statistically significant.",
+      "Red bars = enriched for high-scoring variants; grey bars = not significant."
+    ),
+    interpretation = paste(
+      "Significantly enriched tissues are those in which variants show",
+      "systematically higher regulatory impact than expected by chance.",
+      "A strong signal in a specific tissue type (e.g., brain cortex) can",
+      "help narrow down the causal tissue context for the variant. Short,",
+      "grey bars indicate tissues with no detectable enrichment at the",
+      "given sample size."
     )
   )
 )

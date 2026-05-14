@@ -1,7 +1,7 @@
 ---
 title: "AlphaGenome Variant Analysis Report"
 date: "`r format(Sys.time(), '%d %B, %Y')`"
-output: 
+output:
   html_document:
     theme: flatly
     toc: true
@@ -16,10 +16,10 @@ params:
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(
-  echo = FALSE, 
-  warning = FALSE, 
+  echo    = FALSE,
+  warning = FALSE,
   message = FALSE,
-  fig.width = 10,
+  fig.width  = 10,
   fig.height = 6,
   fig.retina = 2
 )
@@ -29,491 +29,430 @@ library(ggplot2)
 library(DT)
 library(plotly)
 
-# Custom theme for consistent styling (delegates to package theme)
-theme_pub <- function() {
-  AlphaVaR:::av_theme_alpha()
+theme_set(AlphaVaR:::av_theme_alpha())
+
+.trymsg <- function(expr, fallback = NULL) {
+  tryCatch(expr, error = function(e) {
+    if (!is.null(fallback))
+      cat(paste0("\n*", fallback, ": ", conditionMessage(e), "*\n"))
+    invisible(NULL)
+  })
 }
 
-# Set default theme
-theme_set(theme_pub())
+if (is.null(params$obj)) stop("No AlphaVarSet object provided to the report.")
+obj <- params$obj
 ```
 
-# Analysis Path {.tabset .tabset-fade}
+# Analysis Path
 
 ```{r analysis-path, results='asis'}
-# Display filter history breadcrumbs if present
-history <- params$obj$meta$filter_history
-
+history <- obj$meta$filter_history
 if (!is.null(history) && length(history) > 0) {
-  # Build breadcrumb HTML
   first_n <- format(history[[1]]$n_before, big.mark = ",")
-  crumbs <- paste0('<span class="badge bg-secondary">All Data (', first_n, ')</span>')
-  
+  crumbs  <- paste0('<span class="badge bg-secondary">All Data (', first_n, ')</span>')
   for (step in history) {
-    crumbs <- paste0(
-      crumbs,
-      ' <i class="bi bi-arrow-right"></i> ',
+    crumbs <- paste0(crumbs, ' <i class="bi bi-arrow-right"></i> ',
       '<span class="badge bg-primary">', step$description,
-      ' (', format(step$n_after, big.mark = ","), ')</span>'
-    )
+      ' (', format(step$n_after, big.mark = ","), ')</span>')
   }
-  
-  cat('<div class="alert alert-info" role="alert">\n')
-  cat('<strong>Analysis Path:</strong><br>\n')
-  cat(crumbs, '\n')
-  cat('</div>\n')
-  
-  cat('\n<div class="alert alert-warning" role="alert">\n')
-  cat('<strong>⚠️ Statistical Scope Notice:</strong> This report was generated on a <em>subset</em> of the original data. ')
-  cat('All statistics and visualizations below reflect only the filtered dataset, not the full import.\n')
-  cat('</div>\n')
-  
+  cat('<div class="alert alert-warning"><strong>&#9888; Subset Report:</strong> ')
+  cat('Analysis performed on a <em>filtered</em> dataset.<br>')
+  cat('<strong>Path:</strong> ', crumbs, '\n</div>\n')
 } else {
-  cat('<div class="alert alert-success" role="alert">\n')
-  cat('<strong>Data Scope:</strong> Full dataset (no filters applied). ')
-  cat('N = ', format(nrow(params$obj$data), big.mark = ","), ' entries.\n')
-  cat('</div>\n')
+  cat('<div class="alert alert-success"><strong>Full Dataset:</strong> ')
+  cat("N\u00a0=\u00a0", format(nrow(obj$data), big.mark = ","),
+      " entries (no filters applied).\n</div>\n")
 }
 ```
 
 ---
 
-# 1. Executive Summary (QC) {.tabset}
+# 1. Quality Control {.tabset}
 
-*Summary of the imported dataset. Note that "Number of Entries" refers to the total count of scored rows (variant-assay combinations), not unique genomic variants.*
+*Dataset structure, score distribution, and metadata coverage.*
 
-```{r check-object}
-# Check if object exists
-if(is.null(params$obj)) stop("No AlphaVarSet object provided to the report.")
+## Overview
+
+```{r qc-overview}
+qc_all <- av_qc_summary(obj)
+ov <- qc_all$overview
+qc_overview <- data.frame(
+  Metric = c("Entries", "Variants", "Modalities", "Genes", "Mean Score", "Score Column"),
+  Value  = c(
+    format(ov$n_entries,    big.mark = ","),
+    format(ov$n_variants,   big.mark = ","),
+    ifelse(is.na(ov$n_modalities), "N/A", as.character(ov$n_modalities)),
+    ifelse(is.na(ov$n_genes),      "N/A", as.character(ov$n_genes)),
+    round(ov$mean_score, 4),
+    ov$score_col
+  )
+)
+DT::datatable(qc_overview, caption = "Dataset overview",
+  rownames = FALSE, options = list(dom = "t", pageLength = 20),
+  class = "cell-border stripe")
 ```
 
-## Overview Metrics
+## Score Distribution
 
-```{r qc-metrics}
-qc <- av_qc_summary(params$obj)
-
-# Display table with corrected terminology
-DT::datatable(
-  qc, 
-  colnames = c("Metric", "Value"),
-  caption = "Dataset Quality Control Metrics",
-  options = list(dom = 't', pageLength = 20),
-  class = 'cell-border stripe'
-)
+```{r qc-dist, fig.height=5}
+av_plot_qc_dist(obj)
 ```
 
-## Metadata Summary
+## Metadata Breakdown
 
-```{r metadata-summary}
-dat <- params$obj$data
-
-# Build metadata summary table
-meta_summary <- tibble::tribble(
-  ~Category, ~Count, ~Details,
-  "Modalities", n_distinct(dat$modality), paste(head(unique(dat$modality), 5), collapse = ", "),
-  "Genes", n_distinct(dat$gene, na.rm = TRUE), paste(head(unique(dat$gene[!is.na(dat$gene)]), 5), collapse = ", "),
-  "Unique Variants", n_distinct(dat$variant_id, na.rm = TRUE), "Based on variant_id column"
-)
-
-# Add tissue if exists
-if ("biosample_type" %in% names(dat)) {
-  meta_summary <- meta_summary %>%
-    add_row(
-      Category = "Biosample Types",
-      Count = n_distinct(dat$biosample_type, na.rm = TRUE),
-      Details = paste(unique(dat$biosample_type[!is.na(dat$biosample_type)]), collapse = ", ")
-    )
+```{r qc-breakdown, results='asis'}
+for (col in intersect(c("modality", "biosample_type", "tissue"), names(obj$data))) {
+  bd <- tryCatch(av_qc_breakdown(obj, col = col), error = function(e) NULL)
+  if (!is.null(bd) && nrow(bd) > 0) {
+    cat(paste0("\n\n**", col, "**\n\n"))
+    print(knitr::kable(bd |> arrange(desc(count)) |> head(15), digits = 2))
+  }
 }
-
-if ("tissue" %in% names(dat)) {
-  meta_summary <- meta_summary %>%
-    add_row(
-      Category = "Tissues",
-      Count = n_distinct(dat$tissue, na.rm = TRUE),
-      Details = paste(head(unique(dat$tissue[!is.na(dat$tissue)]), 5), collapse = ", ")
-    )
-}
-
-DT::datatable(
-  meta_summary,
-  caption = "Metadata Overview",
-  options = list(dom = 't'),
-  class = 'cell-border stripe'
-)
-```
-
-## QC Distribution
-
-```{r qc-dist-plot, fig.height=5}
-av_plot_qc_dist(params$obj)
 ```
 
 ---
 
-# 2. Scored Genomic Interval (Genome Browser View)
+# 2. Genomic Context {.tabset}
 
-*UCSC-style visualization of the genomic region analyzed by AlphaGenome, showing gene transcripts and variant positions.*
+*Spatial overview of the scored region and the top-ranked gene locus.*
 
-```{r interval-view, fig.height=5, fig.width=12}
-tryCatch({
-  # Check if required columns exist
-  has_interval <- "scored_interval" %in% names(params$obj$data) || "coords" %in% names(params$obj$data)
-  has_variant <- "variant_id" %in% names(params$obj$data)
-  
-  if (has_interval && has_variant) {
-    # Try to load TxDb if available
+## Genomic Interval
+
+```{r interval, fig.height=5, fig.width=12}
+.trymsg({
+  if (!any(c("scored_interval", "coords") %in% names(obj$data))) {
+    cat("*Interval view requires a `scored_interval` or `coords` column.*\n")
+  } else {
     txdb <- NULL
-    if (requireNamespace("TxDb.Hsapiens.UCSC.hg38.knownGene", quietly = TRUE)) {
+    if (requireNamespace("TxDb.Hsapiens.UCSC.hg38.knownGene", quietly = TRUE))
       txdb <- TxDb.Hsapiens.UCSC.hg38.knownGene::TxDb.Hsapiens.UCSC.hg38.knownGene
-    }
-    
-    p_interval <- av_plot_interval(params$obj, txdb = txdb, show_all_transcripts = FALSE)
-    print(p_interval)
-    
-    # Display interval info
-    interval_col <- if ("scored_interval" %in% names(params$obj$data)) "scored_interval" else "coords"
-    unique_intervals <- unique(params$obj$data[[interval_col]])
-    
-    cat("\n\n**Scored Interval(s):**\n\n")
-    for (iv in head(unique_intervals, 5)) {
-      cat(paste0("- `", iv, "`\n"))
-    }
-    if (length(unique_intervals) > 5) {
-      cat(paste0("- ... and ", length(unique_intervals) - 5, " more\n"))
-    }
-  } else {
-    cat("*Interval view not available. Requires 'scored_interval' or 'coords' column and 'variant_id' column.*\n")
+    print(av_plot_interval(obj, txdb = txdb, show_all_transcripts = FALSE))
   }
-}, error = function(e) {
-  cat(paste("Could not generate interval view:", e$message, "\n"))
-})
+}, fallback = "Interval view unavailable")
+```
+
+## Gene Locus
+
+```{r locus, fig.height=7}
+.trymsg({
+  top_df <- av_aggregate_genes(obj, method = "mean")
+  if (nrow(top_df) == 0) {
+    cat("*No gene information available.*\n")
+  } else {
+    top_gene <- as.character(top_df[[1L]][[1L]])
+    cat(paste0("Locus for top-ranked gene: **", top_gene, "**\n\n"))
+    print(av_plot_locus(obj, gene_name = top_gene))
+  }
+}, fallback = "Locus view unavailable")
 ```
 
 ---
 
-# 3. Global Genomic Context
+# 3. Biological Annotation {.tabset}
 
-*Visualizing the spatial distribution of variants for the entire scored region.*
+```{r annotation-check, include=FALSE}
+has_region  <- "region_type" %in% names(obj$data)
+has_tss     <- "dist_to_tss" %in% names(obj$data)
+all_cols    <- names(obj$data)
+log_cols    <- all_cols[grepl("^(is_|in_)", all_cols)]
+custom_cols <- log_cols[vapply(obj$data[log_cols], is.logical, logical(1))]
+has_custom  <- length(custom_cols) > 0
+has_annot   <- has_region || has_tss || has_custom
+```
 
-```{r global-locus, fig.height=8}
-tryCatch({
-  # Find gene with most entries for a representative view
-  top_gene_stats <- av_aggregate_genes(params$obj, method = "count_hits")
-  
-  if(nrow(top_gene_stats) > 0) {
-    top_gene_name <- top_gene_stats$gene[1]
-    
-    cat(paste0("\n**Top Gene Locus: ", top_gene_name, "**\n\n"))
-    cat("This plot shows the variant scores along the genomic coordinates of the gene with the most entries.\n\n")
-    
-    p_locus <- av_plot_locus(params$obj, gene_name = top_gene_name)
-    print(p_locus)
-  } else {
-    cat("Not enough gene information available to generate a locus plot.\n")
-  }
-}, error = function(e) {
-  cat(paste("Could not generate locus plot:", e$message, "\n"))
-})
+```{r no-annot, results='asis', eval=!has_annot}
+cat("*No annotation columns detected. Run `av_annotate_genes()` and/or `av_annotate_regions()` to populate this section.*\n")
+```
+
+## Regulatory Regions
+
+```{r annot-region, eval=has_region, fig.height=6}
+.trymsg(print(av_plot_annotation(obj, type = "region")),
+        fallback = "Region annotation unavailable")
+```
+
+```{r annot-region-na, results='asis', eval=!has_region}
+cat("*Run `av_annotate_genes()` to add `region_type`.*\n")
+```
+
+## TSS Proximity
+
+```{r annot-tss, eval=has_tss, fig.height=6}
+.trymsg(print(av_plot_annotation(obj, type = "tss")),
+        fallback = "TSS annotation unavailable")
+```
+
+```{r annot-tss-na, results='asis', eval=!has_tss}
+cat("*Run `av_annotate_genes()` to add `dist_to_tss`.*\n")
+```
+
+## Custom Annotations
+
+```{r annot-custom, eval=has_custom, fig.height=6}
+.trymsg(print(av_plot_annotation(obj, type = "custom")),
+        fallback = "Custom annotation unavailable")
+```
+
+```{r annot-custom-na, results='asis', eval=!has_custom}
+cat("*No logical `is_*` / `in_*` columns found. Run `av_annotate_regions()`.*\n")
+```
+
+## Region Prioritization
+
+```{r region-prio, eval=has_custom, fig.height=6}
+.trymsg({
+  print(av_plot_prioritization(obj, region_col = custom_cols[1], plot_type = "violin"))
+  cat(paste0("\n*Region column used: `", custom_cols[1], "`*\n"))
+}, fallback = "Region prioritization unavailable")
+```
+
+```{r region-prio-na, results='asis', eval=!has_custom}
+cat("*Requires custom annotation columns.*\n")
 ```
 
 ---
 
-# 4. Global Score Distributions (Quality Control) {.tabset}
+# 4. Score Distributions {.tabset}
 
-*Analysis of score saturation and directionality across the dataset.*
+*How impact scores are distributed across groups and what directional patterns emerge.*
 
-## Cumulative Distribution (ECDF)
+## Score vs Raw Score
 
-*The ECDF plot helps compare the saturation of scores across assays.*
+```{r score-hybrid, fig.height=6}
+.trymsg({
+  if ("raw_score" %in% names(obj$data)) {
+    print(av_plot_score_hybrid(obj, highlight_extreme = TRUE))
+  } else {
+    cat("*Requires a `raw_score` column.*\n")
+  }
+}, fallback = "Hybrid score view unavailable")
+```
 
-```{r ecdf-plot, fig.height=5}
-p_ecdf <- av_plot_ecdf(params$obj, abs_score = TRUE)
-print(p_ecdf)
+## Effect Size Ranking
+
+```{r ranking, fig.height=7}
+.trymsg({
+  pref <- c("modality", "biosample_type", "tissue", "biosample_name")
+  gcol <- pref[pref %in% names(obj$data)][1]
+  if (is.na(gcol)) {
+    cat_c <- names(obj$data)[vapply(obj$data, function(x) is.character(x) || is.factor(x), logical(1))]
+    gcol  <- cat_c[1]
+  }
+  print(av_plot_ranking(obj, group_by = gcol, abs_score = TRUE, orientation = "horizontal"))
+}, fallback = "Ranking plot unavailable")
 ```
 
 ## Effect Directionality
 
-*Distribution of raw scores showing the balance of Loss (negative) vs Gain (positive) effects.*
-
-```{r directionality-plot, fig.height=6}
-p_dir <- av_plot_directionality(params$obj, facet_by = "modality")
-print(p_dir)
-```
-
-## Ridge Plot
-
-*Density distribution of scores per modality.*
-
-```{r ridge-plot, fig.height=6}
-p_ridge <- av_plot_ridges(params$obj)
-print(p_ridge)
-```
-
----
-
-# 5. Gene Deep-Dive {.tabset .tabset-pills}
-
-*Detailed analysis of the top `r params$top_n_genes` most affected genes (ranked by mean absolute score).*
-
-```{r gene-deepdive-setup}
-# Identify top N genes
-top_genes_df <- av_aggregate_genes(params$obj, method = "mean") %>%
-  head(params$top_n_genes)
-
-top_gene_names <- top_genes_df$gene
-```
-
-```{r gene-deepdive-loop, results='asis', fig.width=10, fig.height=5}
-# Loop through top genes dynamically
-for (i in seq_along(top_gene_names)) {
-  current_gene <- top_gene_names[i]
-  
-  # Section header
-  cat(paste0("\n## ", i, ". ", current_gene, "\n\n"))
-  
-  # Get gene stats
-  gene_stats <- top_genes_df %>% filter(gene == current_gene)
-  cat(paste0("**Mean Absolute Score:** ", round(gene_stats$gene_score, 3), 
-             " | **N Entries:** ", gene_stats$n_variants, "\n\n"))
-  
-  # Create temporary subset for this gene
-  gene_subset <- tryCatch({
-    av_subset(params$obj, gene == current_gene, .description = paste("Gene:", current_gene))
-  }, error = function(e) NULL)
-  
-  if (is.null(gene_subset) || nrow(gene_subset$data) == 0) {
-    cat("*No data available for this gene.*\n\n")
-    next
-  }
-  
-  # Get gene coordinates for display
-  gene_dat <- gene_subset$data
-  if ("coords" %in% names(gene_dat)) {
-    coords_example <- gene_dat$coords[1]
-    cat(paste0("**Coordinates:** ", coords_example, "\n\n"))
-  }
-  
-  cat("### Local Distribution {.tabset}\n\n")
-  
-  # Local boxplot by modality (using av_plot_ranking)
-  cat("#### Score by Modality\n\n")
-  
-  p_box <- av_plot_ranking(gene_subset,
-                           group_by = "modality",
-                           orientation = "horizontal",
-                           add_jitter = TRUE)
-  
-  print(p_box)
-  cat("\n\n")
-  
-  # Ridge plot if enough modalities
-  if (n_distinct(gene_dat$modality) >= 2) {
-    cat("#### Density Ridge\n\n")
-    
-    p_ridge_local <- ggplot(gene_dat, aes(x = abs(score), y = modality, fill = modality)) +
-      ggridges::geom_density_ridges(alpha = 0.7, scale = 1.5) +
-      scale_fill_viridis_d(option = "plasma") +
-      labs(
-        title = paste("Score Density:", current_gene),
-        x = "Absolute Score",
-        y = NULL
-      ) +
-      theme_pub() +
-      theme(legend.position = "none")
-    
-    print(p_ridge_local)
-    cat("\n\n")
-  }
-  
-  # Local volcano - highlight this gene against global background
-  cat("### Local Volcano (Gene Highlighted)\n\n")
-  cat("*This volcano plot shows the global enrichment statistics with variants from this gene highlighted.*\n\n")
-  
-  # Run enrichment on gene subset if not already present
-  if (is.null(params$obj$stats$comparisons[["enrichment"]])) {
-    cat("*Note: Run av_calc_enrichment() on main object for volcano plot.*\n\n")
+```{r directionality, fig.height=6}
+.trymsg({
+  if ("raw_score" %in% names(obj$data)) {
+    print(av_plot_directionality(obj, facet_by = "modality"))
   } else {
-    # Get modalities present in this gene
-    gene_modalities <- unique(gene_dat$modality)
-    
-    p_vol <- av_plot_volcano(params$obj, highlight = gene_modalities, label_top_n = 5)
-    print(p_vol)
-    cat("\n\n")
+    cat("*Requires a `raw_score` column.*\n")
   }
-  
-  # Variant table for this gene
-  cat("### Variant Table\n\n")
-  
-  variant_table <- gene_dat %>%
-    select(any_of(c("variant_id", "coords", "score", "modality", "biosample_type", "tissue"))) %>%
-    arrange(desc(abs(score))) %>%
-    head(20)
-  
-  print(knitr::kable(variant_table, digits = 3, caption = paste("Top 20 variants in", current_gene)))
-  cat("\n\n")
-  
-  cat("---\n\n")
-}
+}, fallback = "Directionality plot unavailable")
 ```
 
 ---
 
-# 6. Statistical Enrichment {.tabset}
+# 5. Statistical Enrichment {.tabset}
 
-*Statistical assessment of variant scores across assays (Fisher's Exact Test & Wilcoxon Rank Sum).*
+*Which groups are statistically over-represented for high-impact variants?*
 
-```{r scope-note-enrichment, results='asis'}
-if (!is.null(params$obj$meta$filter_history)) {
-  last_step <- tail(params$obj$meta$filter_history, 1)[[1]]
-  cat('\n> **Statistical Scope:** P-values and enrichment statistics below are calculated relative to the **', 
-      last_step$description, '** subset (N = ', format(last_step$n_after, big.mark = ","), ').\n\n', sep = '')
-} else {
-  cat('\n> **Statistical Scope:** P-values calculated on full dataset.\n\n')
-}
+```{r ensure-enrichment, include=FALSE}
+if (is.null(obj$stats$comparisons[["enrichment"]]))
+  obj <- tryCatch(av_calc_enrichment(obj), error = function(e) obj)
+has_enr <- !is.null(obj$stats$comparisons[["enrichment"]])
 ```
 
-## Enrichment Table
+## Enrichment Significance
 
-```{r enrichment-table}
-if (!is.null(params$obj$stats$comparisons[["enrichment"]])) {
-  res <- params$obj$stats$comparisons[["enrichment"]]$fisher_tidy |>
-    mutate(
-      significance = ifelse(p_adj < 0.05, "Significant", "NS"),
-      p_adj_formatted = format(p_adj, scientific = TRUE, digits = 3)
-    )
-
-  DT::datatable(
-    res, 
-    filter = 'top', 
-    caption = "Enrichment Statistics (Fisher's Exact Test, BH-adjusted)",
-    options = list(pageLength = 15)
-  )
-} else { 
-  cat("No statistics computed yet. Run av_calc_enrichment() first.") 
-}
+```{r enr-bar, eval=has_enr, fig.height=7}
+print(av_plot_enrichment_bar(obj))
 ```
 
-## Enrichment Bar Chart
-
-*Primary enrichment visualization: bars rank groups by statistical significance.*
-
-```{r enrichment-bar-plot, fig.height=6}
-if (!is.null(params$obj$stats$comparisons[["enrichment"]])) {
-  p_bar <- av_plot_enrichment_bar(params$obj)
-  print(p_bar)
-}
+```{r enr-bar-na, results='asis', eval=!has_enr}
+cat("*Run `av_calc_enrichment()` to compute statistics.*\n")
 ```
 
 ## Volcano Plot
 
-*Secondary view: Log2 Odds Ratio vs significance for outlier detection.*
+```{r volcano, eval=has_enr, fig.height=6}
+plotly::ggplotly(av_plot_volcano(obj), tooltip = c("label", "x", "y"))
+```
 
-```{r volcano-plot, fig.height=6}
-if (!is.null(params$obj$stats$comparisons[["enrichment"]])) {
-  p_vol <- av_plot_volcano(params$obj) 
-  print(plotly::ggplotly(p_vol, tooltip = c("label", "x", "y")))
+```{r volcano-na, results='asis', eval=!has_enr}
+cat("*Run `av_calc_enrichment()` to compute statistics.*\n")
+```
+
+## Top Results
+
+```{r enr-table, eval=has_enr}
+res <- obj$stats$comparisons[["enrichment"]][["fisher_tidy"]] |>
+  arrange(p_adj) |> head(20) |>
+  mutate(
+    p_adj  = signif(p_adj, 3), log2OR = round(log2OR, 3),
+    sig    = dplyr::case_when(
+      p_adj < 0.001 ~ "***", p_adj < 0.01 ~ "**",
+      p_adj < 0.05  ~ "*",   TRUE          ~ "ns"
+    )
+  )
+DT::datatable(res, rownames = FALSE,
+  caption = "Top 20 enrichment results (Fisher, BH-adjusted)",
+  options = list(dom = "t", pageLength = 20, scrollX = TRUE),
+  class   = "cell-border stripe compact")
+```
+
+---
+
+# 6. Group Comparison {.tabset}
+
+```{r check-comp, include=FALSE}
+comp_keys <- setdiff(names(obj$stats$comparisons), "enrichment")
+has_comp  <- length(comp_keys) > 0
+comp_key  <- if (has_comp) comp_keys[1] else NULL
+```
+
+```{r no-comp, results='asis', eval=!has_comp}
+cat("*No comparison statistics found. Run `av_compare_groups()` to enable this section.*\n")
+```
+
+## Differential Scores
+
+```{r comp-plot, eval=has_comp, fig.height=7}
+.trymsg(
+  print(av_plot_comparison(obj, comparison_name = comp_key, label_top_n = 10)),
+  fallback = "Comparison plot unavailable"
+)
+```
+
+## Summary
+
+```{r comp-summary, eval=has_comp, results='asis'}
+cr <- obj$stats$comparisons[[comp_key]]
+if (!is.null(cr$global_p)) {
+  cat(paste0("**Method:** ", cr$method, "  \n",
+             "**Global p-value:** ", signif(cr$global_p, 3), "  \n",
+             "**Groups:** ", paste(cr$groups, collapse = " vs "), "\n\n"))
+}
+if (!is.null(cr$results_tidy)) {
+  tbl <- cr$results_tidy |> arrange(p_adj) |> head(15) |>
+    mutate(across(where(is.numeric), ~ round(.x, 4)))
+  print(knitr::kable(tbl, caption = paste("Top 15 comparison results:", comp_key)))
 }
 ```
 
 ---
 
-# 7. Gene Impact Analysis
+# 7. Causal Prioritization {.tabset}
 
-*Which genes are most affected by the variants?*
+*Integrated evidence from regulatory impact, tissue pleiotropy, and target gene mapping.*
 
-```{r scope-note-genes, results='asis'}
-if (!is.null(params$obj$meta$filter_history)) {
-  cat('\n> **Statistical Scope:** Gene rankings computed on current subset only.\n\n')
-}
+```{r check-prio, include=FALSE}
+vs        <- obj$stats$summary[["variant_id"]]
+has_prio  <- !is.null(vs) && "alphavar_index" %in% names(vs)
+has_plei  <- has_prio && "pleiotropy_index" %in% names(vs)
+has_biosn <- "biosample_name" %in% names(obj$data)
 ```
 
-```{r gene-burden, fig.height=6}
-genes <- av_aggregate_genes(params$obj, method = "max") 
-top_genes <- head(genes, 20)
-
-if(nrow(top_genes) > 0) {
-  p_genes <- ggplot(top_genes, aes(x = reorder(gene, gene_score), y = gene_score)) + 
-    geom_col(fill = "steelblue", alpha = 0.8) + 
-    coord_flip() + 
-    labs(
-      title = "Top 20 Affected Genes (Max Score)", 
-      x = NULL, 
-      y = "Max Absolute Score"
-    ) +
-    theme_pub()
-  
-  print(p_genes)
-}
+```{r no-prio, results='asis', eval=!has_prio}
+cat("*Causal prioritization not computed. Run:*\n\n")
+cat("```r\nobj <- av_summarize_regulatory_impact(obj)\n")
+cat("obj <- av_calc_pleiotropy(obj)\n")
+cat("obj <- av_annotate_genes(obj)\n")
+cat("obj <- av_score_evidence(obj)\n```\n")
 ```
 
-```{r gene-table}
+## Key Metrics
+
+```{r prio-kpis, eval=has_prio, results='asis'}
+top      <- vs[which.max(vs[["alphavar_index"]]), ]
+n_t1     <- if ("evidence_tier" %in% names(vs)) sum(grepl("Tier 1", vs[["evidence_tier"]]), na.rm = TRUE) else "N/A"
+n_t2     <- if ("evidence_tier" %in% names(vs)) sum(grepl("Tier 2", vs[["evidence_tier"]]), na.rm = TRUE) else "N/A"
+t_gene   <- if ("target_gene"   %in% names(top)) as.character(top[["target_gene"]]) else "N/A"
+t_tissue <- if ("top_tissue"    %in% names(top)) as.character(top[["top_tissue"]])  else "N/A"
+t_tier   <- if ("evidence_tier" %in% names(top)) as.character(top[["evidence_tier"]]) else "N/A"
+cat(paste0(
+  "| Metric | Value |\n|---|---|\n",
+  "| Top variant | `", top[["variant_id"]], "` |\n",
+  "| Target gene | ", t_gene, " (", t_tier, ") |\n",
+  "| AlphaVaR Index (max) | ", round(top[["alphavar_index"]], 4), " |\n",
+  "| Tier\u00a01 variants | ", n_t1, " |\n",
+  "| Tier\u00a02 variants | ", n_t2, " |\n",
+  "| Top tissue | ", t_tissue, " |\n"
+))
+```
+
+## Impact vs Pleiotropy
+
+```{r prio-scatter, eval=has_plei, fig.height=6}
+.trymsg(print(av_plot_pleiotropy_impact(obj, label_top_n = 5)),
+        fallback = "Pleiotropy impact scatter unavailable")
+```
+
+```{r prio-scatter-na, results='asis', eval=has_prio && !has_plei}
+cat("*Run `av_calc_pleiotropy()` to add the pleiotropy index.*\n")
+```
+
+## Tissue Enrichment
+
+```{r tissue-enr, eval=has_prio && has_biosn, fig.height=7}
+.trymsg(print(av_plot_tissue_enrichment(obj, top_n = 20)),
+        fallback = "Tissue enrichment plot unavailable")
+```
+
+```{r tissue-enr-na, results='asis', eval=has_prio && !has_biosn}
+cat("*Tissue enrichment requires a `biosample_name` column.*\n")
+```
+
+## Prioritized Variants
+
+```{r prio-table, eval=has_prio}
+dcols   <- c("variant_id", "target_gene", "evidence_tier", "alphavar_index",
+             "max_abs_score", "n_sig_tracks", "pleiotropy_index",
+             "top_tissue", "distance_to_tss")
+disp_df <- vs[, intersect(dcols, names(vs)), drop = FALSE]
+disp_df <- utils::head(disp_df[order(disp_df[["alphavar_index"]], decreasing = TRUE), ], 25)
+for (nc in names(disp_df)[vapply(disp_df, is.numeric, logical(1))])
+  disp_df[[nc]] <- round(disp_df[[nc]], 4)
 DT::datatable(
-  genes, 
-  filter = 'top', 
-  caption = "Full Gene Impact Table",
-  options = list(pageLength = 15)
-)
-```
-
----
-
-# 8. Interactive Variant Table
-
-*Searchable table with all variant data. Use the filters to explore the dataset.*
- 
-```{r variant-table}
-# Select all available columns for flexible display
-display_cols <- intersect(
-  c("variant_id", "gene", "coords", "score", "modality", 
-    "biosample_type", "tissue", "biosample_name"),
-  names(params$obj$data)
-)
-
-variant_display <- params$obj$data %>%
-  select(all_of(display_cols)) %>%
-  arrange(desc(abs(score)))
-
-DT::datatable(
-  variant_display,
-  filter = 'top',
-  caption = "Complete Variant Table (filtered view)",
-  options = list(
-    pageLength = 25,
-    scrollX = TRUE,
-    dom = 'Bfrtip'
-  ),
-  class = 'cell-border stripe'
-)
+  disp_df, rownames = FALSE,
+  caption = "Top 25 prioritized variants (sorted by AlphaVaR Index)",
+  options = list(dom = "ft", pageLength = 25, scrollX = TRUE),
+  class   = "compact stripe hover"
+) |>
+  DT::formatStyle(
+    "evidence_tier",
+    backgroundColor = DT::styleEqual(
+      c("Tier 1 (Direct)", "Tier 2 (Distal)"),
+      c("#d4edda", "#f8d7da")
+    )
+  )
 ```
 
 ---
 
 # Appendix: Filter History
 
-```{r filter-history-table}
-history <- params$obj$meta$filter_history
-
+```{r filter-history}
+history <- obj$meta$filter_history
 if (!is.null(history) && length(history) > 0) {
-  history_df <- dplyr::bind_rows(history) %>%
-    dplyr::select(step, description, n_before, n_after, timestamp) %>%
+  history_df <- dplyr::bind_rows(history) |>
+    dplyr::select(step, description, n_before, n_after, timestamp) |>
     dplyr::mutate(
-      reduction = paste0(round((1 - n_after / n_before) * 100, 1), "%"),
-      timestamp = format(timestamp, "%Y-%m-%d %H:%M:%S")
+      pct_retained = paste0(round(n_after / n_before * 100, 1), "%"),
+      timestamp    = format(timestamp, "%Y-%m-%d %H:%M:%S")
     )
-  
-  DT::datatable(
-    history_df,
-    caption = "Complete Filter History (Analysis Breadcrumbs)",
-    options = list(dom = 't', pageLength = 20),
-    colnames = c("Step", "Filter Description", "N Before", "N After", "% Reduced", "Timestamp")
-  )
+  DT::datatable(history_df, rownames = FALSE, caption = "Filter history",
+    options = list(dom = "t", pageLength = 20), class = "cell-border stripe")
 } else {
-  cat("No filters applied. Report generated on full dataset.")
+  cat("No filters applied. Report generated on full dataset.\n")
 }
 ```
 
 ---
 
-<div style="text-align: center; margin-top: 30px; padding: 20px; background-color: #f8f9fa; border-radius: 5px;">
-<small>Report generated by **AlphaVaR** | `r format(Sys.time(), '%Y-%m-%d %H:%M:%S')`</small>
+<div style="text-align:center;margin-top:30px;padding:15px;background:#f8f9fa;border-radius:5px;">
+<small>Generated by **AlphaVaR** | `r format(Sys.time(), "%Y-%m-%d %H:%M:%S")`</small>
 </div>

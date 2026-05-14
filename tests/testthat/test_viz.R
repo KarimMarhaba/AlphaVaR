@@ -389,6 +389,44 @@ test_that("av_plot_ecdf uses step geom without text aesthetic", {
   expect_false("text" %in% names(p$mapping))
 })
 
+test_that("av_plot_qc_dist uses active score column and sets correct labels", {
+  dat <- dplyr::tibble(
+    variant_id = 1:20,
+    score      = runif(20),
+    raw_score  = runif(20, 0, 100)
+  )
+  obj_q <- AlphaVarSet(dat)
+  obj_r <- av_set_active_score(obj_q, "raw")
+
+  p_q <- av_plot_qc_dist(obj_q)
+  p_r <- av_plot_qc_dist(obj_r)
+
+  # Mapped aesthetic should reflect the active score column
+  expect_equal(rlang::as_label(p_q$mapping$x), "score")
+  expect_equal(rlang::as_label(p_r$mapping$x), "raw_score")
+
+  # Titles should mention the score mode
+  expect_true(grepl("Quantile Score", p_q$labels$title))
+  expect_true(grepl("Raw Score",      p_r$labels$title))
+})
+
+test_that("av_plot_qc_dist density type sets correct y-axis label", {
+  dat <- dplyr::tibble(variant_id = 1:10, score = runif(10))
+  obj <- AlphaVarSet(dat)
+
+  p_h <- av_plot_qc_dist(obj, type = "histogram")
+  p_d <- av_plot_qc_dist(obj, type = "density")
+
+  expect_equal(p_h$labels$y, "Count")
+  expect_equal(p_d$labels$y, "Density")
+})
+
+test_that("av_plot_qc_dist rejects invalid type argument", {
+  dat <- dplyr::tibble(variant_id = 1:5, score = runif(5))
+  obj <- AlphaVarSet(dat)
+  expect_error(av_plot_qc_dist(obj, type = "boxplot"), "arg")
+})
+
 test_that("all av_plot_* functions use av_theme_alpha", {
   # Verify theme consistency across all main plot functions
   dat <- dplyr::tibble(

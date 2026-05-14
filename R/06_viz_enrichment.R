@@ -22,8 +22,7 @@
 #' obj <- av_import_csv(example_file)
 #' obj <- av_calc_enrichment(obj)
 #' av_plot_volcano(obj, label_top_n = 5)
-av_plot_volcano <- function(obj, label_top_n = 15, highlight = NULL,
-                            highlight_color = "#FF6600", fdr_threshold = 0.05) {
+av_plot_volcano <- function(obj, label_top_n = 15, highlight = NULL, highlight_color = "#FF6600", fdr_threshold = 0.05) {
   validate_AlphaVarSet(obj)
 
   # 1. Check if stats exist
@@ -252,9 +251,8 @@ av_plot_enrichment_bar <- function(obj, fdr_threshold = 0.05, top_n = 20) {
 #'   scale_color_viridis_d scale_fill_viridis_c labs theme_minimal annotate
 #' @eval AlphaVaR:::av_doc_plot_info("score_hybrid")
 #' @export
-av_plot_score_hybrid <- function(obj, color_by = NULL, highlight_extreme = TRUE,
-                                  extreme_color = "#E41A1C", max_points = 10000) {
-  validate_AlphaVarSet(obj)
+av_plot_score_hybrid <- function(obj, color_by = NULL, highlight_extreme = TRUE, extreme_color = "#E41A1C", max_points = 10000) {
+validate_AlphaVarSet(obj)
   
   dat <- obj$data
   

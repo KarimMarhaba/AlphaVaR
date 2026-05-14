@@ -42,8 +42,7 @@
 #' obj <- av_import_csv(example_file)
 #' obj <- av_calc_enrichment(obj, group_by = "modality", threshold = 0.5)
 #' obj$stats$comparisons[["enrichment"]]$fisher_tidy
-av_calc_enrichment <- function(obj, group_by = "modality", threshold = 0.5,
-                               abs_score = TRUE, run_wilcoxon = TRUE) {
+av_calc_enrichment <- function(obj, group_by = "modality", threshold = 0.5, abs_score = TRUE, run_wilcoxon = TRUE) {
   validate_AlphaVarSet(obj)
 
   # Get active score column

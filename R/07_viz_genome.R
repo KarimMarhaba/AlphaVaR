@@ -253,17 +253,7 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "modality") {
 #' # View without gene models (just interval and variants)
 #' av_plot_interval(obj)
 #' }
-av_plot_interval <- function(obj, 
-                              txdb = NULL,
-                              show_all_transcripts = FALSE,
-                              variant_color = "#E74C3C",
-                              gene_colors = c(
-                                exon = "#2C3E50",
-                                utr = "#7F8C8D",
-                                intron = "#BDC3C7"
-                              ),
-                              label_genes = TRUE,
-                              highlight_variant = NULL) {
+av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, variant_color = "#E74C3C", gene_colors = c(exon = "#2C3E50", utr = "#7F8C8D", intron = "#BDC3C7"), label_genes = TRUE, highlight_variant = NULL) {
   
  validate_AlphaVarSet(obj)
   dat <- obj$data

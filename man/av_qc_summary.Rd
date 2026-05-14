@@ -10,10 +10,28 @@ av_qc_summary(obj)
 \item{obj}{An object of class \code{AlphaVarSet}.}
 }
 \value{
-A tibble with summary statistics.
+An object of class \code{AlphaVarQC} (a named list). Print it for
+a formatted overview, or access individual tables via
+\code{$overview}, \code{$numeric}, \code{$categorical}.
 }
 \description{
-Provides a quick overview of the dataset dimensions and missing values.
+Returns a compact overview of the dataset as an object of class
+\code{AlphaVarQC}, which is a named list of three wide tibbles:
+}
+\details{
+\describe{
+\item{\code{overview}}{One-row tibble with high-level counts:
+\code{n_entries}, \code{n_variants}, \code{n_modalities}, \code{n_genes},
+\code{mean_score}, and \code{score_col} (active score column name).}
+\item{\code{numeric}}{One row per numeric column with descriptive statistics:
+\code{mean}, \code{median}, \code{mode}, \code{iqr},
+\code{min}, \code{max}, \code{range}, \code{sd}, \code{n_missing}.}
+\item{\code{categorical}}{One row per non-numeric column with
+\code{n_unique}, \code{n_missing} (\code{NA}), and \code{n_empty}
+(zero-length or whitespace-only strings).}
+}
+
+For per-level frequency breakdowns use \code{\link{av_qc_breakdown}}.
 }
 \examples{
 example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")

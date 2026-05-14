@@ -26,9 +26,7 @@
 #' @importFrom rmarkdown render
 #' @importFrom tools file_path_as_absolute
 #' @export
-av_create_report <- function(obj, output_file = "AlphaVariant_Report.html",
-                             open = TRUE, custom_template = NULL,
-                             top_n_genes = 5) {
+av_create_report <- function(obj, output_file = "AlphaVariant_Report.html", open = TRUE, custom_template = NULL, top_n_genes = 5) {
   validate_AlphaVarSet(obj)
 
   # --- Dispatch: determine rendering mode ---

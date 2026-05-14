@@ -1103,7 +1103,9 @@ server <- function(input, output, session) {
   
   output$vb_entries <- renderText({
     qc <- qc_data()
-    format(qc$n_entries, big.mark = ",")
+    val <- qc$overview$n_entries
+    if (length(val) == 0L || is.na(val[[1L]])) return("N/A")
+    format(as.integer(val[[1L]]), big.mark = ",")
   })
   
   output$vb_variants <- renderText({
@@ -1115,24 +1117,24 @@ server <- function(input, output, session) {
   })
   
   output$vb_genes <- renderText({
-    qc <- qc_data()
-    val <- qc$n_genes
-    if (length(val) == 0 || is.na(val) || val == 0) return("N/A")
-    format(val, big.mark = ",")
+    qc  <- qc_data()
+    val <- qc$overview$n_genes
+    if (length(val) == 0L || is.na(val[[1L]]) || val[[1L]] == 0) return("N/A")
+    format(as.integer(val[[1L]]), big.mark = ",")
   })
   
   output$vb_modalities <- renderText({
-    qc <- qc_data()
-    val <- qc$n_modalities
-    if (length(val) == 0 || is.na(val)) return("N/A")
-    as.character(val)
+    qc  <- qc_data()
+    val <- qc$overview$n_modalities
+    if (length(val) == 0L || is.na(val[[1L]])) return("N/A")
+    as.character(as.integer(val[[1L]]))
   })
   
   output$vb_mean_score <- renderText({
-    qc <- qc_data()
-    val <- qc$mean_score
-    if (length(val) == 0 || is.na(val)) return("N/A")
-    round(val, 3)
+    qc  <- qc_data()
+    val <- qc$overview$mean_score
+    if (length(val) == 0L || is.na(val[[1L]])) return("N/A")
+    round(val[[1L]], 3L)
   })
   
   # --- Interval Plot (UCSC-style genome browser view) ---

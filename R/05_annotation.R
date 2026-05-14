@@ -48,10 +48,7 @@
 #' table(obj$data$region_type)
 #' head(obj$data[, c("nearest_gene", "gene_symbol", "dist_to_tss", "region_type")])
 #' }
-av_annotate_genes <- function(obj,
-                              txdb_package = "TxDb.Hsapiens.UCSC.hg38.knownGene",
-                              promoter_upstream = 2000,
-                              promoter_downstream = 200) {
+av_annotate_genes <- function(obj, txdb_package = "TxDb.Hsapiens.UCSC.hg38.knownGene", promoter_upstream = 2000, promoter_downstream = 200) {
 
   # --- 1. Validation ---
   if (!inherits(obj, "AlphaVarSet")) stop("Input must be an AlphaVarSet object.")
