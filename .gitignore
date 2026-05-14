@@ -15,3 +15,7 @@ support/
 **/.env
 __pycache__/
 *.pyc
+
+# Large data files and generated R objects (not tracked in git)
+inst/extdata/archive/
+paper/figures/*.rds
