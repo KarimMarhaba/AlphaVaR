@@ -4,13 +4,10 @@
 \alias{av_explore}
 \title{Explore AlphaGenome Variant Scores}
 \usage{
-av_explore(file, col_map = list(), max_upload_mb = 500)
+av_explore(file, max_upload_mb = 500)
 }
 \arguments{
 \item{file}{Path to an AlphaGenome variant scores CSV file.}
-
-\item{col_map}{Optional named list to map CSV columns to internal names.
-See \code{\link{av_import_csv}} for details.}
 
 \item{max_upload_mb}{Numeric. Maximum file upload size in megabytes (default 500).
 Passed through to \code{\link{av_run_shiny}}.}

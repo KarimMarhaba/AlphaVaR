@@ -9,12 +9,12 @@ new_AlphaVarSet(data, meta = list())
 \arguments{
 \item{data}{A tibble containing the variant data.}
 
-\item{meta}{A list containing metadata (filename, date).}
+\item{meta}{A list containing metadata.}
 }
 \value{
-An object of class AlphaVarSet.
+An object of class \code{AlphaVarSet}.
 }
 \description{
-Internal function to create the object. Use av_import_csv() instead.
+Internal function to create the object. Use \code{av_import_csv()} instead.
 }
 \keyword{internal}

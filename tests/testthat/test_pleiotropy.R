@@ -38,20 +38,15 @@
     ))
   )
 
-  obj <- structure(
-    list(
-      data = mock_data,
-      stats = list(),
-      meta = list(
-        filename = "mock_pleiotropy.csv",
-        active_score = "score",
-        filter_history = list()
-      )
-    ),
-    class = "AlphaVarSet"
+  obj <- new_AlphaVarSet(
+    data = mock_data,
+    meta = list(
+      filename = "mock_pleiotropy.csv",
+      active_score = "quantile_score",
+      filter_history = list()
+    )
   )
 
-  # Pre-populate the variant summary (simulating av_summarize_regulatory_impact)
   obj$stats$summary <- list()
   obj$stats$summary[["variant_id"]] <- tibble::tibble(
     variant_id = c("var_A", "var_B"),
@@ -71,19 +66,16 @@
     biosample_name = factor(c("Brain", "Brain"))
   )
 
-  obj <- structure(
-    list(
-      data = mock_data,
-      stats = list(summary = list(
-        variant_id = tibble::tibble(
-          variant_id = "var_X",
-          max_abs_score = 0.80
-        )
-      )),
-      meta = list(filename = "mock.csv", active_score = "score",
-                  filter_history = list())
-    ),
-    class = "AlphaVarSet"
+  obj <- new_AlphaVarSet(
+    data = mock_data,
+    meta = list(filename = "mock.csv", active_score = "quantile_score",
+                filter_history = list())
+  )
+  obj$stats$summary <- list(
+    variant_id = tibble::tibble(
+      variant_id = "var_X",
+      max_abs_score = 0.80
+    )
   )
   obj
 }

@@ -7,10 +7,10 @@
 \method{print}{AlphaVarSet}(x, ...)
 }
 \arguments{
-\item{x}{An AlphaVarSet object.}
+\item{x}{An \code{AlphaVarSet} object.}
 
 \item{...}{Additional arguments.}
 }
 \description{
-Gives a nice summary in the console when typing the object name.
+Print method for AlphaVarSet
 }

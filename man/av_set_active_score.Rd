@@ -7,24 +7,20 @@
 av_set_active_score(obj, score_type = c("quantile", "raw"))
 }
 \arguments{
-\item{obj}{An AlphaVarSet object.}
+\item{obj}{An \code{AlphaVarSet} object.}
 
-\item{score_type}{Character: "quantile" (default) or "raw".}
+\item{score_type}{Character: \code{"quantile"} (default) or \code{"raw"}.}
 }
 \value{
-The modified AlphaVarSet object with updated meta$active_score.
+The modified \code{AlphaVarSet} with updated \code{meta$active_score}.
 }
 \description{
-Switch between quantile score and raw score for all downstream analyses.
-Changing the active score clears cached statistics to prevent stale results.
+Switch between quantile and raw score for downstream analyses. Cached
+statistics are cleared on a real mode change to prevent stale results.
 }
 \examples{
-example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
-obj <- av_import_csv(example_file)
-# Check current active score
-obj$meta$active_score
-# Switching to raw only works if raw_score column exists
 \dontrun{
+obj <- av_import_csv("variant_scores.csv")
 obj <- av_set_active_score(obj, "raw")
 }
 }

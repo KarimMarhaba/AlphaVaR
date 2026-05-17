@@ -77,20 +77,15 @@
     )
   )
 
-  obj <- structure(
-    list(
-      data = mock_data,
-      stats = list(),
-      meta = list(
-        filename = "mock_evidence.csv",
-        active_score = "score",
-        filter_history = list()
-      )
-    ),
-    class = "AlphaVarSet"
+  obj <- new_AlphaVarSet(
+    data = mock_data,
+    meta = list(
+      filename = "mock_evidence.csv",
+      active_score = "quantile_score",
+      filter_history = list()
+    )
   )
 
-  # Pre-populate variant summary (from av_summarize_regulatory_impact + pleiotropy)
   obj$stats$summary <- list()
   obj$stats$summary[["variant_id"]] <- tibble::tibble(
     variant_id = c("var_TIER1", "var_TIER2"),
@@ -118,21 +113,18 @@
     # NOTE: no dist_to_tss, nearest_gene, gene_symbol
   )
 
-  obj <- structure(
-    list(
-      data = mock_data,
-      stats = list(summary = list(
-        variant_id = tibble::tibble(
-          variant_id = "var_X",
-          max_abs_score = 0.95,
-          n_tracks = 1L,
-          n_sig_tracks = 1L
-        )
-      )),
-      meta = list(filename = "mock.csv", active_score = "score",
-                  filter_history = list())
-    ),
-    class = "AlphaVarSet"
+  obj <- new_AlphaVarSet(
+    data = mock_data,
+    meta = list(filename = "mock.csv", active_score = "quantile_score",
+                filter_history = list())
+  )
+  obj$stats$summary <- list(
+    variant_id = tibble::tibble(
+      variant_id = "var_X",
+      max_abs_score = 0.95,
+      n_tracks = 1L,
+      n_sig_tracks = 1L
+    )
   )
   obj
 }
@@ -156,23 +148,20 @@
     coords = rep("chr5:500-500", 6)
   )
 
-  obj <- structure(
-    list(
-      data = mock_data,
-      stats = list(summary = list(
-        variant_id = tibble::tibble(
-          variant_id = "var_MIXED",
-          max_abs_score = 0.99,
-          n_tracks = 6L,
-          n_sig_tracks = 5L,
-          lead_category = "RNA_SEQ",
-          top_tissue = "Brain"
-        )
-      )),
-      meta = list(filename = "mock.csv", active_score = "score",
-                  filter_history = list())
-    ),
-    class = "AlphaVarSet"
+  obj <- new_AlphaVarSet(
+    data = mock_data,
+    meta = list(filename = "mock.csv", active_score = "quantile_score",
+                filter_history = list())
+  )
+  obj$stats$summary <- list(
+    variant_id = tibble::tibble(
+      variant_id = "var_MIXED",
+      max_abs_score = 0.99,
+      n_tracks = 6L,
+      n_sig_tracks = 5L,
+      lead_category = "RNA_SEQ",
+      top_tissue = "Brain"
+    )
   )
   obj
 }
@@ -600,9 +589,10 @@ test_that("av_score_evidence respects active raw_score mode", {
 
 test_that("variant with gene_column but all below threshold falls to Tier 2", {
   obj <- .create_evidence_mock()
-  # Lower all gene-track scores for var_TIER1 below threshold
   has_gene <- !is.na(obj$data$gene) & obj$data$variant_id == "var_TIER1"
-  obj$data$score[has_gene] <- 0.50  # below 0.95 threshold
+  # av_score_evidence reads via get_sc(); active column is quantile_score.
+  obj$data$quantile_score[has_gene] <- 0.50  # below 0.95 threshold
+  obj$data$score[has_gene] <- 0.50           # keep legacy alias in sync
 
   res <- av_score_evidence(obj, method = "simple")
   tbl <- res$stats$summary[["variant_id"]]

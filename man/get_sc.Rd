@@ -14,6 +14,7 @@ Character: the column name to use for score calculations.
 }
 \description{
 Internal helper that returns the active score column from meta.
-Falls back to "score" for legacy objects or when not set.
+For new-contract objects this is one of \code{"quantile_score"} or
+\code{"raw_score"}.
 }
 \keyword{internal}

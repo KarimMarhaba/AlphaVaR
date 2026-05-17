@@ -88,20 +88,18 @@ test_that("av_run_shiny() rejects non-positive max_upload_mb", {
 })
 
 test_that("av_explore() passes max_upload_mb through", {
-  # Mock the chain: av_import_csv, av_calc_enrichment, av_run_shiny
   mockery::stub(av_explore, "av_import_csv", function(...) {
-    new_AlphaVarSet(
+    AlphaVarSet(
       data = tibble::tibble(
-        variant_id = "v1", score = 0.5, raw_score = 0.5,
-        modality = "test"
+        variant_id = "v1",
+        quantile_score = 0.5,
+        raw_score = 0.5,
+        output_type = "test"
       ),
       meta = list(
         filename = "test.csv",
         imported_at = Sys.time(),
-        col_map_used = list(
-          score = "quantile_score", raw_score = "raw_score",
-          modality = "output_type", variant_id = "variant_id"
-        )
+        active_score = "quantile_score"
       )
     )
   })

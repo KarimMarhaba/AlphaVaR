@@ -120,7 +120,8 @@ av_theme_alpha <- function(base_size = 13, base_family = "sans", scale_factor = 
 #' Get Active Score Column Name
 #'
 #' Internal helper that returns the active score column from meta.
-#' Falls back to "score" for legacy objects or when not set.
+#' For new-contract objects this is one of \code{"quantile_score"} or
+#' \code{"raw_score"}.
 #'
 #' @param obj An AlphaVarSet object.
 #' @return Character: the column name to use for score calculations.
@@ -128,9 +129,11 @@ av_theme_alpha <- function(base_size = 13, base_family = "sans", scale_factor = 
 get_sc <- function(obj) {
   active <- obj$meta$active_score
   if (is.null(active) || !nzchar(active)) {
-    return("score")
+    rlang::abort(
+      "AlphaVarSet has no meta$active_score. Construct via av_import_csv() or AlphaVarSet()."
+    )
   }
-  return(active)
+  active
 }
 
 

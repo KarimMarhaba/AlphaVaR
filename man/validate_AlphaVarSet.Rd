@@ -7,15 +7,15 @@
 validate_AlphaVarSet(x)
 }
 \arguments{
-\item{x}{An AlphaVarSet object.}
+\item{x}{An \code{AlphaVarSet} object.}
 }
 \value{
 The object if valid, error otherwise.
 }
 \description{
-Checks if the object is structurally sound.
-Only \code{variant_id} and \code{score} are strictly required. All other columns
-(including \code{modality}, \code{gene}, \code{coords}, etc.) are optional and will be
-preserved if present.
+Checks that the object exposes the new-contract columns: \code{variant_id}
+plus at least one of \code{quantile_score} or \code{raw_score}, each numeric
+when present. If \code{meta$active_score} is set, the column it references
+must exist and be numeric.
 }
 \keyword{internal}

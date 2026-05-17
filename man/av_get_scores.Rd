@@ -10,17 +10,15 @@ av_get_scores(obj)
 \item{obj}{An \code{AlphaVarSet} object.}
 }
 \value{
-A numeric vector of scores (length = \code{nrow(obj$data)}).
+A numeric vector of length \code{nrow(obj$data)}.
 }
 \description{
-Convenience accessor that returns the numeric score vector corresponding
-to the currently active score mode (\code{"score"} for quantile,
-\code{"raw_score"} for raw).
+Returns the numeric score vector for the currently active score column
+(\code{"quantile_score"} or \code{"raw_score"}).
 }
 \examples{
-example_file <- system.file("extdata", "example_scores_adjusted.csv",
-                            package = "AlphaVaR")
-obj <- av_import_csv(example_file)
-scores <- av_get_scores(obj)
-head(scores)
+\dontrun{
+obj <- av_import_csv("variant_scores.csv")
+head(av_get_scores(obj))
+}
 }

@@ -402,7 +402,7 @@ test_that("av_plot_qc_dist uses active score column and sets correct labels", {
   p_r <- av_plot_qc_dist(obj_r)
 
   # Mapped aesthetic should reflect the active score column
-  expect_equal(rlang::as_label(p_q$mapping$x), "score")
+  expect_equal(rlang::as_label(p_q$mapping$x), "quantile_score")
   expect_equal(rlang::as_label(p_r$mapping$x), "raw_score")
 
   # Titles should mention the score mode

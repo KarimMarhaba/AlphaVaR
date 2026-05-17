@@ -25,13 +25,9 @@
     )
   )
 
-  structure(
-    list(
-      data = mock_data,
-      stats = list(),
-      meta = list(filename = "mock.csv", filter_history = list())
-    ),
-    class = "AlphaVarSet"
+  new_AlphaVarSet(
+    data = mock_data,
+    meta = list(filename = "mock.csv", filter_history = list())
   )
 }
 

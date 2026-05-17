@@ -45,17 +45,13 @@
     )
   }
 
-  structure(
-    list(
-      data = mock_data,
-      stats = list(),
-      meta = list(
-        filename = "mock_summarize.csv",
-        active_score = "score",
-        filter_history = list()
-      )
-    ),
-    class = "AlphaVarSet"
+  new_AlphaVarSet(
+    data = mock_data,
+    meta = list(
+      filename = "mock_summarize.csv",
+      active_score = "quantile_score",
+      filter_history = list()
+    )
   )
 }
 
@@ -66,14 +62,10 @@
     score = c(0.9, 0.5, 0.7)
   )
 
-  structure(
-    list(
-      data = mock_data,
-      stats = list(),
-      meta = list(filename = "mock.csv", active_score = "score",
-                  filter_history = list())
-    ),
-    class = "AlphaVarSet"
+  new_AlphaVarSet(
+    data = mock_data,
+    meta = list(filename = "mock.csv", active_score = "quantile_score",
+                filter_history = list())
   )
 }
 

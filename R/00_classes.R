@@ -1,24 +1,28 @@
 #' Constructor for AlphaVarSet objects
 #'
-#' Internal function to create the object. Use av_import_csv() instead.
+#' Internal function to create the object. Use \code{av_import_csv()} instead.
 #'
 #' @param data A tibble containing the variant data.
-#' @param meta A list containing metadata (filename, date).
+#' @param meta A list containing metadata.
 #'
-#' @return An object of class AlphaVarSet.
+#' @return An object of class \code{AlphaVarSet}.
 #' @keywords internal
 new_AlphaVarSet <- function(data, meta = list()) {
-  # Set default active_score if not provided
+  # PHASE-1 COMPAT SHIM: applied here so direct callers
+  # (av_subset, av_get_top, av_tag_cohort, test fixtures) also get
+  # bidirectional aliasing without going through AlphaVarSet().
+  # Remove this call in Phase 2 alongside the other shim call sites.
+  data <- .av_add_compat_aliases(data)
 
   if (is.null(meta$active_score)) {
-    meta$active_score <- "score"
+    meta$active_score <- "quantile_score"
   }
-  
+
   structure(
     list(
-      data = data,
-      meta = meta,
-      stats = list() # Placeholder for future results
+      data  = data,
+      meta  = meta,
+      stats = list()
     ),
     class = "AlphaVarSet"
   )
@@ -26,40 +30,52 @@ new_AlphaVarSet <- function(data, meta = list()) {
 
 #' Validator for AlphaVarSet objects
 #'
-#' Checks if the object is structurally sound.
-#' Only `variant_id` and `score` are strictly required. All other columns
-#' (including `modality`, `gene`, `coords`, etc.) are optional and will be
-#' preserved if present.
+#' Checks that the object exposes the new-contract columns: \code{variant_id}
+#' plus at least one of \code{quantile_score} or \code{raw_score}, each numeric
+#' when present. If \code{meta$active_score} is set, the column it references
+#' must exist and be numeric.
 #'
-#' @param x An AlphaVarSet object.
+#' @param x An \code{AlphaVarSet} object.
 #' @return The object if valid, error otherwise.
 #' @keywords internal
 validate_AlphaVarSet <- function(x) {
-  # 1. Check class
   if (!inherits(x, "AlphaVarSet")) {
     stop("Object is not of class 'AlphaVarSet'", call. = FALSE)
   }
-  
-  # 2. Check essential internal columns (FLEXIBLE ARCHITECTURE)
-  # Only variant_id and score are REQUIRED - all other columns are optional
-  required_cols <- c("variant_id", "score")
-  missing_cols <- setdiff(required_cols, names(x$data))
-  
-  if (length(missing_cols) > 0) {
+
+  if (!"variant_id" %in% names(x$data)) {
+    stop("Invalid AlphaVarSet: column 'variant_id' is required.", call. = FALSE)
+  }
+
+  has_q <- "quantile_score" %in% names(x$data)
+  has_r <- "raw_score"      %in% names(x$data)
+  if (!has_q && !has_r) {
     stop(
-      "Invalid AlphaVarSet: Missing required columns: ", 
-      paste(missing_cols, collapse = ", "),
-      ". At minimum, 'variant_id' and 'score' must be present.",
+      "Invalid AlphaVarSet: must contain at least one of ",
+      "'quantile_score' or 'raw_score'.",
       call. = FALSE
     )
   }
-  
-  # 3. Check data types
-  if (!is.numeric(x$data$score)) {
-    stop("Invalid AlphaVarSet: 'score' column must be numeric.", call. = FALSE)
+  if (has_q && !is.numeric(x$data$quantile_score)) {
+    stop("Invalid AlphaVarSet: 'quantile_score' must be numeric.", call. = FALSE)
   }
-  
-  return(x)
+  if (has_r && !is.numeric(x$data$raw_score)) {
+    stop("Invalid AlphaVarSet: 'raw_score' must be numeric.", call. = FALSE)
+  }
+
+  active <- x$meta$active_score
+  if (!is.null(active) && nzchar(active)) {
+    if (!active %in% names(x$data)) {
+      stop("Invalid AlphaVarSet: meta$active_score = '", active,
+           "' but no such column exists.", call. = FALSE)
+    }
+    if (!is.numeric(x$data[[active]])) {
+      stop("Invalid AlphaVarSet: active score column '", active,
+           "' must be numeric.", call. = FALSE)
+    }
+  }
+
+  x
 }
 
 #' Helper to create the object safely
@@ -68,37 +84,57 @@ AlphaVarSet <- function(data, meta = list()) {
   validate_AlphaVarSet(new_AlphaVarSet(data, meta))
 }
 
+# PHASE-1 COMPAT SHIM. Delete in Phase 2.
+# Bidirectional aliases between canonical AlphaGenome column names and the
+# legacy aliases still read by downstream code and test fixtures. Phase 2
+# migrates downstream code to canonical names + get_sc(), at which point
+# this helper and its call site in new_AlphaVarSet() can be removed
+# atomically. Grep: `.av_add_compat_aliases` and `PHASE-1 COMPAT`.
+.av_add_compat_aliases <- function(df) {
+  # Canonical to legacy: downstream code still reads $score, $gene, $modality, $coords.
+  if ("quantile_score"  %in% names(df) && !"score"    %in% names(df)) df$score    <- df$quantile_score
+  if ("gene_name"       %in% names(df) && !"gene"     %in% names(df)) df$gene     <- df$gene_name
+  if ("output_type"     %in% names(df) && !"modality" %in% names(df)) df$modality <- df$output_type
+  if ("scored_interval" %in% names(df) && !"coords"   %in% names(df)) df$coords   <- df$scored_interval
+
+  # Legacy to canonical: only score gets propagated, because the validator
+  # requires quantile_score or raw_score. Synthesizing canonical gene_name
+  # /output_type/scored_interval from legacy names would collide with NSE
+  # function arguments such as av_get_variants_in_gene(obj, gene_name).
+  if ("score" %in% names(df) && !"quantile_score" %in% names(df)) df$quantile_score <- df$score
+  df
+}
+
 #' Print method for AlphaVarSet
-#' 
-#' Gives a nice summary in the console when typing the object name.
-#' @param x An AlphaVarSet object.
+#'
+#' @param x An \code{AlphaVarSet} object.
 #' @param ... Additional arguments.
 #' @export
 print.AlphaVarSet <- function(x, ...) {
-  n_vars <- nrow(x$data)
+  n_vars   <- nrow(x$data)
   n_unique <- dplyr::n_distinct(x$data$variant_id)
   cat("=== AlphaVarSet Object ===\n")
   cat("Entries:   ", format(n_vars, big.mark = ","), "\n")
   cat("Variants:  ", format(n_unique, big.mark = ","), "\n")
-  
-  # Modality is optional - only show if present
-  if ("modality" %in% names(x$data)) {
-    n_mods <- length(unique(x$data$modality))
+
+  if ("output_type" %in% names(x$data)) {
+    n_mods <- length(unique(x$data$output_type))
     cat("Modalities:", n_mods, "\n")
   }
-  
-  # Show additional columns count
-  extra_cols <- setdiff(names(x$data), c("variant_id", "score", "modality", "gene", "coords"))
+
+  canonical_core <- c("variant_id", "quantile_score", "raw_score",
+                      "output_type", "gene_name", "scored_interval")
+  compat_aliases <- c("score", "modality", "gene", "coords")
+  extra_cols <- setdiff(names(x$data), c(canonical_core, compat_aliases))
   if (length(extra_cols) > 0) {
-    cat("Columns:   ", ncol(x$data), "(incl.", length(extra_cols), "custom)\n")
+    cat("Columns:   ", ncol(x$data),
+        "(incl.", length(extra_cols), "extra)\n")
   }
-  
-  # Show active score mode
-  active <- x$meta$active_score %||% "score"
-  if (active != "score") {
+
+  active <- x$meta$active_score
+  if (!is.null(active) && nzchar(active)) {
     cat("Score Mode:", active, "\n")
   }
-  
   cat("Source:    ", x$meta$filename %||% "Unknown", "\n")
   if (length(x$stats) > 0) {
     cat("Computed:  ", paste(names(x$stats), collapse = ", "), "\n")
@@ -109,82 +145,61 @@ print.AlphaVarSet <- function(x, ...) {
 
 #' Set Active Score Type
 #'
-#' Switch between quantile score and raw score for all downstream analyses.
-#' Changing the active score clears cached statistics to prevent stale results.
+#' Switch between quantile and raw score for downstream analyses. Cached
+#' statistics are cleared on a real mode change to prevent stale results.
 #'
-#' @param obj An AlphaVarSet object.
-#' @param score_type Character: "quantile" (default) or "raw".
+#' @param obj An \code{AlphaVarSet} object.
+#' @param score_type Character: \code{"quantile"} (default) or \code{"raw"}.
 #'
-#' @return The modified AlphaVarSet object with updated meta$active_score.
+#' @return The modified \code{AlphaVarSet} with updated \code{meta$active_score}.
 #' @export
 #' @examples
-#' example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
-#' obj <- av_import_csv(example_file)
-#' # Check current active score
-#' obj$meta$active_score
-#' # Switching to raw only works if raw_score column exists
 #' \dontrun{
+#' obj <- av_import_csv("variant_scores.csv")
 #' obj <- av_set_active_score(obj, "raw")
 #' }
 av_set_active_score <- function(obj, score_type = c("quantile", "raw")) {
   validate_AlphaVarSet(obj)
-  
   score_type <- match.arg(score_type)
-  
-  # Map user-friendly names to internal column names
-  new_col <- if (score_type == "raw") "raw_score" else "score"
-  
 
-  # Check if raw_score exists when switching to raw mode
-  if (new_col == "raw_score" && !("raw_score" %in% names(obj$data))) {
+  new_col <- if (score_type == "raw") "raw_score" else "quantile_score"
+
+  if (!new_col %in% names(obj$data)) {
     stop(
-      "Cannot switch to raw score mode: 'raw_score' column not found in data.\n",
-      "Available columns: ", paste(head(names(obj$data), 10), collapse = ", "),
+      "Cannot switch to '", score_type, "' mode: column '", new_col,
+      "' not found in data.\nAvailable: ",
+      paste(utils::head(names(obj$data), 10), collapse = ", "),
       call. = FALSE
     )
   }
-  
-  # Check if we're actually changing
-  old_col <- obj$meta$active_score %||% "score"
+
+  old_col <- obj$meta$active_score %||% "quantile_score"
   if (new_col != old_col) {
-    # Clear stats to prevent stale calculations
     obj$stats <- list()
     rlang::inform(paste0(
-      "Switched active score: ", old_col, " -> ", new_col, ". ",
-      "Statistics cleared."
+      "Switched active score: ", old_col, " -> ", new_col,
+      ". Statistics cleared."
     ))
   }
-  
   obj$meta$active_score <- new_col
-  return(obj)
+  obj
 }
 
 #' Extract Active Score Vector
 #'
-#' Convenience accessor that returns the numeric score vector corresponding
-#' to the currently active score mode (\code{"score"} for quantile,
-#' \code{"raw_score"} for raw).
+#' Returns the numeric score vector for the currently active score column
+#' (\code{"quantile_score"} or \code{"raw_score"}).
 #'
 #' @param obj An \code{AlphaVarSet} object.
 #'
-#' @return A numeric vector of scores (length = \code{nrow(obj$data)}).
+#' @return A numeric vector of length \code{nrow(obj$data)}.
 #' @export
 #' @examples
-#' example_file <- system.file("extdata", "example_scores_adjusted.csv",
-#'                             package = "AlphaVaR")
-#' obj <- av_import_csv(example_file)
-#' scores <- av_get_scores(obj)
-#' head(scores)
+#' \dontrun{
+#' obj <- av_import_csv("variant_scores.csv")
+#' head(av_get_scores(obj))
+#' }
 av_get_scores <- function(obj) {
   validate_AlphaVarSet(obj)
-  score_col <- get_sc(obj)
-
-  if (!score_col %in% names(obj$data)) {
-    rlang::abort(paste0(
-      "Active score column '", score_col, "' not found in $data. ",
-      "Switch back with av_set_active_score(obj, 'quantile')."
-    ))
-  }
-
-  obj$data[[score_col]]
+  obj$data[[get_sc(obj)]]
 }

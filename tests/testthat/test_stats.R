@@ -1,4 +1,4 @@
-test_that("av_qc_summary returns AlphaVarQC with overview/numeric/categorical components", {
+test_that("av_qc_summary returns AlphaVarQC with correct structure", {
   dat <- dplyr::tibble(
     variant_id = 1:10,
     score      = c(rep(0.1, 5), rep(0.9, 5)),
@@ -9,42 +9,52 @@ test_that("av_qc_summary returns AlphaVarQC with overview/numeric/categorical co
   qc  <- av_qc_summary(obj)
 
   expect_s3_class(qc, "AlphaVarQC")
-  expect_named(qc, c("overview", "numeric", "categorical"))
+  expect_named(qc, c("summary", "score_col", "mean_score", "breakdowns"))
 
-  # overview: 1-row wide tibble
-  expect_equal(nrow(qc$overview), 1L)
-  expect_equal(qc$overview$n_entries,    10L)
-  expect_equal(qc$overview$n_variants,   10L)
-  expect_equal(qc$overview$n_modalities,  2L)
-  expect_equal(qc$overview$n_genes,       1L)
-  expect_equal(qc$overview$mean_score,    0.5)
-  expect_equal(qc$overview$score_col,     "score")
+  # $summary: tibble with correct columns (absolute + relative)
+  expect_true(is.data.frame(qc$summary))
+  expect_equal(names(qc$summary),
+               c("field", "n_unique", "pct_unique", "n_missing", "pct_missing",
+                 "n_empty", "pct_empty"))
 
-  # numeric: one row per numeric column; all stat columns present
-  expect_true("column" %in% names(qc$numeric))
-  expect_true(all(c("mean", "median", "mode", "iqr", "min", "max", "range", "sd", "n_missing")
-                  %in% names(qc$numeric)))
-  score_row <- qc$numeric[qc$numeric$column == "score", ]
-  expect_equal(score_row$min,       0.1)
-  expect_equal(score_row$max,       0.9)
-  expect_equal(score_row$n_missing, 0L)
+  # entries row
+  entries <- qc$summary[qc$summary$field == "entries", ]
+  expect_equal(nrow(entries), 1L)
+  expect_equal(entries$n_unique[[1L]],  10L)
+  expect_equal(entries$n_missing[[1L]], 0L)
+  expect_equal(entries$n_empty[[1L]],   0L)
 
-  # categorical: one row per non-numeric column
-  expect_true(all(c("column", "n_unique", "n_missing", "n_empty") %in% names(qc$categorical)))
-  mod_row <- qc$categorical[qc$categorical$column == "modality", ]
-  expect_equal(mod_row$n_unique,  2L)
-  expect_equal(mod_row$n_missing, 0L)
+  # variant_id row: 10 distinct (all unique)
+  vid <- qc$summary[qc$summary$field == "variant_id", ]
+  expect_equal(vid$n_unique[[1L]], 10L)
+
+  # modality row: 2 distinct values
+  mod <- qc$summary[qc$summary$field == "modality", ]
+  expect_equal(mod$n_unique[[1L]], 2L)
+  expect_equal(mod$n_missing[[1L]], 0L)
+
+  # gene row: 1 distinct value
+  gn <- qc$summary[qc$summary$field == "gene", ]
+  expect_equal(gn$n_unique[[1L]], 1L)
+
+  # scalar slots
+  expect_equal(qc$score_col,  "quantile_score")
+  expect_equal(qc$mean_score, 0.5)
+  expect_true(is.list(qc$breakdowns))
 })
 
-test_that("av_qc_summary: n_variants counts distinct variant_ids, not rows", {
+test_that("av_qc_summary: variant_id n_unique counts distinct values, not rows", {
   dat <- dplyr::tibble(
     variant_id = rep(paste0("v", 1:5), 2),
     score      = runif(10)
   )
   obj <- AlphaVarSet(dat)
   qc  <- av_qc_summary(obj)
-  expect_equal(qc$overview$n_variants, 5L)
-  expect_equal(qc$overview$n_entries,  10L)
+
+  vid     <- qc$summary[qc$summary$field == "variant_id", ]
+  entries <- qc$summary[qc$summary$field == "entries", ]
+  expect_equal(vid$n_unique[[1L]],     5L)
+  expect_equal(entries$n_unique[[1L]], 10L)
 })
 
 test_that("av_qc_summary uses active score column via get_sc()", {
@@ -59,26 +69,79 @@ test_that("av_qc_summary uses active score column via get_sc()", {
   qc_q <- av_qc_summary(obj_q)
   qc_r <- av_qc_summary(obj_r)
 
-  expect_equal(qc_q$overview$mean_score, mean(c(0.1, 0.2, 0.3, 0.4)))
-  expect_equal(qc_r$overview$mean_score, mean(c(10,  20,  30,  40)))
-  expect_equal(qc_q$overview$score_col, "score")
-  expect_equal(qc_r$overview$score_col, "raw_score")
+  expect_equal(qc_q$mean_score, mean(c(0.1, 0.2, 0.3, 0.4)))
+  expect_equal(qc_r$mean_score, mean(c(10,  20,  30,  40)))
+  expect_equal(qc_q$score_col, "quantile_score")
+  expect_equal(qc_r$score_col, "raw_score")
 })
 
-test_that("av_qc_summary: n_missing and n_empty are counted separately", {
+test_that("av_qc_summary: n_missing and n_empty counted separately for tracked fields", {
   dat <- dplyr::tibble(
     variant_id = 1:5,
     score      = c(1, 2, NA, 4, 5),
-    label      = c("A", NA, "", "  ", "B")
+    modality   = c("A", NA, "", "  ", "B")
   )
   obj <- AlphaVarSet(dat)
   qc  <- av_qc_summary(obj)
 
-  expect_equal(qc$numeric[qc$numeric$column == "score", ]$n_missing, 1L)
+  mod <- qc$summary[qc$summary$field == "modality", ]
+  expect_equal(mod$n_missing[[1L]], 1L)
+  expect_equal(mod$n_empty[[1L]],   2L)
+})
 
-  lbl <- qc$categorical[qc$categorical$column == "label", ]
-  expect_equal(lbl$n_missing, 1L)
-  expect_equal(lbl$n_empty,   2L)
+test_that("av_qc_summary: extra_cols werden beruecksichtigt", {
+  dat <- dplyr::tibble(
+    variant_id = 1:4,
+    score      = runif(4),
+    custom_col = c("X", "Y", NA, "X")
+  )
+  obj <- AlphaVarSet(dat)
+  qc  <- av_qc_summary(obj, extra_cols = "custom_col")
+
+  expect_true("custom_col" %in% qc$summary$field)
+  cc <- qc$summary[qc$summary$field == "custom_col", ]
+  expect_equal(cc$n_unique[[1L]],  2L)
+  expect_equal(cc$n_missing[[1L]], 1L)
+})
+
+test_that("av_qc_summary: pct_missing und pct_empty korrekt berechnet", {
+  dat <- dplyr::tibble(
+    variant_id = 1:5,
+    score      = runif(5),
+    modality   = c("A", NA, "", "  ", "B")
+  )
+  obj <- AlphaVarSet(dat)
+  qc  <- av_qc_summary(obj)
+
+  mod <- qc$summary[qc$summary$field == "modality", ]
+  expect_equal(mod$pct_missing[[1L]], 20)   # 1/5 * 100
+  expect_equal(mod$pct_empty[[1L]],   40)   # 2/5 * 100
+
+  entries <- qc$summary[qc$summary$field == "entries", ]
+  expect_equal(entries$pct_unique[[1L]],  100)
+  expect_equal(entries$pct_missing[[1L]],   0)
+  expect_equal(entries$pct_empty[[1L]],     0)
+})
+
+test_that("av_qc_breakdown extended=TRUE haengt Score-Statistiken an", {
+  dat <- dplyr::tibble(
+    variant_id = 1:6,
+    score      = c(0.1, 0.2, 0.8, 0.9, 0.5, 0.6),
+    modality   = c("A", "A", "B", "B", "A", "B")
+  )
+  obj <- AlphaVarSet(dat)
+  bd  <- suppressWarnings(av_qc_breakdown(obj, "modality", extended = TRUE))
+
+  expect_true(all(c("mean", "median", "mode", "iqr", "min", "max", "range", "sd")
+                  %in% names(bd)))
+  a_row <- bd[bd$level == "A", ]
+  expect_equal(a_row$mean[[1L]], mean(c(0.1, 0.2, 0.5)), tolerance = 1e-9)
+})
+
+test_that("av_qc_breakdown extended=TRUE gibt Warning aus", {
+  dat <- dplyr::tibble(variant_id = 1:3, score = runif(3), modality = c("A", "A", "B"))
+  obj <- AlphaVarSet(dat)
+  expect_warning(av_qc_breakdown(obj, "modality", extended = TRUE), "aggregated")
 })
 
 test_that("av_qc_breakdown returns per-level frequency table", {

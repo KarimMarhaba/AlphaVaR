@@ -4,30 +4,26 @@
 \alias{av_import_csv}
 \title{Import AlphaGenome Results}
 \usage{
-av_import_csv(file, col_map = list(), sep = ",")
+av_import_csv(file, sep = ",", verbose = TRUE)
 }
 \arguments{
-\item{file}{Path to the CSV file.}
+\item{file}{Path to the AlphaGenome CSV file.}
 
-\item{col_map}{A named list mapping internal names to CSV headers.
-Defaults to: list(score = "quantile_score", raw_score = "raw_score",
-modality = "output_type", variant_id = "variant_id",
-gene = "gene_name", coords = "scored_interval").
-Only \code{variant_id} and \code{score} are strictly required; all others are optional.}
+\item{sep}{Field separator (default \code{","}).}
 
-\item{sep}{Separator for the file (default ",").}
+\item{verbose}{Logical. If \code{TRUE} (default), emit progress messages.}
 }
 \value{
-An \code{AlphaVarSet} object with ALL columns from the CSV preserved.
+An \code{AlphaVarSet} object with all CSV columns preserved.
 }
 \description{
-Reads a CSV file and creates an AlphaVarSet object.
-It standardizes column names based on a provided mapping while preserving
-ALL original columns from the CSV for flexible downstream analysis.
+Reads an AlphaGenome CSV file and creates an \code{AlphaVarSet} object.
+AlphaGenome ships a stable schema. Column names are preserved verbatim
+(e.g. \code{variant_id}, \code{quantile_score}, \code{raw_score},
+\code{output_type}, \code{gene_name}, \code{scored_interval}).
 }
 \examples{
-# Import the example dataset included with the package
-example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
-obj <- av_import_csv(example_file)
-obj
+\dontrun{
+obj <- av_import_csv("variant_scores.csv")
+}
 }

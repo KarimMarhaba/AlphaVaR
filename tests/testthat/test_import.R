@@ -1,7 +1,4 @@
 test_that("Import creates a valid AlphaVarSet object", {
-  
-  # 1. Create a dummy CSV file matches DEFAULT mapping
-  # Default map expects: quantile_score, output_type, variant_id, gene_name
   dummy_file <- tempfile(fileext = ".csv")
   write.csv(data.frame(
     variant_id = c("var1", "var2"),
@@ -10,81 +7,139 @@ test_that("Import creates a valid AlphaVarSet object", {
     gene_name = c("GENE1", "GENE2"),
     scored_interval = c("chr1:100-200", "chr1:300-400")
   ), dummy_file, row.names = FALSE)
-  
-  # 2. Run Import (Using defaults)
-  obj <- av_import_csv(dummy_file)
-  
-  # 3. Assertions
+
+  obj <- av_import_csv(dummy_file, verbose = FALSE)
+
   expect_s3_class(obj, "AlphaVarSet")
+  expect_true(is.numeric(obj$data$quantile_score))
   expect_true(is.numeric(obj$data$score))
   expect_equal(nrow(obj$data), 2)
-  expect_equal(as.character(obj$data$modality[1]), "ATAC") 
-  
+  expect_equal(as.character(obj$data$output_type[1]), "ATAC")
+  expect_equal(as.character(obj$data$modality[1]), "ATAC")
+
   unlink(dummy_file)
 })
 
-test_that("Custom mapping works", {
-  # CSV with weird names
-  dummy_file <- tempfile(fileext = ".csv")
-  write.csv(data.frame(
-    my_id = "var1",
-    my_val = 0.8,
-    my_assay = "CAGE",
-    my_gene = "G1"
-  ), dummy_file, row.names = FALSE)
-  
-  # Import with explicit map
-  obj <- av_import_csv(dummy_file, col_map = list(
-    variant_id = "my_id", 
-    score = "my_val", 
-    modality = "my_assay",
-    gene = "my_gene"
-  ))
-  
-  expect_equal(obj$data$score[1], 0.8)
-  expect_equal(as.character(obj$data$modality[1]), "CAGE")
-  
-  unlink(dummy_file)
-})
-
-test_that("Import fails gracefully with missing REQUIRED columns", {
-  # CSV without 'quantile_score' (required) - only variant_id and score are mandatory
+test_that("Import fails gracefully when score columns are missing", {
   dummy_file <- tempfile(fileext = ".csv")
   write.csv(data.frame(
     variant_id = c("var1"),
-    output_type = c("Brain")  # has modality but missing score
+    output_type = c("Brain")
   ), dummy_file, row.names = FALSE)
-  
-  # Should error because 'score' (quantile_score) is missing
-  expect_error(av_import_csv(dummy_file), "Missing")
-  
+
+  expect_error(
+    av_import_csv(dummy_file, verbose = FALSE),
+    "quantile_score.*raw_score"
+  )
+
   unlink(dummy_file)
 })
 
-test_that("Import succeeds with only required columns (flexible architecture)", {
-  # CSV with only variant_id and score - modality is now OPTIONAL
+test_that("Import fails when variant_id is missing", {
+  dummy_file <- tempfile(fileext = ".csv")
+  write.csv(data.frame(
+    quantile_score = 0.5,
+    output_type = "ATAC"
+  ), dummy_file, row.names = FALSE)
+
+  expect_error(
+    av_import_csv(dummy_file, verbose = FALSE),
+    "variant_id"
+  )
+
+  unlink(dummy_file)
+})
+
+test_that("Import succeeds with only required columns", {
   dummy_file <- tempfile(fileext = ".csv")
   write.csv(data.frame(
     variant_id = c("var1", "var2"),
     quantile_score = c(0.5, 0.8)
   ), dummy_file, row.names = FALSE)
-  
-  # Should succeed - only variant_id and score are required
-  obj <- av_import_csv(dummy_file)
+
+  obj <- av_import_csv(dummy_file, verbose = FALSE)
   expect_s3_class(obj, "AlphaVarSet")
   expect_equal(nrow(obj$data), 2)
-  expect_true(is.numeric(obj$data$score))
-  
-  # Modality should NOT be present
+  expect_true(is.numeric(obj$data$quantile_score))
+
+  expect_false("output_type" %in% names(obj$data))
   expect_false("modality" %in% names(obj$data))
-  
+
   unlink(dummy_file)
 })
 
+test_that("Import preserves AlphaGenome column names verbatim", {
+  dummy_file <- tempfile(fileext = ".csv")
+  write.csv(data.frame(
+    variant_id = "var1",
+    quantile_score = 0.5,
+    raw_score = 1.2,
+    output_type = "ATAC",
+    gene_name = "G1",
+    scored_interval = "chr1:1-2"
+  ), dummy_file, row.names = FALSE)
 
-# ===========================================================================
-# TASK_performance_optimization: Factor Casting Tests
-# ===========================================================================
+  obj <- av_import_csv(dummy_file, verbose = FALSE)
+
+  for (canonical in c("quantile_score", "raw_score", "output_type",
+                      "gene_name", "scored_interval")) {
+    expect_true(canonical %in% names(obj$data), label = canonical)
+  }
+
+  unlink(dummy_file)
+})
+
+test_that("Import defaults meta$active_score to 'quantile_score'", {
+  dummy_file <- tempfile(fileext = ".csv")
+  write.csv(data.frame(
+    variant_id = "var1",
+    quantile_score = 0.5,
+    raw_score = 1.2
+  ), dummy_file, row.names = FALSE)
+
+  obj <- av_import_csv(dummy_file, verbose = FALSE)
+  expect_equal(obj$meta$active_score, "quantile_score")
+
+  unlink(dummy_file)
+})
+
+test_that("Import falls back to 'raw_score' when quantile_score absent", {
+  dummy_file <- tempfile(fileext = ".csv")
+  write.csv(data.frame(
+    variant_id = "var1",
+    raw_score = 1.2
+  ), dummy_file, row.names = FALSE)
+
+  obj <- av_import_csv(dummy_file, verbose = FALSE)
+  expect_equal(obj$meta$active_score, "raw_score")
+
+  unlink(dummy_file)
+})
+
+test_that("Import with verbose = FALSE produces no inform messages", {
+  dummy_file <- tempfile(fileext = ".csv")
+  write.csv(data.frame(
+    variant_id = "var1",
+    quantile_score = 0.5
+  ), dummy_file, row.names = FALSE)
+
+  expect_no_message(av_import_csv(dummy_file, verbose = FALSE))
+
+  unlink(dummy_file)
+})
+
+test_that("Import does not write col_map_used to meta", {
+  dummy_file <- tempfile(fileext = ".csv")
+  write.csv(data.frame(
+    variant_id = "var1",
+    quantile_score = 0.5
+  ), dummy_file, row.names = FALSE)
+
+  obj <- av_import_csv(dummy_file, verbose = FALSE)
+  expect_null(obj$meta$col_map_used)
+
+  unlink(dummy_file)
+})
 
 test_that("Import converts target metadata columns to factor", {
   dummy_file <- tempfile(fileext = ".csv")
@@ -99,22 +154,18 @@ test_that("Import converts target metadata columns to factor", {
     variant_scorer = rep("AlphaGenome", 6)
   ), dummy_file, row.names = FALSE)
 
-  obj <- av_import_csv(dummy_file)
+  obj <- av_import_csv(dummy_file, verbose = FALSE)
 
-  # All target columns that are present should be factors
-  expect_true(is.factor(obj$data$modality))
+  expect_true(is.factor(obj$data$output_type))
   expect_true(is.factor(obj$data$track_name))
   expect_true(is.factor(obj$data$biosample_name))
   expect_true(is.factor(obj$data$biosample_type))
   expect_true(is.factor(obj$data$data_source))
   expect_true(is.factor(obj$data$variant_scorer))
+  expect_true(is.factor(obj$data$modality))
 
-  # Score must remain numeric
-
-  expect_true(is.numeric(obj$data$score))
-
-  # Factor levels should match unique values
-  expect_setequal(levels(obj$data$modality), c("ATAC", "DNASE"))
+  expect_true(is.numeric(obj$data$quantile_score))
+  expect_setequal(levels(obj$data$output_type), c("ATAC", "DNASE"))
 
   unlink(dummy_file)
 })
@@ -127,11 +178,10 @@ test_that("Factor columns work correctly with dplyr filter operations", {
     output_type = c("ATAC", "DNASE", "ATAC", "DNASE")
   ), dummy_file, row.names = FALSE)
 
-  obj <- av_import_csv(dummy_file)
-  expect_true(is.factor(obj$data$modality))
+  obj <- av_import_csv(dummy_file, verbose = FALSE)
+  expect_true(is.factor(obj$data$output_type))
 
-  # dplyr filter must work on factor columns (character == factor comparison)
-  filtered <- obj$data |> dplyr::filter(modality == "ATAC")
+  filtered <- obj$data |> dplyr::filter(output_type == "ATAC")
   expect_equal(nrow(filtered), 2)
 
   unlink(dummy_file)
@@ -150,16 +200,13 @@ test_that("Factor casting reduces memory footprint for redundant metadata", {
     track_name = sample(paste0("track_", 1:5), n, replace = TRUE)
   ), dummy_file_char, row.names = FALSE)
 
-  # Import with factor casting (current implementation)
-  obj_factor <- av_import_csv(dummy_file_char)
+  obj_factor <- av_import_csv(dummy_file_char, verbose = FALSE)
 
-  # Manually import without factor casting for comparison
   raw_data <- readr::read_delim(dummy_file_char, delim = ",", show_col_types = FALSE)
 
   size_factor <- lobstr::obj_size(obj_factor$data)
   size_char <- lobstr::obj_size(raw_data)
 
-  # Factor version should be smaller (or at minimum not larger)
   expect_true(size_factor <= size_char,
               label = paste0("Factor (", size_factor, ") should be <= Character (", size_char, ")"))
 

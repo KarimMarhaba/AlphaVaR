@@ -4,8 +4,6 @@
 #' computes enrichment statistics, and launches an interactive Shiny explorer.
 #'
 #' @param file Path to an AlphaGenome variant scores CSV file.
-#' @param col_map Optional named list to map CSV columns to internal names.
-#'   See \code{\link{av_import_csv}} for details.
 #' @param max_upload_mb Numeric. Maximum file upload size in megabytes (default 500).
 #'   Passed through to \code{\link{av_run_shiny}}.
 #' @return This function does not return; it interrupts R execution to run the app.
@@ -22,10 +20,9 @@
 #' @importFrom shiny runApp shinyOptions
 #' @importFrom bslib bs_theme
 #' @importFrom shinyjs useShinyjs addClass removeClass
-av_explore <- function(file, col_map = list(), max_upload_mb = 500) {
-  # Import data
+av_explore <- function(file, max_upload_mb = 500) {
   message("Importing data...")
-  obj <- av_import_csv(file, col_map = col_map)
+  obj <- av_import_csv(file)
 
   # Compute statistics
   message("Computing enrichment statistics...")

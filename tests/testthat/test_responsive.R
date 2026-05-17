@@ -106,9 +106,11 @@ test_that(".av_scaled_size with default factor 1", {
 # --- av_plot_ecdf no longer takes scale_factor ---
 
 test_that("av_plot_ecdf works without scale_factor param", {
-  obj <- av_import_csv(
-    system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
-  )
+  test_file <- system.file("extdata", "example_scores_adjusted.csv",
+                           package = "AlphaVaR")
+  skip_if(!nzchar(test_file) || !file.exists(test_file),
+          "Example CSV not available in inst/extdata")
+  obj <- av_import_csv(test_file, verbose = FALSE)
   p <- av_plot_ecdf(obj)
   expect_s3_class(p, "gg")
 })
@@ -124,16 +126,11 @@ test_that(".av_estimate_height returns base_height for non-AlphaVarSet input", {
 })
 
 test_that(".av_estimate_height calculates correctly with modalities", {
-  obj <- av_import_csv(
-    system.file("extdata", package = "AlphaVaR") |>
-      list.files(pattern = "\\.csv$", full.names = TRUE) |>
-      head(1)
-  )
+  candidates <- system.file("extdata", package = "AlphaVaR") |>
+    list.files(pattern = "\\.csv$", full.names = TRUE)
+  skip_if(length(candidates) == 0, "No test CSV available in extdata")
 
-  if (is.null(obj)) {
-    skip("No test CSV available in extdata")
-  }
-
+  obj <- av_import_csv(candidates[1], verbose = FALSE)
   h <- .av_estimate_height(obj, base_height = 400, per_element = 120)
   n_mod <- dplyr::n_distinct(obj$data$modality, na.rm = TRUE)
   expect_equal(h, as.integer(400 + n_mod * 120))

@@ -21,7 +21,8 @@ test_that("av_run_shiny accepts NULL and AlphaVarSet objects", {
 test_that("av_explore has correct signature", {
   args <- formals(av_explore)
   expect_true("file" %in% names(args))
-  expect_true("col_map" %in% names(args))
+  expect_true("max_upload_mb" %in% names(args))
+  expect_false("col_map" %in% names(args))
 })
 
 test_that("Shiny app directory exists", {
