@@ -26,7 +26,7 @@ does NOT modify the input object.
 }
 \details{
 Internally calls \code{av_aggregate_genes()} for the max quantile score
-and \code{av_calc_enrichment(group_by = "gene")} for Fisher's Exact Test
+and \code{av_calc_enrichment(group_by = "gene_name")} for Fisher's Exact Test
 p-values. Results are joined into a single tibble.
 }
 \examples{

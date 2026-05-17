@@ -1,12 +1,12 @@
 # tests/testthat/test_cohort_builder.R
 # Tests for av_tag_cohort()
 
-# Helper: create a minimal multi-modality AlphaVarSet
+# Helper: create a minimal multi-output_type AlphaVarSet
 make_cohort_obj <- function() {
   data <- tibble::tibble(
     variant_id = c("v1", "v1", "v2", "v2", "v3", "v3"),
-    modality   = c("ATAC", "RNAseq", "ATAC", "RNAseq", "ATAC", "RNAseq"),
-    score      = c(0.9, 0.5, 0.4, 0.8, 0.7, 0.6)
+    output_type   = c("ATAC", "RNAseq", "ATAC", "RNAseq", "ATAC", "RNAseq"),
+    quantile_score      = c(0.9, 0.5, 0.4, 0.8, 0.7, 0.6)
   )
   obj <- new_AlphaVarSet(data, meta = list(source = "test"))
   obj
@@ -46,7 +46,7 @@ test_that("scope='variants' tags all rows of matched variant_ids", {
   # Filter: only v1 ATAC rows
   filtered <- obj
   filtered$data <- obj$data[obj$data$variant_id == "v1" &
-                               obj$data$modality  == "ATAC", ]
+                               obj$data$output_type  == "ATAC", ]
 
   result <- av_tag_cohort(obj, filtered, "CohortA", scope = "variants")
 
@@ -76,14 +76,14 @@ test_that("scope='rows' tags only exact matching rows", {
   # Only v1-ATAC row
   filtered <- obj
   filtered$data <- obj$data[obj$data$variant_id == "v1" &
-                               obj$data$modality  == "ATAC", ]
+                               obj$data$output_type  == "ATAC", ]
 
   result <- av_tag_cohort(obj, filtered, "CohortB", scope = "rows")
 
   v1_atac <- result$data[result$data$variant_id == "v1" &
-                            result$data$modality  == "ATAC", ]
+                            result$data$output_type  == "ATAC", ]
   v1_rna  <- result$data[result$data$variant_id == "v1" &
-                            result$data$modality  == "RNAseq", ]
+                            result$data$output_type  == "RNAseq", ]
 
   expect_equal(v1_atac$custom_cohort, "CohortB")
   expect_equal(v1_rna$custom_cohort,  "Unassigned")
@@ -162,7 +162,7 @@ test_that("custom_cohort column is usable in av_compare_groups", {
   # Should run without error
   result <- av_compare_groups(obj,
     group_by   = "custom_cohort",
-    compare_by = "modality",
+    compare_by = "output_type",
     min_n      = 1
   )
   expect_s3_class(result, "AlphaVarSet")

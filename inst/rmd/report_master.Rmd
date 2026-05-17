@@ -75,20 +75,11 @@ if (!is.null(history) && length(history) > 0) {
 
 ```{r qc-overview}
 qc_all <- av_qc_summary(obj)
-ov <- qc_all$overview
-qc_overview <- data.frame(
-  Metric = c("Entries", "Variants", "Modalities", "Genes", "Mean Score", "Score Column"),
-  Value  = c(
-    format(ov$n_entries,    big.mark = ","),
-    format(ov$n_variants,   big.mark = ","),
-    ifelse(is.na(ov$n_modalities), "N/A", as.character(ov$n_modalities)),
-    ifelse(is.na(ov$n_genes),      "N/A", as.character(ov$n_genes)),
-    round(ov$mean_score, 4),
-    ov$score_col
-  )
-)
-DT::datatable(qc_overview, caption = "Dataset overview",
-  rownames = FALSE, options = list(dom = "t", pageLength = 20),
+DT::datatable(qc_all$summary,
+  caption = paste0("Dataset overview | Score: ", qc_all$score_col,
+                   " | Mean: ", round(qc_all$mean_score, 4)),
+  rownames = FALSE,
+  options = list(dom = "t", pageLength = 20),
   class = "cell-border stripe")
 ```
 
@@ -101,7 +92,7 @@ av_plot_qc_dist(obj)
 ## Metadata Breakdown
 
 ```{r qc-breakdown, results='asis'}
-for (col in intersect(c("modality", "biosample_type", "tissue"), names(obj$data))) {
+for (col in intersect(c("output_type", "biosample_type", "tissue"), names(obj$data))) {
   bd <- tryCatch(av_qc_breakdown(obj, col = col), error = function(e) NULL)
   if (!is.null(bd) && nrow(bd) > 0) {
     cat(paste0("\n\n**", col, "**\n\n"))
@@ -120,8 +111,8 @@ for (col in intersect(c("modality", "biosample_type", "tissue"), names(obj$data)
 
 ```{r interval, fig.height=5, fig.width=12}
 .trymsg({
-  if (!any(c("scored_interval", "coords") %in% names(obj$data))) {
-    cat("*Interval view requires a `scored_interval` or `coords` column.*\n")
+  if (!("scored_interval" %in% names(obj$data))) {
+    cat("*Interval view requires a `scored_interval` column.*\n")
   } else {
     txdb <- NULL
     if (requireNamespace("TxDb.Hsapiens.UCSC.hg38.knownGene", quietly = TRUE))
@@ -232,7 +223,7 @@ cat("*Requires custom annotation columns.*\n")
 
 ```{r ranking, fig.height=7}
 .trymsg({
-  pref <- c("modality", "biosample_type", "tissue", "biosample_name")
+  pref <- c("output_type", "biosample_type", "tissue", "biosample_name")
   gcol <- pref[pref %in% names(obj$data)][1]
   if (is.na(gcol)) {
     cat_c <- names(obj$data)[vapply(obj$data, function(x) is.character(x) || is.factor(x), logical(1))]
@@ -247,7 +238,7 @@ cat("*Requires custom annotation columns.*\n")
 ```{r directionality, fig.height=6}
 .trymsg({
   if ("raw_score" %in% names(obj$data)) {
-    print(av_plot_directionality(obj, facet_by = "modality"))
+    print(av_plot_directionality(obj, facet_by = "output_type"))
   } else {
     cat("*Requires a `raw_score` column.*\n")
   }

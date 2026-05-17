@@ -7,7 +7,7 @@
 av_plot_ranking(
   obj,
   abs_score = TRUE,
-  group_by = "modality",
+  group_by = "output_type",
   filter_groups = NULL,
   orientation = c("horizontal", "vertical"),
   add_jitter = FALSE
@@ -18,7 +18,7 @@ av_plot_ranking(
 
 \item{abs_score}{Logical. Use absolute scores?}
 
-\item{group_by}{Character. Column name to group by (default "modality").}
+\item{group_by}{Character. Column name to group by (default "output_type").}
 
 \item{filter_groups}{Character vector. Optional subset of groups to display.}
 

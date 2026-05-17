@@ -4,7 +4,7 @@
 \alias{av_plot_locus}
 \title{Plot Genomic Locus (Manhattan-style)}
 \usage{
-av_plot_locus(obj, gene_name, flank_bp = 0, color_by = "modality")
+av_plot_locus(obj, gene_name, flank_bp = 0, color_by = "output_type")
 }
 \arguments{
 \item{obj}{An \code{AlphaVarSet} object.}
@@ -13,7 +13,7 @@ av_plot_locus(obj, gene_name, flank_bp = 0, color_by = "modality")
 
 \item{flank_bp}{Number of base pairs to extend the plotting window (default 500).}
 
-\item{color_by}{Column to map to color (default "modality").}
+\item{color_by}{Column to map to color (default "output_type").}
 }
 \value{
 A ggplot object.

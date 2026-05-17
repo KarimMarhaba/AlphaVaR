@@ -42,7 +42,7 @@ cat('<div style="background-color: #f0f4f8; border-left: 4px solid #2c5282; padd
 cat('<h4 style="margin-top: 0;">Reproducibility Header</h4>\n')
 
 # Active score
-active_score <- params$obj$meta$active_score %||% "score"
+active_score <- params$obj$meta$active_score %||% "quantile_score"
 score_label <- if (active_score == "raw_score") "Raw (Directional)" else "Quantile"
 cat(paste0('<p><strong>Score Mode:</strong> ', score_label, ' (<code>', active_score, '</code>)</p>\n'))
 

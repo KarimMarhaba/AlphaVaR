@@ -132,7 +132,7 @@ test_that(".av_estimate_height calculates correctly with modalities", {
 
   obj <- av_import_csv(candidates[1], verbose = FALSE)
   h <- .av_estimate_height(obj, base_height = 400, per_element = 120)
-  n_mod <- dplyr::n_distinct(obj$data$modality, na.rm = TRUE)
+  n_mod <- dplyr::n_distinct(obj$data$output_type, na.rm = TRUE)
   expect_equal(h, as.integer(400 + n_mod * 120))
 })
 
@@ -140,20 +140,20 @@ test_that(".av_estimate_height works with custom count_col", {
   obj <- new_AlphaVarSet(
     data = dplyr::tibble(
       variant_id = paste0("v", 1:10),
-      score = runif(10),
-      gene = rep(c("A", "B"), each = 5)
+      quantile_score = runif(10),
+      gene_name = rep(c("A", "B"), each = 5)
     ),
     meta = list(
       source_file = "test",
       n_original = 10L,
       import_time = Sys.time(),
       filter_history = list(),
-      active_score = "score"
+      active_score = "quantile_score"
     )
   )
 
   h <- .av_estimate_height(obj, base_height = 300, per_element = 100,
-                           count_col = "gene")
+                           count_col = "gene_name")
   # 2 unique genes
   expect_equal(h, as.integer(300 + 2 * 100))
 })
@@ -162,14 +162,14 @@ test_that(".av_estimate_height returns base_height when count_col missing", {
   obj <- new_AlphaVarSet(
     data = dplyr::tibble(
       variant_id = "v1",
-      score = 0.5
+      quantile_score = 0.5
     ),
     meta = list(
       source_file = "test",
       n_original = 1L,
       import_time = Sys.time(),
       filter_history = list(),
-      active_score = "score"
+      active_score = "quantile_score"
     )
   )
 
@@ -181,15 +181,15 @@ test_that(".av_estimate_height returns integer", {
   obj <- new_AlphaVarSet(
     data = dplyr::tibble(
       variant_id = "v1",
-      score = 0.5,
-      modality = "ATAC"
+      quantile_score = 0.5,
+      output_type = "ATAC"
     ),
     meta = list(
       source_file = "test",
       n_original = 1L,
       import_time = Sys.time(),
       filter_history = list(),
-      active_score = "score"
+      active_score = "quantile_score"
     )
   )
 

@@ -9,7 +9,7 @@ test_that("Report generation works", {
 
   # Mock Data
   dat <- dplyr::tibble(
-    variant_id = 1:20, score = runif(20), modality = "ATAC", gene = paste0("G", 1:20)
+    variant_id = 1:20, quantile_score = runif(20), output_type = "ATAC", gene_name = paste0("G", 1:20)
   )
   obj <- AlphaVarSet(dat)
   

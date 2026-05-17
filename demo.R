@@ -35,7 +35,7 @@ av_plot_qc_dist(av_set, type = "histogram")
 # 1. Calculate statistics
 #    - Fisher's Exact Test: Enrichment of high-impact variants (Burden)
 #    - Wilcoxon Rank Sum Test: Global distribution shift vs. background
-av_set <- av_calc_enrichment(av_set, group_by = "modality")
+av_set <- av_calc_enrichment(av_set, group_by = "output_type")
 
 # 2. Volcano Plot: Visualizing Significance vs. Effect Size (Log2OR)
 av_plot_volcano(av_set, label_top_n = 5)
@@ -60,7 +60,7 @@ print(head(gene_ranks))
 
 # 3. Locus Visualization (Drill-down)
 #    Visualizes variant scores spatially for the top-ranked gene
-top_gene <- gene_ranks$gene[1]
+top_gene <- gene_ranks$gene_name[1]
 av_plot_locus(av_set, gene_name = top_gene, flank_bp = 500)
 
 

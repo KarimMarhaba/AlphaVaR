@@ -16,6 +16,15 @@ support/
 __pycache__/
 *.pyc
 
+# Generated build artifacts
+..Rcheck/
+README.html
+paper/*.log
+paper/*.pdf
+
+# Claude Code local state
+.claude/
+
 # Large data files and generated R objects (not tracked in git)
 inst/extdata/archive/
 paper/figures/*.rds

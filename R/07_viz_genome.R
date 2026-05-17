@@ -61,7 +61,7 @@ parse_variant_position <- function(variant_id_vec) {
 #' @param obj An \code{AlphaVarSet} object.
 #' @param gene_name The gene to plot (filters variants for this gene).
 #' @param flank_bp Number of base pairs to extend the plotting window (default 500).
-#' @param color_by Column to map to color (default "modality").
+#' @param color_by Column to map to color (default "output_type").
 #'
 #' @return A ggplot object.
 #' @eval AlphaVaR:::av_doc_plot_info("locus")
@@ -70,20 +70,21 @@ parse_variant_position <- function(variant_id_vec) {
 #' @importFrom stringr str_match
 #' @importFrom scales comma
 #' @export
-av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "modality") {
+av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "output_type") {
   validate_AlphaVarSet(obj)
 
   dat <- obj$data
-  
+
   if (!"variant_id" %in% names(dat)) {
     stop("No 'variant_id' column found. Required for genomic locus plots.")
   }
-  if (!"gene" %in% names(dat)) {
-    stop("No 'gene' column found. Required for filtering by gene.")
+  if (!"gene_name" %in% names(dat)) {
+    stop("No 'gene_name' column found. Required for filtering by gene.")
   }
-  
-  sub_dat <- dat |> dplyr::filter(gene == gene_name)
-  if (nrow(sub_dat) == 0) stop(paste("No variants found for gene:", gene_name))
+
+  target <- gene_name
+  sub_dat <- dat |> dplyr::filter(.data$gene_name == .env$target)
+  if (nrow(sub_dat) == 0) stop(paste("No variants found for gene:", target))
   
   parsed <- parse_variant_position(sub_dat$variant_id)
   plot_dat <- dplyr::bind_cols(sub_dat, parsed) |>
@@ -126,10 +127,11 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "modality") {
     )
   }
   
+  score_col <- get_sc(obj)
   plot_summary <- plot_dat |>
     dplyr::group_by(var_pos, .data[[color_by]]) |>
     dplyr::summarize(
-      max_score = max(abs(score), na.rm = TRUE),
+      max_score = max(abs(.data[[score_col]]), na.rm = TRUE),
       n_entries = dplyr::n(),
       .groups = "drop"
     )
@@ -155,9 +157,7 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "modality") {
 }
 
 
-# =============================================================================
 # Internal Helper: Gene Coordinates from TxDb
-# =============================================================================
 
 #' Look up genomic coordinates for a gene symbol via TxDb
 #'
@@ -211,9 +211,7 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "modality") {
 }
 
 
-# =============================================================================
 # UCSC-Style Genome Browser View
-# =============================================================================
 
 #' Plot Scored Interval (UCSC Genome Browser Style)
 #'
@@ -258,18 +256,10 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, var
  validate_AlphaVarSet(obj)
   dat <- obj$data
   
-  # --- 1. Determine scored interval ---
-  # Check for coords/scored_interval column
-  interval_col <- NULL
-  if ("scored_interval" %in% names(dat)) {
-    interval_col <- "scored_interval"
-  } else if ("coords" %in% names(dat)) {
-    interval_col <- "coords"
+  if (!"scored_interval" %in% names(dat)) {
+    stop("No 'scored_interval' column found. Required for interval visualization.")
   }
-  
-  if (is.null(interval_col)) {
-    stop("No 'scored_interval' or 'coords' column found. Required for interval visualization.")
-  }
+  interval_col <- "scored_interval"
   
   # Parse the interval - take the first unique one (all should be same interval)
   unique_intervals <- unique(dat[[interval_col]])
@@ -358,12 +348,10 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, var
         # Get exons by transcript
         exons_by_tx <- GenomicFeatures::exonsBy(txdb, by = "tx", use.names = TRUE)
         
-        # Filter to our transcripts
         tx_names <- S4Vectors::mcols(tx_overlap)$tx_name
         exons_by_tx <- exons_by_tx[names(exons_by_tx) %in% tx_names]
         
         if (length(exons_by_tx) > 0) {
-          # Build transcript data
           tx_data_list <- lapply(names(exons_by_tx), function(tx_name) {
             exons <- exons_by_tx[[tx_name]]
             tx_info <- tx_overlap[S4Vectors::mcols(tx_overlap)$tx_name == tx_name]
@@ -376,7 +364,6 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, var
               tx_name
             }
             
-            # Build exon data
             exon_df <- dplyr::tibble(
               tx_name = tx_name,
               gene_id = gene_id,
@@ -403,7 +390,6 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, var
             gene_data$gene_symbol <- symbol_map[gene_data$gene_id]
           }
           
-          # Filter to longest transcript per gene if requested
           if (!show_all_transcripts && nrow(gene_data) > 0) {
             # Get unique transcripts with their widths
             tx_widths <- gene_data |>
@@ -424,13 +410,11 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, var
   
   # --- 5. Build the plot ---
   
-  # Calculate y-positions
   # Track layout: from bottom to top
   # - Interval bar (y = 0)
   # - Transcripts (y = 1, 2, 3, ...)
   # - Variant markers at top
   
-  # Calculate plot x-range (needs to accommodate genes that extend beyond interval)
   plot_xmin <- interval_start
   plot_xmax <- interval_end
   

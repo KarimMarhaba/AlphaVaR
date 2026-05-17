@@ -2,21 +2,18 @@
 # TASK_13: Tests for refactored av_annotate_genes()
 
 # --- Helper: Create mock AlphaVarSet ---
-.mock_avs <- function(coords = c("chr17:7661779-7661779", "chr1:1-1"),
+.mock_avs <- function(scored_interval = c("chr17:7661779-7661779", "chr1:1-1"),
                       variant_ids = NULL,
                       scores = NULL) {
-  n <- length(coords)
+  n <- length(scored_interval)
   if (is.null(variant_ids)) variant_ids <- paste0("v", seq_len(n))
   if (is.null(scores)) scores <- rep(0.5, n)
   mock_data <- tibble::tibble(
     variant_id = variant_ids,
-    score = scores,
-    coords = coords
+    quantile_score = scores,
+    scored_interval = scored_interval
   )
-  structure(
-    list(data = mock_data, stats = list(), meta = list(active_score = "score")),
-    class = "AlphaVarSet"
-  )
+  new_AlphaVarSet(mock_data, meta = list(active_score = "quantile_score"))
 }
 
 # ==============================================================================
@@ -54,8 +51,8 @@ test_that("gene_symbol column is character and maps from Entrez IDs", {
   skip_if_not_installed("TxDb.Hsapiens.UCSC.hg38.knownGene")
   skip_if_not_installed("org.Hs.eg.db")
 
-  # Use a coordinate known to be inside TP53 gene body (hg38: chr17:7,668,421-7,687,490)
-  obj <- .mock_avs(coords = "chr17:7676600-7676600")
+  # Use a coordinate known to be inside TP53 gene_name body (hg38: chr17:7,668,421-7,687,490)
+  obj <- .mock_avs(scored_interval = "chr17:7676600-7676600")
   res <- av_annotate_genes(obj)
 
   expect_type(res$data$gene_symbol, "character")
@@ -75,10 +72,10 @@ test_that("gene_symbol falls back to Entrez ID when org.Hs.eg.db is missing", {
   # If org.Hs.eg.db IS available, gene_symbol should be a human-readable symbol
   # If NOT, gene_symbol should equal nearest_gene (Entrez ID)
   # This test verifies the happy-path; the fallback is structural.
-  obj <- .mock_avs(coords = "chr17:7661779-7661779")
+  obj <- .mock_avs(scored_interval = "chr17:7661779-7661779")
   res <- av_annotate_genes(obj)
 
-  # gene_symbol should not be NA for a known gene
+  # gene_symbol should not be NA for a known gene_name
   expect_false(is.na(res$data$gene_symbol[1]))
 })
 
@@ -87,8 +84,8 @@ test_that("intergenic variants get NA for gene_symbol", {
 
   # chr1:1 is essentially the very start — likely intergenic
   # The nearest_gene might still be assigned (nearest != inside),
-  # but if no gene found, gene_symbol should be NA
-  obj <- .mock_avs(coords = "chr1:1-1")
+  # but if no gene_name found, gene_symbol should be NA
+  obj <- .mock_avs(scored_interval = "chr1:1-1")
   res <- av_annotate_genes(obj)
 
   # For chr1:1, nearest_gene might still exist (distance-based),
@@ -106,7 +103,7 @@ test_that("region_type uses fine-grained hierarchy (not old 'gene_body')", {
   # Use coordinates known to hit different genomic features for TP53
   # TP53 CDS exon 4: chr17:7,676,594-7,676,622 (hg38)
   obj <- .mock_avs(
-    coords = c(
+    scored_interval = c(
       "chr17:7676600-7676600",  # should be cds or exon region
       "chr17:7670000-7670000",  # inside TP53 intron
       "chr1:1-1"                # intergenic
@@ -129,7 +126,7 @@ test_that("CDS takes priority over promoter in hierarchy", {
   # A variant inside a CDS that also overlaps a promoter should be classified as "cds"
   # This is structurally guaranteed by the winner-takes-all hierarchy:
   # cds > 5utr > 3utr > intron > promoter > intergenic
-  obj <- .mock_avs(coords = "chr17:7676600-7676600")
+  obj <- .mock_avs(scored_interval = "chr17:7676600-7676600")
   res <- av_annotate_genes(obj)
 
   # Just verify it's in the fine-grained set (exact value depends on TxDb build)
@@ -143,7 +140,7 @@ test_that("CDS takes priority over promoter in hierarchy", {
 test_that("dist_to_tss is numeric and non-negative", {
   skip_if_not_installed("TxDb.Hsapiens.UCSC.hg38.knownGene")
 
-  obj <- .mock_avs(coords = "chr17:7661779-7661779")
+  obj <- .mock_avs(scored_interval = "chr17:7661779-7661779")
   res <- av_annotate_genes(obj)
 
   expect_type(res$data$dist_to_tss, "double")
@@ -154,10 +151,10 @@ test_that("dist_to_tss is numeric and non-negative", {
 test_that("variant at TSS has dist_to_tss near zero", {
   skip_if_not_installed("TxDb.Hsapiens.UCSC.hg38.knownGene")
 
-  # TP53 TSS on minus strand is at the END of the gene range
-  # TP53 gene range (hg38): chr17:7,668,421-7,687,490 (- strand)
+  # TP53 TSS on minus strand is at the END of the gene_name range
+  # TP53 gene_name range (hg38): chr17:7,668,421-7,687,490 (- strand)
   # TSS = end = 7,687,490
-  obj <- .mock_avs(coords = "chr17:7687490-7687490")
+  obj <- .mock_avs(scored_interval = "chr17:7687490-7687490")
   res <- av_annotate_genes(obj)
 
   # Distance should be very small (0 or near-0, within promoter window)
@@ -173,14 +170,14 @@ test_that(".parse_coords_to_gr handles various coordinate formats", {
   skip_if_not_installed("GenomicRanges")
   skip_if_not_installed("IRanges")
 
-  coords <- c(
+  scored_interval <- c(
     "chr1:100-200",          # standard
     "chr1:100-100",          # SNV with end
     "chrX:50000-60000:+",    # with strand
     "chr2:999-999:."         # with dot strand
   )
 
-  gr <- AlphaVaR:::.parse_coords_to_gr(coords)
+  gr <- AlphaVaR:::.parse_coords_to_gr(scored_interval)
   expect_equal(length(gr), 4)
   expect_equal(as.character(GenomicRanges::seqnames(gr)), c("chr1", "chr1", "chrX", "chr2"))
   expect_equal(IRanges::start(gr), c(100, 100, 50000, 999))
@@ -192,16 +189,16 @@ test_that(".parse_coords_to_gr uses vectorized operations (no apply)", {
 
   # Generate 10,000 coordinates — should complete in reasonable time
   n <- 10000
-  coords <- paste0("chr1:", seq_len(n), "-", seq_len(n) + 100)
+  scored_interval <- paste0("chr1:", seq_len(n), "-", seq_len(n) + 100)
 
   t0 <- proc.time()
-  gr <- AlphaVaR:::.parse_coords_to_gr(coords)
+  gr <- AlphaVaR:::.parse_coords_to_gr(scored_interval)
   elapsed <- (proc.time() - t0)["elapsed"]
 
   expect_equal(length(gr), n)
   # Should be fast (< 2 seconds for 10k even on slow machines)
   expect_true(elapsed < 2,
-              info = paste("Parsing 10k coords took", round(elapsed, 2), "seconds"))
+              info = paste("Parsing 10k scored_interval took", round(elapsed, 2), "seconds"))
 })
 
 # ==============================================================================
@@ -231,11 +228,11 @@ test_that("TxDb loading error is informative", {
 # 8. EDGE CASES
 # ==============================================================================
 
-test_that("av_annotate_genes handles missing coords gracefully", {
+test_that("av_annotate_genes handles missing scored_interval gracefully", {
   skip_if_not_installed("TxDb.Hsapiens.UCSC.hg38.knownGene")
 
-  obj <- .mock_avs(coords = c("chr17:7661779-7661779", NA_character_))
-  # Should error on unparseable coords
+  obj <- .mock_avs(scored_interval = c("chr17:7661779-7661779", NA_character_))
+  # Should error on unparseable scored_interval
 
   expect_error(av_annotate_genes(obj))
 })

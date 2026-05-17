@@ -4,24 +4,35 @@
 \alias{av_qc_breakdown}
 \title{Per-Level Breakdown for a Column}
 \usage{
-av_qc_breakdown(obj, col)
+av_qc_breakdown(obj, col, extended = FALSE)
 }
 \arguments{
 \item{obj}{An object of class \code{AlphaVarSet}.}
 
-\item{col}{Character. Name of the column to break down.}
+\item{col}{Character. Internal column name (as it exists in \code{obj$data}).}
+
+\item{extended}{Logical. If \code{TRUE}, appends per-level score statistics
+and emits a warning about their limited interpretability.}
 }
 \value{
-A tibble with columns \code{level}, \code{count}, \code{percent},
-sorted by descending count.
+A tibble with columns \code{level}, \code{count}, \code{percent}
+(and score statistics when \code{extended = TRUE}), sorted by descending
+count.
 }
 \description{
 Returns a frequency table for a single column, showing count and percentage
-of each value.  \code{NA} values are labelled \code{"(missing)"} and
+of each value. \code{NA} values are labelled \code{"(missing)"} and
 zero-length / whitespace-only strings are labelled \code{"(empty)"}.
+}
+\details{
+When \code{extended = TRUE}, score statistics (mean, median, mode, IQR,
+min, max, range, sd) for the active score column are appended per level.
+A warning is issued because these statistics are aggregated across all
+grouping variables and have limited biological interpretability.
 }
 \examples{
 example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 obj <- av_import_csv(example_file)
-av_qc_breakdown(obj, "modality")
+av_qc_breakdown(obj, "output_type")
+av_qc_breakdown(obj, "output_type", extended = TRUE)
 }

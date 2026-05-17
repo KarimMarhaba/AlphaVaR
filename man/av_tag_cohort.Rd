@@ -57,7 +57,7 @@ in the filtered subset.
 \dontrun{
 brain_atac <- obj |> av_subset(modality == "ATAC" & score > 0.8)
 obj <- av_tag_cohort(obj, brain_atac, "Brain_High_ATAC", scope = "variants")
-obj <- av_compare_groups(obj, group_by = "custom_cohort", compare_by = "gene")
+obj <- av_compare_groups(obj, group_by = "custom_cohort", compare_by = "gene_name")
 }
 
 }

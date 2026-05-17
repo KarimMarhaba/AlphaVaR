@@ -2,8 +2,8 @@ test_that("Visualization functions return ggplots", {
   # Mock Data
   dat <- dplyr::tibble(
     variant_id = 1:20,
-    score = runif(20),
-    modality = rep(c("A", "B"), 10)
+    quantile_score = runif(20),
+    output_type = rep(c("A", "B"), 10)
   )
   obj <- AlphaVarSet(dat)
   
@@ -23,20 +23,20 @@ test_that("Visualization functions return ggplots", {
 test_that("av_plot_ecdf supports group_by parameter", {
   dat <- dplyr::tibble(
     variant_id = paste0("v", 1:30),
-    score = runif(30, -1, 1),
-    modality = rep(c("ATAC", "DNase", "H3K27ac"), 10),
-    gene = rep(c("NPAS3", "FOXP2", "SHANK3"), each = 10)
+    quantile_score = runif(30, -1, 1),
+    output_type = rep(c("ATAC", "DNase", "H3K27ac"), 10),
+    gene_name = rep(c("NPAS3", "FOXP2", "SHANK3"), each = 10)
   )
   obj <- AlphaVarSet(dat)
   
-  # Default grouping by modality
+  # Default grouping by output_type
   p1 <- av_plot_ecdf(obj)
   expect_true(inherits(p1, "ggplot"))
   
-  # Group by gene
-  p2 <- av_plot_ecdf(obj, group_by = "gene")
+  # Group by gene_name
+  p2 <- av_plot_ecdf(obj, group_by = "gene_name")
   expect_true(inherits(p2, "ggplot"))
-  expect_true(grepl("gene", p2$labels$subtitle))
+  expect_true(grepl("gene_name", p2$labels$subtitle))
   
   # Invalid column should error
 
@@ -46,14 +46,14 @@ test_that("av_plot_ecdf supports group_by parameter", {
 test_that("av_plot_ecdf supports filter_groups parameter", {
   dat <- dplyr::tibble(
     variant_id = paste0("v", 1:30),
-    score = runif(30, -1, 1),
-    modality = rep(c("ATAC", "DNase", "H3K27ac"), 10),
-    gene = rep(c("NPAS3", "FOXP2", "SHANK3"), each = 10)
+    quantile_score = runif(30, -1, 1),
+    output_type = rep(c("ATAC", "DNase", "H3K27ac"), 10),
+    gene_name = rep(c("NPAS3", "FOXP2", "SHANK3"), each = 10)
   )
   obj <- AlphaVarSet(dat)
   
   # Filter to specific groups
-  p <- av_plot_ecdf(obj, group_by = "gene", filter_groups = c("NPAS3", "FOXP2"))
+  p <- av_plot_ecdf(obj, group_by = "gene_name", filter_groups = c("NPAS3", "FOXP2"))
   expect_true(inherits(p, "ggplot"))
   
   # Check that only filtered groups are in the plot data
@@ -63,7 +63,7 @@ test_that("av_plot_ecdf supports filter_groups parameter", {
   
   # Empty filter should warn
   expect_warning(
-    av_plot_ecdf(obj, group_by = "gene", filter_groups = c("NONEXISTENT")),
+    av_plot_ecdf(obj, group_by = "gene_name", filter_groups = c("NONEXISTENT")),
     "No data remaining"
   )
 })
@@ -71,8 +71,8 @@ test_that("av_plot_ecdf supports filter_groups parameter", {
 test_that("av_plot_ridges supports group_by and filter_groups", {
   dat <- dplyr::tibble(
     variant_id = paste0("v", 1:40),
-    score = runif(40, -1, 1),
-    modality = rep(c("ATAC", "DNase"), 20),
+    quantile_score = runif(40, -1, 1),
+    output_type = rep(c("ATAC", "DNase"), 20),
     tissue = rep(c("Brain", "Liver", "Heart", "Kidney"), each = 10)
   )
   obj <- AlphaVarSet(dat)
@@ -92,8 +92,8 @@ test_that("av_plot_ridges supports group_by and filter_groups", {
 test_that("av_plot_ranking supports group_by and filter_groups", {
   dat <- dplyr::tibble(
     variant_id = paste0("v", 1:30),
-    score = runif(30, -1, 1),
-    modality = rep(c("A", "B", "C"), 10),
+    quantile_score = runif(30, -1, 1),
+    output_type = rep(c("A", "B", "C"), 10),
     category = rep(c("X", "Y", "Z"), each = 10)
   )
   obj <- AlphaVarSet(dat)
@@ -110,8 +110,8 @@ test_that("av_plot_ranking supports group_by and filter_groups", {
 test_that("av_plot_ranking supports orientation parameter", {
   dat <- dplyr::tibble(
     variant_id = paste0("v", 1:30),
-    score = runif(30, -1, 1),
-    modality = rep(c("A", "B", "C"), 10)
+    quantile_score = runif(30, -1, 1),
+    output_type = rep(c("A", "B", "C"), 10)
   )
   obj <- AlphaVarSet(dat)
 
@@ -130,8 +130,8 @@ test_that("av_plot_ranking supports orientation parameter", {
 test_that("av_plot_ranking supports add_jitter parameter", {
   dat <- dplyr::tibble(
     variant_id = paste0("v", 1:30),
-    score = runif(30, -1, 1),
-    modality = rep(c("A", "B", "C"), 10)
+    quantile_score = runif(30, -1, 1),
+    output_type = rep(c("A", "B", "C"), 10)
   )
   obj <- AlphaVarSet(dat)
 
@@ -155,8 +155,8 @@ test_that("av_plot_ranking supports add_jitter parameter", {
 test_that("av_plot_ranking backwards compatible with old signature", {
   dat <- dplyr::tibble(
     variant_id = paste0("v", 1:20),
-    score = runif(20, 0, 1),
-    modality = rep(c("A", "B"), 10)
+    quantile_score = runif(20, 0, 1),
+    output_type = rep(c("A", "B"), 10)
   )
   obj <- AlphaVarSet(dat)
 
@@ -173,8 +173,8 @@ test_that("av_plot_ranking backwards compatible with old signature", {
 test_that("av_plot_directionality supports filter_groups", {
   dat <- dplyr::tibble(
     variant_id = paste0("v", 1:40),
-    score = runif(40, -1, 1),
-    modality = rep(c("A", "B", "C", "D"), 10)
+    quantile_score = runif(40, -1, 1),
+    output_type = rep(c("A", "B", "C", "D"), 10)
   )
   obj <- AlphaVarSet(dat)
   
@@ -183,7 +183,7 @@ test_that("av_plot_directionality supports filter_groups", {
   expect_true(inherits(p1, "ggplot"))
   
   # Filter to specific modalities
-  p2 <- av_plot_directionality(obj, facet_by = "modality", filter_groups = c("A", "B"))
+  p2 <- av_plot_directionality(obj, facet_by = "output_type", filter_groups = c("A", "B"))
   expect_true(inherits(p2, "ggplot"))
   
   # Empty filter should warn
@@ -195,7 +195,7 @@ test_that("av_plot_directionality supports filter_groups", {
 
 test_that("Volcano plot handles missing stats", {
   dat <- dplyr::tibble(
-    variant_id = 1:10, score = 0.5, modality = "A"
+    variant_id = 1:10, quantile_score = 0.5, output_type = "A"
   )
   obj <- AlphaVarSet(dat)
 
@@ -211,11 +211,11 @@ test_that("Volcano plot handles missing stats", {
 test_that("Volcano plot includes hover text for plotly", {
   dat <- dplyr::tibble(
     variant_id = paste0("v", 1:100),
-    score = c(runif(50, 0.8, 1), runif(50, -1, -0.8)),
-    modality = rep(c("ATAC", "DNase"), 50)
+    quantile_score = c(runif(50, 0.8, 1), runif(50, -1, -0.8)),
+    output_type = rep(c("ATAC", "DNase"), 50)
   )
   obj <- AlphaVarSet(dat)
-  obj <- av_calc_enrichment(obj, group_by = "modality", threshold = 0.5)
+  obj <- av_calc_enrichment(obj, group_by = "output_type", threshold = 0.5)
 
   p <- av_plot_volcano(obj)
   expect_true(inherits(p, "ggplot"))
@@ -234,11 +234,11 @@ test_that("Volcano color logic uses p_adj only, not |log2OR| > 1", {
   # Create data where log2OR is between 0 and 1 but p_adj is significant
   dat <- dplyr::tibble(
     variant_id = paste0("v", 1:200),
-    score = c(runif(100, 0.6, 0.7), runif(100, 0, 0.1)),
-    modality = rep(c("High", "Low"), each = 100)
+    quantile_score = c(runif(100, 0.6, 0.7), runif(100, 0, 0.1)),
+    output_type = rep(c("High", "Low"), each = 100)
   )
   obj <- AlphaVarSet(dat)
-  obj <- av_calc_enrichment(obj, group_by = "modality", threshold = 0.5)
+  obj <- av_calc_enrichment(obj, group_by = "output_type", threshold = 0.5)
 
   p <- av_plot_volcano(obj)
 
@@ -250,17 +250,17 @@ test_that("Volcano color logic uses p_adj only, not |log2OR| > 1", {
   }
 })
 
-test_that("Volcano title includes score mode and threshold", {
+test_that("Volcano title includes quantile_score mode and threshold", {
   dat <- dplyr::tibble(
     variant_id = paste0("v", 1:50),
-    score = runif(50),
-    modality = rep(c("A", "B"), 25)
+    quantile_score = runif(50),
+    output_type = rep(c("A", "B"), 25)
   )
   obj <- AlphaVarSet(dat)
   obj <- av_calc_enrichment(obj, threshold = 0.6)
 
   p <- av_plot_volcano(obj)
-  # Title should mention score type and threshold value
+  # Title should mention quantile_score type and threshold value
   expect_true(grepl("0.6", p$labels$title))
   expect_true(grepl("Quantile Score", p$labels$title))
 })
@@ -271,7 +271,7 @@ test_that("Volcano title includes score mode and threshold", {
 
 test_that("av_plot_enrichment_bar handles missing stats", {
   dat <- dplyr::tibble(
-    variant_id = 1:10, score = 0.5, modality = "A"
+    variant_id = 1:10, quantile_score = 0.5, output_type = "A"
   )
   obj <- AlphaVarSet(dat)
   expect_error(av_plot_enrichment_bar(obj), "Please run av_calc_enrichment")
@@ -280,11 +280,11 @@ test_that("av_plot_enrichment_bar handles missing stats", {
 test_that("av_plot_enrichment_bar returns a ggplot", {
   dat <- dplyr::tibble(
     variant_id = paste0("v", 1:100),
-    score = c(runif(50, 0.8, 1), runif(50, -1, -0.8)),
-    modality = rep(c("ATAC", "DNase"), 50)
+    quantile_score = c(runif(50, 0.8, 1), runif(50, -1, -0.8)),
+    output_type = rep(c("ATAC", "DNase"), 50)
   )
   obj <- AlphaVarSet(dat)
-  obj <- av_calc_enrichment(obj, group_by = "modality", threshold = 0.5)
+  obj <- av_calc_enrichment(obj, group_by = "output_type", threshold = 0.5)
 
   p <- av_plot_enrichment_bar(obj)
   expect_true(inherits(p, "ggplot"))
@@ -300,11 +300,11 @@ test_that("av_plot_enrichment_bar returns a ggplot", {
 test_that("av_plot_enrichment_bar respects top_n", {
   dat <- dplyr::tibble(
     variant_id = paste0("v", 1:500),
-    score = runif(500, -1, 1),
-    modality = sample(LETTERS[1:15], 500, replace = TRUE)
+    quantile_score = runif(500, -1, 1),
+    output_type = sample(LETTERS[1:15], 500, replace = TRUE)
   )
   obj <- AlphaVarSet(dat)
-  obj <- av_calc_enrichment(obj, group_by = "modality", threshold = 0.3)
+  obj <- av_calc_enrichment(obj, group_by = "output_type", threshold = 0.3)
 
   p_5 <- av_plot_enrichment_bar(obj, top_n = 5)
   p_all <- av_plot_enrichment_bar(obj, top_n = 20)
@@ -314,11 +314,11 @@ test_that("av_plot_enrichment_bar respects top_n", {
   expect_true(nrow(p_all$data) <= 20)
 })
 
-test_that("av_plot_enrichment_bar title includes score mode and threshold", {
+test_that("av_plot_enrichment_bar title includes quantile_score mode and threshold", {
   dat <- dplyr::tibble(
     variant_id = paste0("v", 1:50),
-    score = runif(50),
-    modality = rep(c("A", "B"), 25)
+    quantile_score = runif(50),
+    output_type = rep(c("A", "B"), 25)
   )
   obj <- AlphaVarSet(dat)
   obj <- av_calc_enrichment(obj, threshold = 0.7)
@@ -356,8 +356,8 @@ test_that("av_theme_alpha respects custom base_size", {
 test_that("av_plot_ecdf basic functionality", {
   dat <- dplyr::tibble(
     variant_id = paste0("v", 1:30),
-    score = runif(30, 0.01, 1),
-    modality = rep(c("A", "B", "C"), 10)
+    quantile_score = runif(30, 0.01, 1),
+    output_type = rep(c("A", "B", "C"), 10)
   )
   obj <- AlphaVarSet(dat)
   
@@ -366,7 +366,7 @@ test_that("av_plot_ecdf basic functionality", {
   expect_true(inherits(p1, "ggplot"))
   
   # With filter_groups
-  p2 <- av_plot_ecdf(obj, abs_score = TRUE, group_by = "modality",
+  p2 <- av_plot_ecdf(obj, abs_score = TRUE, group_by = "output_type",
                      filter_groups = c("A", "B"))
   expect_true(inherits(p2, "ggplot"))
 })
@@ -374,8 +374,8 @@ test_that("av_plot_ecdf basic functionality", {
 test_that("av_plot_ecdf uses step geom without text aesthetic", {
   dat <- dplyr::tibble(
     variant_id = paste0("v", 1:30),
-    score = runif(30, -1, 1),
-    modality = rep(c("ATAC", "DNase", "H3K27ac"), 10)
+    quantile_score = runif(30, -1, 1),
+    output_type = rep(c("ATAC", "DNase", "H3K27ac"), 10)
   )
   obj <- AlphaVarSet(dat)
   
@@ -389,10 +389,10 @@ test_that("av_plot_ecdf uses step geom without text aesthetic", {
   expect_false("text" %in% names(p$mapping))
 })
 
-test_that("av_plot_qc_dist uses active score column and sets correct labels", {
+test_that("av_plot_qc_dist uses active quantile_score column and sets correct labels", {
   dat <- dplyr::tibble(
     variant_id = 1:20,
-    score      = runif(20),
+    quantile_score      = runif(20),
     raw_score  = runif(20, 0, 100)
   )
   obj_q <- AlphaVarSet(dat)
@@ -401,17 +401,17 @@ test_that("av_plot_qc_dist uses active score column and sets correct labels", {
   p_q <- av_plot_qc_dist(obj_q)
   p_r <- av_plot_qc_dist(obj_r)
 
-  # Mapped aesthetic should reflect the active score column
+  # Mapped aesthetic should reflect the active quantile_score column
   expect_equal(rlang::as_label(p_q$mapping$x), "quantile_score")
   expect_equal(rlang::as_label(p_r$mapping$x), "raw_score")
 
-  # Titles should mention the score mode
+  # Titles should mention the quantile_score mode
   expect_true(grepl("Quantile Score", p_q$labels$title))
   expect_true(grepl("Raw Score",      p_r$labels$title))
 })
 
 test_that("av_plot_qc_dist density type sets correct y-axis label", {
-  dat <- dplyr::tibble(variant_id = 1:10, score = runif(10))
+  dat <- dplyr::tibble(variant_id = 1:10, quantile_score = runif(10))
   obj <- AlphaVarSet(dat)
 
   p_h <- av_plot_qc_dist(obj, type = "histogram")
@@ -422,7 +422,7 @@ test_that("av_plot_qc_dist density type sets correct y-axis label", {
 })
 
 test_that("av_plot_qc_dist rejects invalid type argument", {
-  dat <- dplyr::tibble(variant_id = 1:5, score = runif(5))
+  dat <- dplyr::tibble(variant_id = 1:5, quantile_score = runif(5))
   obj <- AlphaVarSet(dat)
   expect_error(av_plot_qc_dist(obj, type = "boxplot"), "arg")
 })
@@ -431,8 +431,8 @@ test_that("all av_plot_* functions use av_theme_alpha", {
   # Verify theme consistency across all main plot functions
   dat <- dplyr::tibble(
     variant_id = paste0("v", 1:20),
-    score = runif(20, -1, 1),
-    modality = rep(c("A", "B"), 10)
+    quantile_score = runif(20, -1, 1),
+    output_type = rep(c("A", "B"), 10)
   )
   obj <- AlphaVarSet(dat)
   

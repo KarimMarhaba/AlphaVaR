@@ -2,13 +2,13 @@ test_that("av_annotate_genes adds correct columns and identifies regions", {
   # 1. Mock AlphaVarSet
   mock_data <- tibble::tibble(
     variant_id = c("v1", "v2"),
-    score = c(0.9, 0.1),
-    modality = c("H3K27ac", "H3K27ac"),
-    gene = c(NA, NA),
-    coords = c("chr17:7661779-7661779", "chr1:1-1") 
+    quantile_score = c(0.9, 0.1),
+    output_type = c("H3K27ac", "H3K27ac"),
+    gene_name = c(NA, NA),
+    scored_interval = c("chr17:7661779-7661779", "chr1:1-1") 
   )
   
-  obj <- structure(list(data = mock_data, stats = list(), meta = list()), class = "AlphaVarSet")
+  obj <- new_AlphaVarSet(mock_data)
   
   # 2. Dependency Check
   skip_if_not_installed("GenomicFeatures")

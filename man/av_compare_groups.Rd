@@ -12,7 +12,7 @@ av_compare_groups(obj, group_by, compare_by, abs_score = TRUE, min_n = 5)
 \item{group_by}{Column name defining the groups to compare (e.g., "tissue").
 Supports 2 or more groups.}
 
-\item{compare_by}{Column name defining the items to compare (e.g., "gene").
+\item{compare_by}{Column name defining the items to compare (e.g., "gene_name").
 Must be a categorical column (character or factor).}
 
 \item{abs_score}{Logical. If TRUE (default), uses absolute scores.}
@@ -76,10 +76,10 @@ Switch with \code{av_set_active_score(obj, "raw")} before calling.
 \examples{
 \dontrun{
 # 2-group comparison
-obj <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene")
+obj <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene_name")
 
 # Multi-group comparison (3+ groups)
-obj <- av_compare_groups(obj, group_by = "modality", compare_by = "gene")
+obj <- av_compare_groups(obj, group_by = "output_type", compare_by = "gene_name")
 names(obj$stats$comparisons)
 }
 

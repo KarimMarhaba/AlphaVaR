@@ -53,15 +53,12 @@ av_subset <- function(obj, ..., .description = NULL) {
 
   }
 
-  # Apply filter
   filtered_data <- dplyr::filter(obj$data, !!!dots)
 
-  # Check if any data remains
   if (nrow(filtered_data) == 0) {
     warning("Filter resulted in 0 rows. Returning empty subset.")
   }
 
-  # Build breadcrumb description
   if (is.null(.description)) {
     # Auto-generate from filter expression
     filter_expr <- paste(
@@ -71,7 +68,6 @@ av_subset <- function(obj, ..., .description = NULL) {
     .description <- filter_expr
   }
 
-  # Initialize filter_history if needed
   history <- obj$meta$filter_history %||% list()
 
   # Append new filter step
@@ -84,7 +80,6 @@ av_subset <- function(obj, ..., .description = NULL) {
   )
   history <- c(history, list(new_step))
 
-  # Build new metadata (preserve existing, update history)
   new_meta <- obj$meta
   new_meta$filter_history <- history
 
@@ -108,9 +103,10 @@ av_subset <- function(obj, ..., .description = NULL) {
 #'
 #' @param obj An \code{AlphaVarSet} object.
 #' @param n Integer, number of top entries/groups to return (default 10).
-#' @param by Column name to rank by (default "score"). Uses absolute values.
+#' @param by Column name to rank by. Defaults to the active score column
+#'   from \code{get_sc(obj)}. Uses absolute values.
 #' @param group_by Optional column name to aggregate by before ranking.
-#'   If \code{"gene"}, returns the object filtered to the top n genes.
+#'   If \code{"gene_name"}, returns the object filtered to the top n genes.
 #'   If \code{NULL}, returns the top n individual entries.
 #' @param method Aggregation method when \code{group_by} is specified.
 #'   One of "max", "mean", "sum", "count_hits" (default "max").
@@ -120,7 +116,7 @@ av_subset <- function(obj, ..., .description = NULL) {
 #'   \itemize{
 #'     \item If \code{group_by = NULL}: An \code{AlphaVarSet} object filtered to
 #'       the top n entries by score.
-#'     \item If \code{group_by = "gene"}: An \code{AlphaVarSet} object filtered
+#'     \item If \code{group_by = "gene_name"}: An \code{AlphaVarSet} object filtered
 #'       to entries belonging to the top n genes.
 #'   }
 #'
@@ -137,28 +133,27 @@ av_subset <- function(obj, ..., .description = NULL) {
 #' top_entries <- av_get_top(obj, n = 20)
 #'
 #' # Get entries from the top 10 genes (by max score)
-#' top_gene_entries <- av_get_top(obj, n = 10, group_by = "gene")
+#' top_gene_entries <- av_get_top(obj, n = 10, group_by = "gene_name")
 #'
 #' # Get entries from top 5 genes by hit count
-#' top_hit_genes <- av_get_top(obj, n = 5, group_by = "gene",
+#' top_hit_genes <- av_get_top(obj, n = 5, group_by = "gene_name",
 #'                             method = "count_hits", threshold = 0.7)
 #' }
 #'
 #' @importFrom dplyr arrange desc slice_head filter
 #' @export
-av_get_top <- function(obj, n = 10, by = "score", group_by = NULL,
+av_get_top <- function(obj, n = 10, by = NULL, group_by = NULL,
                        method = c("max", "mean", "sum", "count_hits"),
                        threshold = 0.5) {
   validate_AlphaVarSet(obj)
   method <- match.arg(method)
 
-  # Validate 'by' column exists
+  if (is.null(by)) by <- get_sc(obj)
 
-if (!by %in% names(obj$data)) {
+  if (!by %in% names(obj$data)) {
     stop(paste("Column", by, "not found in data."))
   }
 
-  # Initialize filter history
   history <- obj$meta$filter_history %||% list()
 
   if (is.null(group_by)) {
@@ -169,21 +164,19 @@ if (!by %in% names(obj$data)) {
 
     description <- paste0("Top ", n, " entries by ", by)
 
-  } else if (group_by == "gene") {
-    # ---- Top N genes ----
-    if (!"gene" %in% names(obj$data)) {
-      stop("Column 'gene' not found. Cannot group by gene.")
+  } else if (group_by == "gene_name") {
+    if (!"gene_name" %in% names(obj$data)) {
+      stop("Column 'gene_name' not found. Cannot group by gene.")
     }
 
-    # Use existing aggregation function
     gene_ranks <- av_aggregate_genes(obj, method = method, threshold = threshold)
 
     if (nrow(gene_ranks) == 0) {
       warning("No genes found for ranking.")
       top_data <- obj$data[0, ]
     } else {
-      top_genes <- head(gene_ranks$gene, n)
-      top_data <- dplyr::filter(obj$data, gene %in% top_genes)
+      top_genes <- head(gene_ranks$gene_name, n)
+      top_data <- dplyr::filter(obj$data, .data$gene_name %in% .env$top_genes)
     }
 
     description <- paste0("Top ", min(n, nrow(gene_ranks)), " genes by ", method)
@@ -225,7 +218,6 @@ if (!by %in% names(obj$data)) {
   )
   history <- c(history, list(new_step))
 
-  # Build new object
   new_meta <- obj$meta
   new_meta$filter_history <- history
 
@@ -251,7 +243,7 @@ if (!by %in% names(obj$data)) {
 #' \dontrun{
 #' filtered_obj <- obj |>
 #'   av_subset(modality == "Brain") |>
-#'   av_get_top(n = 10, group_by = "gene")
+#'   av_get_top(n = 10, group_by = "gene_name")
 #'
 #' av_get_filter_history(filtered_obj)
 #' }
@@ -297,7 +289,6 @@ av_print_breadcrumbs <- function(obj) {
     return(invisible(obj))
   }
 
-  # Build breadcrumb string
   # Start with original count
   first_step <- history[[1]]
   crumbs <- paste0("All Data (", format(first_step$n_before, big.mark = ","), ")")

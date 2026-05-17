@@ -57,7 +57,7 @@ av_annotate_genes <- function(obj, txdb_package = "TxDb.Hsapiens.UCSC.hg38.known
   txdb <- .load_txdb(txdb_package)
 
   # --- 2. Parse User Coordinates to GRanges ---
-  variants_gr <- .parse_coords_to_gr(obj$data$coords)
+  variants_gr <- .parse_coords_to_gr(obj$data$scored_interval)
 
   # --- 3. Extract Genomic Features ---
   message("Extracting gene information from annotation database...")
@@ -85,7 +85,6 @@ av_annotate_genes <- function(obj, txdb_package = "TxDb.Hsapiens.UCSC.hg38.known
   hits <- GenomicRanges::distanceToNearest(variants_gr, tss_gr,
                                            ignore.strand = TRUE)
 
-  # Initialize result vectors
   n_vars <- nrow(obj$data)
   res_gene_id <- rep(NA_character_, n_vars)
   res_dist    <- rep(NA_real_, n_vars)
@@ -156,7 +155,7 @@ av_annotate_genes <- function(obj, txdb_package = "TxDb.Hsapiens.UCSC.hg38.known
   obj$data$region_type  <- res_type
 
   message("Annotation complete.")
-  return(obj)
+  obj
 }
 
 #' Annotate Variants with Custom Regions (e.g., HARs)
@@ -185,7 +184,6 @@ av_annotate_regions <- function(obj, regions, label = "in_region") {
   if (methods::is(regions, "GRanges")) {
     region_gr <- regions
   } else if (is.character(regions) && file.exists(regions)) {
-    # We suggest rtracklayer for file import
     if (!requireNamespace("rtracklayer", quietly = TRUE)) {
       stop("Package 'rtracklayer' is required to read BED files. Please install it.")
     }
@@ -196,11 +194,11 @@ av_annotate_regions <- function(obj, regions, label = "in_region") {
   
   # 3. Parse Variant Coords
   # Reuse internal helper from previous task
-  variants_gr <- .parse_coords_to_gr(obj$data$coords)
+  variants_gr <- .parse_coords_to_gr(obj$data$scored_interval)
   
   # 4. Find Overlaps
   # If no sequence levels in common (e.g., regions on different chromosomes),
-  # no overlap is possible — return early with all-FALSE vector
+  # no overlap is possible; return early with all-FALSE vector
   common_seqs <- intersect(
     GenomeInfoDb::seqlevelsInUse(variants_gr),
     GenomeInfoDb::seqlevelsInUse(region_gr)
@@ -214,17 +212,14 @@ av_annotate_regions <- function(obj, regions, label = "in_region") {
   ov <- GenomicRanges::findOverlaps(variants_gr, region_gr)
   
   # 5. Create Result Column
-  # Initialize FALSE
   res_vec <- rep(FALSE, nrow(obj$data))
   
   # Set TRUE for hits
   # queryHits returns indices of variants that overlap
   res_vec[unique(S4Vectors::queryHits(ov))] <- TRUE
   
-  # 6. Update Object
   obj$data[[label]] <- res_vec
-  
-  return(obj)
+  obj
 }
 
 # --- Internal Helper Functions ---
@@ -373,7 +368,7 @@ av_annotate_regions <- function(obj, regions, label = "in_region") {
 # NOTE: av_calc_region_enrichment was removed in TASK_REFACTOR_05.
 # Region enrichment is now handled via the unified comparison engine:
 #   1. av_annotate_regions(obj, bed_file, label = "is_HAR")
-#   2. av_compare_groups(obj, group_by = "is_HAR", compare_by = "gene")
+#   2. av_compare_groups(obj, group_by = "is_HAR", compare_by = "gene_name")
 # For visualization, use av_plot_prioritization(obj, region_col = "is_HAR").
 # Stats are computed by .compute_region_comparison() in R/10_comparison.R
 # and cached in $stats$region_comparisons[[region_col]].

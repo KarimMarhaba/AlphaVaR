@@ -6,7 +6,7 @@
 \usage{
 av_plot_directionality(
   obj,
-  facet_by = "modality",
+  facet_by = "output_type",
   filter_groups = NULL,
   loss_color = "#B22222",
   gain_color = "#2E8B57"
@@ -15,7 +15,7 @@ av_plot_directionality(
 \arguments{
 \item{obj}{An \code{AlphaVarSet} object.}
 
-\item{facet_by}{Column to facet by (default "modality").}
+\item{facet_by}{Column to facet by (default "output_type").}
 
 \item{filter_groups}{Character vector. Optional subset of groups to display.
 If NULL (default), all groups are shown.}

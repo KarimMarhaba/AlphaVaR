@@ -20,61 +20,61 @@
 av_aggregate_genes <- function(obj, method = c("max", "mean", "sum", "count_hits"), threshold = 0.5) {
   validate_AlphaVarSet(obj)
   dat <- obj$data
-  
-  # Check if gene info exists
-  if (!"gene" %in% names(dat)) {
-    stop("No 'gene' column found in data. Did you map it correctly during import?")
+
+  if (!"gene_name" %in% names(dat)) {
+    stop("No 'gene_name' column found in data.")
   }
-  
+
   method <- rlang::arg_match(method)
-  
-  # Get active score column
   score_col <- get_sc(obj)
-  
-  # Filter out NAs in gene names
-  clean_dat <- dat %>%
-    dplyr::filter(!is.na(gene)) %>%
+
+  n_before <- nrow(dat)
+  clean_dat <- dat |>
+    dplyr::filter(!is.na(gene_name)) |>
     dplyr::mutate(.score_val = .data[[score_col]])
-  
-  # Aggregation Logic
-  res <- clean_dat %>%
-    dplyr::group_by(gene)
-    
+  n_dropped <- n_before - nrow(clean_dat)
+  if (n_dropped > 0L) {
+    rlang::warn(sprintf(
+      "av_aggregate_genes: dropped %d of %d rows with NA gene_name.",
+      n_dropped, n_before
+    ))
+  }
+
+  res <- clean_dat |>
+    dplyr::group_by(gene_name)
+
   if (method == "max") {
-    res <- res %>% 
+    res <- res |>
       dplyr::summarise(
         gene_score = max(abs(.score_val), na.rm = TRUE),
         n_variants = dplyr::n(),
         .groups = "drop"
       )
   } else if (method == "mean") {
-    res <- res %>% 
+    res <- res |>
       dplyr::summarise(
         gene_score = mean(abs(.score_val), na.rm = TRUE),
         n_variants = dplyr::n(),
         .groups = "drop"
       )
   } else if (method == "sum") {
-    res <- res %>% 
+    res <- res |>
       dplyr::summarise(
         gene_score = sum(abs(.score_val), na.rm = TRUE),
         n_variants = dplyr::n(),
         .groups = "drop"
       )
   } else if (method == "count_hits") {
-    res <- res %>% 
+    res <- res |>
       dplyr::summarise(
         gene_score = sum(abs(.score_val) >= threshold, na.rm = TRUE),
         n_variants = dplyr::n(),
         .groups = "drop"
       )
   }
-  
-  # Final Formatting
-  res <- res %>%
+
+  res |>
     dplyr::arrange(dplyr::desc(gene_score))
-    
-  return(res)
 }
 
 #' Get Variants for a Specific Gene
@@ -96,29 +96,27 @@ av_aggregate_genes <- function(obj, method = c("max", "mean", "sum", "count_hits
 av_get_variants_in_gene <- function(obj, gene_name) {
   validate_AlphaVarSet(obj)
   dat <- obj$data
-  
-  if (!"gene" %in% names(dat)) stop("No 'gene' column found.")
-  
-  # Get active score column
+
+  if (!"gene_name" %in% names(dat)) stop("No 'gene_name' column found.")
+
   score_col <- get_sc(obj)
-  
-  res <- dat %>%
-    dplyr::filter(gene == gene_name) %>%
-    dplyr::mutate(.score_val = .data[[score_col]]) %>%
-    dplyr::arrange(dplyr::desc(abs(.score_val))) %>%
+  target <- gene_name
+
+  res <- dat |>
+    dplyr::filter(.data$gene_name == .env$target) |>
+    dplyr::mutate(.score_val = .data[[score_col]]) |>
+    dplyr::arrange(dplyr::desc(abs(.score_val))) |>
     dplyr::select(-".score_val")
-    
+
   if (nrow(res) == 0) {
     warning(paste("No variants found for gene:", gene_name))
   }
-  
-  return(res)
+
+  res
 }
 
 
-# ===========================================================================
 # Gene Impact Summary
-# ===========================================================================
 
 #' Gene Impact Summary (Integrated Ranking)
 #'
@@ -127,7 +125,7 @@ av_get_variants_in_gene <- function(obj, gene_name) {
 #' does NOT modify the input object.
 #'
 #' Internally calls \code{av_aggregate_genes()} for the max quantile score
-#' and \code{av_calc_enrichment(group_by = "gene")} for Fisher's Exact Test
+#' and \code{av_calc_enrichment(group_by = "gene_name")} for Fisher's Exact Test
 #' p-values. Results are joined into a single tibble.
 #'
 #' @param obj An \code{AlphaVarSet} object with a \code{gene} column.
@@ -149,56 +147,49 @@ av_get_variants_in_gene <- function(obj, gene_name) {
 av_gene_impact_summary <- function(obj, threshold = 0.5, fdr_cutoff = 0.05) {
   validate_AlphaVarSet(obj)
 
-  if (!"gene" %in% names(obj$data)) {
-    stop("No 'gene' column found in data. Required for gene impact summary.")
+  if (!"gene_name" %in% names(obj$data)) {
+    stop("No 'gene_name' column found in data. Required for gene impact summary.")
   }
 
-  # --- 1. Aggregate: max quantile score per gene ---
   agg <- av_aggregate_genes(obj, method = "max")
   agg <- agg |>
     dplyr::rename(max_quantile = gene_score)
 
- # --- 2. Mean raw score per gene (graceful fallback) ---
   has_raw <- "raw_score" %in% names(obj$data)
   if (has_raw) {
     raw_means <- obj$data |>
-      dplyr::filter(!is.na(gene)) |>
-      dplyr::group_by(gene) |>
+      dplyr::filter(!is.na(gene_name)) |>
+      dplyr::group_by(gene_name) |>
       dplyr::summarise(
         mean_raw = mean(raw_score, na.rm = TRUE),
         .groups = "drop"
       )
     agg <- agg |>
-      dplyr::left_join(raw_means, by = "gene")
+      dplyr::left_join(raw_means, by = "gene_name")
   } else {
     agg$mean_raw <- NA_real_
   }
 
-  # --- 3. Enrichment: Fisher test per gene (on a temporary copy) ---
   tmp_obj <- obj
-  tmp_obj$stats <- list()  # Clear stats to avoid interference
-  tmp_obj <- av_calc_enrichment(tmp_obj, group_by = "gene",
+  tmp_obj$stats <- list()
+  tmp_obj <- av_calc_enrichment(tmp_obj, group_by = "gene_name",
                                 threshold = threshold, run_wilcoxon = FALSE)
 
   enrichment <- tmp_obj$stats$comparisons[["enrichment"]]$fisher_tidy
   if (!is.null(enrichment) && nrow(enrichment) > 0) {
     enr_slim <- enrichment |>
-      dplyr::select(gene = group, p_adj)
+      dplyr::select(gene_name = group, p_adj)
 
     agg <- agg |>
-      dplyr::left_join(enr_slim, by = "gene")
+      dplyr::left_join(enr_slim, by = "gene_name")
   } else {
     agg$p_adj <- NA_real_
   }
 
-  # --- 4. Significance flag ---
-  agg <- agg |>
+  agg |>
     dplyr::mutate(
       is_significant = !is.na(p_adj) & p_adj < fdr_cutoff
     ) |>
-    dplyr::arrange(dplyr::desc(max_quantile))
-
-  # --- 5. Ensure column order ---
-  agg |>
-    dplyr::select(gene, max_quantile, mean_raw, n_variants, p_adj, is_significant)
+    dplyr::arrange(dplyr::desc(max_quantile)) |>
+    dplyr::select(gene_name, max_quantile, mean_raw, n_variants, p_adj, is_significant)
 }

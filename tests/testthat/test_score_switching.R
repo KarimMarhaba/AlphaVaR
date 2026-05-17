@@ -123,7 +123,7 @@ test_that("av_set_active_score clears stats when switching", {
 
   obj <- AlphaVarSet(test_data, meta = list(filename = "test.csv"))
 
-  obj <- av_calc_enrichment(obj, group_by = "modality", threshold = 0.3)
+  obj <- av_calc_enrichment(obj, group_by = "output_type", threshold = 0.3)
   expect_true(length(obj$stats) > 0)
 
   obj <- av_set_active_score(obj, "raw")
@@ -154,7 +154,7 @@ test_that("av_set_active_score does not clear stats when mode unchanged", {
   )
 
   obj <- AlphaVarSet(test_data, meta = list(filename = "test.csv"))
-  obj <- av_calc_enrichment(obj, group_by = "modality", threshold = 0.3)
+  obj <- av_calc_enrichment(obj, group_by = "output_type", threshold = 0.3)
 
   n_stats_before <- length(obj$stats)
 
@@ -163,7 +163,7 @@ test_that("av_set_active_score does not clear stats when mode unchanged", {
   expect_equal(length(obj$stats), n_stats_before)
 })
 
-test_that("av_calc_enrichment uses active score column", {
+test_that("av_calc_enrichment uses active quantile_score column", {
   test_data <- tibble::tibble(
     variant_id = paste0("chr1:", seq(100, 1000, by = 100), ":A>G"),
     quantile_score = c(-0.2, 0.3, -0.6, 0.7, -0.4, 0.5, -0.8, 0.9, -0.1, 0.2),
@@ -173,10 +173,10 @@ test_that("av_calc_enrichment uses active score column", {
 
   obj <- AlphaVarSet(test_data, meta = list(filename = "test.csv"))
 
-  obj_q <- av_calc_enrichment(obj, group_by = "modality", threshold = 0.5)
+  obj_q <- av_calc_enrichment(obj, group_by = "output_type", threshold = 0.5)
 
   obj <- av_set_active_score(obj, "raw")
-  obj_r <- av_calc_enrichment(obj, group_by = "modality", threshold = 5)
+  obj_r <- av_calc_enrichment(obj, group_by = "output_type", threshold = 5)
 
   expect_false(identical(
     obj_q$stats$comparisons[["enrichment"]]$fisher_tidy,
@@ -195,7 +195,7 @@ test_that("av_import_csv imports raw_score when present", {
   expect_equal(obj$meta$active_score, "quantile_score")
 })
 
-test_that("av_aggregate_genes uses active score column", {
+test_that("av_aggregate_genes uses active quantile_score column", {
   test_data <- tibble::tibble(
     variant_id = paste0("chr1:", 1:10, ":A>G"),
     quantile_score = c(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0),
@@ -213,7 +213,7 @@ test_that("av_aggregate_genes uses active score column", {
   expect_false(identical(res_q$gene_score, res_r$gene_score))
 })
 
-test_that("av_plot_score_hybrid requires both score columns", {
+test_that("av_plot_score_hybrid requires both quantile_score columns", {
   test_data <- tibble::tibble(
     variant_id = c("chr1:100:A>G", "chr1:200:C>T"),
     quantile_score = c(-0.5, 0.8)
@@ -254,12 +254,12 @@ test_that("av_plot_score_hybrid respects color_by parameter", {
 
   obj <- AlphaVarSet(test_data, meta = list(filename = "test.csv"))
 
-  p <- av_plot_score_hybrid(obj, color_by = "modality")
+  p <- av_plot_score_hybrid(obj, color_by = "output_type")
 
   expect_s3_class(p, "gg")
 })
 
-test_that("av_plot_ridges uses active score column", {
+test_that("av_plot_ridges uses active quantile_score column", {
   test_data <- tibble::tibble(
     variant_id = paste0("chr1:", 1:100, ":A>G"),
     quantile_score = runif(100, -1, 1),
@@ -269,10 +269,10 @@ test_that("av_plot_ridges uses active score column", {
 
   obj <- AlphaVarSet(test_data, meta = list(filename = "test.csv"))
 
-  p1 <- av_plot_ridges(obj, group_by = "modality")
+  p1 <- av_plot_ridges(obj, group_by = "output_type")
   expect_s3_class(p1, "gg")
 
   obj <- av_set_active_score(obj, "raw")
-  p2 <- av_plot_ridges(obj, group_by = "modality")
+  p2 <- av_plot_ridges(obj, group_by = "output_type")
   expect_s3_class(p2, "gg")
 })

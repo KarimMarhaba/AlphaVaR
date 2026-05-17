@@ -4,6 +4,7 @@ title: |
   AlphaGenome variant effect predictions
 author:
   - Karim Marhaba^[Affiliation, email; corresponding author]
+  - Pouria Dasmeh^[Affiliation]
 date: "`r format(Sys.Date(), '%B %Y')`"
 output:
   bookdown::pdf_document2:
@@ -32,11 +33,6 @@ knitr::opts_chunk$set(
   fig.width  = 7,
   fig.height = 5,
   out.width  = "0.95\\linewidth"
-)
-
-# Demo code chunks render only when the BCL11A scoring CSV is provided.
-have_bcl11a_csv <- file.exists(
-  file.path("..", "inst", "extdata", "bcl11a_rs1427407_scores.csv")
 )
 ```
 
@@ -98,63 +94,60 @@ causal one?*
 
 AlphaVaR is built around four layers (Figure \@ref(fig:overview)).
 
-**Data contract.** The S3 class `AlphaVarSet` (defined in
-`R/00_classes.R`) wraps a long-format `$data` table with the composite
-key `(variant_id, output_type, track_name)`, a cached `$stats` slot
-containing comparison results, summaries, and parameter records, and a
-`$meta` slot tracking the active score, filter history, and import
-provenance. Import is handled by `av_import_csv()` (`R/01_import.R`),
-which retains every column from the AlphaGenome export and converts
-low-cardinality metadata to factors for memory efficiency.
-`av_set_active_score()` switches between the raw and quantile score
-domains; downstream functions read the active score via the internal
-`get_sc()` helper, ensuring that all reported statistics carry an
+**Data contract.** The S3 class `AlphaVarSet` wraps a long-format
+`$data` table with the composite key `(variant_id, output_type,
+track_name)`, a cached `$stats` slot containing comparison results,
+summaries, and parameter records, and a `$meta` slot tracking the
+active score, filter history, and import provenance. Import is handled
+by `av_import_csv()`, which retains every column from the AlphaGenome
+export and converts low-cardinality metadata to factors for memory
+efficiency. `av_set_active_score()` switches between the raw and
+quantile score domains, ensuring that all reported statistics carry an
 explicit scoring context.
 
-**Statistical engine.** `av_calc_enrichment()` (`R/03_core_stats.R`)
-combines Fisher's Exact Test for binary over-representation with a
-Wilcoxon Rank-Sum one-vs-rest distribution test, both Benjamini–Hochberg
-corrected. `av_compare_groups()` (`R/10_comparison.R`) auto-dispatches
-between Wilcoxon-Mann-Whitney (two groups) and Kruskal–Wallis with
-pairwise Wilcoxon post-hoc tests ($\geq 3$ groups), reporting
-rank-biserial $r$ for each pair and per-item $\varepsilon^2$ for
-omnibus comparisons. Targeted many-to-one designs are supported via
-`av_compare_against_reference()`. `av_recode_groups()` collapses
-high-cardinality categorical columns to user-defined classes, and
-`av_tag_cohort()` materialises arbitrary multi-filter subsets as named
-columns for differential analysis. All comparison results are stored as
-self-contained entries in `$stats$comparisons[[name]]` with their own
-parameter list, preventing silent reuse of stale configurations.
+**Statistical engine.** `av_calc_enrichment()` combines Fisher's Exact
+Test for binary over-representation with a Wilcoxon Rank-Sum
+one-vs-rest distribution test, both Benjamini–Hochberg corrected.
+`av_compare_groups()` auto-dispatches between Wilcoxon-Mann-Whitney
+(two groups) and Kruskal–Wallis with pairwise Wilcoxon post-hoc tests
+($\geq 3$ groups), reporting rank-biserial $r$ for each pair and
+per-item $\varepsilon^2$ for omnibus comparisons. Targeted many-to-one
+designs are supported via `av_compare_against_reference()`.
+`av_recode_groups()` collapses high-cardinality categorical columns to
+user-defined classes, and `av_tag_cohort()` materialises arbitrary
+multi-filter subsets as named columns for differential analysis. All
+comparison results are stored as self-contained entries in
+`$stats$comparisons[[name]]` with their own parameter list, preventing
+silent reuse of stale configurations.
 
-**Causal evidence pipeline.** `av_summarize()` (`R/15_prioritization.R`)
-is a generic aggregation engine with optional two-step weighted
-aggregation (`balance_by`) that corrects for AlphaGenome's track
-imbalance — for example, CHIP_HISTONE contributes roughly 15× as many
-tracks as CAGE, so a naive mean would be dominated by histone tracks
-regardless of biology. `av_summarize_regulatory_impact()` is the
-variant-level wrapper. `av_calc_pleiotropy()` (`R/16_pleiotropy.R`)
-quantifies tissue specificity through the coefficient of variation of
-maximum tissue scores and records the top tissue. `av_score_evidence()`
-(`R/17_evidence.R`) then assigns each variant a target gene through a
-hybrid two-tier procedure (Tier 1: AlphaGenome-annotated genes above a
-quantile threshold; Tier 2: nearest gene with exponential TSS-distance
-decay) and computes the final `alphavar_index`. Two scoring formulae
-are exposed: a data-driven mode (`max_abs_score × confidence_modifier`,
-where `confidence_modifier = n_sig_tracks / n_tracks`) for publications
-and a heuristic weighted mode for interactive hypothesis exploration.
+**Causal evidence pipeline.** `av_summarize()` is a generic aggregation
+engine with optional two-step weighted aggregation (`balance_by`) that
+corrects for AlphaGenome's track imbalance — for example, CHIP_HISTONE
+contributes roughly 15× as many tracks as CAGE, so a naive mean would
+be dominated by histone tracks regardless of biology.
+`av_summarize_regulatory_impact()` is the variant-level wrapper.
+`av_calc_pleiotropy()` quantifies tissue specificity through the
+coefficient of variation of maximum tissue scores and records the top
+tissue. `av_score_evidence()` assigns each variant a target gene
+through a hybrid two-tier procedure (Tier 1: AlphaGenome-annotated
+genes above a quantile threshold; Tier 2: nearest gene with exponential
+TSS-distance decay) and computes the final `alphavar_index`. Two
+scoring formulae are exposed: a data-driven mode (`max_abs_score ×
+confidence_modifier`, where `confidence_modifier = n_sig_tracks /
+n_tracks`) for publications and a heuristic weighted mode for
+interactive hypothesis exploration.
 
 **Interfaces.** Eighteen `av_plot_*` functions render the full set of
 distribution, enrichment, locus, and causal-prioritisation views with a
-shared theme. The Shiny dashboard (`av_run_shiny()`, `R/11_shiny.R`)
-exposes the entire pipeline through seven tabs (Dashboard, Biological
-Landscape, Single-Group Enrichment, Genomic View, Data Explorer,
-Report Builder, Group Comparison) so that collaborators without R
-experience can reproduce every analysis. The Modular Report Builder
-(`R/09_report_builder.R`) compiles user-assembled `AlphaVarReportSpec`
-objects — serialisable to and from YAML — into reproducible
-RMarkdown reports.
+shared theme. The Shiny dashboard (`av_run_shiny()`) exposes the entire
+pipeline through seven tabs (Dashboard, Biological Landscape,
+Single-Group Enrichment, Genomic View, Data Explorer, Report Builder,
+Group Comparison) so that collaborators without R experience can
+reproduce every analysis. The Modular Report Builder compiles
+user-assembled `AlphaVarReportSpec` objects — serialisable to and from
+YAML — into reproducible RMarkdown reports.
 
-```{r overview, fig.cap = "AlphaVaR architecture. (A) The AlphaVarSet S3 data contract. (B) Pipeline from raw AlphaGenome CSV to biological interpretation, with the three user-facing surfaces (plot library, Shiny dashboard, modular RMarkdown reports).", out.width = "0.85\\linewidth", echo = FALSE}
+```{r overview, fig.cap = "AlphaVaR architecture. (A) The AlphaVarSet S3 data contract. (B) Pipeline from raw AlphaGenome CSV to biological interpretation, with the three user-facing surfaces (plot library, Shiny dashboard, modular RMarkdown reports).", out.width = "0.85\\linewidth", echo = FALSE, eval = file.exists("figures/figure1_overview.pdf")}
 knitr::include_graphics("figures/figure1_overview.pdf")
 ```
 
@@ -167,7 +160,7 @@ haemoglobin silencing in adult erythroid cells [@bauer2013;
 32{,}898 tracks across eight modalities and were imported and
 processed through the full AlphaVaR pipeline.
 
-```{r demo, eval = have_bcl11a_csv, echo = TRUE}
+```{r demo, eval = FALSE, echo = TRUE}
 library(AlphaVaR)
 library(patchwork)
 
@@ -177,7 +170,7 @@ obj <- av_import_csv(
 obj <- av_annotate_genes(obj)
 
 # Global modality enrichment
-obj <- av_calc_enrichment(obj, group_by = "modality")
+obj <- av_calc_enrichment(obj, group_by = "output_type")
 # Tissue / biosample enrichment
 obj <- av_calc_enrichment(obj, group_by = "biosample_name")
 
@@ -200,21 +193,13 @@ panel_c <- av_plot_ranking(
 )
 panel_d <- av_plot_directionality(
   obj,
-  facet_by      = "modality",
+  facet_by      = "output_type",
   filter_groups = c("CHIP_TF", "ATAC", "CAGE", "CHIP_HISTONE")
 )
 ```
 
-```{r demo-placeholder, eval = !have_bcl11a_csv, echo = FALSE, results = "asis"}
-cat(
-  "\\textit{The demonstration figure is rendered when the BCL11A scoring CSV ",
-  "is placed at \\texttt{inst/extdata/bcl11a\\_rs1427407\\_scores.csv}.}",
-  sep = ""
-)
-```
-
-```{r casefig, eval = have_bcl11a_csv, fig.cap = "AlphaVaR applied to rs1427407 (BCL11A erythroid enhancer, chr2:60718043 G>T). (A) Locus view of the variant. (B) Modality-level enrichment bar chart: ATAC (OR = 38.2) and CONTACT\\_MAPS (OR = $\\infty$) dominate, confirming a strong chromatin-accessibility and 3D-architecture effect; CHIP\\_TF is also significantly enriched (OR = 1.91). (C) Ranking of TF ChIP-seq tracks in K562 by absolute effect score: GATA2, GATA1, and TAL1 — the canonical erythroid regulators disrupted at the BCL11A DHS+58 enhancer — occupy the top positions. (D) Effect-directionality histogram by modality, revealing a predominantly positive (gain-of-signal) effect across ATAC and CHIP tracks.", fig.width = 9, fig.height = 8, out.width = "\\linewidth"}
-(panel_a | panel_b) / (panel_c | panel_d)
+```{r casefig, echo = FALSE, fig.cap = "AlphaVaR applied to rs1427407 (BCL11A erythroid enhancer, chr2:60718043 G>T). (A) Locus view of the variant. (B) Modality-level enrichment bar chart: ATAC (OR = 38.2) and CONTACT\\_MAPS (OR = $\\infty$) dominate, confirming a strong chromatin-accessibility and 3D-architecture effect; CHIP\\_TF is also significantly enriched (OR = 1.91). (C) Ranking of TF ChIP-seq tracks in K562 by absolute effect score: GATA2, GATA1, and TAL1 — the canonical erythroid regulators disrupted at the BCL11A DHS+58 enhancer — occupy the top positions. (D) Effect-directionality histogram by modality, revealing a predominantly positive (gain-of-signal) effect across ATAC and CHIP tracks.", out.width = "\\linewidth"}
+knitr::include_graphics("figures/figure2_bcl11a_case_study.pdf")
 ```
 
 The global modality enrichment flags rs1427407 as a strong

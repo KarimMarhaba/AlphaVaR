@@ -1,9 +1,9 @@
 test_that("av_qc_summary returns AlphaVarQC with correct structure", {
   dat <- dplyr::tibble(
     variant_id = 1:10,
-    score      = c(rep(0.1, 5), rep(0.9, 5)),
-    modality   = c(rep("A", 5), rep("B", 5)),
-    gene       = "G1"
+    quantile_score      = c(rep(0.1, 5), rep(0.9, 5)),
+    output_type   = c(rep("A", 5), rep("B", 5)),
+    gene_name       = "G1"
   )
   obj <- AlphaVarSet(dat)
   qc  <- av_qc_summary(obj)
@@ -28,13 +28,13 @@ test_that("av_qc_summary returns AlphaVarQC with correct structure", {
   vid <- qc$summary[qc$summary$field == "variant_id", ]
   expect_equal(vid$n_unique[[1L]], 10L)
 
-  # modality row: 2 distinct values
-  mod <- qc$summary[qc$summary$field == "modality", ]
+  # output_type row: 2 distinct values
+  mod <- qc$summary[qc$summary$field == "output_type", ]
   expect_equal(mod$n_unique[[1L]], 2L)
   expect_equal(mod$n_missing[[1L]], 0L)
 
-  # gene row: 1 distinct value
-  gn <- qc$summary[qc$summary$field == "gene", ]
+  # gene_name row: 1 distinct value
+  gn <- qc$summary[qc$summary$field == "gene_name", ]
   expect_equal(gn$n_unique[[1L]], 1L)
 
   # scalar slots
@@ -46,7 +46,7 @@ test_that("av_qc_summary returns AlphaVarQC with correct structure", {
 test_that("av_qc_summary: variant_id n_unique counts distinct values, not rows", {
   dat <- dplyr::tibble(
     variant_id = rep(paste0("v", 1:5), 2),
-    score      = runif(10)
+    quantile_score      = runif(10)
   )
   obj <- AlphaVarSet(dat)
   qc  <- av_qc_summary(obj)
@@ -57,10 +57,10 @@ test_that("av_qc_summary: variant_id n_unique counts distinct values, not rows",
   expect_equal(entries$n_unique[[1L]], 10L)
 })
 
-test_that("av_qc_summary uses active score column via get_sc()", {
+test_that("av_qc_summary uses active quantile_score column via get_sc()", {
   dat <- dplyr::tibble(
     variant_id = 1:4,
-    score      = c(0.1, 0.2, 0.3, 0.4),
+    quantile_score      = c(0.1, 0.2, 0.3, 0.4),
     raw_score  = c(10, 20, 30, 40)
   )
   obj_q <- AlphaVarSet(dat)
@@ -78,13 +78,13 @@ test_that("av_qc_summary uses active score column via get_sc()", {
 test_that("av_qc_summary: n_missing and n_empty counted separately for tracked fields", {
   dat <- dplyr::tibble(
     variant_id = 1:5,
-    score      = c(1, 2, NA, 4, 5),
-    modality   = c("A", NA, "", "  ", "B")
+    quantile_score      = c(1, 2, NA, 4, 5),
+    output_type   = c("A", NA, "", "  ", "B")
   )
   obj <- AlphaVarSet(dat)
   qc  <- av_qc_summary(obj)
 
-  mod <- qc$summary[qc$summary$field == "modality", ]
+  mod <- qc$summary[qc$summary$field == "output_type", ]
   expect_equal(mod$n_missing[[1L]], 1L)
   expect_equal(mod$n_empty[[1L]],   2L)
 })
@@ -92,7 +92,7 @@ test_that("av_qc_summary: n_missing and n_empty counted separately for tracked f
 test_that("av_qc_summary: extra_cols werden beruecksichtigt", {
   dat <- dplyr::tibble(
     variant_id = 1:4,
-    score      = runif(4),
+    quantile_score      = runif(4),
     custom_col = c("X", "Y", NA, "X")
   )
   obj <- AlphaVarSet(dat)
@@ -107,13 +107,13 @@ test_that("av_qc_summary: extra_cols werden beruecksichtigt", {
 test_that("av_qc_summary: pct_missing und pct_empty korrekt berechnet", {
   dat <- dplyr::tibble(
     variant_id = 1:5,
-    score      = runif(5),
-    modality   = c("A", NA, "", "  ", "B")
+    quantile_score      = runif(5),
+    output_type   = c("A", NA, "", "  ", "B")
   )
   obj <- AlphaVarSet(dat)
   qc  <- av_qc_summary(obj)
 
-  mod <- qc$summary[qc$summary$field == "modality", ]
+  mod <- qc$summary[qc$summary$field == "output_type", ]
   expect_equal(mod$pct_missing[[1L]], 20)   # 1/5 * 100
   expect_equal(mod$pct_empty[[1L]],   40)   # 2/5 * 100
 
@@ -126,11 +126,11 @@ test_that("av_qc_summary: pct_missing und pct_empty korrekt berechnet", {
 test_that("av_qc_breakdown extended=TRUE haengt Score-Statistiken an", {
   dat <- dplyr::tibble(
     variant_id = 1:6,
-    score      = c(0.1, 0.2, 0.8, 0.9, 0.5, 0.6),
-    modality   = c("A", "A", "B", "B", "A", "B")
+    quantile_score      = c(0.1, 0.2, 0.8, 0.9, 0.5, 0.6),
+    output_type   = c("A", "A", "B", "B", "A", "B")
   )
   obj <- AlphaVarSet(dat)
-  bd  <- suppressWarnings(av_qc_breakdown(obj, "modality", extended = TRUE))
+  bd  <- suppressWarnings(av_qc_breakdown(obj, "output_type", extended = TRUE))
 
   expect_true(all(c("mean", "median", "mode", "iqr", "min", "max", "range", "sd")
                   %in% names(bd)))
@@ -139,19 +139,19 @@ test_that("av_qc_breakdown extended=TRUE haengt Score-Statistiken an", {
 })
 
 test_that("av_qc_breakdown extended=TRUE gibt Warning aus", {
-  dat <- dplyr::tibble(variant_id = 1:3, score = runif(3), modality = c("A", "A", "B"))
+  dat <- dplyr::tibble(variant_id = 1:3, quantile_score = runif(3), output_type = c("A", "A", "B"))
   obj <- AlphaVarSet(dat)
-  expect_warning(av_qc_breakdown(obj, "modality", extended = TRUE), "aggregated")
+  expect_warning(av_qc_breakdown(obj, "output_type", extended = TRUE), "aggregated")
 })
 
 test_that("av_qc_breakdown returns per-level frequency table", {
   dat <- dplyr::tibble(
     variant_id = 1:6,
-    score      = runif(6),
-    modality   = c("A", "A", "B", NA, "", "B")
+    quantile_score      = runif(6),
+    output_type   = c("A", "A", "B", NA, "", "B")
   )
   obj <- AlphaVarSet(dat)
-  bd  <- av_qc_breakdown(obj, "modality")
+  bd  <- av_qc_breakdown(obj, "output_type")
 
   expect_true(all(c("level", "count", "percent") %in% names(bd)))
   expect_true("(missing)" %in% bd$level)
@@ -160,7 +160,7 @@ test_that("av_qc_breakdown returns per-level frequency table", {
 })
 
 test_that("av_qc_breakdown errors on unknown column", {
-  dat <- dplyr::tibble(variant_id = 1:3, score = runif(3))
+  dat <- dplyr::tibble(variant_id = 1:3, quantile_score = runif(3))
   obj <- AlphaVarSet(dat)
   expect_error(av_qc_breakdown(obj, "nonexistent"), "not found")
 })
@@ -170,8 +170,8 @@ test_that("Enrichment calculation works", {
   # Modality A is depleted (all 0.1)
   dat <- dplyr::tibble(
     variant_id = 1:20,
-    score = c(rep(0.1, 10), rep(0.9, 10)),
-    modality = c(rep("ModA", 10), rep("ModB", 10))
+    quantile_score = c(rep(0.1, 10), rep(0.9, 10)),
+    output_type = c(rep("ModA", 10), rep("ModB", 10))
   )
   obj <- AlphaVarSet(dat)
 
@@ -205,8 +205,8 @@ test_that("Enrichment calculation works", {
 test_that("av_calc_enrichment respects abs_score parameter", {
   dat <- dplyr::tibble(
     variant_id = 1:20,
-    score = c(rep(-0.9, 10), rep(0.3, 10)),
-    modality = c(rep("ModA", 10), rep("ModB", 10))
+    quantile_score = c(rep(-0.9, 10), rep(0.3, 10)),
+    output_type = c(rep("ModA", 10), rep("ModB", 10))
   )
   obj <- AlphaVarSet(dat)
 

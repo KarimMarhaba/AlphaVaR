@@ -46,7 +46,7 @@ obj <- av_recode_groups(
   )
 )
 # Then compare:
-obj <- av_compare_groups(obj, group_by = "region_class", compare_by = "gene")
+obj <- av_compare_groups(obj, group_by = "region_class", compare_by = "gene_name")
 }
 
 }

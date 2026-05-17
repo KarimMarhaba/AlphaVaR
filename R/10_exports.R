@@ -26,52 +26,49 @@ av_export_browser_track <- function(obj,
                                     description = "Variant Effect Scores",
                                     color = "0,0,255") {
 
-  # 1. Validate Input
   if (!inherits(obj, "AlphaVarSet")) {
     stop("Error: Input 'obj' must be of class 'AlphaVarSet'.")
   }
 
-  # 2. Parse Coordinates (Assumes "chr:start-end" format in 'coords' column)
-  # We extract chr, start, end for BedGraph format
-  # BedGraph format: chrom chromStart chromEnd dataValue
   df <- obj$data
 
-  # Check if coords exist
-  if (!"coords" %in% names(df)) {
-    stop("Error: 'coords' column missing in data.")
+  if (!"scored_interval" %in% names(df)) {
+    stop("Error: 'scored_interval' column missing in data.")
   }
 
-  # Regex to parse "chr1:100-200"
-  # This adds temporary columns for export
-  parsed_df <- df %>%
+  score_col <- get_sc(obj)
+
+  parsed_df <- df |>
     dplyr::mutate(
-      chrom = stringr::str_match(coords, "^([^:]+)")[, 2],
-      range_part = stringr::str_match(coords, ":([0-9]+-[0-9]+)")[, 2]
-    ) %>%
+      chrom = stringr::str_match(scored_interval, "^([^:]+)")[, 2],
+      range_part = stringr::str_match(scored_interval, ":([0-9]+-[0-9]+)")[, 2]
+    ) |>
     dplyr::mutate(
       start = as.numeric(stringr::str_split_fixed(range_part, "-", 2)[, 1]),
-      end   = as.numeric(stringr::str_split_fixed(range_part, "-", 2)[, 2])
-    ) %>%
-    dplyr::select(chrom, start, end, score) %>%
+      end   = as.numeric(stringr::str_split_fixed(range_part, "-", 2)[, 2]),
+      score = .data[[score_col]]
+    ) |>
+    dplyr::select(chrom, start, end, score) |>
     dplyr::arrange(chrom, start)
 
-  # Check for parsing errors
   if (any(is.na(parsed_df$chrom)) || any(is.na(parsed_df$start))) {
-    warning("Some coordinates could not be parsed. Ensure 'coords' format is 'chr:start-end'.")
+    n_before <- nrow(parsed_df)
     parsed_df <- na.omit(parsed_df)
+    n_after <- nrow(parsed_df)
+    rlang::warn(sprintf(
+      "Dropped %d of %d rows with unparseable 'scored_interval' (expected 'chr:start-end').",
+      n_before - n_after, n_before
+    ))
   }
 
-  # 3. Create Header (UCSC Format)
   header_line <- sprintf(
     'track type=bedGraph name="%s" description="%s" visibility=full color=%s autoScale=on alwaysZero=on',
     track_name, description, color
   )
 
   # 4. Write to file
-  # We write the header first, then append the data
   readr::write_lines(header_line, output_file)
 
-  # Format data as tab-separated
   readr::write_delim(
     parsed_df,
     output_file,

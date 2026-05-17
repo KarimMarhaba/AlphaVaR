@@ -16,7 +16,7 @@ av_summarize(
 \item{obj}{An object of class \code{AlphaVarSet}.}
 
 \item{group_by}{Character. Column name to group by (e.g.
-\code{"variant_id"}, \code{"modality"}).}
+\code{"variant_id"}, \code{"output_type"}).}
 
 \item{balance_by}{Character or \code{NULL}. If provided, a two-step
 aggregation is performed: first within \code{c(group_by, balance_by)},
@@ -29,9 +29,9 @@ Metrics that must reflect the absolute raw data (\code{max_abs_score},
 category (from this column) that produced the single track with the
 highest absolute score. Returned as \code{lead_category} (character).}
 
-\item{q_threshold}{Numeric (0–1). Quantile score threshold for counting
+\item{q_threshold}{Numeric (0-1). Quantile score threshold for counting
 significant tracks (\code{n_sig_tracks}). Default \code{0.95}. Applied
-to the \code{score} column (mapped quantile score).}
+to the \code{quantile_score} column.}
 }
 \value{
 The updated \code{AlphaVarSet} object with results stored in
@@ -52,8 +52,8 @@ having 15× more tracks than CAGE).
 \item{n_tracks}{Total number of tracks.}
 \item{n_tissues}{Number of unique tissues (\code{biosample_name}), or
 \code{NA} if column is absent.}
-\item{n_sig_tracks}{Count of tracks with \code{abs(score) >= q_threshold}.
-Always unbalanced (raw count).}
+\item{n_sig_tracks}{Count of tracks with
+\code{abs(quantile_score) >= q_threshold}. Always unbalanced (raw count).}
 \item{direction_sign}{Dominant sign of \code{raw_score} (+1 or -1), or
 \code{NA} if \code{raw_score} is absent.}
 \item{direction_consistency}{Proportion of tracks sharing the dominant
@@ -66,6 +66,6 @@ produced the max absolute score track. Character.}
 example_file <- system.file("extdata", "example_scores_adjusted.csv",
                             package = "AlphaVaR")
 obj <- av_import_csv(example_file)
-obj <- av_summarize(obj, group_by = "variant_id", balance_by = "modality")
+obj <- av_summarize(obj, group_by = "variant_id", balance_by = "output_type")
 obj$stats$summary[["variant_id"]]
 }

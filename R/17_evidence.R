@@ -1,30 +1,3 @@
-# ===========================================================================
-# 17_evidence.R — Causal Evidence Scoring & Target Gene Mapping
-# ===========================================================================
-# TASK: Dual-Method Causal Index (TASK_6_pillar)
-#
-# Implements the Hybrid Target Gene Algorithm:
-#   Tier 1 (Direct Link): Variant has high-scoring gene-annotated tracks
-#     (RNA_SEQ / SPLICE) → target gene = highest mean abs score.
-#   Tier 2 (Proximity Fallback): Variant only has enhancer-type signals
-#     (ATAC, CHIP, etc.) → target gene = nearest gene from av_annotate_genes().
-#
-# Two methods for the alphavar_index:
-#   "simple" — Data-driven 3-factor model for publications:
-#     Tier 1: max_abs_score * confidence_modifier
-#     Tier 2: max_abs_score * confidence_modifier * distance_decay
-#   "expert" — Heuristic-weighted model for Shiny UI / exploration:
-#     Tier 1: max_abs_score * region_weight
-#     Tier 2: max_abs_score * biosample_weight * modality_weight *
-#             region_weight * distance_decay
-#
-# Depends on:
-#   - av_summarize_regulatory_impact() (variant summary with n_sig_tracks)
-#   - av_calc_pleiotropy()             (top_tissue for biosample lookup)
-#   - av_annotate_genes()              (dist_to_tss, region_type columns)
-# ===========================================================================
-
-
 #' Score Causal Evidence and Map Target Genes
 #'
 #' For each variant, identifies the most likely causal target gene using a
@@ -213,9 +186,7 @@ av_score_evidence <- function(obj,
 }
 
 
-# ===========================================================================
 # Internal: Per-Variant Evidence Extraction
-# ===========================================================================
 
 #' Extract target gene evidence for a single variant
 #'
@@ -275,19 +246,16 @@ av_score_evidence <- function(obj,
 .try_tier1 <- function(var_data, score_col, q_threshold,
                        gene_types, has_gene_type) {
 
-  # Must have 'gene' column
-  if (!"gene" %in% names(var_data)) return(NULL)
+  if (!"gene_name" %in% names(var_data)) return(NULL)
 
-  # Filter: high score + non-NA gene
   qualifying <- var_data[
     abs(var_data[[score_col]]) >= q_threshold &
-      !is.na(var_data[["gene"]]) &
-      var_data[["gene"]] != "",
+      !is.na(var_data[["gene_name"]]) &
+      var_data[["gene_name"]] != "",
   ]
 
   if (nrow(qualifying) == 0) return(NULL)
 
-  # Filter by gene_type if column exists
   if (has_gene_type && "gene_type" %in% names(var_data)) {
     qualifying <- qualifying[
       !is.na(qualifying[["gene_type"]]) &
@@ -296,9 +264,8 @@ av_score_evidence <- function(obj,
     if (nrow(qualifying) == 0) return(NULL)
   }
 
-  # Rank genes by mean(abs(score))
   gene_scores <- qualifying |>
-    dplyr::group_by(.data[["gene"]]) |>
+    dplyr::group_by(.data[["gene_name"]]) |>
     dplyr::summarize(
       gene_evidence_score = mean(abs(.data[[score_col]])),
       .groups = "drop"
@@ -306,7 +273,7 @@ av_score_evidence <- function(obj,
     dplyr::arrange(dplyr::desc(.data[["gene_evidence_score"]]))
 
   list(
-    target_gene = gene_scores[["gene"]][1],
+    target_gene = gene_scores[["gene_name"]][1],
     n_target_genes = nrow(gene_scores)
   )
 }
@@ -333,7 +300,6 @@ av_score_evidence <- function(obj,
   # Extract distance
   dist_val <- .extract_variant_dist(var_data)
 
-  # Compute decay
   decay_factor <- if (is.na(dist_val)) {
     NA_real_
   } else {
@@ -367,9 +333,7 @@ av_score_evidence <- function(obj,
 }
 
 
-# ===========================================================================
 # Internal: Method-Specific Index Computation
-# ===========================================================================
 
 #' Compute alphavar_index using the simple (data-driven) method
 #'
@@ -508,9 +472,7 @@ av_score_evidence <- function(obj,
 }
 
 
-# ===========================================================================
 # Default weight lookup for evidence scoring
-# ===========================================================================
 
 #' @noRd
 .default_evidence_weights <- list(
@@ -540,9 +502,7 @@ av_score_evidence <- function(obj,
 )
 
 
-# ===========================================================================
 # Data-Driven Weight Category Discovery
-# ===========================================================================
 
 #' Discover Available Weight Categories from an AlphaVarSet
 #'
@@ -558,6 +518,7 @@ av_score_evidence <- function(obj,
 av_get_weight_categories <- function(obj) {
   validate_AlphaVarSet(obj)
 
+  # Neutral [0,1] fallback for categories not present in .default_evidence_weights
   default_weight <- 0.5
   data <- obj$data
 
@@ -571,10 +532,9 @@ av_get_weight_categories <- function(obj) {
   }, numeric(1))
 
 
-  # --- Modality types ---
   modality_vals <- character(0)
-  if ("modality" %in% names(data)) {
-    modality_vals <- sort(unique(stats::na.omit(as.character(data[["modality"]]))))
+  if ("output_type" %in% names(data)) {
+    modality_vals <- sort(unique(stats::na.omit(as.character(data[["output_type"]]))))
   }
   modality_weights <- vapply(modality_vals, function(k) {
     .default_evidence_weights[[k]] %||% default_weight

@@ -7,7 +7,7 @@
 av_plot_ridges(
   obj,
   abs_score = TRUE,
-  group_by = "modality",
+  group_by = "output_type",
   filter_groups = NULL
 )
 }
@@ -16,8 +16,8 @@ av_plot_ridges(
 
 \item{abs_score}{Logical. If TRUE (default), uses absolute scores.}
 
-\item{group_by}{Character. Column name to group by (default "modality").
-Can be any categorical column in the data (e.g., "gene", "tissue").}
+\item{group_by}{Character. Column name to group by (default "output_type").
+Can be any categorical column in the data (e.g., "gene_name", "tissue").}
 
 \item{filter_groups}{Character vector. Optional subset of groups to display.
 If NULL (default), all groups are shown.}
@@ -39,5 +39,5 @@ Groups shifted to the right have systematically higher impact scores. A broad di
 example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 obj <- av_import_csv(example_file)
 av_plot_ridges(obj)
-av_plot_ridges(obj, group_by = "gene", filter_groups = c("NPAS3", "FOXP2", "SHANK3"))
+av_plot_ridges(obj, group_by = "gene_name", filter_groups = c("NPAS3", "FOXP2", "SHANK3"))
 }

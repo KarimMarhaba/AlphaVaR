@@ -121,7 +121,7 @@ high-scoring variants:
 
 ```{r enrichment}
 # Calculate Fisher's Exact Test and Wilcoxon Rank Sum
-obj <- av_calc_enrichment(obj, group_by = "modality", threshold = 0.5)
+obj <- av_calc_enrichment(obj, group_by = "output_type", threshold = 0.5)
 
 # View Fisher test results
 obj$stats$comparisons[["enrichment"]]$fisher_tidy
@@ -211,7 +211,7 @@ top_variants <- obj |>
 
 # Or get variants from top 5 genes
 top_genes <- obj |>
-  av_get_top(n = 5, group_by = "gene", method = "max")
+  av_get_top(n = 5, group_by = "gene_name", method = "max")
 
 top_genes
 ```
@@ -224,7 +224,7 @@ Every filtering operation is recorded:
 # Chain multiple filters
 filtered_obj <- obj |>
   av_subset(modality == "H3K27ac", .description = "H3K27ac enhancers") |>
-  av_get_top(n = 3, group_by = "gene")
+  av_get_top(n = 3, group_by = "gene_name")
 
 # View the analysis path
 av_print_breadcrumbs(filtered_obj)
@@ -279,7 +279,7 @@ Compare variant effects between two conditions:
 
 ```{r comparison, eval=FALSE}
 # Requires 'group' column with exactly 2 levels
-obj <- av_compare_groups(obj, group_by = "gene", compare_by = "group")
+obj <- av_compare_groups(obj, group_by = "gene_name", compare_by = "group")
 av_plot_comparison(obj)
 ```
 

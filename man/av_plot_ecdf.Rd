@@ -7,7 +7,7 @@
 av_plot_ecdf(
   obj,
   abs_score = TRUE,
-  group_by = "modality",
+  group_by = "output_type",
   filter_groups = NULL
 )
 }
@@ -16,8 +16,8 @@ av_plot_ecdf(
 
 \item{abs_score}{Logical. If TRUE (default), uses absolute scores.}
 
-\item{group_by}{Character. Column name to group/color by (default "modality").
-Can be any categorical column in the data (e.g., "gene", "tissue", "biosample_name").}
+\item{group_by}{Character. Column name to group/color by (default "output_type").
+Can be any categorical column in the data (e.g., "gene_name", "tissue", "biosample_name").}
 
 \item{filter_groups}{Character vector. Optional subset of groups to display.
 If NULL (default), all groups are shown.}
@@ -43,5 +43,5 @@ A curve shifted to the right indicates that group has systematically higher scor
 example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 obj <- av_import_csv(example_file)
 av_plot_ecdf(obj)
-av_plot_ecdf(obj, group_by = "gene", filter_groups = c("NPAS3", "FOXP2"))
+av_plot_ecdf(obj, group_by = "gene_name", filter_groups = c("NPAS3", "FOXP2"))
 }

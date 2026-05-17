@@ -8,7 +8,7 @@
   obj,
   base_height = 450L,
   per_element = 120L,
-  count_col = "modality"
+  count_col = "output_type"
 )
 }
 \arguments{
@@ -19,7 +19,7 @@
 \item{per_element}{Integer. Additional pixels per track/element (default 120).}
 
 \item{count_col}{Character. Column to count unique elements from.
-Default \code{"modality"}.}
+Default \code{"output_type"}.}
 }
 \value{
 Integer. Estimated height in pixels.

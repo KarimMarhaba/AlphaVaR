@@ -40,7 +40,7 @@ cat("  Top 10 biosamples by -log10(p_adj):\n")
 print(utils::head(fisher_bio[order(-fisher_bio$neg_log10_fdr), ], 10))
 
 cat("\n== Enrichment by modality (output_type is renamed to modality on import)\n")
-obj <- av_calc_enrichment(obj, group_by = "modality")
+obj <- av_calc_enrichment(obj, group_by = "output_type")
 fisher_mod <- obj$stats$comparisons[["enrichment"]]$fisher_tidy
 cat("  Modalities by -log10(p_adj):\n")
 print(fisher_mod[order(-fisher_mod$neg_log10_fdr), ])
@@ -83,9 +83,9 @@ if (!is.null(p_tissue)) save_fig(p_tissue, "panel_b_tissue", w = 7, h = 6)
 p_dir <- tryCatch(
   av_plot_directionality(
     obj,
-    facet_by      = "modality",
+    facet_by      = "output_type",
     filter_groups = intersect(
-      unique(as.character(obj$data$modality)),
+      unique(as.character(obj$data$output_type)),
       c("CHIP_TF", "ATAC", "CAGE", "CHIP_HISTONE")
     )
   ),

@@ -8,12 +8,6 @@
 #' @return An object of class \code{AlphaVarSet}.
 #' @keywords internal
 new_AlphaVarSet <- function(data, meta = list()) {
-  # PHASE-1 COMPAT SHIM: applied here so direct callers
-  # (av_subset, av_get_top, av_tag_cohort, test fixtures) also get
-  # bidirectional aliasing without going through AlphaVarSet().
-  # Remove this call in Phase 2 alongside the other shim call sites.
-  data <- .av_add_compat_aliases(data)
-
   if (is.null(meta$active_score)) {
     meta$active_score <- "quantile_score"
   }
@@ -84,27 +78,6 @@ AlphaVarSet <- function(data, meta = list()) {
   validate_AlphaVarSet(new_AlphaVarSet(data, meta))
 }
 
-# PHASE-1 COMPAT SHIM. Delete in Phase 2.
-# Bidirectional aliases between canonical AlphaGenome column names and the
-# legacy aliases still read by downstream code and test fixtures. Phase 2
-# migrates downstream code to canonical names + get_sc(), at which point
-# this helper and its call site in new_AlphaVarSet() can be removed
-# atomically. Grep: `.av_add_compat_aliases` and `PHASE-1 COMPAT`.
-.av_add_compat_aliases <- function(df) {
-  # Canonical to legacy: downstream code still reads $score, $gene, $modality, $coords.
-  if ("quantile_score"  %in% names(df) && !"score"    %in% names(df)) df$score    <- df$quantile_score
-  if ("gene_name"       %in% names(df) && !"gene"     %in% names(df)) df$gene     <- df$gene_name
-  if ("output_type"     %in% names(df) && !"modality" %in% names(df)) df$modality <- df$output_type
-  if ("scored_interval" %in% names(df) && !"coords"   %in% names(df)) df$coords   <- df$scored_interval
-
-  # Legacy to canonical: only score gets propagated, because the validator
-  # requires quantile_score or raw_score. Synthesizing canonical gene_name
-  # /output_type/scored_interval from legacy names would collide with NSE
-  # function arguments such as av_get_variants_in_gene(obj, gene_name).
-  if ("score" %in% names(df) && !"quantile_score" %in% names(df)) df$quantile_score <- df$score
-  df
-}
-
 #' Print method for AlphaVarSet
 #'
 #' @param x An \code{AlphaVarSet} object.
@@ -124,8 +97,7 @@ print.AlphaVarSet <- function(x, ...) {
 
   canonical_core <- c("variant_id", "quantile_score", "raw_score",
                       "output_type", "gene_name", "scored_interval")
-  compat_aliases <- c("score", "modality", "gene", "coords")
-  extra_cols <- setdiff(names(x$data), c(canonical_core, compat_aliases))
+  extra_cols <- setdiff(names(x$data), canonical_core)
   if (length(extra_cols) > 0) {
     cat("Columns:   ", ncol(x$data),
         "(incl.", length(extra_cols), "extra)\n")

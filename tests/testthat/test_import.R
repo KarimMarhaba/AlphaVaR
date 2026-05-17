@@ -12,15 +12,15 @@ test_that("Import creates a valid AlphaVarSet object", {
 
   expect_s3_class(obj, "AlphaVarSet")
   expect_true(is.numeric(obj$data$quantile_score))
-  expect_true(is.numeric(obj$data$score))
+  expect_true(is.numeric(obj$data$quantile_score))
   expect_equal(nrow(obj$data), 2)
   expect_equal(as.character(obj$data$output_type[1]), "ATAC")
-  expect_equal(as.character(obj$data$modality[1]), "ATAC")
+  expect_equal(as.character(obj$data$output_type[1]), "ATAC")
 
   unlink(dummy_file)
 })
 
-test_that("Import fails gracefully when score columns are missing", {
+test_that("Import fails gracefully when quantile_score columns are missing", {
   dummy_file <- tempfile(fileext = ".csv")
   write.csv(data.frame(
     variant_id = c("var1"),
@@ -63,7 +63,7 @@ test_that("Import succeeds with only required columns", {
   expect_true(is.numeric(obj$data$quantile_score))
 
   expect_false("output_type" %in% names(obj$data))
-  expect_false("modality" %in% names(obj$data))
+  expect_false("output_type" %in% names(obj$data))
 
   unlink(dummy_file)
 })
@@ -162,7 +162,7 @@ test_that("Import converts target metadata columns to factor", {
   expect_true(is.factor(obj$data$biosample_type))
   expect_true(is.factor(obj$data$data_source))
   expect_true(is.factor(obj$data$variant_scorer))
-  expect_true(is.factor(obj$data$modality))
+  expect_true(is.factor(obj$data$output_type))
 
   expect_true(is.numeric(obj$data$quantile_score))
   expect_setequal(levels(obj$data$output_type), c("ATAC", "DNASE"))

@@ -1,16 +1,3 @@
-# ===========================================================================
-# 15_prioritization.R — Generic Aggregation Engine & Medical Wrappers
-# ===========================================================================
-# TASK: Regulatory Impact Prioritization
-#
-# Architecture:
-#   av_summarize()                    — Generic backend engine
-#   av_summarize_regulatory_impact()  — Medical frontend wrapper (variant-level)
-#
-# Storage: obj$stats$summary[[group_by]]
-# ===========================================================================
-
-
 #' Summarize an AlphaVarSet by Arbitrary Grouping
 #'
 #' Generic aggregation engine that computes a battery of summary statistics
@@ -20,7 +7,7 @@
 #'
 #' @param obj An object of class \code{AlphaVarSet}.
 #' @param group_by Character. Column name to group by (e.g.
-#'   \code{"variant_id"}, \code{"modality"}).
+#'   \code{"variant_id"}, \code{"output_type"}).
 #' @param balance_by Character or \code{NULL}. If provided, a two-step
 #'   aggregation is performed: first within \code{c(group_by, balance_by)},
 #'   then across \code{group_by}. This equalizes the weight of sparse vs.
@@ -30,9 +17,9 @@
 #' @param lead_by Character or \code{NULL}. If provided, identifies the
 #'   category (from this column) that produced the single track with the
 #'   highest absolute score. Returned as \code{lead_category} (character).
-#' @param q_threshold Numeric (0–1). Quantile score threshold for counting
+#' @param q_threshold Numeric (0-1). Quantile score threshold for counting
 #'   significant tracks (\code{n_sig_tracks}). Default \code{0.95}. Applied
-#'   to the \code{score} column (mapped quantile score).
+#'   to the \code{quantile_score} column.
 #'
 #' @return The updated \code{AlphaVarSet} object with results stored in
 #'   \code{obj$stats$summary[[group_by]]} as a tibble.
@@ -46,8 +33,8 @@
 #'   \item{n_tracks}{Total number of tracks.}
 #'   \item{n_tissues}{Number of unique tissues (\code{biosample_name}), or
 #'     \code{NA} if column is absent.}
-#'   \item{n_sig_tracks}{Count of tracks with \code{abs(score) >= q_threshold}.
-#'     Always unbalanced (raw count).}
+#'   \item{n_sig_tracks}{Count of tracks with
+#'     \code{abs(quantile_score) >= q_threshold}. Always unbalanced (raw count).}
 #'   \item{direction_sign}{Dominant sign of \code{raw_score} (+1 or -1), or
 #'     \code{NA} if \code{raw_score} is absent.}
 #'   \item{direction_consistency}{Proportion of tracks sharing the dominant
@@ -66,7 +53,7 @@
 #' example_file <- system.file("extdata", "example_scores_adjusted.csv",
 #'                             package = "AlphaVaR")
 #' obj <- av_import_csv(example_file)
-#' obj <- av_summarize(obj, group_by = "variant_id", balance_by = "modality")
+#' obj <- av_summarize(obj, group_by = "variant_id", balance_by = "output_type")
 #' obj$stats$summary[["variant_id"]]
 av_summarize <- function(obj, group_by, balance_by = NULL, lead_by = NULL,
                          q_threshold = 0.95) {
@@ -104,7 +91,7 @@ av_summarize <- function(obj, group_by, balance_by = NULL, lead_by = NULL,
       } else {
         NA_integer_
       },
-      n_sig_tracks   = sum(abs(.data[["score"]]) >= q_threshold, na.rm = TRUE),
+      n_sig_tracks   = sum(abs(.data[["quantile_score"]]) >= q_threshold, na.rm = TRUE),
       .groups = "drop"
     )
 
@@ -191,9 +178,7 @@ av_summarize <- function(obj, group_by, balance_by = NULL, lead_by = NULL,
 }
 
 
-# ===========================================================================
 # Medical Wrappers
-# ===========================================================================
 
 #' Summarize Regulatory Impact per Variant
 #'
@@ -219,7 +204,7 @@ av_summarize <- function(obj, group_by, balance_by = NULL, lead_by = NULL,
 av_summarize_regulatory_impact <- function(obj, q_threshold = 0.95) {
   av_summarize(obj,
                group_by    = "variant_id",
-               balance_by  = "modality",
-               lead_by     = "modality",
+               balance_by  = "output_type",
+               lead_by     = "output_type",
                q_threshold = q_threshold)
 }

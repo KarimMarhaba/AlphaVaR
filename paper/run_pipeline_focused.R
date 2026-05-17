@@ -19,7 +19,7 @@ CSV <- "inst/extdata/archive/bcl11a_rs1427407_scores.csv"
 obj <- av_import_csv(CSV)
 
 cat("=== Modality composition of full dataset ===\n")
-print(table(obj$data$modality))
+print(table(obj$data$output_type))
 
 cat("\n=== Filter to chromatin modalities only (ATAC / DNASE / CHIP_TF /",
     "CHIP_HISTONE / CONTACT_MAPS / PROCAP) ===\n")
@@ -28,7 +28,7 @@ chromatin_modalities <- c("ATAC", "DNASE", "CHIP_TF", "CHIP_HISTONE",
 obj_chr <- av_subset(obj, modality %in% chromatin_modalities,
                      .description = "Chromatin modalities only")
 cat("  rows after filter:", nrow(obj_chr$data), "\n")
-print(table(obj_chr$data$modality))
+print(table(obj_chr$data$output_type))
 
 cat("\n=== Enrichment by biosample_name (chromatin only) ===\n")
 obj_chr <- av_calc_enrichment(obj_chr, group_by = "biosample_name")

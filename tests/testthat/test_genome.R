@@ -31,10 +31,10 @@ test_that("Locus plot generation works", {
   # Mock data with variant_id in chr:pos:ref>alt format
   dat <- dplyr::tibble(
     variant_id = c("chr1:1000:A>T", "chr1:1050:G>C"),
-    score = c(0.8, 0.5),
-    modality = c("ATAC", "ATAC"),
-    gene = c("TargetGene", "TargetGene"),
-    coords = c("chr1:900-1100:.", "chr1:900-1100:.")
+    quantile_score = c(0.8, 0.5),
+    output_type = c("ATAC", "ATAC"),
+    gene_name = c("TargetGene", "TargetGene"),
+    scored_interval = c("chr1:900-1100:.", "chr1:900-1100:.")
   )
   
   obj <- AlphaVarSet(dat)
@@ -42,29 +42,29 @@ test_that("Locus plot generation works", {
   p <- av_plot_locus(obj, gene_name = "TargetGene")
   expect_true(inherits(p, "ggplot"))
   
-  # Test error if gene missing
+  # Test error if gene_name missing
   expect_error(av_plot_locus(obj, "WrongGene"), "No variants found")
 })
 
-test_that("Locus plot catches missing gene column", {
-  # Mock data WITHOUT gene column
+test_that("Locus plot catches missing gene_name column", {
+  # Mock data WITHOUT gene_name column
   dat <- dplyr::tibble(
     variant_id = "chr1:1000:A>T",
-    score = 0.5,
-    modality = "A"
+    quantile_score = 0.5,
+    output_type = "A"
   )
   obj <- AlphaVarSet(dat)
   
-  expect_error(av_plot_locus(obj, "G"), "No 'gene' column found")
+  expect_error(av_plot_locus(obj, "G"), "No 'gene_name' column found")
 })
 
 test_that("Locus plot catches unparseable variant_id", {
   # Mock data with old rsID format (not parseable)
   dat <- dplyr::tibble(
     variant_id = c("rs123", "rs456"),
-    score = c(0.8, 0.5),
-    modality = c("A", "A"),
-    gene = c("G", "G")
+    quantile_score = c(0.8, 0.5),
+    output_type = c("A", "A"),
+    gene_name = c("G", "G")
   )
   obj <- AlphaVarSet(dat)
   
@@ -73,7 +73,7 @@ test_that("Locus plot catches unparseable variant_id", {
 
 # --- .av_get_gene_coords() ---
 
-test_that(".av_get_gene_coords returns NULL for nonexistent gene", {
+test_that(".av_get_gene_coords returns NULL for nonexistent gene_name", {
   # This test works regardless of TxDb availability:
   # - If TxDb IS installed: the lookup will fail and return NULL
   # - If TxDb is NOT installed: requireNamespace returns FALSE -> NULL
@@ -81,7 +81,7 @@ test_that(".av_get_gene_coords returns NULL for nonexistent gene", {
   expect_null(result)
 })
 
-test_that(".av_get_gene_coords returns valid coords for known gene", {
+test_that(".av_get_gene_coords returns valid scored_interval for known gene_name", {
   skip_if_not_installed("TxDb.Hsapiens.UCSC.hg38.knownGene")
   skip_if_not_installed("org.Hs.eg.db")
   skip_if_not_installed("AnnotationDbi")
@@ -93,7 +93,7 @@ test_that(".av_get_gene_coords returns valid coords for known gene", {
   expect_true(result$start < result$end)
 })
 
-test_that("Locus plot subtitle reflects gene coords when available", {
+test_that("Locus plot subtitle reflects gene_name scored_interval when available", {
   skip_if_not_installed("TxDb.Hsapiens.UCSC.hg38.knownGene")
   skip_if_not_installed("org.Hs.eg.db")
   skip_if_not_installed("AnnotationDbi")
@@ -101,27 +101,27 @@ test_that("Locus plot subtitle reflects gene coords when available", {
   # Build a minimal AlphaVarSet for HEY2
   dat <- dplyr::tibble(
     variant_id = c("chr6:125749643:T>A", "chr6:125749700:G>C"),
-    score = c(0.8, 0.5),
-    modality = c("ATAC", "ATAC"),
-    gene = c("HEY2", "HEY2"),
-    coords = c("chr6:125700000-125800000:.", "chr6:125700000-125800000:.")
+    quantile_score = c(0.8, 0.5),
+    output_type = c("ATAC", "ATAC"),
+    gene_name = c("HEY2", "HEY2"),
+    scored_interval = c("chr6:125700000-125800000:.", "chr6:125700000-125800000:.")
   )
   obj <- AlphaVarSet(dat)
 
   p <- av_plot_locus(obj, gene_name = "HEY2")
-  # Subtitle should contain the chr and coords from TxDb, not variant positions
+  # Subtitle should contain the chr and scored_interval from TxDb, not variant positions
   subtitle <- p$labels$subtitle
   expect_true(grepl("^chr", subtitle))
   expect_false(grepl("unavailable", subtitle))
 })
 
-test_that("Locus plot subtitle says unavailable for unknown gene", {
+test_that("Locus plot subtitle says unavailable for unknown gene_name", {
   dat <- dplyr::tibble(
     variant_id = c("chr1:1000:A>T", "chr1:1050:G>C"),
-    score = c(0.8, 0.5),
-    modality = c("ATAC", "ATAC"),
-    gene = c("FAKEGENE999", "FAKEGENE999"),
-    coords = c("chr1:900-1100:.", "chr1:900-1100:.")
+    quantile_score = c(0.8, 0.5),
+    output_type = c("ATAC", "ATAC"),
+    gene_name = c("FAKEGENE999", "FAKEGENE999"),
+    scored_interval = c("chr1:900-1100:.", "chr1:900-1100:.")
   )
   obj <- AlphaVarSet(dat)
 

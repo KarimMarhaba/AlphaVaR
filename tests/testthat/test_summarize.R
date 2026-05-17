@@ -19,13 +19,13 @@
       # Variant B: 6 tracks
       rep("chrX:200:G>C", 6)
     ),
-    score = c(
+    quantile_score = c(
       # Variant A: ATAC=0.98, CHIP=0.40,0.42,0.44,0.46, CAGE=0.80
       0.98, 0.40, 0.42, 0.44, 0.46, 0.80,
       # Variant B: ATAC=0.50, CHIP=0.90,0.91,0.92,0.93, CAGE=0.60
       0.50, 0.90, 0.91, 0.92, 0.93, 0.60
     ),
-    modality = factor(c(
+    output_type = factor(c(
       "ATAC", "CHIP", "CHIP", "CHIP", "CHIP", "CAGE",
       "ATAC", "CHIP", "CHIP", "CHIP", "CHIP", "CAGE"
     )),
@@ -55,11 +55,11 @@
   )
 }
 
-#' Mock without modality column (edge case)
+#' Mock without output_type column (edge case)
 .create_summarize_mock_no_modality <- function() {
   mock_data <- tibble::tibble(
     variant_id = c("v1", "v1", "v2"),
-    score = c(0.9, 0.5, 0.7)
+    quantile_score = c(0.9, 0.5, 0.7)
   )
 
   new_AlphaVarSet(
@@ -138,7 +138,7 @@ test_that("av_summarize returns NA for n_tissues when biosample_name absent", {
 
 test_that("av_summarize computes n_sig_tracks with q_threshold", {
   obj <- .create_summarize_mock()
-  # threshold = 0.90 -> Variant A: score >= 0.90 -> only 0.98 -> 1
+  # threshold = 0.90 -> Variant A: quantile_score >= 0.90 -> only 0.98 -> 1
   # Variant B: 0.90, 0.91, 0.92, 0.93 -> 4
   res <- av_summarize(obj, group_by = "variant_id", q_threshold = 0.90)
   tbl <- res$stats$summary[["variant_id"]]
@@ -181,9 +181,9 @@ test_that("direction_consistency returns NA when raw_score is missing", {
 # av_summarize: lead_by parameter
 # ===========================================================================
 
-test_that("lead_category identifies correct modality for max track", {
+test_that("lead_category identifies correct output_type for max track", {
   obj <- .create_summarize_mock()
-  res <- av_summarize(obj, group_by = "variant_id", lead_by = "modality")
+  res <- av_summarize(obj, group_by = "variant_id", lead_by = "output_type")
   tbl <- res$stats$summary[["variant_id"]]
 
   # Variant A max = 0.98 is in ATAC
@@ -200,7 +200,7 @@ test_that("lead_category identifies correct modality for max track", {
 
 test_that("lead_category is character (not factor)", {
   obj <- .create_summarize_mock()
-  res <- av_summarize(obj, group_by = "variant_id", lead_by = "modality")
+  res <- av_summarize(obj, group_by = "variant_id", lead_by = "output_type")
   tbl <- res$stats$summary[["variant_id"]]
 
   expect_type(tbl$lead_category, "character")
@@ -225,9 +225,9 @@ test_that("balance_by equalizes sparse vs dense modalities for mean_score", {
   res_naive <- av_summarize(obj, group_by = "variant_id")
   tbl_naive <- res_naive$stats$summary[["variant_id"]]
 
-  # With balance_by: each modality gets equal weight
+  # With balance_by: each output_type gets equal weight
   res_balanced <- av_summarize(obj, group_by = "variant_id",
-                               balance_by = "modality")
+                               balance_by = "output_type")
   tbl_balanced <- res_balanced$stats$summary[["variant_id"]]
 
   # For Variant A:
@@ -253,7 +253,7 @@ test_that("balance_by does NOT affect max_abs_score", {
 
   res_naive <- av_summarize(obj, group_by = "variant_id")
   res_balanced <- av_summarize(obj, group_by = "variant_id",
-                               balance_by = "modality")
+                               balance_by = "output_type")
 
   tbl_n <- res_naive$stats$summary[["variant_id"]]
   tbl_b <- res_balanced$stats$summary[["variant_id"]]
@@ -270,7 +270,7 @@ test_that("balance_by does NOT affect n_sig_tracks", {
 
   res_naive <- av_summarize(obj, group_by = "variant_id", q_threshold = 0.90)
   res_balanced <- av_summarize(obj, group_by = "variant_id",
-                               balance_by = "modality", q_threshold = 0.90)
+                               balance_by = "output_type", q_threshold = 0.90)
 
   tbl_n <- res_naive$stats$summary[["variant_id"]]
   tbl_b <- res_balanced$stats$summary[["variant_id"]]
@@ -286,7 +286,7 @@ test_that("balance_by does NOT affect lead_category", {
   obj <- .create_summarize_mock()
 
   res_balanced <- av_summarize(obj, group_by = "variant_id",
-                               balance_by = "modality", lead_by = "modality")
+                               balance_by = "output_type", lead_by = "output_type")
   tbl <- res_balanced$stats$summary[["variant_id"]]
 
   # lead_category should still reflect the single max track, not balanced
@@ -315,14 +315,14 @@ test_that("av_summarize errors on missing balance_by column", {
 
 test_that("av_summarize works with different group_by columns", {
   obj <- .create_summarize_mock()
-  res <- av_summarize(obj, group_by = "modality")
-  tbl <- res$stats$summary[["modality"]]
+  res <- av_summarize(obj, group_by = "output_type")
+  tbl <- res$stats$summary[["output_type"]]
 
   expect_equal(nrow(tbl), 3)  # ATAC, CHIP, CAGE
-  expect_true("modality" %in% names(tbl))
+  expect_true("output_type" %in% names(tbl))
 })
 
-test_that("av_summarize respects active score via get_sc()", {
+test_that("av_summarize respects active quantile_score via get_sc()", {
   obj <- .create_summarize_mock(include_raw = TRUE)
   obj$meta$active_score <- "raw_score"
 
@@ -355,12 +355,12 @@ test_that("av_summarize_regulatory_impact has one row per variant", {
   expect_equal(nrow(tbl), n_unique)
 })
 
-test_that("av_summarize_regulatory_impact uses balance_by = modality", {
+test_that("av_summarize_regulatory_impact uses balance_by = output_type", {
   obj <- .create_summarize_mock()
 
   res_wrapper <- av_summarize_regulatory_impact(obj)
   res_direct <- av_summarize(obj, group_by = "variant_id",
-                             balance_by = "modality", lead_by = "modality")
+                             balance_by = "output_type", lead_by = "output_type")
 
   tbl_w <- res_wrapper$stats$summary[["variant_id"]]
   tbl_d <- res_direct$stats$summary[["variant_id"]]

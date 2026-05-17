@@ -7,7 +7,7 @@
 av_get_top(
   obj,
   n = 10,
-  by = "score",
+  by = NULL,
   group_by = NULL,
   method = c("max", "mean", "sum", "count_hits"),
   threshold = 0.5
@@ -18,10 +18,11 @@ av_get_top(
 
 \item{n}{Integer, number of top entries/groups to return (default 10).}
 
-\item{by}{Column name to rank by (default "score"). Uses absolute values.}
+\item{by}{Column name to rank by. Defaults to the active score column
+from \code{get_sc(obj)}. Uses absolute values.}
 
 \item{group_by}{Optional column name to aggregate by before ranking.
-If \code{"gene"}, returns the object filtered to the top n genes.
+If \code{"gene_name"}, returns the object filtered to the top n genes.
 If \code{NULL}, returns the top n individual entries.}
 
 \item{method}{Aggregation method when \code{group_by} is specified.
@@ -33,7 +34,7 @@ One of "max", "mean", "sum", "count_hits" (default "max").}
 \itemize{
 \item If \code{group_by = NULL}: An \code{AlphaVarSet} object filtered to
 the top n entries by score.
-\item If \code{group_by = "gene"}: An \code{AlphaVarSet} object filtered
+\item If \code{group_by = "gene_name"}: An \code{AlphaVarSet} object filtered
 to entries belonging to the top n genes.
 }
 }
@@ -54,10 +55,10 @@ to rank genes, then filters the data to include only variants from those genes.
 top_entries <- av_get_top(obj, n = 20)
 
 # Get entries from the top 10 genes (by max score)
-top_gene_entries <- av_get_top(obj, n = 10, group_by = "gene")
+top_gene_entries <- av_get_top(obj, n = 10, group_by = "gene_name")
 
 # Get entries from top 5 genes by hit count
-top_hit_genes <- av_get_top(obj, n = 5, group_by = "gene",
+top_hit_genes <- av_get_top(obj, n = 5, group_by = "gene_name",
                             method = "count_hits", threshold = 0.7)
 }
 

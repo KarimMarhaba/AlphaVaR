@@ -50,7 +50,7 @@ Items labeled with *** (p < 0.001) show the strongest differential effects betwe
 
 \examples{
 \dontrun{
-obj <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene")
+obj <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene_name")
 av_plot_comparison(obj, label_top_n = 5)
 }
 

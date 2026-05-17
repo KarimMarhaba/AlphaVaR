@@ -5,31 +5,31 @@
 # Test Fixtures
 # ===========================================================================
 
-#' Create a mock AlphaVarSet with known gene scores for evidence testing.
+#' Create a mock AlphaVarSet with known gene_name scores for evidence testing.
 #'
 #' 2 variants:
-#'   var_TIER1: Has RNA_SEQ tracks with gene annotations → Tier 1
-#'   var_TIER2: Only ATAC tracks, no gene annotations → Tier 2
+#'   var_TIER1: Has RNA_SEQ tracks with gene_name annotations → Tier 1
+#'   var_TIER2: Only ATAC tracks, no gene_name annotations → Tier 2
 #'
 #' Both variants have been through av_annotate_genes() (dist_to_tss present).
 #' Mock data includes biosample_name, biosample_type, region_type for expert mode.
 .create_evidence_mock <- function() {
   mock_data <- tibble::tibble(
     variant_id = c(
-      # var_TIER1: 6 RNA tracks (2 genes × 3 tissues) + 2 ATAC tracks (no gene)
+      # var_TIER1: 6 RNA tracks (2 genes × 3 tissues) + 2 ATAC tracks (no gene_name)
       rep("var_TIER1", 8),
-      # var_TIER2: 4 ATAC tracks only (no gene)
+      # var_TIER2: 4 ATAC tracks only (no gene_name)
       rep("var_TIER2", 4)
     ),
-    score = c(
+    quantile_score = c(
       # var_TIER1 RNA tracks: GeneA gets higher scores
       0.98, 0.96, 0.94,  # GeneA in 3 tissues
       0.80, 0.75, 0.70,  # GeneB in 3 tissues
-      0.99, 0.97,         # ATAC (no gene)
+      0.99, 0.97,         # ATAC (no gene_name)
       # var_TIER2: pure ATAC
       0.90, 0.88, 0.85, 0.80
     ),
-    gene = c(
+    gene_name = c(
       # var_TIER1 RNA
       "GeneA", "GeneA", "GeneA",
       "GeneB", "GeneB", "GeneB",
@@ -42,7 +42,7 @@
       NA_character_, NA_character_,
       NA_character_, NA_character_, NA_character_, NA_character_
     ),
-    modality = factor(c(
+    output_type = factor(c(
       rep("RNA_SEQ", 6), "ATAC", "ATAC",
       "ATAC", "ATAC", "CHIP_HISTONE", "CHIP_HISTONE"
     )),
@@ -71,7 +71,7 @@
       rep("tissue", 6), "primary_cell", "primary_cell",
       "cell_line", "cell_line", "tissue", "tissue"
     )),
-    coords = c(
+    scored_interval = c(
       rep("chr1:100-100", 8),
       rep("chr2:200-200", 4)
     )
@@ -105,11 +105,11 @@
 .create_evidence_mock_no_annotation <- function() {
   mock_data <- tibble::tibble(
     variant_id = "var_X",
-    score = 0.95,
-    modality = factor("ATAC"),
-    gene = NA_character_,
+    quantile_score = 0.95,
+    output_type = factor("ATAC"),
+    gene_name = NA_character_,
     gene_type = NA_character_,
-    coords = "chr3:300-300"
+    scored_interval = "chr3:300-300"
     # NOTE: no dist_to_tss, nearest_gene, gene_symbol
   )
 
@@ -129,23 +129,23 @@
   obj
 }
 
-#' Mock with Tier 1 that also has a lncRNA gene (tests gene_types filter)
+#' Mock with Tier 1 that also has a lncRNA gene_name (tests gene_types filter)
 .create_evidence_mock_gene_types <- function() {
   mock_data <- tibble::tibble(
     variant_id = rep("var_MIXED", 6),
-    score = c(0.98, 0.97, 0.96, 0.99, 0.95, 0.50),
-    gene = c("ProtGene", "ProtGene", "ProtGene",
+    quantile_score = c(0.98, 0.97, 0.96, 0.99, 0.95, 0.50),
+    gene_name = c("ProtGene", "ProtGene", "ProtGene",
              "LncGene", "LncGene", "PseudoGene"),
     gene_type = c("protein_coding", "protein_coding", "protein_coding",
                   "lncRNA", "lncRNA", "processed_pseudogene"),
-    modality = factor(rep("RNA_SEQ", 6)),
+    output_type = factor(rep("RNA_SEQ", 6)),
     dist_to_tss = rep(5000, 6),
     nearest_gene = rep("111", 6),
     gene_symbol = rep("NearbyGene", 6),
     region_type = rep("promoter", 6),
     biosample_name = rep("Brain", 6),
     biosample_type = factor(rep("tissue", 6)),
-    coords = rep("chr5:500-500", 6)
+    scored_interval = rep("chr5:500-500", 6)
   )
 
   obj <- new_AlphaVarSet(
@@ -192,7 +192,7 @@ test_that("av_score_evidence errors on non-AlphaVarSet input", {
 # Tier 1: Direct Gene Link
 # ===========================================================================
 
-test_that("Tier 1 correctly identifies target gene by mean(abs(score))", {
+test_that("Tier 1 correctly identifies target gene_name by mean(abs(quantile_score))", {
   obj <- .create_evidence_mock()
   res <- av_score_evidence(obj, method = "simple")
   tbl <- res$stats$summary[["variant_id"]]
@@ -232,7 +232,7 @@ test_that("Tier 1 distance_to_tss is extracted from real data (not hardcoded)", 
 # Tier 2: Proximity Fallback
 # ===========================================================================
 
-test_that("Tier 2 correctly falls back to annotated gene", {
+test_that("Tier 2 correctly falls back to annotated gene_name", {
   obj <- .create_evidence_mock()
   res <- av_score_evidence(obj, method = "simple")
   tbl <- res$stats$summary[["variant_id"]]
@@ -494,7 +494,7 @@ test_that("custom decay_half_life is respected", {
 # Gene Types Filter
 # ===========================================================================
 
-test_that("gene_types parameter filters non-qualifying gene types", {
+test_that("gene_types parameter filters non-qualifying gene_name types", {
   obj <- .create_evidence_mock_gene_types()
   res <- av_score_evidence(obj, method = "simple")
   tbl <- res$stats$summary[["variant_id"]]
@@ -564,7 +564,7 @@ test_that("av_score_evidence respects active raw_score mode", {
     # var_TIER1: GeneA has high raw scores
     -5.0, -4.8, -4.5,  # GeneA
     -2.0, -1.5, -1.0,  # GeneB
-    -6.0, -5.5,         # ATAC (no gene)
+    -6.0, -5.5,         # ATAC (no gene_name)
     # var_TIER2
     3.0, 2.8, 2.5, 2.0
   )
@@ -578,7 +578,7 @@ test_that("av_score_evidence respects active raw_score mode", {
   # raw_score threshold: abs(-5.0) >= 0.95 ✓, abs(-4.8) ✓, abs(-4.5) ✓
   # GeneA raw: mean(abs(-5.0, -4.8, -4.5)) = 4.77
   # GeneB raw: mean(abs(-2.0, -1.5, -1.0)) = 1.50 → all pass threshold
-  # Both genes qualify → GeneA wins by score
+  # Both genes qualify → GeneA wins by quantile_score
   expect_equal(row_t1$target_gene, "GeneA")
   expect_equal(row_t1$evidence_tier, "Tier 1 (Direct)")
 })
@@ -589,16 +589,16 @@ test_that("av_score_evidence respects active raw_score mode", {
 
 test_that("variant with gene_column but all below threshold falls to Tier 2", {
   obj <- .create_evidence_mock()
-  has_gene <- !is.na(obj$data$gene) & obj$data$variant_id == "var_TIER1"
+  has_gene <- !is.na(obj$data$gene_name) & obj$data$variant_id == "var_TIER1"
   # av_score_evidence reads via get_sc(); active column is quantile_score.
   obj$data$quantile_score[has_gene] <- 0.50  # below 0.95 threshold
-  obj$data$score[has_gene] <- 0.50           # keep legacy alias in sync
+  obj$data$quantile_score[has_gene] <- 0.50           # keep legacy alias in sync
 
   res <- av_score_evidence(obj, method = "simple")
   tbl <- res$stats$summary[["variant_id"]]
   row <- tbl[tbl$variant_id == "var_TIER1", ]
 
-  # Should fall to Tier 2 since no gene tracks pass threshold
+  # Should fall to Tier 2 since no gene_name tracks pass threshold
   expect_equal(row$evidence_tier, "Tier 2 (Distal)")
   expect_equal(row$target_gene, "NearGene1")
   expect_equal(row$n_target_genes, 0L)

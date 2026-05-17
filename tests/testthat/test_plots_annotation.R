@@ -4,10 +4,10 @@
 .make_annotated_obj <- function(n = 30, add_custom = TRUE) {
   dat <- dplyr::tibble(
     variant_id = paste0("v", seq_len(n)),
-    score = runif(n, 0, 1),
-    modality = rep(c("ATAC", "DNase", "H3K27ac"), length.out = n),
-    gene = rep(c("NPAS3", "FOXP2", "SHANK3"), each = n / 3),
-    coords = paste0("chr6:", 125000000 + seq_len(n), "-", 125000000 + seq_len(n) + 100),
+    quantile_score = runif(n, 0, 1),
+    output_type = rep(c("ATAC", "DNase", "H3K27ac"), length.out = n),
+    gene_name = rep(c("NPAS3", "FOXP2", "SHANK3"), each = n / 3),
+    scored_interval = paste0("chr6:", 125000000 + seq_len(n), "-", 125000000 + seq_len(n) + 100),
     # Annotation columns (as produced by av_annotate_genes)
     region_type = sample(
       c("cds", "5utr", "3utr", "intron", "promoter", "intergenic"),
@@ -40,7 +40,7 @@ test_that("av_plot_annotation(type='region') returns a ggplot", {
 test_that("av_plot_annotation(type='region') errors without region_type column", {
   dat <- dplyr::tibble(
     variant_id = paste0("v", 1:10),
-    score = runif(10)
+    quantile_score = runif(10)
   )
   obj <- AlphaVarSet(dat)
   expect_error(av_plot_annotation(obj, type = "region"), "region_type")
@@ -68,7 +68,7 @@ test_that("av_plot_annotation(type='tss') returns a ggplot", {
 test_that("av_plot_annotation(type='tss') errors without dist_to_tss column", {
   dat <- dplyr::tibble(
     variant_id = paste0("v", 1:10),
-    score = runif(10),
+    quantile_score = runif(10),
     region_type = rep("intergenic", 10)
   )
   obj <- AlphaVarSet(dat)
@@ -78,7 +78,7 @@ test_that("av_plot_annotation(type='tss') errors without dist_to_tss column", {
 test_that("av_plot_annotation(type='tss') handles zero and negative distances", {
   dat <- dplyr::tibble(
     variant_id = paste0("v", 1:20),
-    score = runif(20),
+    quantile_score = runif(20),
     dist_to_tss = c(0, -100, 100, -50000, 50000, rep(c(-500, 500), 7), 0)
   )
   obj <- AlphaVarSet(dat)

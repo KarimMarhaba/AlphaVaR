@@ -8,11 +8,11 @@
 .mock_obj <- function(with_enrichment = FALSE) {
   dat <- dplyr::tibble(
     variant_id = paste0("chr1:", 100 + seq_len(20), ":A>T"),
-    score      = runif(20),
+    quantile_score      = runif(20),
     raw_score  = rnorm(20),
-    modality   = rep(c("ATAC", "CAGE"), each = 10),
-    gene       = rep(paste0("G", 1:5), 4),
-    coords     = "chr1:100-200"
+    output_type   = rep(c("ATAC", "CAGE"), each = 10),
+    gene_name       = rep(paste0("G", 1:5), 4),
+    scored_interval     = "chr1:100-200"
   )
   obj <- AlphaVarSet(dat)
   if (with_enrichment) {
@@ -149,11 +149,11 @@ test_that("av_report_add_block appends block at end", {
   ))
 
   spec2 <- av_report_add_block(spec, "plot_ridges",
-                                params = list(group_by = "modality"))
+                                params = list(group_by = "output_type"))
 
   expect_length(spec2$blocks, 2L)
   expect_equal(spec2$blocks[[2]]$block_id, "plot_ridges")
-  expect_equal(spec2$blocks[[2]]$params$group_by, "modality")
+  expect_equal(spec2$blocks[[2]]$params$group_by, "output_type")
 })
 
 test_that("av_report_add_block inserts at position", {
@@ -339,7 +339,7 @@ test_that(".render_block_rmd generates table chunk", {
   expect_true(grepl("DT::datatable", rmd))
 })
 
-test_that(".render_block_rmd generates gene deep-dive", {
+test_that(".render_block_rmd generates gene_name deep-dive", {
   reg <- av_report_registry()
   block <- list(block_id = "gene_deep_dive",
                 params = list(top_n_genes = 3L))

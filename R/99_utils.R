@@ -1,10 +1,9 @@
 #' AlphaVariantR Utilities
-#' 
+#'
 #' Common utility functions and imports.
 #'
 #' @name imports
 #' @keywords internal
-#' @importFrom dplyr %>%
 #' @importFrom ragg agg_png
 #' @importFrom plotly ggplotly plotly_empty renderPlotly layout
 #' @importFrom utils head modifyList
@@ -35,7 +34,6 @@ av_theme_alpha <- function(base_size = 13, base_family = "sans", scale_factor = 
   # Option takes precedence over explicit parameter (Context Pattern)
   sf <- getOption("av_scale_factor", default = scale_factor)
 
-  # Apply scale_factor to base_size for proportional scaling
   s <- base_size * sf
   m <- round(10 * sf)  # margin scaling
 
@@ -66,9 +64,7 @@ av_theme_alpha <- function(base_size = 13, base_family = "sans", scale_factor = 
 }
 
 
-# ===========================================================================
 # Internal Helper: Context-Aware Label Scaling
-# ===========================================================================
 
 #' Scale a text size by the active \code{av_scale_factor} option
 #'
@@ -84,9 +80,7 @@ av_theme_alpha <- function(base_size = 13, base_family = "sans", scale_factor = 
 }
 
 
-# ===========================================================================
 # Internal Helper: Data-Driven Height Estimation
-# ===========================================================================
 
 #' Estimate Required Plot Height Based on Data Density
 #'
@@ -98,12 +92,12 @@ av_theme_alpha <- function(base_size = 13, base_family = "sans", scale_factor = 
 #' @param base_height Integer. Minimum height in pixels (default 400).
 #' @param per_element Integer. Additional pixels per track/element (default 120).
 #' @param count_col Character. Column to count unique elements from.
-#'   Default \code{"modality"}.
+#'   Default \code{"output_type"}.
 #' @return Integer. Estimated height in pixels.
 #' @export
 #' @keywords internal
 .av_estimate_height <- function(obj, base_height = 450L, per_element = 120L,
-                                count_col = "modality") {
+                                count_col = "output_type") {
   if (is.null(obj) || !inherits(obj, "AlphaVarSet")) {
     return(as.integer(base_height))
   }
@@ -137,9 +131,7 @@ get_sc <- function(obj) {
 }
 
 
-# ===========================================================================
 # Shiny Render Wrappers: Context-Aware Scaling Engine
-# ===========================================================================
 
 #' Render a ggplot with Context-Aware Scaling (Shiny only)
 #'

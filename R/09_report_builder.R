@@ -1,15 +1,3 @@
-# ===========================================================================
-# Report Builder Engine (Phase A)
-# ===========================================================================
-# Declarative, YAML-based report specification system.
-# Users compose reports from a registry of blocks; the rendering engine
-# iterates over the spec and calls the corresponding av_* functions.
-# ===========================================================================
-
-# ---------------------------------------------------------------------------
-# Block Registry
-# ---------------------------------------------------------------------------
-
 #' Report Block Registry
 #'
 #' Returns the canonical registry of all available report block types.
@@ -72,7 +60,7 @@ av_report_registry <- function() {
       label = "Ridge Plot",
       params = list(
         abs_score  = list(type = "logical", default = TRUE),
-        group_by   = list(type = "character", default = "modality"),
+        group_by   = list(type = "character", default = "output_type"),
         filter_groups = list(type = "character", default = NULL)
       ),
       requires_stats = character(0)
@@ -84,7 +72,7 @@ av_report_registry <- function() {
       label = "Ranking Boxplot",
       params = list(
         abs_score   = list(type = "logical", default = TRUE),
-        group_by    = list(type = "character", default = "modality"),
+        group_by    = list(type = "character", default = "output_type"),
         filter_groups = list(type = "character", default = NULL),
         orientation = list(type = "character", default = "horizontal"),
         add_jitter  = list(type = "logical", default = FALSE)
@@ -98,7 +86,7 @@ av_report_registry <- function() {
       label = "Cumulative Distribution (ECDF)",
       params = list(
         abs_score     = list(type = "logical", default = TRUE),
-        group_by      = list(type = "character", default = "modality"),
+        group_by      = list(type = "character", default = "output_type"),
         filter_groups = list(type = "character", default = NULL)
       ),
       requires_stats = character(0)
@@ -109,7 +97,7 @@ av_report_registry <- function() {
       function_name = "av_plot_directionality",
       label = "Effect Directionality",
       params = list(
-        facet_by      = list(type = "character", default = "modality"),
+        facet_by      = list(type = "character", default = "output_type"),
         filter_groups = list(type = "character", default = NULL)
       ),
       requires_stats = character(0)
@@ -177,7 +165,7 @@ av_report_registry <- function() {
       params = list(
         gene_name = list(type = "character", default = NULL),
         flank_bp  = list(type = "numeric", default = 0),
-        color_by  = list(type = "character", default = "modality")
+        color_by  = list(type = "character", default = "output_type")
       ),
       requires_stats = character(0)
     ),
@@ -292,9 +280,7 @@ av_report_registry <- function() {
 }
 
 
-# ---------------------------------------------------------------------------
 # AlphaVarReportSpec class
-# ---------------------------------------------------------------------------
 
 #' Create a new AlphaVarReportSpec
 #'
@@ -355,7 +341,6 @@ validate_report_spec <- function(spec) {
       ))
     }
 
-    # Validate params are a list (or NULL)
     if (!is.null(blk$params) && !is.list(blk$params)) {
       rlang::abort(paste0(
         "Block ", i, " ('", blk$block_id, "'): `params` must be a list or NULL."
@@ -398,9 +383,7 @@ print.AlphaVarReportSpec <- function(x, ...) {
 }
 
 
-# ---------------------------------------------------------------------------
 # Console API
-# ---------------------------------------------------------------------------
 
 #' Default Report Template
 #'
@@ -445,7 +428,7 @@ av_report_template_default <- function() {
       list(block_id = "plot_ecdf",
            params = list(abs_score = TRUE)),
       list(block_id = "plot_directionality",
-           params = list(facet_by = "modality")),
+           params = list(facet_by = "output_type")),
       list(block_id = "plot_ridges"),
 
       # --- 4. Gene Deep-Dive ---
@@ -582,7 +565,6 @@ av_report_remove_block <- function(spec, position) {
 av_report_save_template <- function(spec, file) {
   validate_report_spec(spec)
 
-  # Convert to plain list for serialization (strip class)
   plain <- unclass(spec)
 
   yaml::write_yaml(plain, file)
@@ -615,16 +597,13 @@ av_report_load_template <- function(file) {
     blocks = raw$blocks %||% list()
   )
 
-  # Validate against registry
   validate_report_spec(spec)
 
   spec
 }
 
 
-# ---------------------------------------------------------------------------
 # Internal: Render helpers for the modular Rmd engine
-# ---------------------------------------------------------------------------
 
 #' Check that required stats exist in an AlphaVarSet
 #'
@@ -694,21 +673,18 @@ av_report_load_template <- function(file) {
   # --- Plot / Table / Composite blocks ---
   chunk_label <- paste0("block_", block_index, "_", bid)
 
-  # Build function call string
   fn_name <- reg$function_name
 
   # Determine fig dimensions
   fig_height <- if (reg$type == "plot") "6" else NULL
   fig_width  <- if (reg$type == "plot") "10" else NULL
 
-  # Build chunk options
   opts <- paste0("```{r ", chunk_label, ", echo=FALSE, warning=FALSE, message=FALSE")
   if (!is.null(fig_height)) {
     opts <- paste0(opts, ", fig.height=", fig_height, ", fig.width=", fig_width)
   }
   opts <- paste0(opts, "}")
 
-  # Build title line
   title_line <- ""
   if (!is.null(block$title)) {
     title_line <- paste0("\n**", block$title, "**\n\n")
@@ -732,10 +708,8 @@ av_report_load_template <- function(file) {
 #' Build a standard function call code string
 #' @noRd
 .build_function_call_code <- function(fn_name, params, block_type) {
-  # Filter out NULL params
   non_null_params <- Filter(Negate(is.null), params)
 
-  # Build argument string
   args_str <- ""
   if (length(non_null_params) > 0L) {
     arg_parts <- vapply(names(non_null_params), function(pname) {
@@ -753,7 +727,7 @@ av_report_load_template <- function(file) {
            "if (inherits(result, 'data.frame')) {\n",
            "  DT::datatable(result, options = list(pageLength = 15, scrollX = TRUE))\n",
            "} else if (inherits(result, 'AlphaVarQC')) {\n",
-           "  DT::datatable(result$overview, options = list(pageLength = 15, scrollX = TRUE))\n",
+           "  DT::datatable(result$summary, options = list(pageLength = 15, scrollX = TRUE))\n",
            "} else {\n",
            "  result\n",
            "}\n")
@@ -786,14 +760,16 @@ av_report_load_template <- function(file) {
 
   if (is.null(columns)) {
     col_code <- paste0(
+      'score_col <- get_sc(params$obj)\n',
       'display_cols <- intersect(\n',
-      '  c("variant_id", "gene", "coords", "score", "modality",\n',
+      '  c("variant_id", "gene_name", "scored_interval", score_col, "output_type",\n',
       '    "biosample_type", "tissue", "biosample_name"),\n',
       '  names(params$obj$data)\n',
       ')\n'
     )
   } else {
     col_code <- paste0(
+      'score_col <- get_sc(params$obj)\n',
       'display_cols <- intersect(\n',
       '  ', deparse(columns), ',\n',
       '  names(params$obj$data)\n',
@@ -805,7 +781,7 @@ av_report_load_template <- function(file) {
     col_code,
     'variant_display <- params$obj$data |>\n',
     '  dplyr::select(dplyr::all_of(display_cols)) |>\n',
-    '  dplyr::arrange(dplyr::desc(abs(score))) |>\n',
+    '  dplyr::arrange(dplyr::desc(abs(.data[[score_col]]))) |>\n',
     '  head(', max_rows, ')\n',
     'DT::datatable(\n',
     '  variant_display,\n',
@@ -826,7 +802,8 @@ av_report_load_template <- function(file) {
     '```{r gene_dd_setup_', block_index, ', echo=FALSE, warning=FALSE, message=FALSE}\n',
     'top_genes_df <- av_aggregate_genes(params$obj, method = "', method, '") |>\n',
     '  head(', top_n, ')\n',
-    'top_gene_names <- top_genes_df$gene\n',
+    'top_gene_names <- top_genes_df$gene_name\n',
+    'score_col <- get_sc(params$obj)\n',
     '```\n\n'
   )
 
@@ -834,12 +811,12 @@ av_report_load_template <- function(file) {
     '```{r gene_dd_loop_', block_index, ', results="asis", echo=FALSE, warning=FALSE, message=FALSE, fig.width=10, fig.height=5}\n',
     'for (i in seq_along(top_gene_names)) {\n',
     '  current_gene <- top_gene_names[i]\n',
-    '  gene_stats <- top_genes_df |> dplyr::filter(gene == current_gene)\n',
+    '  gene_stats <- top_genes_df |> dplyr::filter(.data$gene_name == .env$current_gene)\n',
     '  cat(paste0("\\n## ", i, ". ", current_gene, "\\n\\n"))\n',
     '  cat(paste0("**Mean Absolute Score:** ", round(gene_stats$gene_score, 3),\n',
     '             " | **N Entries:** ", gene_stats$n_variants, "\\n\\n"))\n',
     '  gene_subset <- tryCatch(\n',
-    '    av_subset(params$obj, gene == current_gene,\n',
+    '    av_subset(params$obj, gene_name == current_gene,\n',
     '             .description = paste("Gene:", current_gene)),\n',
     '    error = function(e) NULL\n',
     '  )\n',
@@ -848,12 +825,12 @@ av_report_load_template <- function(file) {
     '    next\n',
     '  }\n',
     '  p_box <- av_plot_ranking(gene_subset,\n',
-    '    group_by = "modality", orientation = "horizontal", add_jitter = TRUE)\n',
+    '    group_by = "output_type", orientation = "horizontal", add_jitter = TRUE)\n',
     '  print(p_box)\n',
     '  cat("\\n\\n")\n',
     '  variant_table <- gene_subset$data |>\n',
-    '    dplyr::select(dplyr::any_of(c("variant_id", "coords", "score", "modality"))) |>\n',
-    '    dplyr::arrange(dplyr::desc(abs(score))) |>\n',
+    '    dplyr::select(dplyr::any_of(c("variant_id", "scored_interval", score_col, "output_type"))) |>\n',
+    '    dplyr::arrange(dplyr::desc(abs(.data[[score_col]]))) |>\n',
     '    head(20)\n',
     '  print(knitr::kable(variant_table, digits = 3,\n',
     '    caption = paste("Top 20 variants in", current_gene)))\n',

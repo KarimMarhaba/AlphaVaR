@@ -1,17 +1,14 @@
 test_that("av_export_browser_track produces valid file", {
-  # Mock Data
   data <- dplyr::tibble(
     variant_id = c("v1", "v2"),
-    score = c(0.5, 0.9),
-    modality = "test",
-    coords = c("chr1:100-200", "chr2:500-600")
+    quantile_score = c(0.5, 0.9),
+    output_type = "test",
+    scored_interval = c("chr1:100-200", "chr2:500-600")
   )
-  obj <- structure(list(data = data), class = "AlphaVarSet")
+  obj <- new_AlphaVarSet(data, meta = list(filename = "test.csv"))
 
-  # Temp file
   tmp_file <- tempfile(fileext = ".bedgraph")
 
-  # Run Function
   expect_message(av_export_browser_track(obj, tmp_file), "Success")
 
   # Check File Content
@@ -31,14 +28,13 @@ test_that("av_export_pdf generates a PDF file", {
   }
   
   # Setup minimal object
-  obj <- structure(list(
-    data = dplyr::tibble(
-      variant_id = "v1", score = 0.9, modality = "Seq", 
-      gene = "BRCA1", coords = "chr1:100"
+  obj <- new_AlphaVarSet(
+    dplyr::tibble(
+      variant_id = "v1", quantile_score = 0.9, output_type = "Seq",
+      gene_name = "BRCA1", scored_interval = "chr1:100"
     ),
-    stats = list(),
     meta = list(filename = "test.csv")
-  ), class = "AlphaVarSet")
+  )
   
   # Define output file
   out_pdf <- tempfile(fileext = ".pdf")

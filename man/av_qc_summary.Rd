@@ -4,37 +4,42 @@
 \alias{av_qc_summary}
 \title{Generate QC Summary}
 \usage{
-av_qc_summary(obj)
+av_qc_summary(obj, extra_cols = NULL)
 }
 \arguments{
 \item{obj}{An object of class \code{AlphaVarSet}.}
+
+\item{extra_cols}{Character vector of additional column names (internal
+names as they exist in \code{obj$data}) to include in the summary.}
 }
 \value{
-An object of class \code{AlphaVarQC} (a named list). Print it for
-a formatted overview, or access individual tables via
-\code{$overview}, \code{$numeric}, \code{$categorical}.
+An object of class \code{AlphaVarQC}, a named list with:
+\describe{
+\item{\code{$summary}}{Tibble with columns \code{field}, \code{n_unique},
+\code{n_missing}, \code{n_empty}.}
+\item{\code{$score_col}}{Name of the currently active score column.}
+\item{\code{$mean_score}}{Mean of the active score column.}
+\item{\code{$breakdowns}}{Named list, initially empty. Populate with
+\code{av_qc_breakdown()} results for reuse in reports or Shiny.}
+}
 }
 \description{
-Returns a compact overview of the dataset as an object of class
-\code{AlphaVarQC}, which is a named list of three wide tibbles:
+Returns a compact field-coverage overview as an \code{AlphaVarQC} object.
+The \code{$summary} tibble contains one row per tracked field showing the
+number of unique values, missing values (\code{NA}), and empty values
+(zero-length or whitespace-only strings). A special \code{"entries"} row
+reports the total row count.
 }
 \details{
-\describe{
-\item{\code{overview}}{One-row tibble with high-level counts:
-\code{n_entries}, \code{n_variants}, \code{n_modalities}, \code{n_genes},
-\code{mean_score}, and \code{score_col} (active score column name).}
-\item{\code{numeric}}{One row per numeric column with descriptive statistics:
-\code{mean}, \code{median}, \code{mode}, \code{iqr},
-\code{min}, \code{max}, \code{range}, \code{sd}, \code{n_missing}.}
-\item{\code{categorical}}{One row per non-numeric column with
-\code{n_unique}, \code{n_missing} (\code{NA}), and \code{n_empty}
-(zero-length or whitespace-only strings).}
-}
-
-For per-level frequency breakdowns use \code{\link{av_qc_breakdown}}.
+The default tracked fields are \code{variant_id}, \code{coords},
+\code{gene}, \code{modality}, \code{transcription_factor},
+\code{histone_mark}, and \code{gtex_tissue}. Fields not present in the
+data are silently skipped. Fields in \code{extra_cols} that are not found
+in the data produce a warning and are skipped.
 }
 \examples{
 example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 obj <- av_import_csv(example_file)
 av_qc_summary(obj)
+av_qc_summary(obj, extra_cols = c("biosample_type", "data_source"))
 }

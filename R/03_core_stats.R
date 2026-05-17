@@ -6,7 +6,7 @@
 #' architecture at \code{obj$stats$comparisons[["enrichment"]]}.
 #'
 #' @param obj An object of class \code{AlphaVarSet}.
-#' @param group_by The column to group by (default \code{"modality"}).
+#' @param group_by The column to group by (default \code{"output_type"}).
 #' @param threshold The score threshold for Fisher's test (default 0.5).
 #'   Applied to absolute scores regardless of \code{abs_score}.
 #' @param abs_score Logical. If \code{TRUE} (default), uses absolute scores
@@ -40,12 +40,11 @@
 #' @examples
 #' example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 #' obj <- av_import_csv(example_file)
-#' obj <- av_calc_enrichment(obj, group_by = "modality", threshold = 0.5)
+#' obj <- av_calc_enrichment(obj, group_by = "output_type", threshold = 0.5)
 #' obj$stats$comparisons[["enrichment"]]$fisher_tidy
-av_calc_enrichment <- function(obj, group_by = "modality", threshold = 0.5, abs_score = TRUE, run_wilcoxon = TRUE) {
+av_calc_enrichment <- function(obj, group_by = "output_type", threshold = 0.5, abs_score = TRUE, run_wilcoxon = TRUE) {
   validate_AlphaVarSet(obj)
 
-  # Get active score column
   score_col <- get_sc(obj)
 
   # --- Input validation ---
@@ -57,7 +56,6 @@ av_calc_enrichment <- function(obj, group_by = "modality", threshold = 0.5, abs_
                "Available columns:", paste(utils::head(names(obj$data), 5), collapse = ", ")))
   }
 
-  # Initialize comparisons slot if needed
   if (is.null(obj$stats$comparisons)) obj$stats$comparisons <- list()
 
   # --- Handle empty data ---
@@ -80,14 +78,23 @@ av_calc_enrichment <- function(obj, group_by = "modality", threshold = 0.5, abs_
   # --- Prepare data ---
   grp_sym <- rlang::sym(group_by)
 
-  df_proc <- obj$data |>
+  df_raw <- obj$data |>
     dplyr::mutate(.score_val = .data[[score_col]]) |>
-    dplyr::select(group = !!grp_sym, .score_val) |>
+    dplyr::select(group = !!grp_sym, .score_val)
+  n_before <- nrow(df_raw)
+  df_proc <- df_raw |>
     dplyr::filter(!is.na(group), !is.na(.score_val)) |>
     dplyr::mutate(
       val = abs(.score_val),
       is_hit = val >= threshold
     )
+  n_dropped <- n_before - nrow(df_proc)
+  if (n_dropped > 0L) {
+    rlang::warn(sprintf(
+      "av_calc_enrichment: dropped %d of %d rows with NA in '%s' or '%s'.",
+      n_dropped, n_before, group_by, score_col
+    ))
+  }
 
   # --- Fisher's Exact Test (via lapply, replacing rowwise) ---
   n_total <- nrow(df_proc)

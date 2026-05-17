@@ -8,15 +8,15 @@
 .create_mock_obj_with_regions <- function() {
   mock_data <- tibble::tibble(
     variant_id = paste0("v", 1:20),
-    score = c(
+    quantile_score = c(
       # Inside region (high scores) - 8 variants
       0.95, 0.88, 0.82, 0.79, 0.75, 0.71, 0.68, 0.65,
       # Outside region (lower scores) - 12 variants
       0.45, 0.42, 0.38, 0.35, 0.32, 0.28, 0.25, 0.22, 0.18, 0.15, 0.12, 0.08
     ),
-    modality = rep(c("CAGE", "DNASE"), 10),
-    gene = rep(c("GENE_A", "GENE_B"), 10),
-    coords = c(
+    output_type = rep(c("CAGE", "DNASE"), 10),
+    gene_name = rep(c("GENE_A", "GENE_B"), 10),
+    scored_interval = c(
       "chr1:60-60", "chr1:75-75", "chr1:90-90", "chr1:100-100",
       "chr1:110-110", "chr1:125-125", "chr1:140-140", "chr1:145-145",
       "chr1:10-10", "chr1:20-20", "chr1:200-200", "chr1:250-250",
@@ -124,7 +124,7 @@ test_that("av_plot_prioritization errors on non-logical region_col", {
   obj <- .create_mock_obj_with_regions()
 
   expect_error(
-    av_plot_prioritization(obj, region_col = "modality"),
+    av_plot_prioritization(obj, region_col = "output_type"),
     "logical|boolean"
   )
 })

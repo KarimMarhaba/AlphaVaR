@@ -6,8 +6,8 @@
 #'
 #' @param obj An \code{AlphaVarSet} object.
 #' @param abs_score Logical. If TRUE (default), uses absolute scores.
-#' @param group_by Character. Column name to group by (default "modality").
-#'   Can be any categorical column in the data (e.g., "gene", "tissue").
+#' @param group_by Character. Column name to group by (default "output_type").
+#'   Can be any categorical column in the data (e.g., "gene_name", "tissue").
 #' @param filter_groups Character vector. Optional subset of groups to display.
 #'   If NULL (default), all groups are shown.
 #' @return A ggplot object.
@@ -21,20 +21,18 @@
 #' example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 #' obj <- av_import_csv(example_file)
 #' av_plot_ridges(obj)
-#' av_plot_ridges(obj, group_by = "gene", filter_groups = c("NPAS3", "FOXP2", "SHANK3"))
-av_plot_ridges <- function(obj, abs_score = TRUE, group_by = "modality", filter_groups = NULL) {
+#' av_plot_ridges(obj, group_by = "gene_name", filter_groups = c("NPAS3", "FOXP2", "SHANK3"))
+av_plot_ridges <- function(obj, abs_score = TRUE, group_by = "output_type", filter_groups = NULL) {
   validate_AlphaVarSet(obj)
   
   dat <- obj$data
   score_col <- get_sc(obj)
   
-  # Validate group_by column exists
   if (!group_by %in% names(dat)) {
     stop(paste0("Column '", group_by, "' not found in data. ",
                 "Available columns: ", paste(names(dat), collapse = ", ")))
   }
   
-  # Prepare Data
   plot_dat <- dat |>
     dplyr::mutate(
       .score_val = .data[[score_col]],
@@ -42,7 +40,6 @@ av_plot_ridges <- function(obj, abs_score = TRUE, group_by = "modality", filter_
       group_var = as.character(.data[[group_by]])
     )
   
-  # Filter to selected groups if specified
   if (!is.null(filter_groups)) {
     plot_dat <- plot_dat |>
       dplyr::filter(group_var %in% filter_groups)
@@ -56,7 +53,7 @@ av_plot_ridges <- function(obj, abs_score = TRUE, group_by = "modality", filter_
   subtitle_text <- paste0("Grouped by: ", group_by, " (sorted alphabetically)")
   wilcoxon_tidy <- obj$stats$comparisons[["enrichment"]]$results_tidy
 
-  if (!is.null(wilcoxon_tidy) && group_by == "modality") {
+  if (!is.null(wilcoxon_tidy) && group_by == "output_type") {
     # Extract order from stats
     order_levels <- wilcoxon_tidy |>
       dplyr::arrange(median_diff) |>
@@ -91,8 +88,8 @@ av_plot_ridges <- function(obj, abs_score = TRUE, group_by = "modality", filter_
     ) +
     av_theme_alpha() +
     ggplot2::theme(legend.position = "right")
-    
-  return(p)
+
+  p
 }
 
 #' Plot Ranked Boxplots
@@ -103,7 +100,7 @@ av_plot_ridges <- function(obj, abs_score = TRUE, group_by = "modality", filter_
 #'
 #' @param obj An \code{AlphaVarSet} object.
 #' @param abs_score Logical. Use absolute scores?
-#' @param group_by Character. Column name to group by (default "modality").
+#' @param group_by Character. Column name to group by (default "output_type").
 #' @param filter_groups Character vector. Optional subset of groups to display.
 #' @param orientation Character. One of "horizontal" (default, coord_flip) or "vertical".
 #' @param add_jitter Logical. If TRUE, overlay jittered points on boxplots (default FALSE).
@@ -119,13 +116,12 @@ av_plot_ridges <- function(obj, abs_score = TRUE, group_by = "modality", filter_
 #' obj <- av_import_csv(example_file)
 #' av_plot_ranking(obj)
 #' av_plot_ranking(obj, orientation = "vertical", add_jitter = TRUE)
-av_plot_ranking <- function(obj, abs_score = TRUE, group_by = "modality", filter_groups = NULL, orientation = c("horizontal", "vertical"), add_jitter = FALSE) {
+av_plot_ranking <- function(obj, abs_score = TRUE, group_by = "output_type", filter_groups = NULL, orientation = c("horizontal", "vertical"), add_jitter = FALSE) {
   validate_AlphaVarSet(obj)
   orientation <- match.arg(orientation)
   dat <- obj$data
   score_col <- get_sc(obj)
   
-  # Validate group_by column exists
   if (!group_by %in% names(dat)) {
     stop(paste0("Column '", group_by, "' not found in data."))
   }
@@ -137,7 +133,6 @@ av_plot_ranking <- function(obj, abs_score = TRUE, group_by = "modality", filter
       group_var = as.character(.data[[group_by]])
     )
   
-  # Filter to selected groups if specified
   if (!is.null(filter_groups)) {
     plot_dat <- plot_dat |>
       dplyr::filter(group_var %in% filter_groups)
@@ -145,7 +140,7 @@ av_plot_ranking <- function(obj, abs_score = TRUE, group_by = "modality", filter
   
   # Sorting logic
   wilcoxon_tidy_rank <- obj$stats$comparisons[["enrichment"]]$results_tidy
-  if (!is.null(wilcoxon_tidy_rank) && group_by == "modality") {
+  if (!is.null(wilcoxon_tidy_rank) && group_by == "output_type") {
     order_levels <- wilcoxon_tidy_rank |> dplyr::arrange(median_diff) |> dplyr::pull(group)
     available_levels <- unique(plot_dat$group_var)
     order_levels <- order_levels[order_levels %in% available_levels]
@@ -201,8 +196,8 @@ av_plot_ranking <- function(obj, abs_score = TRUE, group_by = "modality", filter
 #'
 #' @param obj An \code{AlphaVarSet} object.
 #' @param abs_score Logical. If TRUE (default), uses absolute scores.
-#' @param group_by Character. Column name to group/color by (default "modality").
-#'   Can be any categorical column in the data (e.g., "gene", "tissue", "biosample_name").
+#' @param group_by Character. Column name to group/color by (default "output_type").
+#'   Can be any categorical column in the data (e.g., "gene_name", "tissue", "biosample_name").
 #' @param filter_groups Character vector. Optional subset of groups to display.
 #'   If NULL (default), all groups are shown.
 #' @return A ggplot object.
@@ -215,13 +210,12 @@ av_plot_ranking <- function(obj, abs_score = TRUE, group_by = "modality", filter
 #' example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 #' obj <- av_import_csv(example_file)
 #' av_plot_ecdf(obj)
-#' av_plot_ecdf(obj, group_by = "gene", filter_groups = c("NPAS3", "FOXP2"))
-av_plot_ecdf <- function(obj, abs_score = TRUE, group_by = "modality", filter_groups = NULL) {
+#' av_plot_ecdf(obj, group_by = "gene_name", filter_groups = c("NPAS3", "FOXP2"))
+av_plot_ecdf <- function(obj, abs_score = TRUE, group_by = "output_type", filter_groups = NULL) {
   validate_AlphaVarSet(obj)
   dat <- obj$data
   score_col <- get_sc(obj)
   
-  # Validate group_by column exists
   if (!group_by %in% names(dat)) {
     stop(paste0("Column '", group_by, "' not found in data. ",
                 "Available columns: ", paste(names(dat), collapse = ", ")))
@@ -234,7 +228,6 @@ av_plot_ecdf <- function(obj, abs_score = TRUE, group_by = "modality", filter_gr
       group_var = as.character(.data[[group_by]])
     )
   
-  # Filter to selected groups if specified
   if (!is.null(filter_groups)) {
     plot_dat <- plot_dat |>
       dplyr::filter(group_var %in% filter_groups)
@@ -246,8 +239,8 @@ av_plot_ecdf <- function(obj, abs_score = TRUE, group_by = "modality", filter_gr
   
   score_mode <- if (score_col == "raw_score") "Raw Score" else "Quantile Score"
   
-  # --- Base plot (no text aesthetic — stat_ecdf computes y internally,
-  #     text would create ghost hover points in plotly) ---
+  # No text aesthetic: stat_ecdf computes y internally; a text aesthetic
+  # would create ghost hover points in plotly.
   p <- ggplot2::ggplot(
     plot_dat,
     ggplot2::aes(
@@ -280,7 +273,7 @@ av_plot_ecdf <- function(obj, abs_score = TRUE, group_by = "modality", filter_gr
 #' Uses the active score column (quantile or raw) set via av_set_active_score().
 #'
 #' @param obj An \code{AlphaVarSet} object.
-#' @param facet_by Column to facet by (default "modality").
+#' @param facet_by Column to facet by (default "output_type").
 #' @param filter_groups Character vector. Optional subset of groups to display.
 #'   If NULL (default), all groups are shown.
 #' @param loss_color Color for loss-of-function effects (default "#B22222" red).
@@ -301,7 +294,7 @@ av_plot_ecdf <- function(obj, abs_score = TRUE, group_by = "modality", filter_gr
 #' example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 #' obj <- av_import_csv(example_file)
 #' av_plot_directionality(obj)
-av_plot_directionality <- function(obj, facet_by = "modality", filter_groups = NULL, loss_color = "#B22222", gain_color = "#2E8B57") {
+av_plot_directionality <- function(obj, facet_by = "output_type", filter_groups = NULL, loss_color = "#B22222", gain_color = "#2E8B57") {
   validate_AlphaVarSet(obj)
   dat <- obj$data
   score_col <- get_sc(obj)
@@ -311,11 +304,9 @@ av_plot_directionality <- function(obj, facet_by = "modality", filter_groups = N
     stop(paste("Column", facet_by, "not found in data."))
   }
   
-  # Create score value column
   dat <- dat |>
     dplyr::mutate(.score_val = .data[[score_col]])
   
-  # Filter to selected groups if specified
   if (!is.null(filter_groups)) {
     dat <- dat |>
       dplyr::filter(.data[[facet_by]] %in% filter_groups)
@@ -325,7 +316,6 @@ av_plot_directionality <- function(obj, facet_by = "modality", filter_groups = N
     }
   }
 
-  # Calculate summary stats for subtitle
   n_loss <- sum(dat$.score_val < 0, na.rm = TRUE)
   n_gain <- sum(dat$.score_val > 0, na.rm = TRUE)
   pct_loss <- round(100 * n_loss / (n_loss + n_gain), 1)
@@ -388,7 +378,7 @@ av_plot_directionality <- function(obj, facet_by = "modality", filter_groups = N
 #'
 #' @examples
 #' \dontrun{
-#' obj <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene")
+#' obj <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene_name")
 #' av_plot_comparison(obj, label_top_n = 5)
 #' }
 #'
@@ -448,7 +438,6 @@ av_plot_comparison <- function(obj, label_top_n = 10, plot_type = c("boxplot", "
     utils::head(item_sig$item, label_top_n)
   }
 
-  # Get active score column
   score_col <- get_sc(obj)
 
   plot_dat <- obj$data |>
@@ -488,11 +477,9 @@ av_plot_comparison <- function(obj, label_top_n = 10, plot_type = c("boxplot", "
                     }), ")")
   )
 
-  # Build subtitle
   subtitle_text <- paste(groups, collapse = " vs ")
   subtitle_text <- paste0(subtitle_text, " | Method: ", comp_result$method)
 
-  # Build caption: note dropped groups if any
   caption_text <- NULL
   dropped <- comp_result$dropped_groups
   if (length(dropped) > 0) {
@@ -582,7 +569,6 @@ av_plot_prioritization <- function(obj, region_col, plot_type = c("violin", "ecd
   validate_AlphaVarSet(obj)
   plot_type <- match.arg(plot_type)
 
-  # Validate region_col
   if (missing(region_col) || !region_col %in% names(obj$data)) {
     stop("Column '", region_col, "' not found in data. Run av_annotate_regions() first.")
   }
@@ -603,10 +589,8 @@ av_plot_prioritization <- function(obj, region_col, plot_type = c("violin", "ecd
   n_in    <- rc$n_inside
   n_out   <- rc$n_outside
 
-  # Get active score column
   score_col <- get_sc(obj)
 
-  # Prepare plot data
   dat <- obj$data
   dat$region_status <- ifelse(dat[[region_col]], "Inside Region", "Outside Region")
   dat$val <- if (abs_score) abs(dat[[score_col]]) else dat[[score_col]]
@@ -671,9 +655,7 @@ av_plot_prioritization <- function(obj, region_col, plot_type = c("violin", "ecd
 }
 
 
-# ===========================================================================
 # Gene vs Background Density Plot
-# ===========================================================================
 
 #' Plot Gene Score Distribution vs Locus Background
 #'
@@ -702,38 +684,43 @@ av_plot_prioritization <- function(obj, region_col, plot_type = c("violin", "ecd
 av_plot_gene_vs_background <- function(obj, gene_name, abs_score = TRUE, threshold = 0.5, gene_color = "#E74C3C", bg_color = "#95A5A6") {
   validate_AlphaVarSet(obj)
 
-  if (!"gene" %in% names(obj$data)) {
-    stop("No 'gene' column found in data.")
+  if (!"gene_name" %in% names(obj$data)) {
+    stop("No 'gene_name' column found in data.")
   }
 
-  # Check gene exists
-  n_gene <- sum(obj$data$gene == gene_name, na.rm = TRUE)
+  target <- gene_name
+  n_gene <- sum(obj$data$gene_name == target, na.rm = TRUE)
   if (n_gene == 0) {
-    stop(paste("No variants found for gene:", gene_name))
+    stop(paste("No variants found for gene:", target))
   }
 
   score_col <- get_sc(obj)
   score_mode <- if (score_col == "raw_score") "Raw Score" else "Quantile Score"
 
-  # --- Prepare plot data ---
+  n_before <- nrow(obj$data)
   plot_dat <- obj$data |>
-    dplyr::filter(!is.na(gene), !is.na(.data[[score_col]])) |>
+    dplyr::filter(!is.na(.data$gene_name), !is.na(.data[[score_col]])) |>
     dplyr::mutate(
       val = if (abs_score) abs(.data[[score_col]]) else .data[[score_col]],
-      group = ifelse(gene == gene_name, gene_name, "Background")
+      group = ifelse(.data$gene_name == .env$target, .env$target, "Background")
     )
+  n_dropped <- n_before - nrow(plot_dat)
+  if (n_dropped > 0L) {
+    rlang::warn(sprintf(
+      "av_plot_gene_vs_background: dropped %d of %d rows with NA gene_name or %s.",
+      n_dropped, n_before, score_col
+    ))
+  }
 
-  # Factor order: Background first (drawn first = behind)
   plot_dat$group <- factor(plot_dat$group,
-                           levels = c("Background", gene_name))
+                           levels = c("Background", target))
 
   n_bg <- sum(plot_dat$group == "Background")
 
-  # --- Get p-value from gene impact summary ---
   p_label <- NULL
   tryCatch({
     impact <- av_gene_impact_summary(obj, threshold = threshold)
-    gene_row <- impact[impact$gene == gene_name, ]
+    gene_row <- impact[impact$gene_name == target, ]
     if (nrow(gene_row) > 0 && !is.na(gene_row$p_adj[1])) {
       pval <- gene_row$p_adj[1]
       p_label <- if (pval < 0.001) {

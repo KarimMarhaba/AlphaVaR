@@ -19,7 +19,7 @@ av_get_intersection(
 \item{group_by}{Column name defining the groups (e.g., "tissue").
 Supports 2 or more groups.}
 
-\item{compare_by}{Column name for the items to compare (e.g., "gene").}
+\item{compare_by}{Column name for the items to compare (e.g., "gene_name").}
 
 \item{n}{Number of top items to consider per group (default 50).}
 
@@ -47,12 +47,12 @@ and unique elements per group.
 }
 \examples{
 \dontrun{
-result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene", n = 20)
+result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene_name", n = 20)
 result$shared
 result$unique_per_group
 
 # Use median aggregation for robust ranking
-result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene",
+result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene_name",
                               aggregation_method = "median")
 }
 

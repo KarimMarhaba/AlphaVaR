@@ -697,7 +697,7 @@ server <- function(input, output, session) {
   # Helper: pre-compute enrichment for both score types and populate cache.
   # `obj` should already have enrichment for its current active score.
   .populate_enrichment_cache <- function(obj) {
-    current_score <- obj$meta$active_score %||% "score"
+    current_score <- obj$meta$active_score %||% "quantile_score"
     current_type <- if (current_score == "raw_score") "raw" else "quantile"
     other_type   <- if (current_type == "quantile") "raw" else "quantile"
 
@@ -1102,12 +1102,12 @@ server <- function(input, output, session) {
   })
   
   output$vb_entries <- renderText({
-    qc <- qc_data()
-    val <- qc$overview$n_entries
-    if (length(val) == 0L || is.na(val[[1L]])) return("N/A")
-    format(as.integer(val[[1L]]), big.mark = ",")
+    qc  <- qc_data()
+    row <- qc$summary[qc$summary$field == "entries", ]
+    if (nrow(row) == 0L) return("N/A")
+    format(as.integer(row$n_unique[[1L]]), big.mark = ",")
   })
-  
+
   output$vb_variants <- renderText({
     obj <- current_obj()
     req(obj)
@@ -1115,26 +1115,25 @@ server <- function(input, output, session) {
     n_unique <- dplyr::n_distinct(obj$data$variant_id, na.rm = TRUE)
     format(n_unique, big.mark = ",")
   })
-  
+
   output$vb_genes <- renderText({
     qc  <- qc_data()
-    val <- qc$overview$n_genes
-    if (length(val) == 0L || is.na(val[[1L]]) || val[[1L]] == 0) return("N/A")
-    format(as.integer(val[[1L]]), big.mark = ",")
+    row <- qc$summary[qc$summary$field == "gene_name", ]
+    if (nrow(row) == 0L || row$n_unique[[1L]] == 0L) return("N/A")
+    format(as.integer(row$n_unique[[1L]]), big.mark = ",")
   })
-  
+
   output$vb_modalities <- renderText({
     qc  <- qc_data()
-    val <- qc$overview$n_modalities
-    if (length(val) == 0L || is.na(val[[1L]])) return("N/A")
-    as.character(as.integer(val[[1L]]))
+    row <- qc$summary[qc$summary$field == "output_type", ]
+    if (nrow(row) == 0L) return("N/A")
+    as.character(as.integer(row$n_unique[[1L]]))
   })
-  
+
   output$vb_mean_score <- renderText({
-    qc  <- qc_data()
-    val <- qc$overview$mean_score
-    if (length(val) == 0L || is.na(val[[1L]])) return("N/A")
-    round(val[[1L]], 3L)
+    qc <- qc_data()
+    if (is.na(qc$mean_score)) return("N/A")
+    round(qc$mean_score, 3L)
   })
   
   # --- Interval Plot (UCSC-style genome browser view) ---
@@ -1142,13 +1141,12 @@ server <- function(input, output, session) {
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
     
-    # Check if we have the required columns
-    has_interval <- "scored_interval" %in% names(obj$data) || "coords" %in% names(obj$data)
+    has_interval <- "scored_interval" %in% names(obj$data)
     has_variant <- "variant_id" %in% names(obj$data)
-    
+
     if (!has_interval || !has_variant) {
       plot.new()
-      text(0.5, 0.5, "Interval view requires 'scored_interval'/'coords' and 'variant_id' columns", 
+      text(0.5, 0.5, "Interval view requires 'scored_interval' and 'variant_id' columns",
            col = "grey50", cex = 1.1)
       return()
     }
@@ -1172,13 +1170,12 @@ server <- function(input, output, session) {
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
     
-    # Check if both score and raw_score columns exist
-    has_both_scores <- all(c("score", "raw_score") %in% names(obj$data))
-    
+    has_both_scores <- all(c("quantile_score", "raw_score") %in% names(obj$data))
+
     if (!has_both_scores) {
       plot.new()
       text(0.5, 0.5,
-           "Saturation check requires both 'score' and 'raw_score' columns.",
+           "Saturation check requires both 'quantile_score' and 'raw_score' columns.",
            col = "grey50", cex = 1.1)
       return()
     }
@@ -1211,7 +1208,7 @@ server <- function(input, output, session) {
     req(length(cols) > 0)
     
     # Set default to modality if available
-    default_col <- if ("modality" %in% cols) "modality" else cols[1]
+    default_col <- if ("output_type" %in% cols) "output_type" else cols[1]
     updateSelectInput(session, "ecdf_group_by", choices = cols, selected = default_col)
   })
   
@@ -1252,7 +1249,7 @@ server <- function(input, output, session) {
     
     # Use defaults if inputs not yet initialized
     if (is.null(group_by) || group_by == "") {
-      group_by <- if ("modality" %in% names(obj$data)) "modality" else names(obj$data)[1]
+      group_by <- if ("output_type" %in% names(obj$data)) "output_type" else names(obj$data)[1]
     }
     if (is.null(filter_groups) || length(filter_groups) == 0) {
       filter_groups <- NULL
@@ -1278,7 +1275,7 @@ server <- function(input, output, session) {
   observe({
     cols <- categorical_columns()
     req(length(cols) > 0)
-    default_col <- if ("modality" %in% cols) "modality" else cols[1]
+    default_col <- if ("output_type" %in% cols) "output_type" else cols[1]
     updateSelectInput(session, "dir_facet_by", choices = cols, selected = default_col)
   })
   
@@ -1315,7 +1312,7 @@ server <- function(input, output, session) {
     filter_groups <- input$dir_filter_groups
     
     if (is.null(facet_by) || facet_by == "") {
-      facet_by <- if ("modality" %in% names(obj$data)) "modality" else names(obj$data)[1]
+      facet_by <- if ("output_type" %in% names(obj$data)) "output_type" else names(obj$data)[1]
     }
     if (is.null(filter_groups) || length(filter_groups) == 0) {
       filter_groups <- NULL
@@ -1368,7 +1365,7 @@ server <- function(input, output, session) {
   output$has_genes <- reactive({
     obj <- current_obj()
     if (is.null(obj)) return(FALSE)
-    "gene" %in% names(obj$data)
+    "gene_name" %in% names(obj$data)
   })
   outputOptions(output, "has_genes", suspendWhenHidden = FALSE)
   
@@ -1468,7 +1465,7 @@ server <- function(input, output, session) {
 
     tagList(
       .make_sliders(cats$region,    "Region Weights"),
-      .make_sliders(cats$modality,  "Modality Weights"),
+      .make_sliders(cats$output_type,  "Modality Weights"),
       .make_sliders(cats$biosample, "Biosample Weights")
     )
   })
@@ -1543,7 +1540,7 @@ server <- function(input, output, session) {
       obj <- current_obj()
       if (!is.null(obj)) {
         cats <- av_get_weight_categories(obj)
-        all_keys <- c(names(cats$region), names(cats$modality), names(cats$biosample))
+        all_keys <- c(names(cats$region), names(cats$output_type), names(cats$biosample))
         for (key in all_keys) {
           weights[[key]] <- input[[paste0("prio_w_", key)]]
         }
@@ -1570,10 +1567,10 @@ server <- function(input, output, session) {
         names(region_w) <- names(cats$region)
         region_w[["default"]] <- 0.5
 
-        modality_w <- lapply(names(cats$modality), function(k) {
-          params[[k]] %||% cats$modality[[k]]
+        modality_w <- lapply(names(cats$output_type), function(k) {
+          params[[k]] %||% cats$output_type[[k]]
         })
-        names(modality_w) <- names(cats$modality)
+        names(modality_w) <- names(cats$output_type)
         modality_w[["default"]] <- 0.7
 
         biosample_w <- lapply(names(cats$biosample), function(k) {
@@ -1787,7 +1784,7 @@ server <- function(input, output, session) {
   observe({
     cols <- categorical_columns()
     req(length(cols) > 0)
-    default_col <- if ("modality" %in% cols) "modality" else cols[1]
+    default_col <- if ("output_type" %in% cols) "output_type" else cols[1]
     updateSelectInput(session, "ridge_group_by", choices = cols, selected = default_col)
   })
   
@@ -1825,7 +1822,7 @@ server <- function(input, output, session) {
     filter_groups <- input$ridge_filter_groups
     
     if (is.null(group_by) || group_by == "") {
-      group_by <- if ("modality" %in% names(obj$data)) "modality" else names(obj$data)[1]
+      group_by <- if ("output_type" %in% names(obj$data)) "output_type" else names(obj$data)[1]
     }
     if (is.null(filter_groups) || length(filter_groups) == 0) {
       filter_groups <- NULL
@@ -1847,7 +1844,7 @@ server <- function(input, output, session) {
   observe({
     cols <- categorical_columns()
     req(length(cols) > 0)
-    default_col <- if ("modality" %in% cols) "modality" else cols[1]
+    default_col <- if ("output_type" %in% cols) "output_type" else cols[1]
     updateSelectInput(session, "volcano_group_by", choices = cols, selected = default_col)
   })
   
@@ -1886,7 +1883,7 @@ server <- function(input, output, session) {
     if (is.null(threshold)) threshold <- 0.5
     
     group_by <- input$volcano_group_by
-    if (is.null(group_by) || group_by == "") group_by <- "modality"
+    if (is.null(group_by) || group_by == "") group_by <- "output_type"
     
     # Recalculate enrichment with new threshold and group_by
     tryCatch(
@@ -1951,7 +1948,7 @@ server <- function(input, output, session) {
   observe({
     cols <- categorical_columns()
     req(length(cols) > 0)
-    default_col <- if ("modality" %in% cols) "modality" else cols[1]
+    default_col <- if ("output_type" %in% cols) "output_type" else cols[1]
     updateSelectInput(session, "bp_group", choices = cols, selected = default_col)
   })
 
@@ -1973,7 +1970,7 @@ server <- function(input, output, session) {
 
     group_by <- input$bp_group
     if (is.null(group_by) || group_by == "") {
-      group_by <- if ("modality" %in% names(obj$data)) "modality" else names(obj$data)[1]
+      group_by <- if ("output_type" %in% names(obj$data)) "output_type" else names(obj$data)[1]
     }
 
     filter_groups <- input$bp_filter
@@ -2016,9 +2013,9 @@ server <- function(input, output, session) {
       is.character(x) || is.factor(x)
     }, logical(1))]
     updateSelectInput(session, "comp_group_by", choices = cat_cols,
-      selected = if ("modality" %in% cat_cols) "modality" else cat_cols[1])
+      selected = if ("output_type" %in% cat_cols) "output_type" else cat_cols[1])
     updateSelectInput(session, "comp_item_by", choices = cat_cols,
-      selected = if ("gene" %in% cat_cols) "gene" else cat_cols[1])
+      selected = if ("gene_name" %in% cat_cols) "gene_name" else cat_cols[1])
   })
 
   # --- Update reference level choices when group_by changes ---
@@ -2359,7 +2356,7 @@ server <- function(input, output, session) {
   # --- Gene Impact Summary (cached reactive) ---
   gene_impact_data <- reactive({
     obj <- current_obj()
-    req(obj, "gene" %in% names(obj$data))
+    req(obj, "gene_name" %in% names(obj$data))
     tryCatch(
       av_gene_impact_summary(obj),
       error = function(e) NULL
@@ -2370,7 +2367,7 @@ server <- function(input, output, session) {
   observe({
     impact <- gene_impact_data()
     req(impact, nrow(impact) > 0)
-    updateSelectInput(session, "gene_select", choices = impact$gene)
+    updateSelectInput(session, "gene_select", choices = impact$gene_name)
   })
   
   # --- Gene Leaderboard (DT in sidebar) ---
@@ -2380,7 +2377,7 @@ server <- function(input, output, session) {
     req(impact, nrow(impact) > 0)
     
     display_df <- utils::head(impact, 20)
-    display_df <- display_df[, c("gene", "max_quantile", "n_variants", "p_adj")]
+    display_df <- display_df[, c("gene_name", "max_quantile", "n_variants", "p_adj")]
     display_df$max_quantile <- round(display_df$max_quantile, 3)
     display_df$p_adj <- ifelse(is.na(display_df$p_adj), "N/A",
                                formatC(display_df$p_adj, format = "e", digits = 1))
@@ -2410,7 +2407,7 @@ server <- function(input, output, session) {
     
     selected_row <- input$gene_leaderboard_rows_selected
     if (length(selected_row) > 0 && selected_row <= nrow(impact)) {
-      selected_gene <- impact$gene[selected_row]
+      selected_gene <- impact$gene_name[selected_row]
       updateSelectInput(session, "gene_select", selected = selected_gene)
     }
   })
@@ -2421,7 +2418,7 @@ server <- function(input, output, session) {
     obj <- current_obj()
     gene <- input$gene_select
     
-    req(obj, gene, "gene" %in% names(obj$data))
+    req(obj, gene, "gene_name" %in% names(obj$data))
     
     tryCatch(
       av_plot_locus(obj, gene_name = gene),
@@ -2434,7 +2431,7 @@ server <- function(input, output, session) {
     obj <- current_obj()
     # ncol=1 facets → each modality needs its own row (~150px each)
     .av_estimate_height(obj, base_height = 200L, per_element = 150L,
-                        count_col = "modality")
+                        count_col = "output_type")
   })
   
   # --- Gene vs Background Density Plot (TASK_18) ---
@@ -2443,7 +2440,7 @@ server <- function(input, output, session) {
     obj <- current_obj()
     gene <- input$gene_select
     
-    req(obj, gene, "gene" %in% names(obj$data))
+    req(obj, gene, "gene_name" %in% names(obj$data))
     
     tryCatch({
       p <- av_plot_gene_vs_background(obj, gene_name = gene)

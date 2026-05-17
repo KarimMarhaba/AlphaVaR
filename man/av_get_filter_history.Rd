@@ -20,7 +20,7 @@ Returns the breadcrumb trail of filters applied to an AlphaVarSet.
 \dontrun{
 filtered_obj <- obj |>
   av_subset(modality == "Brain") |>
-  av_get_top(n = 10, group_by = "gene")
+  av_get_top(n = 10, group_by = "gene_name")
 
 av_get_filter_history(filtered_obj)
 }

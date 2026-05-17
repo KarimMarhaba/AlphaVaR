@@ -2,12 +2,12 @@ test_that("av_annotate_regions flags variants in custom regions", {
   # 1. Mock AlphaVarSet
   mock_data <- tibble::tibble(
     variant_id = c("v1_in_HAR", "v2_outside"),
-    score = c(0.9, 0.1),
-    modality = c("test", "test"),
-    gene = c("A", "B"),
-    coords = c("chr1:100-100", "chr1:500-500") # v1 at 100, v2 at 500
+    quantile_score = c(0.9, 0.1),
+    output_type = c("test", "test"),
+    gene_name = c("A", "B"),
+    scored_interval = c("chr1:100-100", "chr1:500-500") # v1 at 100, v2 at 500
   )
-  obj <- structure(list(data = mock_data, stats = list(), meta = list()), class = "AlphaVarSet")
+  obj <- new_AlphaVarSet(mock_data)
   
   # 2. Mock Region Data (simulating a BED file import)
   # Region is chr1:50-150 (covers v1)

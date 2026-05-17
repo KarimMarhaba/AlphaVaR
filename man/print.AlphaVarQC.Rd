@@ -12,5 +12,5 @@
 \item{...}{Ignored.}
 }
 \description{
-Displays a formatted, section-by-section overview of the QC summary.
+Print method for AlphaVarQC
 }

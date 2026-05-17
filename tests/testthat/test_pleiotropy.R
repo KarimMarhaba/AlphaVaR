@@ -17,7 +17,7 @@
       # Variant B: 6 rows
       rep("var_B", 6)
     ),
-    score = c(
+    quantile_score = c(
       # Var A, Brain: ATAC=0.90, CHIP=0.88
       0.90, 0.88,
       # Var A, Liver: ATAC=0.87, CHIP=0.89
@@ -31,7 +31,7 @@
       # Var B, Heart: ATAC=0.20, CHIP=0.15
       0.20, 0.15
     ),
-    modality = factor(rep(c("ATAC", "CHIP"), 6)),
+    output_type = factor(rep(c("ATAC", "CHIP"), 6)),
     biosample_name = factor(c(
       "Brain", "Brain", "Liver", "Liver", "Heart", "Heart",
       "Brain", "Brain", "Liver", "Liver", "Heart", "Heart"
@@ -61,8 +61,8 @@
 .create_pleiotropy_mock_single_tissue <- function() {
   mock_data <- tibble::tibble(
     variant_id = c("var_X", "var_X"),
-    score = c(0.80, 0.75),
-    modality = factor(c("ATAC", "CHIP")),
+    quantile_score = c(0.80, 0.75),
+    output_type = factor(c("ATAC", "CHIP")),
     biosample_name = factor(c("Brain", "Brain"))
   )
 
@@ -197,10 +197,10 @@ test_that("av_calc_pleiotropy returns an AlphaVarSet", {
 })
 
 # ===========================================================================
-# Active score (get_sc) integration
+# Active quantile_score (get_sc) integration
 # ===========================================================================
 
-test_that("av_calc_pleiotropy respects active score via get_sc()", {
+test_that("av_calc_pleiotropy respects active quantile_score via get_sc()", {
   obj <- .create_pleiotropy_mock()
   # Add a raw_score column with different values
   obj$data$raw_score <- c(
@@ -216,7 +216,7 @@ test_that("av_calc_pleiotropy respects active score via get_sc()", {
 
   # Var A raw tissue scores (max abs):
   # Brain: max(3.0, 2.5) = 3.0, Liver: max(1.0, 0.5) = 1.0, Heart: max(4.0, 3.8) = 4.0
-  # Top tissue should be Heart (highest abs raw score)
+  # Top tissue should be Heart (highest abs raw quantile_score)
   expect_equal(tbl$top_tissue[tbl$variant_id == "var_A"], "Heart")
 
   scores_a <- c(3.0, 1.0, 4.0)

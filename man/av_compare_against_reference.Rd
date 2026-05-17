@@ -18,7 +18,7 @@ av_compare_against_reference(
 
 \item{group_by}{Column name defining the groups (e.g., "region_type").}
 
-\item{compare_by}{Column name defining the items (e.g., "gene").
+\item{compare_by}{Column name defining the items (e.g., "gene_name").
 Must be a categorical column (character or factor).}
 
 \item{reference_level}{Character. The reference group label to test against
@@ -54,7 +54,7 @@ the non-reference group is stochastically larger than the reference.
 \examples{
 \dontrun{
 obj <- av_compare_against_reference(
-  obj, group_by = "region_type", compare_by = "gene",
+  obj, group_by = "region_type", compare_by = "gene_name",
   reference_level = "intergenic"
 )
 }

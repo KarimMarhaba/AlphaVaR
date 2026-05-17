@@ -6,7 +6,7 @@
 \usage{
 av_calc_enrichment(
   obj,
-  group_by = "modality",
+  group_by = "output_type",
   threshold = 0.5,
   abs_score = TRUE,
   run_wilcoxon = TRUE
@@ -15,7 +15,7 @@ av_calc_enrichment(
 \arguments{
 \item{obj}{An object of class \code{AlphaVarSet}.}
 
-\item{group_by}{The column to group by (default \code{"modality"}).}
+\item{group_by}{The column to group by (default \code{"output_type"}).}
 
 \item{threshold}{The score threshold for Fisher's test (default 0.5).
 Applied to absolute scores regardless of \code{abs_score}.}
@@ -54,6 +54,6 @@ architecture at \code{obj$stats$comparisons[["enrichment"]]}.
 \examples{
 example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 obj <- av_import_csv(example_file)
-obj <- av_calc_enrichment(obj, group_by = "modality", threshold = 0.5)
+obj <- av_calc_enrichment(obj, group_by = "output_type", threshold = 0.5)
 obj$stats$comparisons[["enrichment"]]$fisher_tidy
 }

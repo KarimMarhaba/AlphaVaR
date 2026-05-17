@@ -8,7 +8,7 @@
 #' @param obj An \code{AlphaVarSet} object.
 #' @param group_by Column name defining the groups to compare (e.g., "tissue").
 #'   Supports 2 or more groups.
-#' @param compare_by Column name defining the items to compare (e.g., "gene").
+#' @param compare_by Column name defining the items to compare (e.g., "gene_name").
 #'   Must be a categorical column (character or factor).
 #' @param abs_score Logical. If TRUE (default), uses absolute scores.
 #' @param min_n Minimum sample size per group per item (default 5).
@@ -63,10 +63,10 @@
 #' @examples
 #' \dontrun{
 #' # 2-group comparison
-#' obj <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene")
+#' obj <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene_name")
 #'
 #' # Multi-group comparison (3+ groups)
-#' obj <- av_compare_groups(obj, group_by = "modality", compare_by = "gene")
+#' obj <- av_compare_groups(obj, group_by = "output_type", compare_by = "gene_name")
 #' names(obj$stats$comparisons)
 #' }
 #'
@@ -127,7 +127,6 @@ av_compare_groups <- function(obj, group_by, compare_by, abs_score = TRUE, min_n
   # Sort groups alphabetically for consistent output
   groups <- sort(groups)
 
-  # Get active score column
   score_col <- get_sc(obj)
 
   # --- Prepare data ---
@@ -193,7 +192,7 @@ av_compare_groups <- function(obj, group_by, compare_by, abs_score = TRUE, min_n
 #'
 #' @param obj An \code{AlphaVarSet} object.
 #' @param group_by Column name defining the groups (e.g., "region_type").
-#' @param compare_by Column name defining the items (e.g., "gene").
+#' @param compare_by Column name defining the items (e.g., "gene_name").
 #'   Must be a categorical column (character or factor).
 #' @param reference_level Character. The reference group label to test against
 #'   (e.g., "intergenic"). Must exist in the \code{group_by} column.
@@ -219,7 +218,7 @@ av_compare_groups <- function(obj, group_by, compare_by, abs_score = TRUE, min_n
 #' @examples
 #' \dontrun{
 #' obj <- av_compare_against_reference(
-#'   obj, group_by = "region_type", compare_by = "gene",
+#'   obj, group_by = "region_type", compare_by = "gene_name",
 #'   reference_level = "intergenic"
 #' )
 #' }
@@ -367,9 +366,7 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
 }
 
 
-# =============================================================================
 # Internal: 2-group comparison (Wilcoxon) --- Pre-split, no <<-
-# =============================================================================
 #' @keywords internal
 .compare_two_groups <- function(item_splits, groups, group_by, min_n) {
   group_1 <- groups[1]
@@ -428,9 +425,7 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
 }
 
 
-# =============================================================================
 # Internal: N-group comparison (Kruskal-Wallis + post-hoc) --- Pre-split, no <<-
-# =============================================================================
 #' @keywords internal
 .compare_n_groups <- function(item_splits, groups, group_by, min_n) {
 
@@ -447,7 +442,6 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
                   dropped = invalid_groups, kw_p = NULL))
     }
 
-    # Filter to valid groups only
     item_data <- item_data[item_data[[group_by]] %in% valid_groups, ]
 
     # Kruskal-Wallis omnibus test (2-argument form for stability)
@@ -554,9 +548,7 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
 # .empty_comparison_tidy) are centralized in R/utils_stats.R.
 
 
-# =============================================================================
 # Exported: Split, Recode, Intersection (unchanged API)
-# =============================================================================
 
 #' Split AlphaVarSet into Subsets by Group
 #'
@@ -660,7 +652,7 @@ av_as_subsets <- function(obj, group_col) {
 #'   )
 #' )
 #' # Then compare:
-#' obj <- av_compare_groups(obj, group_by = "region_class", compare_by = "gene")
+#' obj <- av_compare_groups(obj, group_by = "region_class", compare_by = "gene_name")
 #' }
 #'
 #' @importFrom dplyr mutate case_match
@@ -669,7 +661,6 @@ av_as_subsets <- function(obj, group_col) {
 av_recode_groups <- function(obj, source_col, new_col, mapping) {
   validate_AlphaVarSet(obj)
 
-  # Validate inputs
   if (!source_col %in% names(obj$data)) {
     stop(paste("Column", sQuote(source_col), "not found in data."))
   }
@@ -680,7 +671,6 @@ av_recode_groups <- function(obj, source_col, new_col, mapping) {
     stop("All entries in 'mapping' must be named.")
   }
 
-  # Build a lookup vector: original_value -> new_label
   lookup <- character()
   for (nm in names(mapping)) {
     vals <- mapping[[nm]]
@@ -690,7 +680,6 @@ av_recode_groups <- function(obj, source_col, new_col, mapping) {
     lookup[vals] <- nm
   }
 
-  # Apply recoding (unmatched -> NA with warning)
   source_values <- as.character(obj$data[[source_col]])
   recoded <- lookup[source_values]
   n_unmatched <- sum(is.na(recoded) & !is.na(source_values))
@@ -719,9 +708,7 @@ av_recode_groups <- function(obj, source_col, new_col, mapping) {
 }
 
 
-# =============================================================================
 # Internal: Global region comparison (used by av_plot_prioritization)
-# =============================================================================
 
 #' Compare scores inside vs outside a region (global Wilcoxon)
 #'
@@ -794,7 +781,7 @@ av_recode_groups <- function(obj, source_col, new_col, mapping) {
 #' @param obj An \code{AlphaVarSet} object.
 #' @param group_by Column name defining the groups (e.g., "tissue").
 #'   Supports 2 or more groups.
-#' @param compare_by Column name for the items to compare (e.g., "gene").
+#' @param compare_by Column name for the items to compare (e.g., "gene_name").
 #' @param n Number of top items to consider per group (default 50).
 #' @param abs_score Logical. If TRUE (default), rank by absolute score.
 #' @param aggregation_method Character. How to aggregate scores per item within
@@ -814,12 +801,12 @@ av_recode_groups <- function(obj, source_col, new_col, mapping) {
 #'
 #' @examples
 #' \dontrun{
-#' result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene", n = 20)
+#' result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene_name", n = 20)
 #' result$shared
 #' result$unique_per_group
 #'
 #' # Use median aggregation for robust ranking
-#' result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene",
+#' result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene_name",
 #'                               aggregation_method = "median")
 #' }
 #'
@@ -846,7 +833,6 @@ av_get_intersection <- function(obj, group_by, compare_by, n = 50, abs_score = T
     stop(paste("Column", sQuote(group_by), "must contain at least 2 groups."))
   }
 
-  # Get active score column
   score_col <- get_sc(obj)
 
   # Resolve aggregation function
@@ -911,10 +897,6 @@ av_get_intersection <- function(obj, group_by, compare_by, n = 50, abs_score = T
 }
 
 
-# =============================================================================
-# av_tag_cohort(): Cohort Builder — tag filtered rows/variants as a named group
-# =============================================================================
-
 #' Tag filtered variants as a named cohort
 #'
 #' Assigns a cohort label to rows of an \code{AlphaVarSet} object based on a
@@ -952,7 +934,7 @@ av_get_intersection <- function(obj, group_by, compare_by, n = 50, abs_score = T
 #' \dontrun{
 #' brain_atac <- obj |> av_subset(modality == "ATAC" & score > 0.8)
 #' obj <- av_tag_cohort(obj, brain_atac, "Brain_High_ATAC", scope = "variants")
-#' obj <- av_compare_groups(obj, group_by = "custom_cohort", compare_by = "gene")
+#' obj <- av_compare_groups(obj, group_by = "custom_cohort", compare_by = "gene_name")
 #' }
 #'
 #' @importFrom dplyr semi_join mutate if_else
@@ -990,17 +972,14 @@ av_tag_cohort <- function(obj, filtered_obj, cohort_name, col_name  = "custom_co
     dat[[col_name]][to_tag] <- cohort_name
 
   } else {
-    # scope == "rows": composite key matching
-    # Build join keys: variant_id + modality (if present) + other shared
-    # character/factor columns (excludes score columns and col_name itself)
     candidate_keys <- c("variant_id")
-    if ("modality" %in% names(dat) && "modality" %in% names(filtered_obj$data)) {
-      candidate_keys <- c(candidate_keys, "modality")
+    if ("output_type" %in% names(dat) && "output_type" %in% names(filtered_obj$data)) {
+      candidate_keys <- c(candidate_keys, "output_type")
     }
     extra <- setdiff(
       names(dat)[vapply(dat, function(x) is.character(x) || is.factor(x),
                         logical(1))],
-      c(candidate_keys, col_name, "gene", "coords")  # exclude high-cardinality cols
+      c(candidate_keys, col_name, "gene_name", "scored_interval")
     )
     extra_shared <- intersect(extra, names(filtered_obj$data))
     join_keys <- unique(c(candidate_keys, extra_shared))

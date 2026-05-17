@@ -321,7 +321,7 @@ av_plot_info <- list(
   ),
 
   tissue_enrichment = list(
-    title = "Tissue Enrichment (Biosample Significance)",
+    title = "Tissue Enrichment by Biosample",
     desc = paste(
       "Horizontal bar chart ranking the top 20 tissues/biosamples by their",
       "enrichment significance from Fisher's Exact Test (BH-adjusted p-value).",

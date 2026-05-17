@@ -56,7 +56,7 @@ test_that(".param_to_shiny_input creates textInput for character", {
   widget <- .param_to_shiny_input(
     input_id = "test_char",
     param_name = "group_by",
-    param_spec = list(type = "character", default = "modality"),
+    param_spec = list(type = "character", default = "output_type"),
     current_value = "biosample_type",
     block_id = "plot_ridges"
   )
