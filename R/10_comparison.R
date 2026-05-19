@@ -13,6 +13,17 @@
 #' @param abs_score Logical. If TRUE (default), uses absolute scores.
 #' @param min_n Minimum sample size per group per item (default 5).
 #'   Items with fewer observations in any group are excluded with a warning.
+#' @param max_items Optional integer. If set and the data contains more than
+#'   \code{max_items} unique items, only the top \code{max_items} by within-item
+#'   variance are tested. Variance is the natural prefilter for "differential
+#'   signal between groups" because low-spread items cannot drive a significant
+#'   group difference regardless of group structure. \code{NULL} (default) tests
+#'   all items.
+#' @param parallel Logical. If \code{TRUE} and the optional \code{furrr}
+#'   package is installed, item-level Wilcoxon tests run via
+#'   \code{furrr::future_map()}. The user is responsible for configuring a
+#'   backend via \code{future::plan()} (e.g. \code{future::plan(multisession)}).
+#'   Falls back to sequential \code{lapply()} when \code{furrr} is unavailable.
 #'
 #' @return The updated \code{AlphaVarSet} object with results stored in
 #'   \code{obj$stats$comparisons[[comparison_name]]} as a list containing:
@@ -24,9 +35,12 @@
 #'       Kruskal-Wallis tests (not a single omnibus test across items).
 #'       \code{NA_real_} for 2-group comparisons.}
 #'     \item{results_tidy}{A tibble with columns: \code{item}, \code{group_1},
-#'       \code{group_2}, \code{median_1}, \code{median_2}, \code{diff},
-#'       \code{p_val}, \code{p_adj}, \code{effect_size}, \code{effect_type},
-#'       \code{method}, \code{significance_stars}.
+#'       \code{group_2}, \code{n_1}, \code{n_2}, \code{median_1}, \code{median_2},
+#'       \code{median_diff}, \code{p_val}, \code{p_adj}, \code{effect_size},
+#'       \code{effect_type}, \code{method}, \code{significance_stars}.
+#'       \code{n_1} / \code{n_2} are the sample sizes used in each pairwise test.
+#'       \code{median_diff} is \code{median_1 - median_2} (renamed from \code{diff}
+#'       to avoid masking \code{base::diff()}).
 #'       The \code{effect_size} column contains Rank-Biserial Correlation (r)
 #'       for each pairwise Wilcoxon comparison (bounded from -1 to 1).
 #'       Positive r indicates \code{group_1} is stochastically larger than
@@ -35,8 +49,12 @@
 #'       \code{group_by}, \code{compare_by}, \code{groups}, \code{abs_score},
 #'       \code{min_n}.}
 #'     \item{dropped_groups}{A named list (keyed by item) of character vectors
-#'       listing groups that were excluded due to \code{n < min_n}. Empty list
-#'       if no groups were dropped.}
+#'       listing groups that were excluded due to \code{n < min_n} while at
+#'       least 2 valid groups remained. Always empty for 2-group comparisons
+#'       (an item is fully skipped if either group falls below \code{min_n}).}
+#'     \item{skipped_items}{Character vector of items removed entirely because
+#'       too few groups had \code{n >= min_n} to run any test. Mirrors the
+#'       console warning so it can be inspected post-hoc.}
 #'   }
 #'
 #' @details
@@ -68,17 +86,21 @@
 #' # Multi-group comparison (3+ groups)
 #' obj <- av_compare_groups(obj, group_by = "output_type", compare_by = "gene_name")
 #' names(obj$stats$comparisons)
+#'
+#' # Large dataset: prefilter top 50 most variable items and parallelize
+#' future::plan(future::multisession, workers = 4)
+#' obj <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene_name",
+#'                          max_items = 50, parallel = TRUE)
 #' }
 #'
-#' @importFrom dplyr filter group_by summarise mutate arrange desc select n bind_rows pull
+#' @importFrom dplyr filter group_by summarise mutate arrange desc select bind_rows pull
 #' @importFrom tibble tibble
-#' @importFrom stats wilcox.test kruskal.test pairwise.wilcox.test p.adjust median
-#' @importFrom rlang sym warn .data
+#' @importFrom stats wilcox.test kruskal.test p.adjust median
+#' @importFrom rlang warn .data
 #' @export
-av_compare_groups <- function(obj, group_by, compare_by, abs_score = TRUE, min_n = 5) {
+av_compare_groups <- function(obj, group_by, compare_by, abs_score = TRUE, min_n = 5, max_items = NULL, parallel = FALSE) {
   validate_AlphaVarSet(obj)
 
-  # --- Input validation ---
   if (!group_by %in% names(obj$data)) {
     stop(paste("Column", sQuote(group_by), "not found in data."))
   }
@@ -93,7 +115,6 @@ av_compare_groups <- function(obj, group_by, compare_by, abs_score = TRUE, min_n
     ))
   }
 
-  # Handle empty data
   if (nrow(obj$data) == 0) {
     rlang::warn("Cannot compare groups on empty data. Returning empty comparison stats.")
     comp_name <- paste0(group_by, "_by_", compare_by)
@@ -107,12 +128,12 @@ av_compare_groups <- function(obj, group_by, compare_by, abs_score = TRUE, min_n
         groups = character(), abs_score = abs_score, min_n = min_n,
         score_col = get_sc(obj)
       ),
-      dropped_groups = list()
+      dropped_groups = list(),
+      skipped_items = character()
     )
     return(obj)
   }
 
-  # Get groups
   groups <- unique(obj$data[[group_by]])
   groups <- groups[!is.na(groups)]
   n_groups <- length(groups)
@@ -124,34 +145,53 @@ av_compare_groups <- function(obj, group_by, compare_by, abs_score = TRUE, min_n
     ))
   }
 
-  # Sort groups alphabetically for consistent output
   groups <- sort(groups)
 
   score_col <- get_sc(obj)
 
-  # --- Prepare data ---
-  dat <- obj$data |>
-    dplyr::filter(
-      !is.na(.data[[group_by]]),
-      !is.na(.data[[compare_by]]),
-      !is.na(.data[[score_col]])
-    ) |>
-    dplyr::mutate(
-      .score_val = .data[[score_col]],
-      val = if (abs_score) abs(.score_val) else .score_val
-    )
+  n_before <- nrow(obj$data)
+  dat <- dplyr::filter(
+    obj$data,
+    !is.na(.data[[group_by]]),
+    !is.na(.data[[compare_by]]),
+    !is.na(.data[[score_col]])
+  )
+  n_dropped <- n_before - nrow(dat)
+  if (n_dropped > 0) {
+    rlang::warn(paste0(
+      "Dropped ", n_dropped, " of ", n_before,
+      " rows with NA in '", group_by, "', '", compare_by, "', or '", score_col, "'."
+    ))
+  }
+  dat <- dplyr::mutate(
+    dat,
+    .score_val = .data[[score_col]],
+    val = if (abs_score) abs(.score_val) else .score_val
+  )
 
   # Pre-split data by compare_by for O(N) instead of O(N*M) subsetting
   item_splits <- split(dat, dat[[compare_by]])
 
-  # --- Dispatch: 2 groups vs N groups ---
-  if (n_groups == 2) {
-    result <- .compare_two_groups(item_splits, groups, group_by, min_n)
-  } else {
-    result <- .compare_n_groups(item_splits, groups, group_by, min_n)
+  if (!is.null(max_items) && length(item_splits) > max_items) {
+    item_variance <- vapply(
+      item_splits,
+      function(d) stats::var(d$val, na.rm = TRUE),
+      numeric(1)
+    )
+    keep <- names(sort(item_variance, decreasing = TRUE, na.last = TRUE))[seq_len(max_items)]
+    rlang::inform(paste0(
+      "Prefilter: keeping top ", max_items, " of ", length(item_splits),
+      " items by within-item variance."
+    ))
+    item_splits <- item_splits[keep]
   }
 
-  # Warn about skipped items
+  if (n_groups == 2) {
+    result <- .compare_two_groups(item_splits, groups, group_by, min_n, parallel)
+  } else {
+    result <- .compare_n_groups(item_splits, groups, group_by, min_n, parallel)
+  }
+
   if (length(result$skipped) > 0) {
     rlang::warn(paste(
       length(result$skipped), "items skipped due to insufficient sample size (n <", min_n, "):",
@@ -160,7 +200,6 @@ av_compare_groups <- function(obj, group_by, compare_by, abs_score = TRUE, min_n
     ))
   }
 
-  # --- Store results (scoped metadata) ---
   comp_name <- paste0(group_by, "_by_", compare_by)
   if (is.null(obj$stats$comparisons)) obj$stats$comparisons <- list()
 
@@ -174,9 +213,11 @@ av_compare_groups <- function(obj, group_by, compare_by, abs_score = TRUE, min_n
       groups = groups,
       abs_score = abs_score,
       min_n = min_n,
+      max_items = max_items,
       score_col = score_col
     ),
-    dropped_groups = result$dropped_groups
+    dropped_groups = result$dropped_groups,
+    skipped_items = result$skipped
   )
 
   obj
@@ -231,7 +272,6 @@ av_compare_groups <- function(obj, group_by, compare_by, abs_score = TRUE, min_n
 av_compare_against_reference <- function(obj, group_by, compare_by, reference_level, abs_score = TRUE, min_n = 5) {
   validate_AlphaVarSet(obj)
 
-  # --- Input validation ---
   if (!group_by %in% names(obj$data)) {
     stop(paste("Column", sQuote(group_by), "not found in data."))
   }
@@ -264,17 +304,25 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
 
   score_col <- get_sc(obj)
 
-  # --- Prepare data ---
-  dat <- obj$data |>
-    dplyr::filter(
-      !is.na(.data[[group_by]]),
-      !is.na(.data[[compare_by]]),
-      !is.na(.data[[score_col]])
-    ) |>
-    dplyr::mutate(
-      .score_val = .data[[score_col]],
-      val = if (abs_score) abs(.score_val) else .score_val
-    )
+  n_before <- nrow(obj$data)
+  dat <- dplyr::filter(
+    obj$data,
+    !is.na(.data[[group_by]]),
+    !is.na(.data[[compare_by]]),
+    !is.na(.data[[score_col]])
+  )
+  n_dropped <- n_before - nrow(dat)
+  if (n_dropped > 0) {
+    rlang::warn(paste0(
+      "Dropped ", n_dropped, " of ", n_before,
+      " rows with NA in '", group_by, "', '", compare_by, "', or '", score_col, "'."
+    ))
+  }
+  dat <- dplyr::mutate(
+    dat,
+    .score_val = .data[[score_col]],
+    val = if (abs_score) abs(.score_val) else .score_val
+  )
 
   item_splits <- split(dat, dat[[compare_by]])
   skipped <- character()
@@ -306,13 +354,17 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
         item = item_name,
         group_1 = tg,
         group_2 = reference_level,
+        n_1 = length(test_vals),
+        n_2 = length(ref_vals),
         median_1 = stats::median(test_vals, na.rm = TRUE),
         median_2 = stats::median(ref_vals, na.rm = TRUE),
-        diff = stats::median(test_vals, na.rm = TRUE) - stats::median(ref_vals, na.rm = TRUE),
+        median_diff = stats::median(test_vals, na.rm = TRUE) - stats::median(ref_vals, na.rm = TRUE),
         p_val = wt$p.value,
         effect_size = r_effect,
         effect_type = "rank_biserial_r",
-        method = "Wilcoxon vs Reference"
+        method = "Wilcoxon vs Reference",
+        epsilon_sq = NA_real_,
+        kw_p = NA_real_
       )
     }
 
@@ -329,7 +381,7 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
         p_adj = stats::p.adjust(p_val, method = "BH"),
         significance_stars = .p_to_stars(p_adj)
       ) |>
-      dplyr::arrange(p_adj, dplyr::desc(abs(diff)))
+      dplyr::arrange(p_adj, dplyr::desc(abs(median_diff)))
   } else {
     tidy <- .empty_comparison_tidy()
   }
@@ -342,7 +394,6 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
     ))
   }
 
-  # --- Store results ---
   comp_name <- paste0(group_by, "_vs_", reference_level, "_by_", compare_by)
   if (is.null(obj$stats$comparisons)) obj$stats$comparisons <- list()
 
@@ -359,20 +410,20 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
       min_n = min_n,
       score_col = score_col
     ),
-    dropped_groups = dropped
+    dropped_groups = dropped,
+    skipped_items = skipped
   )
 
   obj
 }
 
 
-# Internal: 2-group comparison (Wilcoxon) --- Pre-split, no <<-
 #' @keywords internal
-.compare_two_groups <- function(item_splits, groups, group_by, min_n) {
+.compare_two_groups <- function(item_splits, groups, group_by, min_n, parallel = FALSE) {
   group_1 <- groups[1]
   group_2 <- groups[2]
 
-  results <- lapply(names(item_splits), function(item_name) {
+  results <- .maybe_future_map(names(item_splits), function(item_name) {
     item_data <- item_splits[[item_name]]
     vals_1 <- item_data$val[item_data[[group_by]] == group_1]
     vals_2 <- item_data$val[item_data[[group_by]] == group_2]
@@ -388,17 +439,21 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
       item = item_name,
       group_1 = group_1,
       group_2 = group_2,
+      n_1 = length(vals_1),
+      n_2 = length(vals_2),
       median_1 = stats::median(vals_1, na.rm = TRUE),
       median_2 = stats::median(vals_2, na.rm = TRUE),
-      diff = stats::median(vals_1, na.rm = TRUE) - stats::median(vals_2, na.rm = TRUE),
+      median_diff = stats::median(vals_1, na.rm = TRUE) - stats::median(vals_2, na.rm = TRUE),
       p_val = wt$p.value,
       effect_size = r_effect,
       effect_type = "rank_biserial_r",
-      method = "Wilcoxon"
+      method = "Wilcoxon",
+      epsilon_sq = NA_real_,
+      kw_p = NA_real_
     )
 
     list(row = row, skipped = NULL, dropped = character())
-  })
+  }, parallel = parallel)
 
   tidy <- dplyr::bind_rows(lapply(results, `[[`, "row"))
   skipped <- unlist(lapply(results, `[[`, "skipped"))
@@ -410,7 +465,7 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
         p_adj = stats::p.adjust(p_val, method = "BH"),
         significance_stars = .p_to_stars(p_adj)
       ) |>
-      dplyr::arrange(p_adj, dplyr::desc(abs(diff)))
+      dplyr::arrange(p_adj, dplyr::desc(abs(median_diff)))
   } else {
     tidy <- .empty_comparison_tidy()
   }
@@ -425,14 +480,12 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
 }
 
 
-# Internal: N-group comparison (Kruskal-Wallis + post-hoc) --- Pre-split, no <<-
 #' @keywords internal
-.compare_n_groups <- function(item_splits, groups, group_by, min_n) {
+.compare_n_groups <- function(item_splits, groups, group_by, min_n, parallel = FALSE) {
 
-  results <- lapply(names(item_splits), function(item_name) {
+  results <- .maybe_future_map(names(item_splits), function(item_name) {
     item_data <- item_splits[[item_name]]
 
-    # Check min_n per group
     group_counts <- table(item_data[[group_by]])
     valid_groups <- names(group_counts[group_counts >= min_n])
     invalid_groups <- setdiff(groups, valid_groups)
@@ -461,7 +514,6 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
     }
     eps_sq <- if (!is.na(H_stat) && N_item > 1) H_stat / (N_item - 1) else NA_real_
 
-    # Pairwise Wilcoxon post-hoc
     group_pairs <- utils::combn(sort(valid_groups), 2, simplify = FALSE)
 
     pair_rows <- lapply(group_pairs, function(pair) {
@@ -477,9 +529,11 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
         item = item_name,
         group_1 = g1,
         group_2 = g2,
+        n_1 = length(vals_1),
+        n_2 = length(vals_2),
         median_1 = stats::median(vals_1, na.rm = TRUE),
         median_2 = stats::median(vals_2, na.rm = TRUE),
-        diff = stats::median(vals_1, na.rm = TRUE) - stats::median(vals_2, na.rm = TRUE),
+        median_diff = stats::median(vals_1, na.rm = TRUE) - stats::median(vals_2, na.rm = TRUE),
         p_val = wt$p.value,
         effect_size = r_effect,
         effect_type = "rank_biserial_r",
@@ -495,13 +549,12 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
       dropped = if (length(invalid_groups) > 0) invalid_groups else character(),
       kw_p = kw_p
     )
-  })
+  }, parallel = parallel)
 
   tidy <- dplyr::bind_rows(lapply(results, `[[`, "rows"))
   skipped <- unlist(lapply(results, `[[`, "skipped"))
   if (is.null(skipped)) skipped <- character()
 
-  # Collect dropped groups per item
   dropped <- list()
   for (res in results) {
     if (length(res$dropped) > 0) {
@@ -512,7 +565,6 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
     }
   }
 
-  # Collect global KW p-values
   global_p_values <- unlist(lapply(results, `[[`, "kw_p"))
 
   if (nrow(tidy) > 0) {
@@ -522,7 +574,7 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
         p_adj = stats::p.adjust(p_val, method = "BH"),
         significance_stars = .p_to_stars(p_adj)
       ) |>
-      dplyr::arrange(p_adj, dplyr::desc(abs(diff)))
+      dplyr::arrange(p_adj, dplyr::desc(abs(median_diff)))
   } else {
     tidy <- .empty_comparison_tidy()
   }
@@ -544,11 +596,19 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
 }
 
 
-# NOTE: Statistical helpers (.safe_wilcox, .calc_rank_biserial, .p_to_stars,
+# Statistical helpers (.safe_wilcox, .calc_rank_biserial, .p_to_stars,
 # .empty_comparison_tidy) are centralized in R/utils_stats.R.
 
 
-# Exported: Split, Recode, Intersection (unchanged API)
+#' @keywords internal
+.maybe_future_map <- function(x, .f, parallel = FALSE) {
+  if (parallel && requireNamespace("furrr", quietly = TRUE)) {
+    furrr::future_map(x, .f)
+  } else {
+    lapply(x, .f)
+  }
+}
+
 
 #' Split AlphaVarSet into Subsets by Group
 #'
@@ -584,7 +644,6 @@ av_as_subsets <- function(obj, group_col) {
     stop(paste("Column", sQuote(group_col), "not found in data."))
   }
 
-  # Get unique non-NA levels
   levels <- unique(obj$data[[group_col]])
   levels <- levels[!is.na(levels)]
   levels <- sort(levels)
@@ -608,6 +667,7 @@ av_as_subsets <- function(obj, group_col) {
       sub_obj <- new_AlphaVarSet(data = sub_data, meta = new_meta)
       sub_obj$stats <- list()
       validate_AlphaVarSet(sub_obj)
+      sub_obj
     }),
     levels
   )
@@ -655,7 +715,7 @@ av_as_subsets <- function(obj, group_col) {
 #' obj <- av_compare_groups(obj, group_by = "region_class", compare_by = "gene_name")
 #' }
 #'
-#' @importFrom dplyr mutate case_match
+#' @importFrom dplyr mutate
 #' @importFrom rlang warn
 #' @export
 av_recode_groups <- function(obj, source_col, new_col, mapping) {
@@ -696,7 +756,7 @@ av_recode_groups <- function(obj, source_col, new_col, mapping) {
     ))
   }
 
-  obj$data[[new_col]] <- as.character(recoded)
+  obj$data[[new_col]] <- unname(recoded)
 
   # Store mapping for reproducibility
   if (is.null(obj$meta$group_definitions)) {
@@ -707,8 +767,6 @@ av_recode_groups <- function(obj, source_col, new_col, mapping) {
   obj
 }
 
-
-# Internal: Global region comparison (used by av_plot_prioritization)
 
 #' Compare Target vs Background Scores (Generic Two-Group Wilcoxon)
 #'
@@ -847,6 +905,242 @@ av_compare_regions <- function(obj, region_col, abs_score = TRUE) {
 }
 
 
+#' Get Intersection of Top Elements Across N Groups
+#'
+#' Identifies the global intersection (items present in the top N of ALL groups)
+#' and unique elements per group.
+#'
+#' @param obj An \code{AlphaVarSet} object.
+#' @param group_by Column name defining the groups (e.g., "tissue").
+#'   Supports 2 or more groups.
+#' @param compare_by Column name for the items to compare (e.g., "gene_name").
+#' @param n Number of top items to consider per group (default 50).
+#' @param abs_score Logical. If TRUE (default), rank by absolute score.
+#' @param aggregation_method Character. How to aggregate scores per item within
+#'   each group before ranking. One of \code{"max"} (default, single highest
+#'   impact), \code{"median"} (robust central tendency), or \code{"mean"}
+#'   (average impact).
+#'
+#' @return A named list with:
+#'   \describe{
+#'     \item{shared}{Character vector. Items in the top N of ALL groups (global intersection).}
+#'     \item{unique_per_group}{Named list. Items unique to each group's top N.}
+#'     \item{top_per_group}{Named list. Full top N list for each group.}
+#'     \item{groups}{Character vector. The group names (sorted).}
+#'   }
+#'   For backwards compatibility with 2 groups, also includes
+#'   \code{unique_A}, \code{unique_B}, \code{top_A}, \code{top_B}.
+#'
+#' @examples
+#' \dontrun{
+#' result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene_name", n = 20)
+#' result$shared
+#' result$unique_per_group
+#'
+#' # Use median aggregation for robust ranking
+#' result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene_name",
+#'                               aggregation_method = "median")
+#' }
+#'
+#' @importFrom dplyr filter group_by summarise arrange desc slice_head pull mutate
+#' @export
+av_get_intersection <- function(obj, group_by, compare_by, n = 50, abs_score = TRUE, aggregation_method = c("max", "median", "mean")) {
+  validate_AlphaVarSet(obj)
+  aggregation_method <- match.arg(aggregation_method)
+
+  if (!group_by %in% names(obj$data)) {
+    stop(paste("Column", sQuote(group_by), "not found in data."))
+  }
+
+  if (!compare_by %in% names(obj$data)) {
+    stop(paste("Column", sQuote(compare_by), "not found in data."))
+  }
+
+  groups <- sort(unique(obj$data[[group_by]]))
+  groups <- groups[!is.na(groups)]
+
+  if (length(groups) < 2) {
+    stop(paste("Column", sQuote(group_by), "must contain at least 2 groups."))
+  }
+
+  score_col <- get_sc(obj)
+
+  agg_fn <- switch(aggregation_method,
+    max    = function(x) max(x, na.rm = TRUE),
+    median = function(x) stats::median(x, na.rm = TRUE),
+    mean   = function(x) mean(x, na.rm = TRUE)
+  )
+
+  get_top_items <- function(data, group_val) {
+    data |>
+      dplyr::filter(.data[[group_by]] == group_val, !is.na(.data[[compare_by]])) |>
+      dplyr::mutate(
+        .score_val = .data[[score_col]],
+        val = if (abs_score) abs(.score_val) else .score_val
+      ) |>
+      dplyr::group_by(.data[[compare_by]]) |>
+      dplyr::summarise(agg_score = agg_fn(val), .groups = "drop") |>
+      dplyr::arrange(dplyr::desc(agg_score)) |>
+      dplyr::slice_head(n = n) |>
+      dplyr::pull(.data[[compare_by]])
+  }
+
+  top_per_group <- stats::setNames(
+    lapply(groups, function(g) get_top_items(obj$data, g)),
+    groups
+  )
+
+  shared <- Reduce(intersect, top_per_group)
+
+  unique_per_group <- stats::setNames(
+    lapply(groups, function(g) {
+      others <- unlist(top_per_group[groups != g])
+      setdiff(top_per_group[[g]], others)
+    }),
+    groups
+  )
+
+  result <- list(
+    shared = shared,
+    unique_per_group = unique_per_group,
+    top_per_group = top_per_group,
+    groups = groups
+  )
+
+  # Backwards compatibility for 2-group case
+  if (length(groups) == 2) {
+    result$unique_A <- unique_per_group[[groups[1]]]
+    result$unique_B <- unique_per_group[[groups[2]]]
+    result$top_A <- top_per_group[[groups[1]]]
+    result$top_B <- top_per_group[[groups[2]]]
+  }
+
+  result
+}
+
+
+#' Tag filtered variants as a named cohort
+#'
+#' Assigns a cohort label to rows of an \code{AlphaVarSet} object based on a
+#' filtered subset. The label is written to a new categorical column
+#' (\code{custom_cohort} by default) which can then be used in
+#' \code{av_compare_groups()} for differential analysis.
+#'
+#' In long-format data (one row per variant-modality combination), two scoping
+#' modes are available:
+#' \itemize{
+#'   \item \code{"rows"}: Only the exact rows present in \code{filtered_obj}
+#'     are tagged (matched via composite key: \code{variant_id} + \code{modality}
+#'     + any shared character/factor columns).
+#'   \item \code{"variants"}: All rows whose \code{variant_id} appears in
+#'     \code{filtered_obj$data} are tagged — including modalities not present
+#'     in the filtered subset.
+#' }
+#'
+#' @param obj An \code{AlphaVarSet}. The full (unfiltered) base dataset.
+#' @param filtered_obj An \code{AlphaVarSet}. A filtered subset of \code{obj},
+#'   typically produced by \code{av_subset()} or \code{av_get_top()}.
+#' @param cohort_name Character. Name for the cohort (e.g., \code{"Brain_ATAC"}).
+#'   Will be trimmed of whitespace. Must be non-empty.
+#' @param col_name Character. Name of the cohort column. Default
+#'   \code{"custom_cohort"}.
+#' @param bg_label Character. Label for untagged rows. Default
+#'   \code{"Unassigned"}.
+#' @param scope Character. One of \code{"rows"} or \code{"variants"}.
+#'
+#' @return An updated \code{AlphaVarSet} with the cohort column added/updated.
+#'   The number of overwritten rows (rows that already had a non-background
+#'   label) is stored as \code{attr(result, "cohort_overwrite_count")}.
+#'   Only \code{obj$stats$comparisons} is cleared, since the new column only
+#'   affects group-comparison results. Score-based stats (pleiotropy, evidence,
+#'   summary) survive and remain valid.
+#'
+#' @examples
+#' \dontrun{
+#' brain_atac <- obj |> av_subset(modality == "ATAC" & score > 0.8)
+#' obj <- av_tag_cohort(obj, brain_atac, "Brain_High_ATAC", scope = "variants")
+#' obj <- av_compare_groups(obj, group_by = "custom_cohort", compare_by = "gene_name")
+#' }
+#'
+#' @importFrom dplyr semi_join mutate
+#' @export
+av_tag_cohort <- function(obj, filtered_obj, cohort_name, col_name  = "custom_cohort", bg_label  = "Unassigned", scope     = c("rows", "variants")) {
+  validate_AlphaVarSet(obj)
+  validate_AlphaVarSet(filtered_obj)
+  scope <- match.arg(scope)
+
+  cohort_name <- trimws(cohort_name)
+  if (nchar(cohort_name) == 0) {
+    stop("'cohort_name' must not be empty after trimming whitespace.")
+  }
+
+  dat <- obj$data
+
+  if (!col_name %in% names(dat)) {
+    dat[[col_name]] <- bg_label
+  }
+  dat[[col_name]] <- as.character(dat[[col_name]])
+
+  overwrite_count <- 0L
+
+  if (scope == "variants") {
+    tagged_ids <- unique(filtered_obj$data[["variant_id"]])
+    to_tag <- dat[["variant_id"]] %in% tagged_ids
+    overwrite_count <- sum(to_tag &
+                             !is.na(dat[[col_name]]) &
+                             dat[[col_name]] != bg_label &
+                             dat[[col_name]] != cohort_name)
+    dat[[col_name]][to_tag] <- cohort_name
+
+  } else {
+    candidate_keys <- c("variant_id")
+    if ("output_type" %in% names(dat) && "output_type" %in% names(filtered_obj$data)) {
+      candidate_keys <- c(candidate_keys, "output_type")
+    }
+    extra <- setdiff(
+      names(dat)[vapply(dat, function(x) is.character(x) || is.factor(x),
+                        logical(1))],
+      c(candidate_keys, col_name, "gene_name", "scored_interval")
+    )
+    extra_shared <- intersect(extra, names(filtered_obj$data))
+    join_keys <- unique(c(candidate_keys, extra_shared))
+
+    dat$.row_idx <- seq_len(nrow(dat))
+    matched <- dplyr::semi_join(
+      dat[, c(".row_idx", join_keys)],
+      filtered_obj$data[, intersect(names(filtered_obj$data), join_keys),
+                        drop = FALSE],
+      by = join_keys
+    )
+    to_tag_idx <- matched$.row_idx
+    dat$.row_idx <- NULL
+
+    overwrite_count <- sum(
+      !is.na(dat[[col_name]][to_tag_idx]) &
+        dat[[col_name]][to_tag_idx] != bg_label &
+        dat[[col_name]][to_tag_idx] != cohort_name
+    )
+    dat[[col_name]][to_tag_idx] <- cohort_name
+  }
+
+  obj$data  <- dat
+  obj$stats$comparisons <- NULL
+  obj$meta$filter_history <- c(
+    obj$meta$filter_history,
+    list(list(
+      description = paste0("Tagged ", sum(dat[[col_name]] == cohort_name),
+                           " rows as '", cohort_name, "' in '", col_name,
+                           "' (scope: ", scope, ")"),
+      n_before    = nrow(dat),
+      n_after     = nrow(dat),
+      timestamp   = Sys.time()
+    ))
+  )
+
+  attr(obj, "cohort_overwrite_count") <- overwrite_count
+  obj
+}
+
 #' Compare scores inside vs outside a region (global Wilcoxon)
 #'
 #' Performs a global Wilcoxon Rank Sum Test comparing variant scores inside vs
@@ -909,255 +1203,3 @@ av_compare_regions <- function(obj, region_col, abs_score = TRUE) {
   obj
 }
 
-
-#' Get Intersection of Top Elements Across N Groups
-#'
-#' Identifies the global intersection (items present in the top N of ALL groups)
-#' and unique elements per group.
-#'
-#' @param obj An \code{AlphaVarSet} object.
-#' @param group_by Column name defining the groups (e.g., "tissue").
-#'   Supports 2 or more groups.
-#' @param compare_by Column name for the items to compare (e.g., "gene_name").
-#' @param n Number of top items to consider per group (default 50).
-#' @param abs_score Logical. If TRUE (default), rank by absolute score.
-#' @param aggregation_method Character. How to aggregate scores per item within
-#'   each group before ranking. One of \code{"max"} (default, single highest
-#'   impact), \code{"median"} (robust central tendency), or \code{"mean"}
-#'   (average impact).
-#'
-#' @return A named list with:
-#'   \describe{
-#'     \item{shared}{Character vector. Items in the top N of ALL groups (global intersection).}
-#'     \item{unique_per_group}{Named list. Items unique to each group's top N.}
-#'     \item{top_per_group}{Named list. Full top N list for each group.}
-#'     \item{groups}{Character vector. The group names (sorted).}
-#'   }
-#'   For backwards compatibility with 2 groups, also includes
-#'   \code{unique_A}, \code{unique_B}, \code{top_A}, \code{top_B}.
-#'
-#' @examples
-#' \dontrun{
-#' result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene_name", n = 20)
-#' result$shared
-#' result$unique_per_group
-#'
-#' # Use median aggregation for robust ranking
-#' result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene_name",
-#'                               aggregation_method = "median")
-#' }
-#'
-#' @importFrom dplyr filter group_by summarise arrange desc slice_head pull mutate
-#' @export
-av_get_intersection <- function(obj, group_by, compare_by, n = 50, abs_score = TRUE, aggregation_method = c("max", "median", "mean")) {
-  validate_AlphaVarSet(obj)
-  aggregation_method <- match.arg(aggregation_method)
-
-  # Input validation
-  if (!group_by %in% names(obj$data)) {
-    stop(paste("Column", sQuote(group_by), "not found in data."))
-  }
-
-  if (!compare_by %in% names(obj$data)) {
-    stop(paste("Column", sQuote(compare_by), "not found in data."))
-  }
-
-  # Get groups (sorted alphabetically)
-  groups <- sort(unique(obj$data[[group_by]]))
-  groups <- groups[!is.na(groups)]
-
-  if (length(groups) < 2) {
-    stop(paste("Column", sQuote(group_by), "must contain at least 2 groups."))
-  }
-
-  score_col <- get_sc(obj)
-
-  # Resolve aggregation function
-  agg_fn <- switch(aggregation_method,
-    max    = function(x) max(x, na.rm = TRUE),
-    median = function(x) stats::median(x, na.rm = TRUE),
-    mean   = function(x) mean(x, na.rm = TRUE)
-  )
-
-  # Helper function to get top N items for a group
-  get_top_items <- function(data, group_val) {
-    data |>
-      dplyr::filter(.data[[group_by]] == group_val, !is.na(.data[[compare_by]])) |>
-      dplyr::mutate(
-        .score_val = .data[[score_col]],
-        val = if (abs_score) abs(.score_val) else .score_val
-      ) |>
-      dplyr::group_by(.data[[compare_by]]) |>
-      dplyr::summarise(agg_score = agg_fn(val), .groups = "drop") |>
-      dplyr::arrange(dplyr::desc(agg_score)) |>
-      dplyr::slice_head(n = n) |>
-      dplyr::pull(.data[[compare_by]])
-  }
-
-  # Get top N for each group
-  top_per_group <- stats::setNames(
-    lapply(groups, function(g) get_top_items(obj$data, g)),
-    groups
-  )
-
-  # Global intersection: items in ALL groups' top N
-  shared <- Reduce(intersect, top_per_group)
-
-  # Union of all top items
-  all_top <- unique(unlist(top_per_group))
-
-  # Unique per group: in this group's top N but not in any other group's top N
-  unique_per_group <- stats::setNames(
-    lapply(groups, function(g) {
-      others <- unlist(top_per_group[groups != g])
-      setdiff(top_per_group[[g]], others)
-    }),
-    groups
-  )
-
-  result <- list(
-    shared = shared,
-    unique_per_group = unique_per_group,
-    top_per_group = top_per_group,
-    groups = groups
-  )
-
-  # Backwards compatibility for 2-group case
-  if (length(groups) == 2) {
-    result$unique_A <- unique_per_group[[groups[1]]]
-    result$unique_B <- unique_per_group[[groups[2]]]
-    result$top_A <- top_per_group[[groups[1]]]
-    result$top_B <- top_per_group[[groups[2]]]
-  }
-
-  result
-}
-
-
-#' Tag filtered variants as a named cohort
-#'
-#' Assigns a cohort label to rows of an \code{AlphaVarSet} object based on a
-#' filtered subset. The label is written to a new categorical column
-#' (\code{custom_cohort} by default) which can then be used in
-#' \code{av_compare_groups()} for differential analysis.
-#'
-#' In long-format data (one row per variant-modality combination), two scoping
-#' modes are available:
-#' \itemize{
-#'   \item \code{"rows"}: Only the exact rows present in \code{filtered_obj}
-#'     are tagged (matched via composite key: \code{variant_id} + \code{modality}
-#'     + any shared character/factor columns).
-#'   \item \code{"variants"}: All rows whose \code{variant_id} appears in
-#'     \code{filtered_obj$data} are tagged — including modalities not present
-#'     in the filtered subset.
-#' }
-#'
-#' @param obj An \code{AlphaVarSet}. The full (unfiltered) base dataset.
-#' @param filtered_obj An \code{AlphaVarSet}. A filtered subset of \code{obj},
-#'   typically produced by \code{av_subset()} or \code{av_get_top()}.
-#' @param cohort_name Character. Name for the cohort (e.g., \code{"Brain_ATAC"}).
-#'   Will be trimmed of whitespace. Must be non-empty.
-#' @param col_name Character. Name of the cohort column. Default
-#'   \code{"custom_cohort"}.
-#' @param bg_label Character. Label for untagged rows. Default
-#'   \code{"Unassigned"}.
-#' @param scope Character. One of \code{"rows"} or \code{"variants"}.
-#'
-#' @return An updated \code{AlphaVarSet} with the cohort column added/updated.
-#'   The number of overwritten rows (rows that already had a non-background
-#'   label) is stored as \code{attr(result, "cohort_overwrite_count")}.
-#'
-#' @examples
-#' \dontrun{
-#' brain_atac <- obj |> av_subset(modality == "ATAC" & score > 0.8)
-#' obj <- av_tag_cohort(obj, brain_atac, "Brain_High_ATAC", scope = "variants")
-#' obj <- av_compare_groups(obj, group_by = "custom_cohort", compare_by = "gene_name")
-#' }
-#'
-#' @importFrom dplyr semi_join mutate if_else
-#' @export
-av_tag_cohort <- function(obj, filtered_obj, cohort_name, col_name  = "custom_cohort", bg_label  = "Unassigned", scope     = c("rows", "variants")) {
-  validate_AlphaVarSet(obj)
-  validate_AlphaVarSet(filtered_obj)
-  scope <- match.arg(scope)
-
-  # --- Validate cohort_name ---
-  cohort_name <- trimws(cohort_name)
-  if (nchar(cohort_name) == 0) {
-    stop("'cohort_name' must not be empty after trimming whitespace.")
-  }
-
-  dat <- obj$data
-
-  # --- Initialise column if absent ---
-  if (!col_name %in% names(dat)) {
-    dat[[col_name]] <- bg_label
-  }
-  dat[[col_name]] <- as.character(dat[[col_name]])
-
-  # --- Count rows that will be overwritten (had a real label before) ---
-  overwrite_count <- 0L
-
-  if (scope == "variants") {
-    # Tag all rows whose variant_id appears in filtered_obj
-    tagged_ids <- unique(filtered_obj$data[["variant_id"]])
-    to_tag <- dat[["variant_id"]] %in% tagged_ids
-    overwrite_count <- sum(to_tag &
-                             !is.na(dat[[col_name]]) &
-                             dat[[col_name]] != bg_label &
-                             dat[[col_name]] != cohort_name)
-    dat[[col_name]][to_tag] <- cohort_name
-
-  } else {
-    candidate_keys <- c("variant_id")
-    if ("output_type" %in% names(dat) && "output_type" %in% names(filtered_obj$data)) {
-      candidate_keys <- c(candidate_keys, "output_type")
-    }
-    extra <- setdiff(
-      names(dat)[vapply(dat, function(x) is.character(x) || is.factor(x),
-                        logical(1))],
-      c(candidate_keys, col_name, "gene_name", "scored_interval")
-    )
-    extra_shared <- intersect(extra, names(filtered_obj$data))
-    join_keys <- unique(c(candidate_keys, extra_shared))
-
-    # Find matching row indices via semi_join
-    dat$.row_idx <- seq_len(nrow(dat))
-    matched <- dplyr::semi_join(
-      dat[, c(".row_idx", join_keys)],
-      filtered_obj$data[, intersect(names(filtered_obj$data), join_keys),
-                        drop = FALSE],
-      by = join_keys
-    )
-    to_tag_idx <- matched$.row_idx
-    dat$.row_idx <- NULL
-
-    overwrite_count <- sum(
-      !is.na(dat[[col_name]][to_tag_idx]) &
-        dat[[col_name]][to_tag_idx] != bg_label &
-        dat[[col_name]][to_tag_idx] != cohort_name
-    )
-    dat[[col_name]][to_tag_idx] <- cohort_name
-  }
-
-  # Ensure column is character (auto-detected as categorical in Shiny dropdowns)
-  dat[[col_name]] <- as.character(dat[[col_name]])
-
-  # --- Update object ---
-  obj$data  <- dat
-  obj$stats <- list()
-  obj$meta$filter_history <- c(
-    obj$meta$filter_history,
-    list(list(
-      description = paste0("Tagged ", sum(dat[[col_name]] == cohort_name),
-                           " rows as '", cohort_name, "' in '", col_name,
-                           "' (scope: ", scope, ")"),
-      n_before    = nrow(dat),
-      n_after     = nrow(dat),
-      timestamp   = Sys.time()
-    ))
-  )
-
-  attr(obj, "cohort_overwrite_count") <- overwrite_count
-  obj
-}

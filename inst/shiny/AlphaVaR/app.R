@@ -2233,7 +2233,7 @@ server <- function(input, output, session) {
         )
       )
     ) |>
-      DT::formatSignif(columns = c("p_val", "p_adj", "diff", "effect_size"),
+      DT::formatSignif(columns = c("p_val", "p_adj", "median_diff", "effect_size"),
                         digits = 4)
   })
 

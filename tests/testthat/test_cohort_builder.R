@@ -119,12 +119,18 @@ test_that("overwrite count > 0 when reassigning already-tagged rows", {
 # PART E: Side effects
 # ─────────────────────────────────────────────────────────────────────────────
 
-test_that("av_tag_cohort clears $stats slot", {
+test_that("av_tag_cohort clears only $stats$comparisons, preserves other stats", {
   obj <- make_cohort_obj()
-  obj$stats <- list(fake = "data")
+  obj$stats <- list(
+    comparisons = list(enrichment = "stale"),
+    pleiotropy  = "preserved",
+    evidence    = "preserved"
+  )
   filtered <- obj
   result <- av_tag_cohort(obj, filtered, "Test", scope = "variants")
-  expect_equal(result$stats, list())
+  expect_null(result$stats$comparisons)
+  expect_equal(result$stats$pleiotropy, "preserved")
+  expect_equal(result$stats$evidence,   "preserved")
 })
 
 test_that("av_tag_cohort appends to filter_history", {

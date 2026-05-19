@@ -4,7 +4,15 @@
 \alias{av_compare_groups}
 \title{Compare Groups: Multi-Group Differential Analysis Engine}
 \usage{
-av_compare_groups(obj, group_by, compare_by, abs_score = TRUE, min_n = 5)
+av_compare_groups(
+  obj,
+  group_by,
+  compare_by,
+  abs_score = TRUE,
+  min_n = 5,
+  max_items = NULL,
+  parallel = FALSE
+)
 }
 \arguments{
 \item{obj}{An \code{AlphaVarSet} object.}
@@ -19,6 +27,19 @@ Must be a categorical column (character or factor).}
 
 \item{min_n}{Minimum sample size per group per item (default 5).
 Items with fewer observations in any group are excluded with a warning.}
+
+\item{max_items}{Optional integer. If set and the data contains more than
+\code{max_items} unique items, only the top \code{max_items} by within-item
+variance are tested. Variance is the natural prefilter for "differential
+signal between groups" because low-spread items cannot drive a significant
+group difference regardless of group structure. \code{NULL} (default) tests
+all items.}
+
+\item{parallel}{Logical. If \code{TRUE} and the optional \code{furrr}
+package is installed, item-level Wilcoxon tests run via
+\code{furrr::future_map()}. The user is responsible for configuring a
+backend via \code{future::plan()} (e.g. \code{future::plan(multisession)}).
+Falls back to sequential \code{lapply()} when \code{furrr} is unavailable.}
 }
 \value{
 The updated \code{AlphaVarSet} object with results stored in
@@ -31,9 +52,12 @@ this is the \emph{minimum} p-value across all item-specific
 Kruskal-Wallis tests (not a single omnibus test across items).
 \code{NA_real_} for 2-group comparisons.}
 \item{results_tidy}{A tibble with columns: \code{item}, \code{group_1},
-\code{group_2}, \code{median_1}, \code{median_2}, \code{diff},
-\code{p_val}, \code{p_adj}, \code{effect_size}, \code{effect_type},
-\code{method}, \code{significance_stars}.
+\code{group_2}, \code{n_1}, \code{n_2}, \code{median_1}, \code{median_2},
+\code{median_diff}, \code{p_val}, \code{p_adj}, \code{effect_size},
+\code{effect_type}, \code{method}, \code{significance_stars}.
+\code{n_1} / \code{n_2} are the sample sizes used in each pairwise test.
+\code{median_diff} is \code{median_1 - median_2} (renamed from \code{diff}
+to avoid masking \code{base::diff()}).
 The \code{effect_size} column contains Rank-Biserial Correlation (r)
 for each pairwise Wilcoxon comparison (bounded from -1 to 1).
 Positive r indicates \code{group_1} is stochastically larger than
@@ -42,8 +66,12 @@ Positive r indicates \code{group_1} is stochastically larger than
 \code{group_by}, \code{compare_by}, \code{groups}, \code{abs_score},
 \code{min_n}.}
 \item{dropped_groups}{A named list (keyed by item) of character vectors
-listing groups that were excluded due to \code{n < min_n}. Empty list
-if no groups were dropped.}
+listing groups that were excluded due to \code{n < min_n} while at
+least 2 valid groups remained. Always empty for 2-group comparisons
+(an item is fully skipped if either group falls below \code{min_n}).}
+\item{skipped_items}{Character vector of items removed entirely because
+too few groups had \code{n >= min_n} to run any test. Mirrors the
+console warning so it can be inspected post-hoc.}
 }
 }
 \description{
@@ -81,6 +109,11 @@ obj <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene_name")
 # Multi-group comparison (3+ groups)
 obj <- av_compare_groups(obj, group_by = "output_type", compare_by = "gene_name")
 names(obj$stats$comparisons)
+
+# Large dataset: prefilter top 50 most variable items and parallelize
+future::plan(future::multisession, workers = 4)
+obj <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene_name",
+                         max_items = 50, parallel = TRUE)
 }
 
 }

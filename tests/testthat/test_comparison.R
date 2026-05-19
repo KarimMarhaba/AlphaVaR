@@ -40,7 +40,8 @@ test_that("av_compare_groups with 2 groups uses Wilcoxon and returns correct str
   expect_true(grepl("Wilcoxon", comp$method, ignore.case = TRUE))
 
   # results_tidy must have required columns
-  expected_cols <- c("item", "group_1", "group_2", "p_val", "p_adj", "method", "significance_stars")
+  expected_cols <- c("item", "group_1", "group_2", "n_1", "n_2",
+                     "median_diff", "p_val", "p_adj", "method", "significance_stars")
   expect_true(all(expected_cols %in% names(comp$results_tidy)))
 })
 
@@ -258,6 +259,31 @@ test_that("av_compare_groups performance: 150 genes < 2 seconds", {
   result <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene_name")
   elapsed <- as.numeric(difftime(Sys.time(), start_time, units = "secs"))
   expect_lt(elapsed, 2)
+})
+
+test_that("av_compare_groups max_items prefilters by within-item variance", {
+  set.seed(42)
+  n_genes <- 100
+  n_per_gene <- 10
+  # 10 high-variance genes (alternating extremes) + 90 low-variance noise genes
+  high_var_score <- rep(c(rep(0.95, 5), rep(0.05, 5)), 10)
+  low_var_score <- rnorm(90 * n_per_gene, mean = 0.5, sd = 0.01)
+  dat <- dplyr::tibble(
+    variant_id = paste0("v", seq_len(n_genes * n_per_gene)),
+    quantile_score = c(high_var_score, low_var_score),
+    gene_name = rep(paste0("GENE", seq_len(n_genes)), each = n_per_gene),
+    tissue = rep(c(rep("Brain", 5), rep("Heart", 5)), n_genes)
+  )
+  obj <- AlphaVarSet(dat)
+
+  expect_message(
+    result <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene_name", max_items = 10),
+    "keeping top 10 of 100"
+  )
+  comp <- result$stats$comparisons[[1]]
+  expect_equal(length(unique(comp$results_tidy$item)), 10)
+  expect_true(all(unique(comp$results_tidy$item) %in% paste0("GENE", 1:10)))
+  expect_equal(comp$params$max_items, 10)
 })
 
 # ==============================================================================
@@ -823,7 +849,8 @@ test_that("av_compare_against_reference works with valid reference level", {
   expect_equal(comp$params$score_col, "quantile_score")
 
   # Proper column structure
-  expected_cols <- c("item", "group_1", "group_2", "p_val", "p_adj",
+  expected_cols <- c("item", "group_1", "group_2", "n_1", "n_2",
+                     "median_diff", "p_val", "p_adj",
                      "effect_size", "effect_type", "significance_stars")
   expect_true(all(expected_cols %in% names(comp$results_tidy)))
 })

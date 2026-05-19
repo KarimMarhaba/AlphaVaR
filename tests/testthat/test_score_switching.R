@@ -195,7 +195,7 @@ test_that("av_import_csv imports raw_score when present", {
   expect_equal(obj$meta$active_score, "quantile_score")
 })
 
-test_that("av_aggregate_genes uses active quantile_score column", {
+test_that("av_get_top by gene_name uses active score column", {
   test_data <- tibble::tibble(
     variant_id = paste0("chr1:", 1:10, ":A>G"),
     quantile_score = c(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0),
@@ -205,12 +205,12 @@ test_that("av_aggregate_genes uses active quantile_score column", {
 
   obj <- AlphaVarSet(test_data, meta = list(filename = "test.csv"))
 
-  res_q <- av_aggregate_genes(obj, method = "max")
+  sum_q <- av_summarize(obj, group_by = "gene_name")$stats$summary[["gene_name"]]
 
-  obj <- av_set_active_score(obj, "raw")
-  res_r <- av_aggregate_genes(obj, method = "max")
+  obj_r <- av_set_active_score(obj, "raw")
+  sum_r <- av_summarize(obj_r, group_by = "gene_name")$stats$summary[["gene_name"]]
 
-  expect_false(identical(res_q$gene_score, res_r$gene_score))
+  expect_false(identical(sum_q$max_abs_score, sum_r$max_abs_score))
 })
 
 test_that("av_plot_score_hybrid requires both quantile_score columns", {

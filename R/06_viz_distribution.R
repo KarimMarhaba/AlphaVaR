@@ -421,7 +421,7 @@ av_plot_comparison <- function(obj, label_top_n = 10, plot_type = c("boxplot", "
     dplyr::group_by(item) |>
     dplyr::summarise(
       best_p_adj = min(p_adj, na.rm = TRUE),
-      best_diff = max(abs(diff), na.rm = TRUE),
+      best_diff = max(abs(median_diff), na.rm = TRUE),
       best_stars = significance_stars[which.min(p_adj)],
       .groups = "drop"
     ) |>

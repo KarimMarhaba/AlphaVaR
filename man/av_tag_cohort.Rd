@@ -34,6 +34,9 @@ Will be trimmed of whitespace. Must be non-empty.}
 An updated \code{AlphaVarSet} with the cohort column added/updated.
 The number of overwritten rows (rows that already had a non-background
 label) is stored as \code{attr(result, "cohort_overwrite_count")}.
+Only \code{obj$stats$comparisons} is cleared, since the new column only
+affects group-comparison results. Score-based stats (pleiotropy, evidence,
+summary) survive and remain valid.
 }
 \description{
 Assigns a cohort label to rows of an \code{AlphaVarSet} object based on a

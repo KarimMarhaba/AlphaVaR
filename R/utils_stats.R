@@ -58,6 +58,8 @@
 #' @keywords internal
 #' @noRd
 .p_to_stars <- function(p) {
+  # Returns the string "NA" (not NA_character_) so downstream table renderers
+  # display an explicit marker instead of a blank cell.
   dplyr::case_when(
     is.na(p)  ~ "NA",
     p < 0.001 ~ "***",
@@ -85,9 +87,11 @@
     item = character(),
     group_1 = character(),
     group_2 = character(),
+    n_1 = integer(),
+    n_2 = integer(),
     median_1 = numeric(),
     median_2 = numeric(),
-    diff = numeric(),
+    median_diff = numeric(),
     p_val = numeric(),
     p_adj = numeric(),
     effect_size = numeric(),
