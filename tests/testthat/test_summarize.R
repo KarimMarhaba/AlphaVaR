@@ -177,6 +177,42 @@ test_that("direction_consistency returns NA when raw_score is missing", {
   expect_true(all(is.na(tbl$direction_sign)))
 })
 
+test_that("direction_sign is NA when positive and negative track counts tie", {
+  mock_data <- tibble::tibble(
+    variant_id = rep("v_tie", 6),
+    quantile_score = rep(0.5, 6),
+    raw_score = c(1, 1, 1, -1, -1, -1)
+  )
+  obj <- new_AlphaVarSet(
+    data = mock_data,
+    meta = list(filename = "mock_tie.csv", active_score = "quantile_score",
+                filter_history = list())
+  )
+  res <- av_summarize(obj, group_by = "variant_id")
+  row <- res$stats$summary[["variant_id"]]
+
+  expect_true(is.na(row$direction_sign))
+  expect_equal(row$direction_consistency, 0.5)
+})
+
+test_that("direction_sign is NA when raw_score has no signed values", {
+  mock_data <- tibble::tibble(
+    variant_id = rep("v_zero", 4),
+    quantile_score = c(0.3, 0.4, 0.5, 0.6),
+    raw_score = c(0, 0, 0, 0)
+  )
+  obj <- new_AlphaVarSet(
+    data = mock_data,
+    meta = list(filename = "mock_zero.csv", active_score = "quantile_score",
+                filter_history = list())
+  )
+  res <- av_summarize(obj, group_by = "variant_id")
+  row <- res$stats$summary[["variant_id"]]
+
+  expect_true(is.na(row$direction_sign))
+  expect_true(is.na(row$direction_consistency))
+})
+
 # ===========================================================================
 # av_summarize: lead_by parameter
 # ===========================================================================

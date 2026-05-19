@@ -126,11 +126,14 @@ for (col in intersect(c("output_type", "biosample_type", "tissue"), names(obj$da
 
 ```{r locus, fig.height=7}
 .trymsg({
-  top_df <- av_aggregate_genes(obj, method = "mean")
+  has_balance <- "output_type" %in% names(obj$data)
+  top_df <- av_summarize(obj, group_by = "gene_name",
+                         balance_by = if (has_balance) "output_type" else NULL)$stats$summary[["gene_name"]] |>
+    dplyr::arrange(dplyr::desc(abs(mean_score)))
   if (nrow(top_df) == 0) {
     cat("*No gene information available.*\n")
   } else {
-    top_gene <- as.character(top_df[[1L]][[1L]])
+    top_gene <- as.character(top_df$gene_name[1L])
     cat(paste0("Locus for top-ranked gene: **", top_gene, "**\n\n"))
     print(av_plot_locus(obj, gene_name = top_gene))
   }

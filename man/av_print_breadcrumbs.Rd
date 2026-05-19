@@ -18,7 +18,7 @@ Displays a human-readable breadcrumb trail of the analysis path.
 \examples{
 \dontrun{
 filtered_obj |> av_print_breadcrumbs()
-# Output: All Data (43952) -> Brain (12000) -> Top 10 genes (850)
+# Output: All Data (43952) -> ATAC (12000) -> Top 10 genes (850)
 }
 
 }

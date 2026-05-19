@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# AlphaVaR pre-commit enforcement.
+#
+# Steps:
+#   0. README sync (existing).
+#   1. lintr on staged R files.
+#   2. AI-pattern regex script on staged R files.
+#   3. roxygen-sync (devtools::document leaves no diff).
+#   4. package size <= 10 MB (Bioconductor limit).
+#   5. devtools::test() — full test suite.
+#   6. devtools::check() — 0 errors, 0 warnings, NOTEs allowed.
+#
+# Escape hatches:
+#   AV_SKIP_SLOW=1 git commit ...  → skip steps 5 and 6.
+#   git commit --no-verify         → skip everything (git built-in).
+
+set -u
+
+red=$'\033[31m'; green=$'\033[32m'; reset=$'\033[0m'
+fail() { printf "%sFAIL%s %s\n" "$red" "$reset" "$1" >&2; exit 1; }
+ok()   { printf "%sOK%s   %s\n" "$green" "$reset" "$1"; }
+
+# ---------- Step 0: README sync (preserved verbatim) ----------
+README=($(git diff --cached --name-only | grep -Ei '^README\.[R]?md$' || true))
+if [ "${#README[@]}" -gt 0 ]; then
+  if [[ README.Rmd -nt README.md ]]; then
+    fail "README.md is out of date; please re-knit README.Rmd"
+  elif [ "${#README[@]}" -lt 2 ]; then
+    fail "README.Rmd and README.md must both be staged"
+  fi
+fi
+ok "step 0: README sync"
+
+# ---------- Determine staged R files (used in 1, 2, 3) ----------
+STAGED_R=$(git diff --cached --name-only --diff-filter=ACM -- 'R/*.R' 'R/*.r' || true)
+
+# ---------- Step 1: lintr ----------
+if [ -n "$STAGED_R" ]; then
+  files_r=$(printf '%s\n' "$STAGED_R" | sed 's/.*/"&"/' | paste -sd, -)
+  Rscript -e "
+    files <- c($files_r)
+    staged_base <- basename(files)
+    flat <- unlist(lapply(files, lintr::lint), recursive = FALSE)
+    keep <- vapply(flat, function(l) basename(l\$filename) %in% staged_base, logical(1))
+    flat <- flat[keep]
+    if (length(flat) > 0) {
+      for (l in flat) cat(format(l), '\n')
+      quit(save = 'no', status = 1)
+    }
+  " || fail "step 1: lintr violations (above). Fix or use 'git commit --no-verify'."
+  ok "step 1: lintr"
+else
+  ok "step 1: lintr (no staged R files)"
+fi
+
+# ---------- Step 2: AI-pattern regex ----------
+if [ -n "$STAGED_R" ]; then
+  # shellcheck disable=SC2086
+  tools/hooks/check_ai_patterns.sh $STAGED_R || fail "step 2: AI-pattern violations (above)."
+  ok "step 2: AI-pattern regex"
+else
+  ok "step 2: AI-pattern regex (no staged R files)"
+fi
+
+# ---------- Step 3: roxygen sync ----------
+if [ -n "$STAGED_R" ]; then
+  Rscript -e 'suppressMessages(devtools::document())' >/dev/null 2>&1 \
+    || fail "step 3: devtools::document() failed"
+  drift=$(git diff --name-only -- man/ NAMESPACE)
+  if [ -n "$drift" ]; then
+    printf "%sdrift detected:%s\n%s\n" "$red" "$reset" "$drift" >&2
+    fail "step 3: man/ or NAMESPACE out of date. Run devtools::document() locally, stage the changes, and commit again."
+  fi
+  ok "step 3: roxygen sync"
+else
+  ok "step 3: roxygen sync (skipped)"
+fi
+
+# ---------- Step 4: package size ----------
+PKG_SIZE_KB=$(du -sk . --exclude='.git' --exclude='paper' --exclude='support' --exclude='.venv' --exclude='.vscode' 2>/dev/null | awk '{print $1}')
+LIMIT_KB=$((10 * 1024))
+if [ "$PKG_SIZE_KB" -gt "$LIMIT_KB" ]; then
+  fail "step 4: package size $((PKG_SIZE_KB / 1024)) MB exceeds 10 MB Bioconductor limit"
+fi
+ok "step 4: package size ($((PKG_SIZE_KB / 1024)) MB)"
+
+# ---------- Slow steps (5, 6) ----------
+if [ "${AV_SKIP_SLOW:-0}" = "1" ]; then
+  printf "%sSKIP%s steps 5+6 (AV_SKIP_SLOW=1).\n" "$red" "$reset"
+  exit 0
+fi
+
+# ---------- Step 5: tests ----------
+Rscript -e 'suppressMessages(devtools::test(reporter = "minimal"))' \
+  || fail "step 5: devtools::test() reported failures"
+ok "step 5: tests"
+
+# ---------- Step 6: check ----------
+Rscript -e 'res <- devtools::check(quiet = TRUE, args = "--no-manual", error_on = "warning"); invisible(NULL)' \
+  || fail "step 6: devtools::check() reported errors or warnings"
+ok "step 6: check"
+
+printf "\n%sAll pre-commit checks passed.%s\n" "$green" "$reset"

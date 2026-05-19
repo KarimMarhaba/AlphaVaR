@@ -49,13 +49,18 @@ having 15× more tracks than CAGE).
 \item{max_abs_score}{Maximum absolute value of the active score.}
 \item{mean_score}{Average of the active score (balanced if \code{balance_by}).}
 \item{median_score}{Median of the active score (balanced if \code{balance_by}).}
-\item{n_tracks}{Total number of tracks.}
+\item{n_tracks}{Total number of rows (tracks) in the group.}
+\item{n_variants}{Number of distinct \code{variant_id} values in the
+group. For non-variant groupings (e.g., \code{gene_name}) this is the
+count of unique variants annotated to that group.}
 \item{n_tissues}{Number of unique tissues (\code{biosample_name}), or
 \code{NA} if column is absent.}
 \item{n_sig_tracks}{Count of tracks with
 \code{abs(quantile_score) >= q_threshold}. Always unbalanced (raw count).}
-\item{direction_sign}{Dominant sign of \code{raw_score} (+1 or -1), or
-\code{NA} if \code{raw_score} is absent.}
+\item{direction_sign}{Dominant sign of \code{raw_score}: \code{+1L} if
+positive scores outnumber negative, \code{-1L} if negative outnumber
+positive, \code{NA_integer_} on tie or when no signed values exist.
+Also \code{NA} if \code{raw_score} is absent.}
 \item{direction_consistency}{Proportion of tracks sharing the dominant
 sign (0.5–1.0), or \code{NA} if \code{raw_score} is absent.}
 \item{lead_category}{(If \code{lead_by} provided) The category that

@@ -11,7 +11,7 @@ av_get_filter_history(obj)
 }
 \value{
 A tibble with columns: step, description, n_before, n_after, timestamp.
-Returns NULL if no filters have been applied.
+Returns an empty tibble (0 rows) if no filters have been applied.
 }
 \description{
 Returns the breadcrumb trail of filters applied to an AlphaVarSet.
@@ -19,7 +19,7 @@ Returns the breadcrumb trail of filters applied to an AlphaVarSet.
 \examples{
 \dontrun{
 filtered_obj <- obj |>
-  av_subset(modality == "Brain") |>
+  av_subset(output_type == "ATAC") |>
   av_get_top(n = 10, group_by = "gene_name")
 
 av_get_filter_history(filtered_obj)

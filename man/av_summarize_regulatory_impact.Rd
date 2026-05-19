@@ -22,6 +22,12 @@ biologically meaningful defaults for variant-level prioritization:
 groups by \code{variant_id}, balances across \code{modality}, and
 identifies the leading modality.
 }
+\details{
+Balancing is over \code{output_type} only, not over \code{biosample_name}.
+A variant whose tracks come predominantly from a single tissue may still
+have its \code{mean_score} pulled by that tissue. Use the \code{n_tissues}
+column as a diagnostic for tissue-balance.
+}
 \examples{
 example_file <- system.file("extdata", "example_scores_adjusted.csv",
                             package = "AlphaVaR")

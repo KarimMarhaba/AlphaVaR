@@ -1,13 +1,16 @@
 # Tests for Region Annotation & Prioritization Visualization
-# NOTE: av_calc_region_enrichment was removed in TASK_REFACTOR_05.
-# Region comparison is now computed by .compute_region_comparison() in
-# R/10_comparison.R and cached in $stats$region_comparisons[[region_col]].
-# av_plot_prioritization auto-computes if stats are missing.
+# Region comparison is computed by av_compare_regions() in R/10_comparison.R
+# and cached in $stats$target_comparisons[[region_col]].
+# av_plot_prioritization requires a precomputed comparison and does not
+# auto-compute.
 
 # --- Test Fixtures ---
 .create_mock_obj_with_regions <- function() {
+  positions <- c(60, 75, 90, 100, 110, 125, 140, 145,
+                 10, 20, 200, 250, 300, 350, 400, 450,
+                 500, 550, 600, 650)
   mock_data <- tibble::tibble(
-    variant_id = paste0("v", 1:20),
+    variant_id = paste0("chr1:", positions, ":A>C"),
     quantile_score = c(
       # Inside region (high scores) - 8 variants
       0.95, 0.88, 0.82, 0.79, 0.75, 0.71, 0.68, 0.65,
@@ -16,13 +19,7 @@
     ),
     output_type = rep(c("CAGE", "DNASE"), 10),
     gene_name = rep(c("GENE_A", "GENE_B"), 10),
-    scored_interval = c(
-      "chr1:60-60", "chr1:75-75", "chr1:90-90", "chr1:100-100",
-      "chr1:110-110", "chr1:125-125", "chr1:140-140", "chr1:145-145",
-      "chr1:10-10", "chr1:20-20", "chr1:200-200", "chr1:250-250",
-      "chr1:300-300", "chr1:350-350", "chr1:400-400", "chr1:450-450",
-      "chr1:500-500", "chr1:550-550", "chr1:600-600", "chr1:650-650"
-    )
+    scored_interval = paste0("chr1:", positions, "-", positions)
   )
 
   new_AlphaVarSet(
@@ -69,6 +66,7 @@ test_that("av_plot_prioritization creates a valid ggplot object", {
   obj <- .create_mock_obj_with_regions()
   regions <- .create_mock_regions()
   obj <- av_annotate_regions(obj, regions = regions, label = "is_HAR")
+  obj <- av_compare_regions(obj, region_col = "is_HAR")
 
   p <- av_plot_prioritization(obj, region_col = "is_HAR")
 
@@ -80,6 +78,7 @@ test_that("av_plot_prioritization supports violin plot type", {
   obj <- .create_mock_obj_with_regions()
   regions <- .create_mock_regions()
   obj <- av_annotate_regions(obj, regions = regions, label = "is_HAR")
+  obj <- av_compare_regions(obj, region_col = "is_HAR")
 
   p <- av_plot_prioritization(obj, region_col = "is_HAR", plot_type = "violin")
 
@@ -92,6 +91,7 @@ test_that("av_plot_prioritization supports ECDF plot type", {
   obj <- .create_mock_obj_with_regions()
   regions <- .create_mock_regions()
   obj <- av_annotate_regions(obj, regions = regions, label = "is_HAR")
+  obj <- av_compare_regions(obj, region_col = "is_HAR")
 
   p <- av_plot_prioritization(obj, region_col = "is_HAR", plot_type = "ecdf")
 
@@ -102,6 +102,7 @@ test_that("av_plot_prioritization displays p-value on plot", {
   obj <- .create_mock_obj_with_regions()
   regions <- .create_mock_regions()
   obj <- av_annotate_regions(obj, regions = regions, label = "is_HAR")
+  obj <- av_compare_regions(obj, region_col = "is_HAR")
 
   p <- av_plot_prioritization(obj, region_col = "is_HAR", show_pvalue = TRUE)
 
@@ -133,6 +134,7 @@ test_that("av_plot_prioritization uses custom colors", {
   obj <- .create_mock_obj_with_regions()
   regions <- .create_mock_regions()
   obj <- av_annotate_regions(obj, regions = regions, label = "is_HAR")
+  obj <- av_compare_regions(obj, region_col = "is_HAR")
 
   p <- av_plot_prioritization(obj, region_col = "is_HAR",
                                inside_color = "#FF0000", outside_color = "#0000FF")
@@ -144,6 +146,7 @@ test_that("av_plot_prioritization handles abs_score parameter", {
   obj <- .create_mock_obj_with_regions()
   regions <- .create_mock_regions()
   obj <- av_annotate_regions(obj, regions = regions, label = "is_HAR")
+  obj <- av_compare_regions(obj, region_col = "is_HAR")
 
   p_abs <- av_plot_prioritization(obj, region_col = "is_HAR", abs_score = TRUE)
   p_raw <- av_plot_prioritization(obj, region_col = "is_HAR", abs_score = FALSE)
@@ -160,11 +163,11 @@ test_that("Full prioritization workflow works end-to-end", {
   obj <- .create_mock_obj_with_regions()
   regions <- .create_mock_regions()
 
-  # Step 1: Annotate
   obj <- av_annotate_regions(obj, regions = regions, label = "is_HAR")
   expect_true("is_HAR" %in% names(obj$data))
 
-  # Step 2: Visualize directly (auto-computes stats)
+  obj <- av_compare_regions(obj, region_col = "is_HAR")
+
   p <- av_plot_prioritization(obj, region_col = "is_HAR", plot_type = "violin")
   expect_s3_class(p, "ggplot")
 
@@ -172,21 +175,15 @@ test_that("Full prioritization workflow works end-to-end", {
   expect_true(grepl("Wilcoxon|p\\s*[<=]", p$labels$subtitle))
 })
 
-test_that("av_plot_prioritization caches stats in $stats$region_comparisons", {
+test_that("av_compare_regions caches stats in $stats$target_comparisons", {
   obj <- .create_mock_obj_with_regions()
   regions <- .create_mock_regions()
   obj <- av_annotate_regions(obj, regions = regions, label = "is_HAR")
 
-  # Stats should not exist before plotting
+  expect_null(obj$stats$target_comparisons)
 
-  expect_null(obj$stats$region_comparisons)
-
-  # The plot auto-computes but does NOT modify the user's obj (value semantics).
-  # The stats are computed internally — to verify caching, we call the internal
-
-  # helper directly.
-  obj <- AlphaVaR:::.compute_region_comparison(obj, "is_HAR")
-  rc <- obj$stats$region_comparisons[["is_HAR"]]
+  obj <- av_compare_regions(obj, region_col = "is_HAR")
+  rc <- obj$stats$target_comparisons[["is_HAR"]]
 
   expect_false(is.null(rc))
   expect_equal(rc$method, "Wilcoxon-Mann-Whitney")

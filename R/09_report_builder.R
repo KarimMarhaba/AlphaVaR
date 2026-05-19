@@ -204,11 +204,11 @@ av_report_registry <- function() {
     # --- Gene Analysis ---
     table_gene_impact = list(
       type = "table",
-      function_name = "av_aggregate_genes",
+      function_name = "av_gene_impact_summary",
       label = "Gene Impact Table",
       params = list(
-        method    = list(type = "character", default = "max"),
-        threshold = list(type = "numeric", default = 0.5)
+        threshold  = list(type = "numeric", default = 0.5),
+        fdr_cutoff = list(type = "numeric", default = 0.05)
       ),
       requires_stats = character(0)
     ),
@@ -796,11 +796,17 @@ av_report_load_template <- function(file) {
 #' @noRd
 .build_gene_deep_dive_rmd <- function(params, block_index) {
   top_n <- params$top_n_genes %||% 5L
-  method <- params$method %||% "mean"
+  method <- params$method %||% "max"
+  rank_col <- switch(method,
+    max  = "max_abs_score",
+    mean = "mean_score",
+    "max_abs_score"
+  )
 
   setup_chunk <- paste0(
     '```{r gene_dd_setup_', block_index, ', echo=FALSE, warning=FALSE, message=FALSE}\n',
-    'top_genes_df <- av_aggregate_genes(params$obj, method = "', method, '") |>\n',
+    'top_genes_df <- av_summarize(params$obj, group_by = "gene_name", balance_by = "output_type")$stats$summary[["gene_name"]] |>\n',
+    '  dplyr::arrange(dplyr::desc(abs(.data[["', rank_col, '"]]))) |>\n',
     '  head(', top_n, ')\n',
     'top_gene_names <- top_genes_df$gene_name\n',
     'score_col <- get_sc(params$obj)\n',
@@ -813,7 +819,7 @@ av_report_load_template <- function(file) {
     '  current_gene <- top_gene_names[i]\n',
     '  gene_stats <- top_genes_df |> dplyr::filter(.data$gene_name == .env$current_gene)\n',
     '  cat(paste0("\\n## ", i, ". ", current_gene, "\\n\\n"))\n',
-    '  cat(paste0("**Mean Absolute Score:** ", round(gene_stats$gene_score, 3),\n',
+    '  cat(paste0("**Max Absolute Score:** ", round(gene_stats$max_abs_score, 3),\n',
     '             " | **N Entries:** ", gene_stats$n_variants, "\\n\\n"))\n',
     '  gene_subset <- tryCatch(\n',
     '    av_subset(params$obj, gene_name == current_gene,\n',

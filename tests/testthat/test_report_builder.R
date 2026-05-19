@@ -346,7 +346,7 @@ test_that(".render_block_rmd generates gene_name deep-dive", {
 
   rmd <- AlphaVaR:::.render_block_rmd(block, 1, reg)
 
-  expect_true(grepl("av_aggregate_genes", rmd))
+  expect_true(grepl("av_summarize", rmd))
   expect_true(grepl("for.*seq_along", rmd))
   expect_true(grepl("head\\(3\\)", rmd))
 })

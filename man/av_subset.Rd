@@ -37,13 +37,13 @@ full dataset would be misleading when applied to a subset. Use
 }
 \examples{
 \dontrun{
-# Filter to a specific modality
-brain_obj <- av_subset(obj, modality == "Brain", .description = "Brain tissue")
+# Filter to a specific assay output_type
+atac_obj <- av_subset(obj, output_type == "ATAC", .description = "ATAC tracks")
 
 # Chain filters for drill-down
-brain_high <- obj |>
-  av_subset(modality == "Brain", .description = "Brain") |>
-  av_subset(abs(score) > 0.8, .description = "High scores")
+atac_high <- obj |>
+  av_subset(output_type == "ATAC", .description = "ATAC") |>
+  av_subset(abs(quantile_score) > 0.8, .description = "High scores")
 }
 
 }

@@ -9,7 +9,7 @@ av_get_top(
   n = 10,
   by = NULL,
   group_by = NULL,
-  method = c("max", "mean", "sum", "count_hits"),
+  method = c("max", "mean", "count_hits"),
   threshold = 0.5
 )
 }
@@ -22,20 +22,28 @@ av_get_top(
 from \code{get_sc(obj)}. Uses absolute values.}
 
 \item{group_by}{Optional column name to aggregate by before ranking.
-If \code{"gene_name"}, returns the object filtered to the top n genes.
-If \code{NULL}, returns the top n individual entries.}
+If provided, returns the object filtered to entries belonging to the
+top \code{n} groups (ranked by \code{method} via \code{\link{av_summarize}}).
+If \code{NULL}, returns the top \code{n} individual entries.}
 
 \item{method}{Aggregation method when \code{group_by} is specified.
-One of "max", "mean", "sum", "count_hits" (default "max").}
+One of "max", "mean", "count_hits" (default "max"). Resolved against
+\code{\link{av_summarize}} columns: max → \code{max_abs_score},
+mean → \code{mean_score} (balanced across \code{output_type} if present),
+count_hits → \code{n_sig_tracks}.}
 
-\item{threshold}{Threshold for "count_hits" method (default 0.5).}
+\item{threshold}{Quantile-score threshold (0-1) for the "count_hits"
+method. Default 0.5 (permissive: any track above median rarity counts as
+a hit). Only meaningful when the active score is a quantile-style score
+in \link{0, 1}; for raw_score the absolute scale makes this threshold
+uninterpretable. Passed to \code{av_summarize(q_threshold = ...)}.}
 }
 \value{
 \itemize{
 \item If \code{group_by = NULL}: An \code{AlphaVarSet} object filtered to
-the top n entries by score.
-\item If \code{group_by = "gene_name"}: An \code{AlphaVarSet} object filtered
-to entries belonging to the top n genes.
+the top \code{n} entries by score.
+\item If \code{group_by} is set: An \code{AlphaVarSet} object filtered
+to entries belonging to the top \code{n} groups in that column.
 }
 }
 \description{
@@ -46,8 +54,10 @@ grouped by gene or other columns.
 This function supports the dynamic exploration workflow by allowing users
 to quickly focus on the most interesting entries or genes.
 
-When grouping by gene, the function uses \code{av_aggregate_genes()} internally
-to rank genes, then filters the data to include only variants from those genes.
+When \code{group_by} is set, ranking is delegated to \code{\link{av_summarize}}
+with \code{balance_by = "output_type"} (when present and not itself the
+grouping column) to correct for modality-track imbalance. The data is then
+filtered to the variants belonging to the top \code{n} groups.
 }
 \examples{
 \dontrun{

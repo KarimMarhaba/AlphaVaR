@@ -7,27 +7,44 @@
 av_gene_impact_summary(obj, threshold = 0.5, fdr_cutoff = 0.05)
 }
 \arguments{
-\item{obj}{An \code{AlphaVarSet} object with a \code{gene} column.}
+\item{obj}{An \code{AlphaVarSet} object with a \code{gene_name} column.}
 
-\item{threshold}{Numeric. Score threshold for Fisher's test (default 0.5).}
+\item{threshold}{Numeric. Absolute-score threshold for Fisher's test
+(default 0.5).}
 
-\item{fdr_cutoff}{Numeric. FDR threshold for \code{is_significant} flag
-(default 0.05).}
+\item{fdr_cutoff}{Numeric. BH-adjusted p-value cutoff for the
+\code{is_significant} flag (default 0.05).}
 }
 \value{
-A tibble with columns: \code{gene}, \code{max_quantile},
-\code{mean_raw} (NA if raw_score unavailable), \code{n_variants},
-\code{p_adj}, and \code{is_significant}.
+A tibble with one row per gene, sorted by \code{max_score}
+descending. Columns:
+\describe{
+\item{gene_name}{Character.}
+\item{max_score}{Maximum absolute active score across the gene's tracks.}
+\item{mean_score}{Balanced mean of the active score (averaged within
+\code{output_type} first, then across modalities).}
+\item{median_score}{Balanced median of the active score.}
+\item{n_variants}{Number of distinct \code{variant_id} values mapped
+to the gene.}
+\item{n_tracks}{Total number of rows (tracks × variants) for the gene.}
+\item{n_sig_tracks}{Count of tracks with
+\code{abs(quantile_score) >= 0.95}.}
+\item{p_raw}{Raw Fisher p-value.}
+\item{p_adj}{BH-adjusted Fisher p-value.}
+\item{is_significant}{Logical, \code{p_adj < fdr_cutoff}.}
+}
 }
 \description{
-Creates a publication-ready gene ranking by combining aggregated scores
-with statistical enrichment evidence. This is a read-only function that
-does NOT modify the input object.
+Creates a publication-ready gene ranking by combining per-gene aggregate
+metrics with Fisher Exact enrichment evidence. Read-only: does not modify
+the input object.
 }
 \details{
-Internally calls \code{av_aggregate_genes()} for the max quantile score
-and \code{av_calc_enrichment(group_by = "gene_name")} for Fisher's Exact Test
-p-values. Results are joined into a single tibble.
+Aggregation is delegated to \code{\link{av_summarize}} with
+\code{group_by = "gene_name"} and \code{balance_by = "output_type"} (when
+present) to correct for modality-track imbalance. Enrichment is computed via
+\code{\link{av_calc_enrichment}} with \code{return_only = TRUE} so the
+caller's \code{$stats} stays untouched.
 }
 \examples{
 example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")

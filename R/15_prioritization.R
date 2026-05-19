@@ -30,23 +30,27 @@
 #'   \item{max_abs_score}{Maximum absolute value of the active score.}
 #'   \item{mean_score}{Average of the active score (balanced if \code{balance_by}).}
 #'   \item{median_score}{Median of the active score (balanced if \code{balance_by}).}
-#'   \item{n_tracks}{Total number of tracks.}
+#'   \item{n_tracks}{Total number of rows (tracks) in the group.}
+#'   \item{n_variants}{Number of distinct \code{variant_id} values in the
+#'     group. For non-variant groupings (e.g., \code{gene_name}) this is the
+#'     count of unique variants annotated to that group.}
 #'   \item{n_tissues}{Number of unique tissues (\code{biosample_name}), or
 #'     \code{NA} if column is absent.}
 #'   \item{n_sig_tracks}{Count of tracks with
 #'     \code{abs(quantile_score) >= q_threshold}. Always unbalanced (raw count).}
-#'   \item{direction_sign}{Dominant sign of \code{raw_score} (+1 or -1), or
-#'     \code{NA} if \code{raw_score} is absent.}
+#'   \item{direction_sign}{Dominant sign of \code{raw_score}: \code{+1L} if
+#'     positive scores outnumber negative, \code{-1L} if negative outnumber
+#'     positive, \code{NA_integer_} on tie or when no signed values exist.
+#'     Also \code{NA} if \code{raw_score} is absent.}
 #'   \item{direction_consistency}{Proportion of tracks sharing the dominant
 #'     sign (0.5–1.0), or \code{NA} if \code{raw_score} is absent.}
 #'   \item{lead_category}{(If \code{lead_by} provided) The category that
 #'     produced the max absolute score track. Character.}
 #' }
 #'
-#' @importFrom dplyr group_by summarize n n_distinct left_join
-#'   slice_max ungroup across
+#' @importFrom dplyr group_by summarize mutate select left_join slice_max
+#'   ungroup case_when if_else any_of n n_distinct
 #' @importFrom rlang sym
-#' @importFrom tibble tibble
 #' @importFrom stats median
 #' @export
 #' @examples
@@ -58,11 +62,12 @@
 av_summarize <- function(obj, group_by, balance_by = NULL, lead_by = NULL,
                          q_threshold = 0.95) {
   validate_AlphaVarSet(obj)
+  # q_threshold = 0.95 marks the top-5% quantile, matching the significance
+  # convention used by av_calc_enrichment.
 
   score_col <- get_sc(obj)
   dat <- obj$data
 
-  # --- Input validation -------------------------------------------------------
   if (!group_by %in% names(dat)) {
     stop(paste0("Column '", group_by, "' not found in data."))
   }
@@ -78,14 +83,21 @@ av_summarize <- function(obj, group_by, balance_by = NULL, lead_by = NULL,
   has_biosample <- "biosample_name" %in% names(dat)
   has_raw       <- "raw_score" %in% names(dat)
 
-  # --- Path 1: Bypass metrics (always from raw, ungrouped data) ---------------
-  # These must NOT be affected by balance_by.
+  n_na_variant <- sum(is.na(dat[["variant_id"]]))
+  if (n_na_variant > 0L) {
+    rlang::warn(sprintf(
+      "av_summarize: %d of %d rows have NA variant_id; excluded from n_variants count and contribute NA-arm scores to other metrics.",
+      n_na_variant, nrow(dat)
+    ))
+  }
 
+  # These must NOT be affected by balance_by.
   bypass <- dat |>
     dplyr::group_by(!!rlang::sym(group_by)) |>
     dplyr::summarize(
       max_abs_score  = max(abs(.data[[score_col]]), na.rm = TRUE),
       n_tracks       = dplyr::n(),
+      n_variants     = dplyr::n_distinct(.data[["variant_id"]], na.rm = TRUE),
       n_tissues      = if (has_biosample) {
         dplyr::n_distinct(.data[["biosample_name"]], na.rm = TRUE)
       } else {
@@ -95,24 +107,27 @@ av_summarize <- function(obj, group_by, balance_by = NULL, lead_by = NULL,
       .groups = "drop"
     )
 
-  # --- Direction consistency (from raw_score, always unbalanced) ---------------
   if (has_raw) {
     dir_tbl <- dat |>
       dplyr::group_by(!!rlang::sym(group_by)) |>
       dplyr::summarize(
-        direction_sign = {
-          n_pos <- sum(.data[["raw_score"]] > 0, na.rm = TRUE)
-          n_neg <- sum(.data[["raw_score"]] < 0, na.rm = TRUE)
-          if (n_pos >= n_neg) 1L else -1L
-        },
-        direction_consistency = {
-          n_pos <- sum(.data[["raw_score"]] > 0, na.rm = TRUE)
-          n_neg <- sum(.data[["raw_score"]] < 0, na.rm = TRUE)
-          n_total <- n_pos + n_neg
-          if (n_total == 0L) NA_real_ else max(n_pos, n_neg) / n_total
-        },
+        n_pos = sum(.data[["raw_score"]] > 0, na.rm = TRUE),
+        n_neg = sum(.data[["raw_score"]] < 0, na.rm = TRUE),
         .groups = "drop"
-      )
+      ) |>
+      dplyr::mutate(
+        direction_sign = dplyr::case_when(
+          n_pos == n_neg ~ NA_integer_,
+          n_pos >  n_neg ~ 1L,
+          TRUE           ~ -1L
+        ),
+        direction_consistency = dplyr::if_else(
+          (n_pos + n_neg) == 0L,
+          NA_real_,
+          pmax(n_pos, n_neg) / (n_pos + n_neg)
+        )
+      ) |>
+      dplyr::select(-dplyr::any_of(c("n_pos", "n_neg")))
 
     bypass <- dplyr::left_join(bypass, dir_tbl, by = group_by)
   } else {
@@ -120,7 +135,6 @@ av_summarize <- function(obj, group_by, balance_by = NULL, lead_by = NULL,
     bypass$direction_consistency <- NA_real_
   }
 
-  # --- Lead category (from raw data, not balanced) ----------------------------
   if (!is.null(lead_by)) {
     lead_tbl <- dat |>
       dplyr::group_by(!!rlang::sym(group_by)) |>
@@ -135,9 +149,7 @@ av_summarize <- function(obj, group_by, balance_by = NULL, lead_by = NULL,
     bypass <- dplyr::left_join(bypass, lead_tbl, by = group_by)
   }
 
-  # --- Path 2: Balance-sensitive metrics (mean_score, median_score) -----------
   if (!is.null(balance_by)) {
-    # Step 1: Aggregate within (group_by × balance_by)
     inner <- dat |>
       dplyr::group_by(!!rlang::sym(group_by), !!rlang::sym(balance_by)) |>
       dplyr::summarize(
@@ -146,7 +158,6 @@ av_summarize <- function(obj, group_by, balance_by = NULL, lead_by = NULL,
         .groups = "drop"
       )
 
-    # Step 2: Aggregate across balance categories -> one row per group_by
     balanced <- inner |>
       dplyr::group_by(!!rlang::sym(group_by)) |>
       dplyr::summarize(
@@ -155,7 +166,6 @@ av_summarize <- function(obj, group_by, balance_by = NULL, lead_by = NULL,
         .groups = "drop"
       )
   } else {
-    # No balancing: compute directly from raw data
     balanced <- dat |>
       dplyr::group_by(!!rlang::sym(group_by)) |>
       dplyr::summarize(
@@ -165,10 +175,8 @@ av_summarize <- function(obj, group_by, balance_by = NULL, lead_by = NULL,
       )
   }
 
-  # --- Combine both paths ------------------------------------------------------
   result <- dplyr::left_join(bypass, balanced, by = group_by)
 
-  # --- Store & return -----------------------------------------------------------
   if (is.null(obj$stats$summary)) {
     obj$stats$summary <- list()
   }
@@ -178,14 +186,18 @@ av_summarize <- function(obj, group_by, balance_by = NULL, lead_by = NULL,
 }
 
 
-# Medical Wrappers
-
 #' Summarize Regulatory Impact per Variant
 #'
 #' Convenience wrapper that calls \code{\link{av_summarize}} with
 #' biologically meaningful defaults for variant-level prioritization:
 #' groups by \code{variant_id}, balances across \code{modality}, and
 #' identifies the leading modality.
+#'
+#' @details
+#' Balancing is over \code{output_type} only, not over \code{biosample_name}.
+#' A variant whose tracks come predominantly from a single tissue may still
+#' have its \code{mean_score} pulled by that tissue. Use the \code{n_tissues}
+#' column as a diagnostic for tissue-balance.
 #'
 #' @param obj An object of class \code{AlphaVarSet}.
 #' @param q_threshold Numeric (0–1). Quantile score threshold for

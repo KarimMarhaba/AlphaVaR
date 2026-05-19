@@ -208,7 +208,7 @@ test_that("av_get_filter_history returns tibble", {
   expect_true("n_after" %in% names(history))
 })
 
-test_that("av_get_filter_history returns NULL for unfiltered object", {
+test_that("av_get_filter_history returns empty tibble for unfiltered object", {
   dat <- dplyr::tibble(
     variant_id = 1:10,
     quantile_score = rep(0.5, 10),
@@ -217,11 +217,10 @@ test_that("av_get_filter_history returns NULL for unfiltered object", {
   )
   obj <- AlphaVarSet(dat)
 
-  expect_message(
-    result <- av_get_filter_history(obj),
-    "No filter history"
-  )
-  expect_null(result)
+  result <- av_get_filter_history(obj)
+  expect_s3_class(result, "tbl_df")
+  expect_equal(nrow(result), 0)
+  expect_named(result, c("step", "description", "n_before", "n_after", "timestamp"))
 })
 
 # --- av_print_breadcrumbs tests ---
