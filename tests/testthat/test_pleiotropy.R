@@ -211,7 +211,10 @@ test_that("av_calc_pleiotropy respects active quantile_score via get_sc()", {
   )
   obj$meta$active_score <- "raw_score"
 
-  res <- av_calc_pleiotropy(obj)
+  expect_warning(
+    res <- av_calc_pleiotropy(obj),
+    "raw_score"
+  )
   tbl <- res$stats$summary[["variant_id"]]
 
   # Var A raw tissue scores (max abs):
@@ -222,4 +225,83 @@ test_that("av_calc_pleiotropy respects active quantile_score via get_sc()", {
   scores_a <- c(3.0, 1.0, 4.0)
   expect_equal(tbl$pleiotropy_index[tbl$variant_id == "var_A"],
                sd(scores_a) / mean(scores_a), tolerance = 1e-6)
+})
+
+# ===========================================================================
+# tissue_col parameter
+# ===========================================================================
+
+test_that("tissue_col = 'gtex_tissue' groups by the alternate column", {
+  obj <- .create_pleiotropy_mock()
+  obj$data$gtex_tissue <- as.character(obj$data$biosample_name)
+  obj$data$gtex_tissue[obj$data$gtex_tissue == "Liver"] <- "Brain"
+
+  res <- av_calc_pleiotropy(obj, tissue_col = "gtex_tissue")
+  tbl <- res$stats$summary[["variant_id"]]
+
+  expect_equal(tbl$n_tissues[tbl$variant_id == "var_A"], 2L)
+  expect_equal(tbl$n_tissues[tbl$variant_id == "var_B"], 2L)
+
+  # Brain pools (0.90, 0.89) → max 0.90; Heart 0.85
+  scores_a <- c(0.90, 0.85)
+  expect_equal(tbl$pleiotropy_index[tbl$variant_id == "var_A"],
+               sd(scores_a) / mean(scores_a), tolerance = 1e-6)
+})
+
+test_that("tissue_col errors when the column is absent", {
+  obj <- .create_pleiotropy_mock()
+  expect_error(
+    av_calc_pleiotropy(obj, tissue_col = "gtex_tissue"),
+    "gtex_tissue"
+  )
+})
+
+# ===========================================================================
+# per_modality
+# ===========================================================================
+
+test_that("per_modality = TRUE writes obj$stats$pleiotropy_per_modality", {
+  obj <- .create_pleiotropy_mock()
+  res <- av_calc_pleiotropy(obj, per_modality = TRUE)
+
+  pm <- res$stats$pleiotropy_per_modality
+  expect_s3_class(pm, "tbl_df")
+  expect_setequal(
+    names(pm),
+    c("variant_id", "output_type", "pleiotropy_index", "top_tissue", "n_tissues")
+  )
+  expect_equal(nrow(pm), 4L)  # 2 variants × 2 modalities
+
+  # Var B / ATAC: Brain=0.95, Liver=0.30, Heart=0.20
+  row <- pm[pm$variant_id == "var_B" & pm$output_type == "ATAC", ]
+  scores <- c(0.95, 0.30, 0.20)
+  expect_equal(row$pleiotropy_index, sd(scores) / mean(scores), tolerance = 1e-6)
+  expect_equal(row$top_tissue, "Brain")
+  expect_equal(row$n_tissues, 3L)
+
+  # Global CV identical to per_modality = FALSE
+  res_default <- av_calc_pleiotropy(obj)
+  expect_equal(
+    res$stats$summary[["variant_id"]]$pleiotropy_index,
+    res_default$stats$summary[["variant_id"]]$pleiotropy_index
+  )
+})
+
+test_that("per_modality errors when output_type column is absent", {
+  obj <- .create_pleiotropy_mock()
+  obj$data$output_type <- NULL
+  expect_error(
+    av_calc_pleiotropy(obj, per_modality = TRUE),
+    "output_type"
+  )
+})
+
+test_that("double invocation with per_modality overwrites cleanly", {
+  obj <- .create_pleiotropy_mock()
+  res1 <- av_calc_pleiotropy(obj, per_modality = TRUE)
+  res2 <- av_calc_pleiotropy(res1, per_modality = TRUE)
+
+  names_summary <- names(res2$stats$summary[["variant_id"]])
+  expect_false(any(grepl("\\.x$|\\.y$", names_summary)))
+  expect_equal(nrow(res2$stats$pleiotropy_per_modality), 4L)
 })
