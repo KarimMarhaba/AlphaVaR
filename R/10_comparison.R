@@ -710,6 +710,143 @@ av_recode_groups <- function(obj, source_col, new_col, mapping) {
 
 # Internal: Global region comparison (used by av_plot_prioritization)
 
+#' Compare Target vs Background Scores (Generic Two-Group Wilcoxon)
+#'
+#' Performs a global Wilcoxon rank-sum test comparing variant scores inside vs
+#' outside an arbitrary target group. Target membership is defined by either a
+#' logical column (e.g., \code{is_HAR}) or a value match on a categorical
+#' column (e.g., \code{gene_name == "FOXP2"}). Results are cached at
+#' \code{obj$stats$target_comparisons[[<key>]]} and consumed by
+#' \code{av_plot_target_vs_background()}.
+#'
+#' @param obj An \code{AlphaVarSet} object.
+#' @param target_col Character. Column name that defines the target group.
+#' @param target_value Value to match against \code{target_col}. Default
+#'   \code{TRUE} for logical columns. For character/factor columns, supply the
+#'   specific level to treat as target (e.g., a gene symbol).
+#' @param abs_score Logical. If TRUE (default), uses absolute scores.
+#'
+#' @return The updated \code{AlphaVarSet} object with results stored at
+#'   \code{obj$stats$target_comparisons[[<key>]]}, where \code{<key>} is
+#'   \code{target_col} for logical columns or
+#'   \code{paste0(target_col, "=", target_value)} otherwise. The list contains
+#'   \code{method}, \code{p_value}, \code{effect_size} (rank-biserial r),
+#'   \code{median_inside}, \code{median_outside}, \code{n_inside},
+#'   \code{n_outside}, \code{target_col}, \code{target_value},
+#'   and \code{abs_score}.
+#'
+#' @export
+#' @examples
+#' \dontrun{
+#' obj <- av_annotate_regions(obj, "ROIs.bed", label = "is_ROI")
+#' obj <- av_compare_target(obj, target_col = "is_ROI")
+#'
+#' obj <- av_compare_target(obj, target_col = "gene_name", target_value = "FOXP2")
+#' }
+av_compare_target <- function(obj, target_col, target_value = TRUE,
+                              abs_score = TRUE) {
+  validate_AlphaVarSet(obj)
+  if (missing(target_col) || !target_col %in% names(obj$data)) {
+    stop("Column '", target_col, "' not found in data.")
+  }
+
+  col_vec <- obj$data[[target_col]]
+  is_logical <- is.logical(col_vec)
+  if (is_logical) {
+    inside <- col_vec
+    key <- target_col
+  } else {
+    available <- unique(col_vec)
+    if (!target_value %in% available) {
+      stop("target_value '", target_value, "' not found in column '",
+           target_col, "'.")
+    }
+    inside <- col_vec == target_value
+    inside[is.na(inside)] <- FALSE
+    key <- paste0(target_col, "=", target_value)
+  }
+
+  score_col <- get_sc(obj)
+  scores <- if (abs_score) abs(obj$data[[score_col]]) else obj$data[[score_col]]
+
+  n_in  <- sum(inside, na.rm = TRUE)
+  n_out <- sum(!inside, na.rm = TRUE)
+  scores_inside  <- scores[inside]
+  scores_outside <- scores[!inside]
+
+  if (n_in >= 2L && n_out >= 2L) {
+    wt <- stats::wilcox.test(scores_inside, scores_outside,
+                             alternative = "two.sided", exact = FALSE)
+    U <- unname(wt$statistic)
+    r_effect <- .calc_rank_biserial(U, n_in, n_out)
+
+    p_val   <- wt$p.value
+    med_in  <- round(stats::median(scores_inside,  na.rm = TRUE), 3)
+    med_out <- round(stats::median(scores_outside, na.rm = TRUE), 3)
+  } else {
+    p_val    <- NA_real_
+    r_effect <- NA_real_
+    med_in   <- if (n_in  > 0L) round(stats::median(scores_inside,  na.rm = TRUE), 3) else NA_real_
+    med_out  <- if (n_out > 0L) round(stats::median(scores_outside, na.rm = TRUE), 3) else NA_real_
+  }
+
+  result <- list(
+    method         = "Wilcoxon-Mann-Whitney",
+    p_value        = p_val,
+    effect_size    = r_effect,
+    effect_type    = "rank_biserial_r",
+    median_inside  = med_in,
+    median_outside = med_out,
+    n_inside       = n_in,
+    n_outside      = n_out,
+    target_col     = target_col,
+    target_value   = target_value,
+    abs_score      = abs_score
+  )
+
+  if (is.null(obj$stats$target_comparisons)) {
+    obj$stats$target_comparisons <- list()
+  }
+  obj$stats$target_comparisons[[key]] <- result
+
+  obj
+}
+
+
+#' Compare Scores Inside vs Outside an Annotated Region
+#'
+#' Thin wrapper around \code{av_compare_target()} that enforces a logical
+#' \code{region_col} (the convention used by \code{av_annotate_regions()}).
+#'
+#' @param obj An \code{AlphaVarSet} object.
+#' @param region_col Character. Name of the logical column (e.g., "is_HAR").
+#' @param abs_score Logical. If TRUE (default), uses absolute scores.
+#'
+#' @return The updated \code{AlphaVarSet} object with the comparison cached at
+#'   \code{obj$stats$target_comparisons[[region_col]]}.
+#'
+#' @export
+#' @examples
+#' \dontrun{
+#' obj <- av_annotate_regions(obj, "ROIs.bed", label = "is_ROI")
+#' obj <- av_compare_regions(obj, region_col = "is_ROI")
+#' av_plot_prioritization(obj, region_col = "is_ROI")
+#' }
+av_compare_regions <- function(obj, region_col, abs_score = TRUE) {
+  validate_AlphaVarSet(obj)
+  if (missing(region_col) || !region_col %in% names(obj$data)) {
+    stop("Column '", region_col,
+         "' not found in data. Run av_annotate_regions() first.")
+  }
+  if (!is.logical(obj$data[[region_col]])) {
+    stop("Column '", region_col, "' must be a logical (boolean) column.")
+  }
+
+  av_compare_target(obj, target_col = region_col,
+                    target_value = TRUE, abs_score = abs_score)
+}
+
+
 #' Compare scores inside vs outside a region (global Wilcoxon)
 #'
 #' Performs a global Wilcoxon Rank Sum Test comparing variant scores inside vs
