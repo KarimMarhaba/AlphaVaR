@@ -75,7 +75,7 @@ av_import_csv <- function(file, sep = ",", verbose = TRUE) {
 
   default_active <- if (has_q) "quantile_score" else "raw_score"
 
-  obj <- AlphaVarSet(
+  AlphaVarSet(
     data = clean_data,
     meta = list(
       filename     = basename(file),
@@ -83,9 +83,6 @@ av_import_csv <- function(file, sep = ",", verbose = TRUE) {
       active_score = default_active
     )
   )
-
-  if (verbose) rlang::inform("Import successful.")
-  obj
 }
 
 

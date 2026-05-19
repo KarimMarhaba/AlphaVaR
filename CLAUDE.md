@@ -44,11 +44,79 @@ All functions follow the same contract: accept an `AlphaVarSet`, return an updat
 
 ```
 obj$data   — tibble of variant scores + all original CSV columns
-obj$stats  — named list of computed results (cleared by av_subset/av_get_top)
+obj$stats  — named list of computed results (cleared on data change; see below)
 obj$meta   — metadata (filename, filter_history, active_score)
 ```
 
-The active score column is retrieved via `get_sc(obj)` — never hardcode `"score"`. Stats are stale after any subsetting; `av_subset()` and `av_get_top()` clear `obj$stats` automatically.
+The active score column is retrieved via `get_sc(obj)` — never hardcode `"score"`.
+
+### `$stats` Storage Paths
+
+Canonical write locations for every analysis function. Downstream plots and reports read from these paths.
+
+| Path | Writer |
+|---|---|
+| `$stats$comparisons[["enrichment"]]` | `av_calc_enrichment()` (Fisher one-vs-rest) |
+| `$stats$comparisons[["shift"]]` | `av_calc_shift()` (Wilcoxon one-vs-rest, optional Kruskal-Wallis omnibus) |
+| `$stats$comparisons[[<name>]]` | `av_compare_groups()`, `av_compare_against_reference()` |
+| `$stats$target_comparisons[[<key>]]` | `av_compare_target()` and its wrapper `av_compare_regions()` — `<key>` is `target_col` for logical columns, `paste0(target_col, "=", target_value)` otherwise |
+| `$stats$summary[[<group_by>]]` | `av_summarize()`, `av_summarize_regulatory_impact()`, extended by `av_calc_pleiotropy()` and `av_score_evidence()` |
+| `$stats$params` | `av_calc_enrichment()` (global parameters, including active `score_col`) |
+
+The retired path `$stats$enrichment` (Fisher, pre-March-2026) is no longer populated. Any code that still reads it is a defect.
+
+### `$stats` Invalidation
+
+`$stats` is reset to `list()` on any change to the data basis or active score. Plots and reports must run *after* the relevant `av_calc_*()` call.
+
+| Function | Trigger |
+|---|---|
+| `av_subset()` | Row-level filter changes the data basis |
+| `av_get_top()` | Top-N selection changes the data basis |
+| `av_as_subsets()` | Each sub-object is reconstructed; child objects do not inherit parent stats |
+| `av_tag_cohort()` | Cohort assignment changes group structure |
+| `av_set_active_score()` | Score column switch (only fires on actual change) |
+
+The modular reporting engine raises an explicit error on missing stats; the legacy engine auto-computes with default parameters.
+
+### Comparison Naming & Schema
+
+Keys in `$stats$comparisons`:
+
+- All-vs-all pairwise: `<group_by>_by_<compare_by>` (e.g. `biosample_type_by_gene`)
+- Many-to-one reference: `<group_by>_vs_<reference_level>_by_<compare_by>`
+- Fisher enrichment: fixed key `enrichment`
+
+Each entry is a named list:
+
+```
+list(
+  method         = <chr>,    # "Wilcoxon-Mann-Whitney (BH)",
+                             # "Kruskal-Wallis + Pairwise Wilcoxon (BH)",
+                             # "Many-to-One Wilcoxon vs <ref> (BH)"
+  global_p       = <num>,    # NA_real_ when no valid omnibus exists
+  results_tidy   = <tbl>,    # Pairwise results (see ?av_compare_groups)
+  params         = <list>,   # group_by, compare_by, groups, abs_score, min_n, score_col
+                             # plus reference_level for many-to-one
+  dropped_groups = <list>    # item -> chr vector of groups excluded due to n < min_n
+)
+```
+
+**`global_p = NA_real_` convention:** Two-group Wilcoxon and many-to-one reference comparisons have no valid omnibus. Setting `global_p` to `min(p_val)` would be an implicit selection step and inflate type I error. Use `NA_real_` instead. Enforced uniformly in `av_compare_groups()` and `av_compare_against_reference()`.
+
+### Balance-Bypass Contract (`av_summarize`)
+
+`balance_by` applies a two-step weighted mean (within each level, then across levels) to correct severe track imbalance: `CHIP_HISTONE` contributes ~30× more tracks than `CAGE` in standard AlphaGenome outputs.
+
+Not every summary column is balanced:
+
+| Bypass (always unbalanced) | Balanced (affected by `balance_by`) |
+|---|---|
+| `max_abs_score`, `n_sig_tracks`, `lead_category` | `mean_score`, `median_score` |
+
+Bypass-class answers *what is the strongest single signal?* — smoothing would attenuate it. Balanced-class answers *what is the typical signal?* — here imbalance must be corrected, otherwise the dominant modality drives the value irrespective of biological strength.
+
+Pleiotropy and evidence columns appended to `$stats$summary[["variant_id"]]` by `av_calc_pleiotropy()` and `av_score_evidence()` are documented in those function references.
 
 ### File Layout (`R/`)
 
@@ -66,7 +134,7 @@ The active score column is retrieved via `get_sc(obj)` — never hardcode `"scor
 | `09_report.R` | `av_create_report()` dispatch layer (legacy vs. modular) |
 | `09_report_builder.R` | `AlphaVarReportSpec` class, block registry, console API |
 | `09_plots_annotation.R` | `av_plot_annotation()` (region/tss/custom) |
-| `10_comparison.R` | `av_compare_groups()`, `av_compare_against_reference()`, cohort tools |
+| `10_comparison.R` | `av_compare_groups()`, `av_compare_against_reference()`, `av_compare_target()`, `av_compare_regions()`, cohort tools |
 | `10_exports.R` | `av_export_browser_track()` (BedGraph) |
 | `11_shiny.R` | `av_run_shiny()`, `av_explore()`, full Shiny server |
 | `11_shiny_report_builder.R` | Report Builder tab server logic |
@@ -130,7 +198,7 @@ Both reactiveVals reset to `NULL` on any filter change (`priority = -1`).
 
 ### Anti-Patterns
 - **Stale stats:** Never plot or report `$stats` after filtering without recalculating.
-- **Column hallucination:** Verify column names against `support/admin/ARCHITECTURE.md` before writing code.
+- **Column hallucination:** Verify column names against actual AlphaGenome CSVs (`inst/extdata/`) or `av_import_csv()` before writing code.
 - **Breaking changes silently:** When modifying an existing function, search the entire project for callers and update them (`grep -r "function_name" R/ inst/ tests/`).
 - **Logic in app.R or Rmd:** Calculation belongs in `av_*` functions, never inline in `app.R` or report templates.
 
@@ -178,6 +246,5 @@ Only then propose an implementation. Apply this at idea time, not code-review ti
 | Document                                           | Purpose                                                                   |
 | ----------------------------------------------------| ---------------------------------------------------------------------------|
 | `support/admin/tasklist.md`                        | Active and completed task queue                                           |
-| `support/admin/ARCHITECTURE.md`                    | Canonical architecture reference — **update after any structural change** |
-| `support/admin/MISSION.md`                         | Project vision, paper roadmap, decision log                               |
+| `support/admin/MISSION.md`                         | Paper roadmap and scientific decision log. Consult only when paper scope or a past decision is relevant — not a day-to-day reference. |
 | `support/ARCHIVE/`                                 | Completed task prompts and history logs                                   |

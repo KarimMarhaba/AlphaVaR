@@ -39,15 +39,14 @@ NULL
 #' @importFrom ggplot2 theme_minimal theme element_text element_line
 #'   element_blank margin unit
 av_theme_alpha <- function(base_size = 13, base_family = "sans", scale_factor = 1) {
-  # Option takes precedence over explicit parameter (Context Pattern)
+  # Option takes precedence over explicit parameter
   sf <- getOption("av_scale_factor", default = scale_factor)
 
   s <- base_size * sf
-  m <- round(10 * sf)  # margin scaling
+  m <- round(10 * sf)
 
   ggplot2::theme_minimal(base_size = s, base_family = base_family) +
     ggplot2::theme(
-      # --- Text: high-contrast black, scaled ---
       text                = ggplot2::element_text(color = "#000000"),
       axis.text           = ggplot2::element_text(color = "#000000", size = s - 1),
       axis.title          = ggplot2::element_text(color = "#000000", size = s, face = "plain"),
@@ -57,22 +56,17 @@ av_theme_alpha <- function(base_size = 13, base_family = "sans", scale_factor = 
       legend.title        = ggplot2::element_text(face = "bold", size = s - 1),
       legend.text         = ggplot2::element_text(size = s - 2),
       strip.text          = ggplot2::element_text(face = "bold", size = s - 1, color = "#000000"),
-      # --- Grids: light major, no minor ---
       panel.grid.major    = ggplot2::element_line(color = "#eeeeee", linewidth = 0.4),
       panel.grid.minor    = ggplot2::element_blank(),
-      # --- Facet spacing: minimum 4pt, scales up to 8pt ---
+      # Facet spacing range: 4 pt headless, up to 8 pt at full Shiny width.
       panel.spacing       = ggplot2::unit(4 + 4 * sf, "pt"),
-      # --- Legend: scaled key size & spacing ---
       legend.position     = "bottom",
       legend.key.size     = ggplot2::unit(s * 1.2, "pt"),
       legend.spacing.y    = ggplot2::unit(m * 0.5, "pt"),
-      # --- Spacing: scaled margins ---
       plot.margin         = ggplot2::margin(m, m, m, m)
     )
 }
 
-
-# Internal Helper: Context-Aware Label Scaling
 
 #' Scale a text size by the active \code{av_scale_factor} option
 #'
@@ -88,8 +82,6 @@ av_theme_alpha <- function(base_size = 13, base_family = "sans", scale_factor = 
 }
 
 
-# Internal Helper: Data-Driven Height Estimation
-
 #' Estimate Required Plot Height Based on Data Density
 #'
 #' Calculates the pixel height a plot needs based on the number of
@@ -104,8 +96,7 @@ av_theme_alpha <- function(base_size = 13, base_family = "sans", scale_factor = 
 #' @return Integer. Estimated height in pixels.
 #' @export
 #' @keywords internal
-.av_estimate_height <- function(obj, base_height = 450L, per_element = 120L,
-                                count_col = "output_type") {
+.av_estimate_height <- function(obj, base_height = 450L, per_element = 120L, count_col = "output_type") {
   if (is.null(obj) || !inherits(obj, "AlphaVarSet")) {
     return(as.integer(base_height))
   }
@@ -139,7 +130,33 @@ get_sc <- function(obj) {
 }
 
 
-# Shiny Render Wrappers: Context-Aware Scaling Engine
+# Reference container width at which scale_factor reaches 1.0.
+# 1000 px matches the default Shiny dashboard column width.
+.AV_DESIGN_WIDTH_PX <- 1000L
+
+# Headless / pre-clientData fallback for static reports and console use.
+.AV_HEADLESS_SF <- 0.85
+
+#' Compute the active Shiny scale factor for a given output
+#'
+#' Internal helper shared by \code{render_av_plot()} and
+#' \code{render_av_plotly()}: queries \code{session$clientData} for the
+#' rendered width and maps it onto the \code{av_scale_factor} option.
+#'
+#' @param output_id Character. The Shiny output id.
+#' @return Numeric in (0, 1]: the scale factor to inject via
+#'   \code{withr::with_options(list(av_scale_factor = ...))}.
+#' @keywords internal
+.av_compute_sf <- function(output_id) {
+  session <- shiny::getDefaultReactiveDomain()
+  w <- if (!is.null(session)) {
+    session$clientData[[paste0("output_", output_id, "_width")]]
+  } else {
+    NULL
+  }
+  if (is.null(w) || w == 0) .AV_HEADLESS_SF else min(1, w / .AV_DESIGN_WIDTH_PX)
+}
+
 
 #' Render a ggplot with Context-Aware Scaling (Shiny only)
 #'
@@ -172,16 +189,8 @@ render_av_plot <- function(output_id, expr, height = NULL) {
 
   shiny::renderPlot(
     {
-      session <- shiny::getDefaultReactiveDomain()
-      w <- if (!is.null(session)) {
-        session$clientData[[paste0("output_", output_id, "_width")]]
-      } else {
-        NULL
-      }
-      sf <- if (is.null(w) || w == 0) 0.85 else min(1, w / 1000)
-
       withr::with_options(
-        list(av_scale_factor = sf),
+        list(av_scale_factor = .av_compute_sf(output_id)),
         eval(expr_q, envir = caller_env)
       )
     },
@@ -206,23 +215,13 @@ render_av_plotly <- function(output_id, expr) {
   caller_env <- parent.frame()
 
   plotly::renderPlotly({
-    session <- shiny::getDefaultReactiveDomain()
-    w <- if (!is.null(session)) {
-      session$clientData[[paste0("output_", output_id, "_width")]]
-    } else {
-      NULL
-    }
-    sf <- if (is.null(w) || w == 0) 0.85 else min(1, w / 1000)
-
     withr::with_options(
-      list(av_scale_factor = sf),
+      list(av_scale_factor = .av_compute_sf(output_id)),
       eval(expr_q, envir = caller_env)
     )
   })
 }
 
-
-# ── Plotly-Bridge: expression() → HTML axis labels ───────────────────────────
 
 # Internal lookup: deparsed R expression → HTML equivalent
 # Keys must match deparse(label[[1]]) for expression objects
@@ -247,11 +246,8 @@ render_av_plotly <- function(output_id, expr) {
 #' @export
 #' @keywords internal
 av_finalize_plotly <- function(p, tooltip = "text") {
-  # Convert ggplot → plotly
-
   pp <- plotly::ggplotly(p, tooltip = tooltip)
 
-  # Helper: resolve a ggplot label to an HTML override (or NULL)
   .resolve_label <- function(label) {
     if (is.null(label)) return(NULL)
     key <- if (is.expression(label)) deparse(label[[1]]) else as.character(label)

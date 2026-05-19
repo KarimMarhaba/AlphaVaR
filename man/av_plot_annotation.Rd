@@ -4,7 +4,11 @@
 \alias{av_plot_annotation}
 \title{Visualize Genomic Annotation Landscape}
 \usage{
-av_plot_annotation(obj, type = c("region", "tss", "custom"))
+av_plot_annotation(
+  obj,
+  type = c("region", "tss", "custom"),
+  proximal_window = 2000
+)
 }
 \arguments{
 \item{obj}{An object of class \code{AlphaVarSet}. Must contain annotation
@@ -13,6 +17,11 @@ columns produced by \code{av_annotate_genes()} and/or
 
 \item{type}{Character. One of \code{"region"}, \code{"tss"}, or
 \code{"custom"}.}
+
+\item{proximal_window}{Integer (bp). For \code{type = "tss"} only:
+half-width of the window around the TSS used to compute the
+"proximal" fraction shown in the subtitle. Default \code{2000} matches
+the promoter definition used by \code{av_annotate_genes()}.}
 }
 \value{
 A \code{ggplot} object.

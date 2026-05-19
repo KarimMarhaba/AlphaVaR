@@ -3,8 +3,10 @@ title: |
   AlphaVaR: An R framework for the statistical interpretation of
   AlphaGenome variant effect predictions
 author:
-  - Karim Marhaba^[Affiliation, email; corresponding author]
-  - Pouria Dasmeh^[Affiliation]
+  - 'Karim Marhaba\textsuperscript{1,*}^[\textsuperscript{1}Center for Human Genetics, Philipps University of Marburg, Marburg, Germany. \textsuperscript{*}Corresponding authors: ka.marhaba@gmx.de, pouria.dasmeh@uni-marburg.de]'
+  - 'Carlo Maj\textsuperscript{1}'
+  - 'Johannes Schumacher\textsuperscript{1}'
+  - 'Pouria Dasmeh\textsuperscript{1,*}'
 date: "`r format(Sys.Date(), '%B %Y')`"
 output:
   bookdown::pdf_document2:
@@ -19,10 +21,8 @@ fontsize: 11pt
 header-includes:
   - \usepackage{authblk}
   - \usepackage{microtype}
+  - \usepackage{amsmath}
 ---
-
-<!-- references.bib needs to be supplied separately. Suggested keys are
-     used inline (e.g., [@avsec2026alphagenome]) and listed in the plan. -->
 
 ```{r setup, include = FALSE}
 knitr::opts_chunk$set(
@@ -36,74 +36,135 @@ knitr::opts_chunk$set(
 )
 ```
 
+```{r wordcount, include = FALSE}
+rmd_lines <- readLines("application_note.Rmd")
+yaml_markers <- which(rmd_lines == "---")
+body <- rmd_lines[(yaml_markers[2] + 1):length(rmd_lines)]
+in_chunk <- FALSE
+keep <- logical(length(body))
+for (i in seq_along(body)) {
+  if (grepl("^```", body[i])) { in_chunk <- !in_chunk; next }
+  keep[i] <- !in_chunk
+}
+text <- paste(body[keep], collapse = " ")
+text <- gsub("<!--.*?-->", " ", text)
+text <- gsub("`[^`]*`", " ", text)
+text <- gsub("\\$[^$]*\\$", " ", text)
+text <- gsub("\\\\begin\\{equation\\}.*?\\\\end\\{equation\\}", " ", text)
+text <- gsub("\\[@[^]]*\\]", " ", text)
+text <- gsub("@[A-Za-z0-9_]+", " ", text)
+text <- gsub("\\\\@ref\\([^)]*\\)", " ", text)
+text <- gsub("\\\\[A-Za-z]+\\*?(\\{[^}]*\\})?", " ", text)
+text <- gsub("[#*_>|\\\\]", " ", text)
+text <- gsub("[[:punct:]]", " ", text)
+words <- unlist(strsplit(text, "\\s+"))
+paper_wc <- sum(nzchar(words))
+```
+
+\begin{center}\small\itshape
+Main text word count: `r format(paper_wc, big.mark = ",")` / 2{,}000
+(Bioinformatics Applications Note limit; approximate, excludes code chunks,
+equations, and references)
+\end{center}
+
 # Abstract {-}
 
-AlphaGenome [@avsec2026alphagenome] predicts variant effects across eleven
-genomic modalities at single-base-pair resolution within a one-megabase
-sequence context, producing tabular outputs with tens of thousands of
-tracks per variant. No standardised downstream framework exists for
-turning these high-dimensional predictions into reproducible biological
-interpretations. We present **AlphaVaR**, an R package that defines a
-typed S3 data contract for AlphaGenome outputs and provides (i) a
-statistical engine for cross-modality and cross-tissue analysis (Fisher's
-Exact, Wilcoxon-Mann-Whitney, Kruskal-Wallis with Benjamini-Hochberg
-correction [@benjamini1995] and rank-biserial / $\varepsilon^2$ effect
-sizes), (ii) a causal evidence pipeline yielding the `alphavar_index`,
+Google DeepMind's AlphaGenome [@avsec2026alphagenome] predicts variant
+effects across diverse genomic modalities at single-base-pair resolution
+within a one-megabase sequence context, generating tens of thousands of
+track-level outputs per variant. Interpreting which modalities, tissues,
+and genomic tracks are most informative for a given variant remains
+challenging, and no standardised framework yet exists to turn these
+high-dimensional predictions into reproducible biological insights.
+Here, we present **AlphaVaR**, an R package for the structured statistical
+analysis and interpretation of AlphaGenome variant-effect predictions. It
+defines a typed S3 data contract for AlphaGenome outputs and provides
+(i) a cross-modality and cross-tissue statistical engine (Fisher's
+Exact, Wilcoxon-Mann-Whitney, and Kruskal-Wallis tests with
+Benjamini-Hochberg correction [@benjamini1995] and rank-biserial $r$ /
+$\varepsilon^2$ effect sizes), (ii) a causal-evidence pipeline that
+yields the variant-level prioritisation score $\mathrm{AlphaVaR\,Index}$,
 (iii) a library of publication-grade visualisations, (iv) modular YAML-
 serialisable RMarkdown report templates, and (v) a Shiny dashboard that
-exposes the full pipeline without code. We demonstrate AlphaVaR on
-rs1427407, the lead GWAS variant of the erythroid *BCL11A* enhancer
-[@bauer2013; @canver2015], recovering its erythroid-specific signature
-and identifying *BCL11A* as the top causal target directly from
-AlphaGenome predictions.
+exposes the full pipeline without requiring R code. We illustrate the
+framework on rs1427407, the lead GWAS variant of the erythroid *BCL11A*
+enhancer that controls fetal haemoglobin silencing [@bauer2013;
+@canver2015], recovering its erythroid-specific signature and identifying
+*BCL11A* as the top causal target directly from AlphaGenome predictions.
 
 **Availability and implementation:** `https://github.com/KarimMarhaba/AlphaVaR`,
 released under the MIT licence, R $\geq$ 4.2.
 
 # Introduction
 
-AlphaGenome [@avsec2026alphagenome] is a unified deep-learning model that
-takes up to one megabase of DNA sequence as input and predicts thousands
-of functional tracks across eleven modalities — gene expression, splicing
+AlphaGenome [@avsec2026alphagenome] is a unified deep-learning model
+that takes up to one megabase of DNA sequence as input and predicts
+functional tracks across eleven modalities — gene expression, splicing
 patterns and junctions, chromatin accessibility (ATAC, DNase), histone
-marks, transcription factor binding, contact maps and others — at
-single-base-pair resolution. For each scored variant, the model emits a
-long-format table that crosses every modality with every supported tissue
-or cell-type assay, typically yielding tens of thousands of rows per
-variant together with both a *raw* effect score (magnitude) and a
-*quantile* score (rank against the genome-wide background).
+marks, transcription-factor binding, three-dimensional contact maps and
+others — at single-base-pair resolution. For each variant the model
+returns two complementary scores per track: a raw effect score
+reflecting the predicted magnitude of the change, and a quantile score
+expressing its rank against a genome-wide background.
 
-The official AlphaGenome software stack [@alphagenome_github] provides a
-Python SDK that performs model inference and offers a matplotlib library
-for inspecting individual tracks. Community projects extend this stack
-with screening utilities and language-model integrations. None of these
-treat the AlphaGenome output schema as a typed object on which a
-reproducible statistical and biological interpretation pipeline can be
-built, and no equivalent tooling exists for the R ecosystem.
+The richness of this output is also its central interpretive problem.
+A single non-coding variant typically produces tens of thousands of
+rows in AlphaGenome's long-format CSV export, distributed across all
+combinations of modality, tissue, cell type, and assay (Figure
+\@ref(fig:overview)A). Two researchers handed the same table will read
+it differently — and without a principled statistical layer, neither
+read is reproducible. Which of the thousands of tracks reflect the
+genuine biological signal, which tissues are most affected, and which
+target gene is most likely to be perturbed are questions that the raw
+output cannot answer on its own.
 
-AlphaVaR fills this gap. It treats the AlphaGenome output as a
-first-class typed dataset, enforces a single data contract through the
-entire pipeline, and answers the canonical scientific questions a
-researcher asks when handed such a table: *Which tissue is most
-affected? Which modality drives the signal? Which gene is the likely
-causal target? How tissue-specific is the effect?* — and conversely,
-when scoring a set of variants: *Which variant is the most likely
-causal one?*
+The official AlphaGenome software stack [@alphagenome_github] addresses
+the upstream side of this problem. It provides a Python SDK that
+performs model inference and a matplotlib library for inspecting
+individual tracks. Community projects extend this stack with screening
+utilities and language-model integrations. What is still missing is a
+downstream framework that treats AlphaGenome outputs as formally
+structured analytical objects and enables reproducible statistical and
+biological interpretation across modalities, tissues, and variants —
+particularly within the R ecosystem, where many human-genetics groups
+already perform their downstream analyses.
+
+Here, we present **AlphaVaR**, an R-native framework that closes this
+gap. It treats the AlphaGenome export as a first-class typed dataset
+and enforces a single data contract from import to report. AlphaVaR is
+designed to help address several central questions that arise when
+interpreting large-scale variant-effect predictions:
+
+- *Which tissues are most affected?*
+- *Which genomic modalities drive the signal?*
+- *Which gene is the most likely causal target?*
+- *How tissue-specific is the predicted effect?*
+
+Conversely, when evaluating multiple candidate variants in parallel,
+AlphaVaR enables prioritisation of the variants most likely to be
+causal. In the *Application* section we use a single benchmark variant,
+rs1427407, to walk through each of these questions in turn and
+demonstrate how AlphaVaR provides a defensible answer to each.
 
 # Implementation
 
-AlphaVaR is built around four layers (Figure \@ref(fig:overview)).
+To translate the high-dimensional AlphaGenome output into reproducible
+biological insight, AlphaVaR is built around four layers (Figure
+\@ref(fig:overview)): a typed data contract, a statistical engine, a
+causal-evidence pipeline, and three complementary user-facing
+interfaces.
 
 **Data contract.** The S3 class `AlphaVarSet` wraps a long-format
 `$data` table with the composite key `(variant_id, output_type,
 track_name)`, a cached `$stats` slot containing comparison results,
 summaries, and parameter records, and a `$meta` slot tracking the
-active score, filter history, and import provenance. Import is handled
-by `av_import_csv()`, which retains every column from the AlphaGenome
-export and converts low-cardinality metadata to factors for memory
-efficiency. `av_set_active_score()` switches between the raw and
-quantile score domains, ensuring that all reported statistics carry an
-explicit scoring context.
+active score, filter history, and import provenance (Figure
+\@ref(fig:overview)B). Import is handled by `av_import_csv()`, which
+retains every column from the AlphaGenome export and converts
+low-cardinality metadata to factors for memory efficiency.
+`av_set_active_score()` switches between the raw and quantile score
+domains, ensuring that all reported statistics carry an explicit
+scoring context.
 
 **Statistical engine.** `av_calc_enrichment()` combines Fisher's Exact
 Test for binary over-representation with a Wilcoxon Rank-Sum
@@ -120,45 +181,95 @@ comparison results are stored as self-contained entries in
 `$stats$comparisons[[name]]` with their own parameter list, preventing
 silent reuse of stale configurations.
 
-**Causal evidence pipeline.** `av_summarize()` is a generic aggregation
-engine with optional two-step weighted aggregation (`balance_by`) that
-corrects for AlphaGenome's track imbalance — for example, CHIP_HISTONE
-contributes roughly 15× as many tracks as CAGE, so a naive mean would
-be dominated by histone tracks regardless of biology.
-`av_summarize_regulatory_impact()` is the variant-level wrapper.
-`av_calc_pleiotropy()` quantifies tissue specificity through the
-coefficient of variation of maximum tissue scores and records the top
-tissue. `av_score_evidence()` assigns each variant a target gene
-through a hybrid two-tier procedure (Tier 1: AlphaGenome-annotated
-genes above a quantile threshold; Tier 2: nearest gene with exponential
-TSS-distance decay) and computes the final `alphavar_index`. Two
-scoring formulae are exposed: a data-driven mode (`max_abs_score ×
-confidence_modifier`, where `confidence_modifier = n_sig_tracks /
-n_tracks`) for publications and a heuristic weighted mode for
-interactive hypothesis exploration.
+**Causal-evidence pipeline.** The causal-evidence layer compresses the
+per-track statistical landscape into a single variant-level priority
+score, the $\mathrm{AlphaVaR\,Index}$. `av_summarize()` is a generic
+aggregation engine with optional two-step weighted aggregation
+(`balance_by`) that corrects for AlphaGenome's track imbalance — for
+example, CHIP\_HISTONE contributes roughly 15$\times$ as many tracks
+as CAGE, so a naive mean would be dominated by histone tracks
+regardless of biology. `av_summarize_regulatory_impact()` is the
+variant-level wrapper. `av_calc_pleiotropy()` quantifies tissue
+specificity through the coefficient of variation of maximum tissue
+scores and records the top tissue. `av_score_evidence()` then assigns
+each variant a target gene through a hybrid two-tier procedure
+(Tier 1: AlphaGenome-annotated genes above a quantile threshold;
+Tier 2: nearest gene with exponential transcription-start-site
+distance decay) and computes the final index.
 
-**Interfaces.** Eighteen `av_plot_*` functions render the full set of
-distribution, enrichment, locus, and causal-prioritisation views with a
-shared theme. The Shiny dashboard (`av_run_shiny()`) exposes the entire
-pipeline through seven tabs (Dashboard, Biological Landscape,
-Single-Group Enrichment, Genomic View, Data Explorer, Report Builder,
-Group Comparison) so that collaborators without R experience can
-reproduce every analysis. The Modular Report Builder compiles
-user-assembled `AlphaVarReportSpec` objects — serialisable to and from
-YAML — into reproducible RMarkdown reports.
+Two scoring formulae are exposed. The data-driven mode (`method =
+"data_driven"`, used for publication-grade ranking) is
 
-```{r overview, fig.cap = "AlphaVaR architecture. (A) The AlphaVarSet S3 data contract. (B) Pipeline from raw AlphaGenome CSV to biological interpretation, with the three user-facing surfaces (plot library, Shiny dashboard, modular RMarkdown reports).", out.width = "0.85\\linewidth", echo = FALSE, eval = file.exists("figures/figure1_overview.pdf")}
+\begin{equation}
+  \mathrm{AlphaVaR\,Index}_{\mathrm{data\_driven}}
+  = s_{\max} \cdot c \cdot d,
+  \qquad
+  c = \frac{n_{\mathrm{sig}}}{n_{\mathrm{tracks}}},
+  \qquad
+  d = \begin{cases}
+    1 & \text{(Tier 1)}\\[2pt]
+    \exp\!\left(-\dfrac{\ln 2 \cdot |\Delta_{\mathrm{TSS}}|}{h}\right) &
+    \text{(Tier 2)}
+  \end{cases}
+  (\#eq:avindex-simple)
+\end{equation}
+
+while the heuristic mode (`method = "weighted"`, used for interactive
+hypothesis exploration in the Shiny dashboard) additionally applies
+user-tunable weights for genomic region, modality, and biosample type
+to the Tier 2 path
+
+\begin{equation}
+  \mathrm{AlphaVaR\,Index}_{\mathrm{weighted}}
+  = s_{\max} \cdot w_{\mathrm{region}} \cdot w_{\mathrm{modality}}
+    \cdot w_{\mathrm{biosample}} \cdot d.
+  (\#eq:avindex-expert)
+\end{equation}
+
+Here $s_{\max}$ is the maximum absolute per-track score for the
+variant, $n_{\mathrm{sig}}$ and $n_{\mathrm{tracks}}$ are the number of
+significant and total tracks contributing evidence, $\Delta_{\mathrm{TSS}}$
+is the variant-to-TSS distance for Tier 2 assignments, $h$ is the
+distance half-life (default 50 kb), and the $w_\cdot$ terms are the
+user-tunable weights inspected and adjusted through the Shiny UI.
+
+**Visualisation, interactivity, and reporting.** To make the
+high-dimensional AlphaGenome output legible at every level, eighteen
+`av_plot_*` functions render distribution, enrichment, locus, and
+causal-prioritisation views with a shared `ggplot2`-based theme. To
+make these analyses accessible to wet-lab collaborators without R
+experience, `av_run_shiny()` launches a dashboard that exposes the
+entire pipeline through eight tabs (Dashboard, Biological Landscape,
+Causal Prioritization, Single-Group Enrichment, Group Comparison,
+Genomic View, Data Explorer, Report Builder; Figure
+\@ref(fig:shinytab)). The Causal Prioritization tab in particular
+implements a two-stage reactive design that separates the slow
+aggregation, pleiotropy, and gene-annotation steps from the fast
+re-scoring slider, so users can interactively adjust the weights of
+equation \@ref(eq:avindex-expert) without re-running the full pipeline.
+Finally, to make every analysis reproducible across collaborators and
+versionable in git, the Modular Report Builder compiles user-assembled
+`AlphaVarReportSpec` objects — serialisable to and from YAML — into
+RMarkdown reports.
+
+```{r overview, fig.cap = "AlphaVaR architecture. (A) A representative slice of the raw AlphaGenome CSV export for a single non-coding variant, illustrating the long-format modality $\\times$ tissue $\\times$ track structure that motivates a typed downstream framework. (B) The AlphaVarSet S3 data contract: a tibble of variant scores, a cached results slot, and a metadata slot tracking the active score, filter history, and import provenance. (C) Pipeline from raw AlphaGenome CSV through the statistical engine and causal-evidence layer to the three user-facing surfaces (plot library, Shiny dashboard, modular RMarkdown reports).", out.width = "0.92\\linewidth", echo = FALSE, eval = file.exists("figures/figure1_overview.pdf")}
 knitr::include_graphics("figures/figure1_overview.pdf")
 ```
 
-# Application: the *BCL11A* erythroid enhancer
+# Application: rs1427407 in the *BCL11A* enhancer, a regulator of fetal haemoglobin silencing
 
-We applied AlphaVaR to rs1427407 (chr2:60718043:G>T, hg38), the lead
-GWAS variant of the *BCL11A* erythroid enhancer responsible for fetal
-haemoglobin silencing in adult erythroid cells [@bauer2013;
-@canver2015]. AlphaGenome scores for this single variant span
-32{,}898 tracks across eight modalities and were imported and
-processed through the full AlphaVaR pipeline.
+To illustrate how AlphaVaR answers the four questions raised in the
+Introduction in practice, we applied the framework to rs1427407
+(chr2:60718043:G>T, hg38), the lead GWAS variant of the *BCL11A*
+erythroid enhancer. *BCL11A* encodes a zinc-finger transcriptional
+repressor that, in adult erythroid cells, silences the $\gamma$-globin
+genes and so represses fetal haemoglobin; disruption of its erythroid
++58 kb enhancer — the regulatory element in which rs1427407 sits —
+de-represses fetal haemoglobin and is therapeutically exploited in
+sickle-cell disease and $\beta$-thalassaemia [@bauer2013; @canver2015].
+AlphaGenome scores for this single variant span 32,898 tracks across
+eight modalities and were imported and processed through the full
+AlphaVaR pipeline.
 
 ```{r demo, eval = FALSE, echo = TRUE}
 library(AlphaVaR)
@@ -169,82 +280,141 @@ obj <- av_import_csv(
 )
 obj <- av_annotate_genes(obj)
 
-# Global modality enrichment
+# Panel A: modality-level enrichment
 obj <- av_calc_enrichment(obj, group_by = "output_type")
-# Tissue / biosample enrichment
+panel_a <- av_plot_enrichment_bar(obj, top_n = 8)
+
+# Panel B: biosample-level enrichment
 obj <- av_calc_enrichment(obj, group_by = "biosample_name")
+panel_b <- av_plot_enrichment_bar(obj, top_n = 10)
 
-# Targeted drill-down to K562 CHIP_TF tracks
-obj_k562_tf <- av_subset(obj, modality == "CHIP_TF" & biosample_name == "K562",
-                         .description = "K562 TF ChIP-seq only")
-
-# Regulatory impact pipeline
+# Variant-level regulatory impact, tissue specificity, and causal target
 obj <- av_summarize_regulatory_impact(obj)
 obj <- av_calc_pleiotropy(obj)
-obj <- av_score_evidence(obj, method = "simple")
+obj <- av_score_evidence(obj, method = "data_driven")
 
-panel_a <- av_plot_locus(obj, gene_name = "BCL11A")
-panel_b <- av_plot_enrichment_bar(obj)
+# Panel C: targeted drill-down to TF ChIP-seq tracks within K562 cells
+obj_k562_tf <- av_subset(
+  obj,
+  output_type == "CHIP_TF" & biosample_name == "K562",
+  .description = "K562 TF ChIP-seq only"
+)
 panel_c <- av_plot_ranking(
   obj_k562_tf,
   group_by    = "transcription_factor",
   abs_score   = TRUE,
   orientation = "horizontal"
 )
-panel_d <- av_plot_directionality(
-  obj,
-  facet_by      = "output_type",
-  filter_groups = c("CHIP_TF", "ATAC", "CAGE", "CHIP_HISTONE")
-)
+
+# Panel D: tissue specificity of rs1427407 against the cohort distribution
+panel_d <- av_plot_pleiotropy_impact(obj)
 ```
 
-```{r casefig, echo = FALSE, fig.cap = "AlphaVaR applied to rs1427407 (BCL11A erythroid enhancer, chr2:60718043 G>T). (A) Locus view of the variant. (B) Modality-level enrichment bar chart: ATAC (OR = 38.2) and CONTACT\\_MAPS (OR = $\\infty$) dominate, confirming a strong chromatin-accessibility and 3D-architecture effect; CHIP\\_TF is also significantly enriched (OR = 1.91). (C) Ranking of TF ChIP-seq tracks in K562 by absolute effect score: GATA2, GATA1, and TAL1 — the canonical erythroid regulators disrupted at the BCL11A DHS+58 enhancer — occupy the top positions. (D) Effect-directionality histogram by modality, revealing a predominantly positive (gain-of-signal) effect across ATAC and CHIP tracks.", out.width = "\\linewidth"}
+```{r casefig, echo = FALSE, fig.cap = "AlphaVaR applied to rs1427407 (BCL11A erythroid +58 kb enhancer, chr2:60718043 G>T). (A) Modality-level Fisher enrichment, answering \\textit{which modalities drive the signal}: ATAC ($\\mathrm{OR} = 38.2$) and CONTACT\\_MAPS ($\\mathrm{OR} = \\infty$) dominate, with CHIP\\_TF also significantly enriched ($\\mathrm{OR} = 1.91$). (B) Biosample-level enrichment, answering \\textit{which tissues are most affected}: erythroid K562 cells and other haematopoietic biosamples occupy the top of the ranking. (C) Targeted drill-down within K562 cells: TF ChIP-seq tracks ranked by absolute predicted effect score recover GATA2, GATA1, and TAL1 — the canonical erythroid regulators known to occupy the BCL11A +58 enhancer — as the top hits, supplying a mechanistic read on \\textit{which factors mediate the predicted disruption}. (D) Pleiotropy plot, answering \\textit{how tissue-specific the effect is}: rs1427407 falls in the high-CV regime, consistent with a tissue-selective rather than constitutive regulatory effect.", out.width = "\\linewidth"}
 knitr::include_graphics("figures/figure2_bcl11a_case_study.pdf")
 ```
 
-The global modality enrichment flags rs1427407 as a strong
-chromatin-accessibility and 3D-architecture variant (ATAC
-OR = 38.2, $-\log_{10}(p_\text{adj}) = 72$; CONTACT\_MAPS
-OR = $\infty$; CHIP\_TF OR = 1.91, $-\log_{10}(p_\text{adj}) = 61$).
-A targeted drill-down using `av_subset()` to K562 CHIP\_TF tracks
-then recovers the molecular mechanism reported by @bauer2013 and
-@canver2015: among the most strongly affected transcription-factor
-binding sites in K562 are GATA2 (quantile score 0.945), GATA1
-(0.922), and TAL1 (0.828) — precisely the erythroid-lineage
-regulators that anchor the BCL11A +58 enhancer and whose
-occupancy is disrupted by the T allele. This two-step approach
-(broad enrichment screen followed by targeted subsetting) exemplifies
-how AlphaVaR combines global statistical analysis with biological
-drill-down. The same workflow is fully reproducible interactively via
-`av_run_shiny(obj)` and is captured verbatim in a versionable report
-through `av_create_report(obj, custom_template = spec)`.
+*Which genomic modalities drive the signal?* The global modality
+enrichment flagged rs1427407 as a strong chromatin-accessibility and
+three-dimensional-architecture variant (Figure \@ref(fig:casefig)A;
+ATAC $\mathrm{OR} = 38.2$, $-\log_{10}(p_{\mathrm{adj}}) = 72$;
+CONTACT\_MAPS $\mathrm{OR} = \infty$; CHIP\_TF $\mathrm{OR} = 1.91$,
+$-\log_{10}(p_{\mathrm{adj}}) = 61$). This pointed toward a non-coding
+regulatory perturbation rather than a coding lesion and motivated the
+modality-stratified analyses below.
+
+*Which tissues are most affected?* Biosample-level enrichment (Figure
+\@ref(fig:casefig)B) confirmed an erythroid-skewed footprint, with
+K562 cells — a chronic-myeloid-leukaemia-derived erythroid model line
+— and other haematopoietic biosamples occupying the top of the
+ranking. Because the *BCL11A* +58 kb enhancer is itself
+erythroid-specific [@bauer2013], we treated K562 cells as the most
+biologically relevant biosample for the next, mechanistic step.
+
+*Which factors mechanistically drive the effect?* We restricted the
+subsequent track-level analysis to TF ChIP-seq tracks in K562 cells
+using `av_subset()` and ranked tracks by predicted absolute effect
+(Figure \@ref(fig:casefig)C). The top-ranked factors — GATA2 (quantile
+score 0.945), GATA1 (0.922), and TAL1 (0.828) — are precisely the
+master erythroid regulators previously shown to occupy the BCL11A +58
+enhancer in primary erythroid cells [@bauer2013; @canver2015], lending
+direct biological validity to the AlphaGenome-derived ranking.
+
+*How tissue-specific is the predicted effect?* The pleiotropy panel
+(Figure \@ref(fig:casefig)D) places rs1427407 in the high-CV regime,
+consistent with a tissue-selective rather than constitutive regulatory
+effect; the highest-scoring biosample agrees with the erythroid
+assignment from panel B.
+
+*Which gene is the most likely causal target?* Running
+`av_score_evidence(method = "data_driven")` to compute
+equation \@ref(eq:avindex-simple) for this variant returns *BCL11A*
+itself as the Tier 1 target, recovering — directly from AlphaGenome
+predictions and without manual curation — the gene whose enhancer was
+in fact mapped experimentally [@bauer2013; @canver2015].
+
+Taken together, this walk-through illustrates how AlphaVaR combines a
+global statistical screen with biology-led drill-down to translate
+tens of thousands of AlphaGenome tracks into a small, defensible set
+of biological claims. The same workflow is fully reproducible
+interactively through `av_run_shiny(obj)` (Figure \@ref(fig:shinytab))
+and is captured verbatim in a versionable report through
+`av_create_report(obj, custom_template = spec)`; the report rendered
+on this variant is provided as Supplementary Note S1.
+
+```{r shinytab, echo = FALSE, fig.cap = "The AlphaVaR Shiny dashboard, Causal Prioritization tab, run on rs1427407. In this tab users can (i) filter the working AlphaVarSet from the sidebar, (ii) trigger the slow regulatory-impact and pleiotropy pipeline once with the Stage-1 button, (iii) interactively adjust the heuristic weights of equation \\@ref(eq:avindex-expert) through the sliders to inspect how each weight class shifts the variant ranking, and (iv) export the resulting prioritisation table or push it directly into the Modular Report Builder for a reproducible PDF report.", out.width = "0.92\\linewidth", eval = file.exists("figures/figure3_shiny_prioritization.png")}
+knitr::include_graphics("figures/figure3_shiny_prioritization.png")
+```
 
 # Discussion
 
-The AlphaGenome ecosystem currently centres on a Python SDK and a
-per-modality matplotlib visualisation library [@alphagenome_github],
-with community contributions focused on language-model integration and
-expression screening. AlphaVaR is, to our knowledge, the first
-R-native framework for the downstream interpretation of AlphaGenome
-outputs, and it closes two specific gaps in the existing tooling: a
-rigorous cross-modality and cross-tissue statistical layer with
-multiple-testing control and effect-size reporting, and an interactive
-interface that exposes the complete pipeline to collaborators without
-programming experience. AlphaVaR is complementary to variant-centric
-predictors such as CADD, REVEL or AlphaMissense — these address protein
-coding consequences and do not model the modality $\times$ tissue
-$\times$ track structure that AlphaGenome produces.
+For a researcher handed an AlphaGenome export, the central practical
+question is rarely whether a variant has *some* predicted effect — the
+high-dimensional output almost guarantees it — but rather which of
+those effects is statistically robust, biologically interpretable, and
+worth pursuing. The current AlphaGenome ecosystem centres on a Python
+SDK and a per-modality matplotlib visualisation library
+[@alphagenome_github], with community contributions focused on
+language-model integration and expression screening, and it leaves
+this downstream layer to the end user. AlphaVaR is, to our knowledge,
+the first R-native framework that fills this role. It closes two
+specific gaps in the existing tooling: a rigorous cross-modality and
+cross-tissue statistical layer with multiple-testing control and
+effect-size reporting, and an interactive interface that exposes the
+complete pipeline to collaborators without programming experience.
+AlphaVaR is complementary to variant-centric predictors such as CADD,
+REVEL, or AlphaMissense, which address protein-coding consequences and
+do not model the modality $\times$ tissue $\times$ track structure
+that AlphaGenome produces.
 
 By compressing tens of thousands of tracks per variant into compact,
-interpretable tissue, modality and target signatures, AlphaVaR
+interpretable tissue, modality, and target signatures, AlphaVaR
 accelerates hypothesis generation about regulatory mechanisms,
-therapeutic targets and the genetic basis of clinical phenotypes,
+therapeutic targets, and the genetic basis of clinical phenotypes,
 without itself making clinical recommendations.
 
 Future development will track AlphaGenome model updates and new
 modalities, extend support to multi-CSV cohort workflows, and pursue
-Bioconductor submission to integrate with the broader R-based
-genomics ecosystem.
+Bioconductor submission to integrate with the broader R-based genomics
+ecosystem.
+
+# Availability and supplementary materials {-}
+
+AlphaVaR is released under the MIT licence and is publicly available
+at `https://github.com/KarimMarhaba/AlphaVaR`. The package requires
+R $\geq 4.2$ and depends on `dplyr`, `tidyr`, `ggplot2`, `shiny`,
+`rmarkdown`, and `GenomicRanges`. The version used to generate the
+results in this manuscript is archived at the same repository under a
+tagged release.
+
+**Supplementary Note S1** (`supplementary/S1_bcl11a_report.pdf`)
+provides the full AlphaVaR Modular Report rendered on rs1427407,
+including all enrichment tables, complete biosample rankings, the
+target-gene assignment trace, and the parameters used at each
+pipeline step. The report is itself an artefact of the framework
+(produced by `av_create_report()` on the same `AlphaVarSet` used in
+the *Application* section) and so doubles as a worked example of the
+report builder.
 
 # Funding and conflicts {-}
 

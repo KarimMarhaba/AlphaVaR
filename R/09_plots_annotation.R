@@ -17,17 +17,23 @@
 #'   \code{av_annotate_regions()}.
 #' @param type Character. One of \code{"region"}, \code{"tss"}, or
 #'   \code{"custom"}.
+#' @param proximal_window Integer (bp). For \code{type = "tss"} only:
+#'   half-width of the window around the TSS used to compute the
+#'   "proximal" fraction shown in the subtitle. Default \code{2000} matches
+#'   the promoter definition used by \code{av_annotate_genes()}.
 #'
 #' @return A \code{ggplot} object.
 #' @eval AlphaVaR:::av_doc_plot_info("annotation_region")
 #' @export
-#' @importFrom ggplot2 ggplot aes geom_bar geom_density coord_flip labs
+#' @importFrom ggplot2 ggplot aes geom_bar geom_histogram coord_flip labs
 #'   theme_minimal theme element_text scale_fill_manual scale_x_continuous
 #'   annotate geom_vline geom_col after_stat
 #' @importFrom dplyr filter mutate count summarize across any_of n
 #' @importFrom tidyr pivot_longer
-#' @importFrom rlang .data
-#' @importFrom scales pseudo_log_trans comma
+#' @importFrom rlang .data warn %||%
+#' @importFrom scales pseudo_log_trans comma viridis_pal
+#' @importFrom forcats fct_reorder
+#' @importFrom tibble tibble
 #'
 #' @examples
 #' \dontrun{
@@ -39,9 +45,10 @@
 #' obj <- av_annotate_regions(obj, "hars.bed", label = "is_HAR")
 #' av_plot_annotation(obj, type = "custom")
 #' }
-av_plot_annotation <- function(obj, type = c("region", "tss", "custom")) {
+av_plot_annotation <- function(obj,
+                               type = c("region", "tss", "custom"),
+                               proximal_window = 2000) {
 
-  # --- Validation ---
   if (!inherits(obj, "AlphaVarSet")) {
     stop("Input must be an AlphaVarSet object.")
   }
@@ -49,15 +56,11 @@ av_plot_annotation <- function(obj, type = c("region", "tss", "custom")) {
 
   switch(type,
     "region" = .plot_annotation_region(obj),
-    "tss"    = .plot_annotation_tss(obj),
+    "tss"    = .plot_annotation_tss(obj, proximal_window = proximal_window),
     "custom" = .plot_annotation_custom(obj)
   )
 }
 
-
-# ===========================================================================
-# Internal: Region Type Distribution
-# ===========================================================================
 
 #' @noRd
 .plot_annotation_region <- function(obj) {
@@ -70,7 +73,6 @@ av_plot_annotation <- function(obj, type = c("region", "tss", "custom")) {
     )
   }
 
-  # Define hierarchy order and Nature-style palette
   region_levels <- c("cds", "5utr", "3utr", "intron", "promoter", "intergenic")
   region_labels <- c(
     "cds"         = "CDS (Exon)",
@@ -89,8 +91,18 @@ av_plot_annotation <- function(obj, type = c("region", "tss", "custom")) {
     "intergenic"  = "#95A5A6"
   )
 
+  n_before <- nrow(obj$data)
   plot_dat <- obj$data |>
-    dplyr::filter(!is.na(.data[["region_type"]])) |>
+    dplyr::filter(!is.na(.data[["region_type"]]))
+  n_after <- nrow(plot_dat)
+  if (n_after < n_before) {
+    rlang::warn(sprintf(
+      "Dropped %d of %d rows with NA region_type.",
+      n_before - n_after, n_before
+    ))
+  }
+
+  plot_dat <- plot_dat |>
     dplyr::mutate(
       region_type = factor(
         .data[["region_type"]],
@@ -104,7 +116,7 @@ av_plot_annotation <- function(obj, type = c("region", "tss", "custom")) {
     )
 
   ggplot2::ggplot(plot_dat, ggplot2::aes(
-    x = stats::reorder(.data[["region_type"]], .data[["n_variants"]]),
+    x = forcats::fct_reorder(.data[["region_type"]], .data[["n_variants"]]),
     y = .data[["n_variants"]],
     fill = .data[["region_type"]]
   )) +
@@ -121,7 +133,7 @@ av_plot_annotation <- function(obj, type = c("region", "tss", "custom")) {
     ggplot2::scale_y_continuous(expand = ggplot2::expansion(mult = c(0, 0.3))) +
     ggplot2::labs(
       title = "Genomic Region Distribution",
-      subtitle = paste0("N = ", scales::comma(sum(plot_dat$n_variants)), " annotated entries"),
+      subtitle = paste0("N = ", scales::comma(sum(plot_dat[["n_variants"]])), " annotated entries"),
       x = NULL,
       y = "Number of Entries"
     ) +
@@ -132,12 +144,8 @@ av_plot_annotation <- function(obj, type = c("region", "tss", "custom")) {
 }
 
 
-# ===========================================================================
-# Internal: Distance to TSS Density
-# ===========================================================================
-
 #' @noRd
-.plot_annotation_tss <- function(obj) {
+.plot_annotation_tss <- function(obj, proximal_window = 2000) {
 
   if (!"dist_to_tss" %in% names(obj$data)) {
     stop(
@@ -147,26 +155,49 @@ av_plot_annotation <- function(obj, type = c("region", "tss", "custom")) {
     )
   }
 
+  n_before <- nrow(obj$data)
   plot_dat <- obj$data |>
     dplyr::filter(!is.na(.data[["dist_to_tss"]]))
-
   n_total <- nrow(plot_dat)
-  n_proximal <- sum(abs(plot_dat$dist_to_tss) <= 2000)
+  if (n_total < n_before) {
+    rlang::warn(sprintf(
+      "Dropped %d of %d rows with NA dist_to_tss.",
+      n_before - n_total, n_before
+    ))
+  }
+
+  n_proximal <- sum(abs(plot_dat[["dist_to_tss"]]) <= proximal_window)
+
+  # Bin edges placed on the pseudo-log grid so each bar covers an equal slice
+  # of the log-scaled x-axis. Honest counts per bin; geom_density would compute
+  # the KDE in linear space and visually distort it on the pseudo-log axis.
+  tss_trans <- scales::pseudo_log_trans(sigma = 100, base = 10)
+  anchor_breaks <- c(-1e6, -1e5, -1e4, -1e3, 0, 1e3, 1e4, 1e5, 1e6)
+  # 60 bins across the pseudo-log range: ~7 per anchor decade, dense enough
+  # near TSS to resolve promoter-core structure without bar clutter at extremes.
+  bin_edges <- tss_trans$inverse(seq(
+    tss_trans$transform(-1e6),
+    tss_trans$transform(1e6),
+    length.out = 61
+  ))
 
   ggplot2::ggplot(plot_dat, ggplot2::aes(x = .data[["dist_to_tss"]])) +
-    ggplot2::geom_density(
-      fill = "#3498DB", alpha = 0.5, color = "#2C3E50", linewidth = 0.6
+    ggplot2::geom_histogram(
+      breaks = bin_edges,
+      fill = "#3498DB", alpha = 0.6, color = "#2C3E50", linewidth = 0.2
     ) +
     ggplot2::geom_vline(
       xintercept = 0, linetype = "dashed", color = "#E74C3C", linewidth = 0.7
     ) +
     ggplot2::annotate(
       "text", x = 0, y = Inf, label = "TSS",
-      vjust = 2, hjust = -0.2, color = "#E74C3C", fontface = "bold", size = .av_scaled_size(4)
+      vjust = 1.5, hjust = -0.1, color = "#E74C3C", fontface = "bold", size = .av_scaled_size(4)
     ) +
     ggplot2::scale_x_continuous(
-      trans = scales::pseudo_log_trans(sigma = 100, base = 10),
-      breaks = c(-1e6, -1e5, -1e4, -1e3, 0, 1e3, 1e4, 1e5, 1e6),
+      # sigma = 100 bp: linear within the promoter core, log10 beyond, so
+      # near-TSS bins are readable without compressing distal CRE signal.
+      trans = tss_trans,
+      breaks = anchor_breaks,
       labels = function(x) {
         ifelse(x == 0, "0",
           paste0(ifelse(x > 0, "+", ""), scales::comma(x))
@@ -177,29 +208,27 @@ av_plot_annotation <- function(obj, type = c("region", "tss", "custom")) {
       title = "Distance to Nearest Transcription Start Site",
       subtitle = paste0(
         "N = ", scales::comma(n_total), " entries | ",
-        scales::comma(n_proximal), " within \u00b12 kb of TSS (",
+        scales::comma(n_proximal), " within \u00b1",
+        scales::comma(proximal_window), " bp of TSS (",
         round(n_proximal / n_total * 100, 1), "%)"
       ),
       x = "Distance to TSS (bp, symmetric log scale)",
-      y = "Density"
+      y = "Number of entries"
     ) +
     av_theme_alpha()
 }
 
 
-# ===========================================================================
-# Internal: Custom Region Overlap Summary
-# ===========================================================================
-
 #' @noRd
 .plot_annotation_custom <- function(obj) {
 
-  # Auto-detect boolean columns with is_* or in_* prefix
-
-custom_cols <- grep("^(is_|in_)", names(obj$data), value = TRUE)
+  # Registry-driven: av_annotate_regions() records each label in
+  # obj$meta$custom_regions, so detection no longer depends on the is_/in_
+  # naming convention. intersect() guards against columns dropped by av_subset().
+  custom_cols <- obj$meta$custom_regions %||% character(0)
+  custom_cols <- intersect(custom_cols, names(obj$data))
   custom_cols <- custom_cols[vapply(obj$data[custom_cols], is.logical, logical(1))]
 
-  # Graceful fallback: return informative empty plot
   if (length(custom_cols) == 0) {
     return(
       ggplot2::ggplot() +
@@ -215,13 +244,17 @@ custom_cols <- grep("^(is_|in_)", names(obj$data), value = TRUE)
 
   n_total <- nrow(obj$data)
 
-  # Count TRUE per custom column
   counts <- vapply(custom_cols, function(col) {
-    sum(obj$data[[col]], na.rm = TRUE)
+    sum(obj$data[[col]])
   }, integer(1))
 
-  plot_dat <- dplyr::tibble(
-    region = gsub("^(is_|in_)", "", custom_cols),
+  # Strip the is_/in_ prefix when present so the bar labels read naturally;
+  # otherwise display the registry label verbatim.
+  has_prefix <- grepl("^(is_|in_)", custom_cols)
+  display <- ifelse(has_prefix, sub("^(is_|in_)", "", custom_cols), custom_cols)
+
+  plot_dat <- tibble::tibble(
+    region = display,
     label  = custom_cols,
     n_overlap = counts,
     pct = counts / n_total * 100
@@ -230,7 +263,6 @@ custom_cols <- grep("^(is_|in_)", names(obj$data), value = TRUE)
       region = forcats::fct_reorder(.data[["region"]], .data[["n_overlap"]])
     )
 
-  # Color palette: generate from viridis for arbitrary number of regions
   n_cols <- nrow(plot_dat)
   palette <- scales::viridis_pal(option = "D")(max(n_cols, 3))[seq_len(n_cols)]
 
@@ -248,7 +280,7 @@ custom_cols <- grep("^(is_|in_)", names(obj$data), value = TRUE)
       hjust = -0.1, size = .av_scaled_size(3.5), fontface = "bold"
     ) +
     ggplot2::coord_flip(clip = "off") +
-    ggplot2::scale_fill_manual(values = stats::setNames(palette, levels(plot_dat$region)), guide = "none") +
+    ggplot2::scale_fill_manual(values = stats::setNames(palette, levels(plot_dat[["region"]])), guide = "none") +
     ggplot2::scale_y_continuous(expand = ggplot2::expansion(mult = c(0, 0.35))) +
     ggplot2::labs(
       title = "Custom Region Overlap",

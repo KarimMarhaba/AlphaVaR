@@ -48,7 +48,7 @@ print(fisher_mod[order(-fisher_mod$neg_log10_fdr), ])
 cat("\n== Regulatory impact -> Pleiotropy -> Evidence\n")
 obj <- av_summarize_regulatory_impact(obj)
 obj <- av_calc_pleiotropy(obj)
-obj <- av_score_evidence(obj, method = "simple")
+obj <- av_score_evidence(obj, method = "data_driven")
 
 summary_tbl <- obj$stats$summary[["variant_id"]]
 cat("\nVariant evidence summary (key columns):\n")
@@ -68,42 +68,51 @@ save_fig <- function(p, name, w = 7, h = 5) {
   cat("  wrote", path, "\n")
 }
 
-p_locus <- tryCatch(
-  av_plot_locus(obj, gene_name = "BCL11A"),
-  error = function(e) { cat("  locus plot skipped:", conditionMessage(e), "\n"); NULL }
+# Panel A: modality-level Fisher enrichment.
+# av_plot_enrichment_bar reads the most recently computed enrichment, so we
+# recompute by output_type immediately before plotting.
+obj <- av_calc_enrichment(obj, group_by = "output_type")
+p_modality <- tryCatch(
+  av_plot_enrichment_bar(obj, top_n = 8),
+  error = function(e) { cat("  modality plot skipped:", conditionMessage(e), "\n"); NULL }
 )
-if (!is.null(p_locus)) save_fig(p_locus, "panel_a_locus")
+if (!is.null(p_modality)) save_fig(p_modality, "panel_a_modality_enrichment")
 
-p_tissue <- tryCatch(
-  av_plot_tissue_enrichment(obj),
-  error = function(e) { cat("  tissue plot skipped:", conditionMessage(e), "\n"); NULL }
+# Panel B: biosample-level Fisher enrichment.
+obj <- av_calc_enrichment(obj, group_by = "biosample_name")
+p_biosample <- tryCatch(
+  av_plot_enrichment_bar(obj, top_n = 10),
+  error = function(e) { cat("  biosample plot skipped:", conditionMessage(e), "\n"); NULL }
 )
-if (!is.null(p_tissue)) save_fig(p_tissue, "panel_b_tissue", w = 7, h = 6)
+if (!is.null(p_biosample)) save_fig(p_biosample, "panel_b_biosample_enrichment", w = 7, h = 6)
 
-p_dir <- tryCatch(
-  av_plot_directionality(
-    obj,
-    facet_by      = "output_type",
-    filter_groups = intersect(
-      unique(as.character(obj$data$output_type)),
-      c("CHIP_TF", "ATAC", "CAGE", "CHIP_HISTONE")
-    )
-  ),
-  error = function(e) { cat("  directionality plot skipped:", conditionMessage(e), "\n"); NULL }
+# Panel C: K562 TF ChIP-seq ranking.
+obj_k562_tf <- av_subset(
+  obj,
+  output_type == "CHIP_TF" & biosample_name == "K562",
+  .description = "K562 TF ChIP-seq only"
 )
-if (!is.null(p_dir)) save_fig(p_dir, "panel_c_directionality")
+p_ranking <- tryCatch(
+  av_plot_ranking(obj_k562_tf,
+                  group_by    = "transcription_factor",
+                  abs_score   = TRUE,
+                  orientation = "horizontal"),
+  error = function(e) { cat("  ranking plot skipped:", conditionMessage(e), "\n"); NULL }
+)
+if (!is.null(p_ranking)) save_fig(p_ranking, "panel_c_k562_tf_ranking")
 
+# Panel D: pleiotropy / tissue specificity.
 p_pleio <- tryCatch(
   av_plot_pleiotropy_impact(obj),
   error = function(e) { cat("  pleiotropy plot skipped:", conditionMessage(e), "\n"); NULL }
 )
 if (!is.null(p_pleio)) save_fig(p_pleio, "panel_d_pleiotropy")
 
-# Composite Figure 2 (2x2)
-panels <- Filter(Negate(is.null), list(p_locus, p_tissue, p_dir, p_pleio))
+panels <- Filter(Negate(is.null), list(p_modality, p_biosample, p_ranking, p_pleio))
 if (length(panels) == 4) {
   fig2 <- (panels[[1]] | panels[[2]]) / (panels[[3]] | panels[[4]]) +
-    plot_annotation(tag_levels = "A")
+    plot_annotation(tag_levels = "A") &
+    theme(plot.tag = element_text(size = 14, face = "bold"))
   save_fig(fig2, "figure2_bcl11a_case_study", w = 14, h = 11)
 }
 

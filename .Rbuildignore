@@ -10,3 +10,5 @@
 ^paper$
 ^\.venv$
 ^inst/extdata/archive$
+^\.claude$
+^CLAUDE\.md$
