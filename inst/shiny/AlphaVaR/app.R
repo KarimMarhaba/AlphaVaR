@@ -345,13 +345,13 @@ ui <- page_sidebar(
           hr(),
           
           selectInput("prio_method", "Scoring Method:",
-                      choices = c("Simple (Data-Driven)" = "simple",
-                                  "Custom Weights (Interactive)" = "expert"),
-                      selected = "simple"),
-          
-          # --- Expert Mode Sliders (C2: Data-driven via renderUI) ---
+                      choices = c("Data-Driven (default)" = "data_driven",
+                                  "Custom Weights (Interactive)" = "weighted"),
+                      selected = "data_driven"),
+
+          # --- Weighted Mode Sliders (C2: Data-driven via renderUI) ---
           conditionalPanel(
-            condition = "input.prio_method == 'expert'",
+            condition = "input.prio_method == 'weighted'",
             uiOutput("prio_expert_sliders")
           )
         ),
@@ -1465,7 +1465,7 @@ server <- function(input, output, session) {
 
     tagList(
       .make_sliders(cats$region,    "Region Weights"),
-      .make_sliders(cats$output_type,  "Modality Weights"),
+      .make_sliders(cats$modality,  "Modality Weights"),
       .make_sliders(cats$biosample, "Biosample Weights")
     )
   })
@@ -1533,14 +1533,14 @@ server <- function(input, output, session) {
   
   # C2: Dynamic debounced expert inputs — collect all slider values by key
   prio_inputs_d <- shiny::debounce(shiny::reactive({
-    method <- input$prio_method %||% "simple"
+    method <- input$prio_method %||% "data_driven"
     weights <- list(method = method)
 
-    if (method == "expert") {
+    if (method == "weighted") {
       obj <- current_obj()
       if (!is.null(obj)) {
         cats <- av_get_weight_categories(obj)
-        all_keys <- c(names(cats$region), names(cats$output_type), names(cats$biosample))
+        all_keys <- c(names(cats$region), names(cats$modality), names(cats$biosample))
         for (key in all_keys) {
           weights[[key]] <- input[[paste0("prio_w_", key)]]
         }
@@ -1548,16 +1548,16 @@ server <- function(input, output, session) {
     }
     weights
   }), millis = 300)
-  
+
   observe({
     base <- prioritization_base()
     req(base)
-    
+
     params <- prio_inputs_d()
-    method <- params$method %||% "simple"
-    
+    method <- params$method %||% "data_driven"
+
     tryCatch({
-      if (method == "expert") {
+      if (method == "weighted") {
         # Build weight lists dynamically from slider inputs
         cats <- av_get_weight_categories(base)
 
@@ -1567,10 +1567,10 @@ server <- function(input, output, session) {
         names(region_w) <- names(cats$region)
         region_w[["default"]] <- 0.5
 
-        modality_w <- lapply(names(cats$output_type), function(k) {
-          params[[k]] %||% cats$output_type[[k]]
+        modality_w <- lapply(names(cats$modality), function(k) {
+          params[[k]] %||% cats$modality[[k]]
         })
-        names(modality_w) <- names(cats$output_type)
+        names(modality_w) <- names(cats$modality)
         modality_w[["default"]] <- 0.7
 
         biosample_w <- lapply(names(cats$biosample), function(k) {
@@ -1581,13 +1581,13 @@ server <- function(input, output, session) {
 
         scored <- av_score_evidence(
           base,
-          method = "expert",
+          method = "weighted",
           region_weights    = region_w,
           modality_weights  = modality_w,
           biosample_weights = biosample_w
         )
       } else {
-        scored <- av_score_evidence(base, method = "simple")
+        scored <- av_score_evidence(base, method = "data_driven")
       }
       
       current_obj(scored)
@@ -1665,8 +1665,7 @@ server <- function(input, output, session) {
         size = 3
       ) +
       ggplot2::scale_color_manual(
-        values = c("Tier 1 (Direct)" = "#18BC9C",
-                   "Tier 2 (Distal)" = "#E74C3C")
+        values = AlphaVaR:::.av_tier_colors
       ) +
       ggplot2::labs(
         x     = "Pleiotropy Index (CV)",

@@ -1,12 +1,3 @@
-# ===========================================================================
-# 06_viz_causal_prioritization.R — Causal Prioritization Visualizations
-# ===========================================================================
-# Plotting helpers for the causal evidence pipeline (15/16/17):
-#   av_plot_pleiotropy_impact()   — Impact vs Pleiotropy scatter
-#   av_plot_tissue_enrichment()   — Tissue-level enrichment bar chart
-# ===========================================================================
-
-
 #' Plot Variant Impact vs Pleiotropy
 #'
 #' Scatter plot comparing the maximum absolute regulatory impact score
@@ -37,7 +28,7 @@
 #'
 #' @importFrom ggplot2 ggplot aes geom_point scale_color_manual labs
 #'   geom_text theme
-#' @importFrom rlang .data
+#' @importFrom rlang .data warn
 #' @export
 #' @examples
 #' \dontrun{
@@ -74,15 +65,23 @@ av_plot_pleiotropy_impact <- function(obj,
     )
   }
 
+  n_before <- nrow(vs)
   plot_df <- vs[!is.na(vs[["pleiotropy_index"]]), ]
+  n_after <- nrow(plot_df)
 
-  if (nrow(plot_df) == 0) {
+  if (n_after == 0) {
     stop("No variants with non-NA pleiotropy_index.", call. = FALSE)
   }
 
-  tier_colors <- c("Tier 1 (Direct)" = "#18BC9C", "Tier 2 (Distal)" = "#E74C3C")
+  if (n_after < n_before) {
+    rlang::warn(sprintf(
+      "Dropped %d of %d variants with NA pleiotropy_index (single-tissue variants).",
+      n_before - n_after, n_before
+    ))
+  }
+
   tier_vals <- unique(as.character(plot_df[["evidence_tier"]]))
-  tier_colors <- tier_colors[names(tier_colors) %in% tier_vals]
+  tier_colors <- .av_tier_colors[names(.av_tier_colors) %in% tier_vals]
 
   p <- ggplot2::ggplot(
     plot_df,
@@ -105,18 +104,15 @@ av_plot_pleiotropy_impact <- function(obj,
     ) +
     av_theme_alpha()
 
-  if (show_labels && nrow(plot_df) > 0 && "alphavar_index" %in% names(plot_df)) {
+  if (show_labels) {
     top_rows <- utils::head(
       plot_df[order(plot_df[["alphavar_index"]], decreasing = TRUE), ],
       label_top_n
     )
 
-    label_col <- if ("variant_id" %in% names(top_rows)) "variant_id" else
-      names(top_rows)[1]
-
     p <- p + ggplot2::geom_text(
       data  = top_rows,
-      ggplot2::aes(label = .data[[label_col]]),
+      ggplot2::aes(label = .data[["variant_id"]]),
       size  = 3,
       vjust = -0.8,
       show.legend = FALSE
@@ -181,7 +177,7 @@ av_plot_tissue_enrichment <- function(obj,
     stop("Tissue enrichment calculation returned no results.", call. = FALSE)
   }
 
-  # Compute -log10(p_adj), take top N
+  # 1e-300 floor prevents -log10(0) = Inf from numerically underflowed p_adj
   fisher_df[["neg_log10_padj"]] <- -log10(pmax(fisher_df[["p_adj"]], 1e-300))
   fisher_df <- fisher_df[order(fisher_df[["neg_log10_padj"]], decreasing = TRUE), ]
   fisher_df <- utils::head(fisher_df, top_n)

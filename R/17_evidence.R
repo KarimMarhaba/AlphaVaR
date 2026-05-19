@@ -6,64 +6,77 @@
 #'
 #' Two scoring methods are available:
 #'
-#' \strong{Simple (default):} A data-driven 3-factor model suitable for
-#' publications. Uses \code{confidence_modifier = n_sig_tracks / n_tracks}
-#' to weight the index. No heuristic weights are applied.
+#' \strong{data_driven (default):} A 3-factor model suitable for publications.
+#' Uses \code{confidence_modifier = n_sig_tracks / n_tracks} together with the
+#' distance decay; no heuristic weights are applied.
 #'
-#' \strong{Expert:} A heuristic-weighted model designed for interactive
+#' \strong{weighted:} A heuristic-weighted model designed for interactive
 #' exploration (Shiny UI). Applies user-tunable weights for genomic region,
-#' modality, and biosample type. Transparency columns are stored so the user
-#' can inspect the exact penalty decomposition.
+#' modality, and biosample type. Requires \code{av_calc_pleiotropy()} to have
+#' been run.
 #'
-#' \strong{Tier 1 (Direct Link):} If any tracks for a variant have
-#' \code{abs(score) >= q_threshold} with a valid \code{gene} annotation,
-#' the highest-scoring gene is selected.
+#' \strong{Tier 1 (Direct Link):} Tracks whose \code{quantile_score} satisfies
+#' \code{abs(.) >= q_threshold} qualify as direct evidence. The highest-ranked
+#' \code{gene_name} (aggregated over the active impact score) becomes the
+#' target gene. Multiple qualifying genes are reported pipe-separated in
+#' \code{all_target_genes}. CHIP_TF and CHIP_HISTONE tracks contribute their
+#' \code{transcription_factor} / \code{histone_mark} annotations as parallel
+#' evidence dimensions (\code{supporting_tfs}, \code{supporting_marks}).
 #'
-#' \strong{Tier 2 (Proximity Fallback):} If no directly-annotated tracks pass
-#' the threshold, the nearest gene from \code{av_annotate_genes()} is used
+#' \strong{Tier 2 (Proximity Fallback):} When no directly-annotated tracks
+#' pass the gate, the nearest gene from \code{av_annotate_genes()} is used
 #' with an exponential distance decay penalty.
 #'
-#' @param obj An object of class \code{AlphaVarSet}. Must have
-#'   \code{obj$stats$summary[["variant_id"]]} populated and
-#'   \code{dist_to_tss} column in \code{obj$data}.
-#' @param method Character. Either \code{"simple"} (data-driven, default)
-#'   or \code{"expert"} (heuristic weights).
-#' @param q_threshold Numeric. Minimum \code{abs(score)} for a track to
-#'   qualify as Tier 1 evidence (default: 0.95).
-#' @param decay_half_life Numeric. Distance in base pairs at which the
-#'   Tier 2 penalty reduces the index to 50 percent (default: 50000).
-#' @param gene_types Character vector. Gene biotypes to consider for
-#'   Tier 1 ranking (default: \code{c("protein_coding", "lncRNA")}).
-#' @param region_weights Named list. Weights for genomic region types.
-#'   Must include a \code{"default"} key for unknown regions.
-#'   Only used when \code{method = "expert"}.
-#' @param modality_weights Named list. Weights for AlphaGenome modalities.
-#'   Must include a \code{"default"} key. Only used when
-#'   \code{method = "expert"}.
-#' @param biosample_weights Named list. Weights for biosample types.
-#'   Must include a \code{"default"} key. Only used when
-#'   \code{method = "expert"}.
+#' @param obj An object of class \code{AlphaVarSet}. Requires
+#'   \code{obj$stats$summary[["variant_id"]]} (from
+#'   \code{av_summarize_regulatory_impact()}) and \code{dist_to_tss}
+#'   in \code{obj$data} (from \code{av_annotate_genes()}). When
+#'   \code{method = "weighted"}, also requires \code{top_tissue} and
+#'   \code{lead_category} from \code{av_calc_pleiotropy()}.
+#' @param method Character. Either \code{"data_driven"} (default) or
+#'   \code{"weighted"}.
+#' @param q_threshold Numeric. Minimum \code{abs(quantile_score)} for a track
+#'   to qualify as Tier 1 evidence. Default 0.95 reflects the top 5\% rarity
+#'   tail; raise for stricter calls.
+#' @param decay_half_life Numeric. Distance in base pairs at which the Tier 2
+#'   penalty reduces the index to 50\%. Default 50000 bp matches typical
+#'   enhancer-promoter contact ranges in human regulatory genomics.
+#' @param gene_types Character vector. Gene biotypes to consider for Tier 1
+#'   ranking (default: \code{c("protein_coding", "lncRNA")}).
+#' @param agg_method Character. Per-gene aggregation across tracks:
+#'   \code{"mean"} (default), \code{"median"} (robust to track outliers),
+#'   or \code{"max"} (most aggressive call).
+#' @param region_weights,modality_weights,biosample_weights Named lists with
+#'   a \code{"default"} key. Only used when \code{method = "weighted"}. When
+#'   \code{NULL}, defaults from \code{.default_evidence_weights} are applied.
 #'
-#' @return The updated \code{AlphaVarSet} object with new columns appended
-#'   to \code{obj$stats$summary[["variant_id"]]}:
+#' @return The updated \code{AlphaVarSet} with these columns appended to
+#'   \code{obj$stats$summary[["variant_id"]]}:
 #'   \describe{
-#'     \item{target_gene}{Character. The identified causal target gene.}
+#'     \item{target_gene}{Character. Highest-ranked Tier 1 gene, or the
+#'       nearest annotated gene for Tier 2.}
+#'     \item{all_target_genes}{Character. Pipe-separated list of all
+#'       qualifying Tier 1 genes (NA for Tier 2).}
+#'     \item{supporting_tfs}{Character. Pipe-separated TFs from qualifying
+#'       CHIP_TF tracks (NA when absent).}
+#'     \item{supporting_marks}{Character. Pipe-separated histone marks from
+#'       qualifying CHIP_HISTONE tracks (NA when absent).}
 #'     \item{n_target_genes}{Integer. Number of qualifying Tier 1 genes.}
 #'     \item{evidence_tier}{Character. \code{"Tier 1 (Direct)"} or
 #'       \code{"Tier 2 (Distal)"}.}
-#'     \item{distance_to_tss}{Numeric. Distance from variant to TSS (bp).}
+#'     \item{distance_to_tss}{Numeric. Distance from variant to nearest TSS.}
+#'     \item{decay_factor}{Numeric. \code{1.0} for Tier 1 (no penalty applied
+#'       since the link is direct); exponential decay for Tier 2.}
 #'     \item{alphavar_index}{Numeric. Final prioritization score.}
-#'     \item{confidence_modifier}{Numeric. \code{n_sig_tracks / n_tracks}.
-#'       Only present when \code{method = "simple"}.}
-#'     \item{weight_region}{Numeric. Applied region weight.
-#'       Only present when \code{method = "expert"}.}
-#'     \item{weight_modality}{Numeric. Applied modality weight.
-#'       \code{NA} for Tier 1 variants. Only when \code{method = "expert"}.}
-#'     \item{weight_biosample}{Numeric. Applied biosample weight.
-#'       \code{NA} for Tier 1 variants. Only when \code{method = "expert"}.}
+#'     \item{confidence_modifier}{Numeric. Only when \code{method = "data_driven"}.}
+#'     \item{weight_region, weight_modality, weight_biosample}{Numeric. Only
+#'       when \code{method = "weighted"}. Modality and biosample weights are
+#'       \code{NA} for Tier 1.}
 #'   }
+#'   Calling \code{av_score_evidence()} twice is safe: previously-written
+#'   evidence columns are stripped before the merge.
 #'
-#' @importFrom dplyr filter group_by summarize slice_max left_join arrange desc mutate select bind_rows first
+#' @importFrom dplyr group_by summarize arrange desc mutate left_join bind_rows if_else
 #' @importFrom rlang .data
 #' @export
 #' @examples
@@ -73,40 +86,24 @@
 #' obj <- av_calc_pleiotropy(obj)
 #' obj <- av_annotate_genes(obj)
 #'
-#' # Publication-ready (data-driven)
-#' obj <- av_score_evidence(obj, method = "simple")
-#'
-#' # Interactive exploration (heuristic weights)
-#' obj <- av_score_evidence(obj, method = "expert")
+#' obj <- av_score_evidence(obj, method = "data_driven")
+#' obj <- av_score_evidence(obj, method = "weighted")
 #' obj$stats$summary[["variant_id"]]
 #' }
 av_score_evidence <- function(obj,
-                              method = c("simple", "expert"),
+                              method = c("data_driven", "weighted"),
                               q_threshold = 0.95,
                               decay_half_life = 50000,
                               gene_types = c("protein_coding", "lncRNA"),
-                              region_weights = list(
-                                "promoter" = 1.0, "cds" = 0.9,
-                                "5utr" = 0.9, "3utr" = 0.9,
-                                "intron" = 0.7, "intergenic" = 0.4,
-                                "default" = 0.5
-                              ),
-                              modality_weights = list(
-                                "PROCAP" = 1.0, "CAGE" = 1.0,
-                                "ATAC" = 0.8, "CHIP_HISTONE" = 0.8,
-                                "CHIP_TF" = 0.5, "default" = 0.7
-                              ),
-                              biosample_weights = list(
-                                "tissue" = 1.0, "primary_cell" = 0.9,
-                                "in_vitro_differentiated_cells" = 0.8,
-                                "cell_line" = 0.6, "organoid" = 0.7,
-                                "default" = 0.5
-                              )) {
+                              agg_method = c("mean", "median", "max"),
+                              region_weights = NULL,
+                              modality_weights = NULL,
+                              biosample_weights = NULL) {
 
   validate_AlphaVarSet(obj)
   method <- match.arg(method)
+  agg_method <- match.arg(agg_method)
 
-  # --- Guards ---------------------------------------------------------------
   if (is.null(obj$stats$summary[["variant_id"]])) {
     stop(
       "Variant summary not found in obj$stats$summary[[\"variant_id\"]]. ",
@@ -123,61 +120,91 @@ av_score_evidence <- function(obj,
     )
   }
 
-  score_col <- get_sc(obj)
-  variant_ids <- obj$stats$summary[["variant_id"]][["variant_id"]]
-
-  # Check for gene_type column availability
-  has_gene_type <- "gene_type" %in% names(obj$data)
-
-  # --- Per-variant evidence extraction --------------------------------------
-  evidence_list <- lapply(variant_ids, function(vid) {
-    .extract_variant_evidence(
-      data = obj$data,
-      vid = vid,
-      score_col = score_col,
-      q_threshold = q_threshold,
-      gene_types = gene_types,
-      has_gene_type = has_gene_type,
-      decay_half_life = decay_half_life
-    )
-  })
-
-  evidence_tbl <- dplyr::bind_rows(evidence_list)
-
-  # --- Compute alphavar_index -----------------------------------------------
   summary_tbl <- obj$stats$summary[["variant_id"]]
 
-  evidence_tbl <- evidence_tbl |>
-    dplyr::left_join(
-      summary_tbl[, c("variant_id", "max_abs_score",
-                       if (method == "simple") c("n_sig_tracks", "n_tracks"),
-                       if (method == "expert") c("lead_category", "top_tissue"))],
-      by = "variant_id"
-    )
+  if (method == "weighted") {
+    missing_cols <- setdiff(c("top_tissue", "lead_category"), names(summary_tbl))
+    if (length(missing_cols) > 0) {
+      stop(
+        "method = 'weighted' requires column(s) '",
+        paste(missing_cols, collapse = "', '"),
+        "' in the variant summary. Run av_calc_pleiotropy(obj) first.",
+        call. = FALSE
+      )
+    }
+  }
 
-  if (method == "simple") {
-    evidence_tbl <- .compute_index_simple(evidence_tbl)
+  active_score <- get_sc(obj)
+  if ("quantile_score" %in% names(obj$data)) {
+    gatekeeper_col <- "quantile_score"
   } else {
-    evidence_tbl <- .compute_index_expert(
+    gatekeeper_col <- active_score
+    rlang::warn(paste0(
+      "Column 'quantile_score' not found; using active score '", active_score,
+      "' as Tier 1 gatekeeper. At q_threshold = ", q_threshold,
+      " on a raw score, virtually all tracks may qualify."
+    ))
+  }
+
+  if (is.null(region_weights))    region_weights    <- .default_evidence_weights$region
+  if (is.null(modality_weights))  modality_weights  <- .default_evidence_weights$modality
+  if (is.null(biosample_weights)) biosample_weights <- .default_evidence_weights$biosample
+
+  produced_cols <- c(
+    "target_gene", "all_target_genes", "supporting_tfs", "supporting_marks",
+    "n_target_genes", "evidence_tier", "distance_to_tss", "decay_factor",
+    "alphavar_index", "confidence_modifier",
+    "weight_region", "weight_modality", "weight_biosample"
+  )
+  summary_tbl <- summary_tbl[, setdiff(names(summary_tbl), produced_cols),
+                             drop = FALSE]
+
+  has_gene_type <- "gene_type" %in% names(obj$data)
+
+  evidence_tbl <- obj$data |>
+    dplyr::group_by(.data[["variant_id"]]) |>
+    dplyr::group_map(~ .extract_variant_evidence(
+      var_data        = .x,
+      vid             = as.character(.y$variant_id),
+      score_col       = active_score,
+      gatekeeper_col  = gatekeeper_col,
+      q_threshold     = q_threshold,
+      gene_types      = gene_types,
+      has_gene_type   = has_gene_type,
+      agg_method      = agg_method,
+      decay_half_life = decay_half_life
+    )) |>
+    dplyr::bind_rows()
+
+  join_cols <- c("variant_id", "max_abs_score",
+                 if (method == "data_driven") c("n_sig_tracks", "n_tracks"),
+                 if (method == "weighted")    c("lead_category", "top_tissue"))
+  evidence_tbl <- dplyr::left_join(
+    evidence_tbl,
+    summary_tbl[, intersect(join_cols, names(summary_tbl)), drop = FALSE],
+    by = "variant_id"
+  )
+
+  if (method == "data_driven") {
+    evidence_tbl <- .compute_index_data_driven(evidence_tbl)
+  } else {
+    evidence_tbl <- .compute_index_weighted(
       evidence_tbl, obj$data,
       region_weights, modality_weights, biosample_weights
     )
   }
 
-  # --- Select output columns ------------------------------------------------
-  base_cols <- c("variant_id", "target_gene", "n_target_genes",
-                 "evidence_tier", "distance_to_tss", "alphavar_index")
-
-  if (method == "simple") {
-    out_cols <- c(base_cols, "confidence_modifier")
+  base_cols <- c("variant_id", "target_gene", "all_target_genes",
+                 "supporting_tfs", "supporting_marks",
+                 "n_target_genes", "evidence_tier",
+                 "distance_to_tss", "decay_factor", "alphavar_index")
+  out_cols <- if (method == "data_driven") {
+    c(base_cols, "confidence_modifier")
   } else {
-    out_cols <- c(base_cols, "weight_region", "weight_modality",
-                  "weight_biosample")
+    c(base_cols, "weight_region", "weight_modality", "weight_biosample")
   }
-
   evidence_tbl <- evidence_tbl[, out_cols, drop = FALSE]
 
-  # --- Merge into existing summary ------------------------------------------
   obj$stats$summary[["variant_id"]] <- summary_tbl |>
     dplyr::left_join(evidence_tbl, by = "variant_id") |>
     dplyr::arrange(dplyr::desc(.data[["alphavar_index"]]))
@@ -186,107 +213,136 @@ av_score_evidence <- function(obj,
 }
 
 
-# Internal: Per-Variant Evidence Extraction
-
-#' Extract target gene evidence for a single variant
+#' Extract target-gene evidence for a single variant.
 #'
-#' @param data The full data tibble from the AlphaVarSet.
-#' @param vid Character. The variant_id to process.
-#' @param score_col Character. Active score column name.
-#' @param q_threshold Numeric. Minimum abs(score) for Tier 1.
-#' @param gene_types Character vector. Qualifying gene biotypes.
-#' @param has_gene_type Logical. Whether gene_type column exists.
-#' @param decay_half_life Numeric. Decay half-life in bp.
+#' Gates tracks on \code{gatekeeper_col} (typically \code{quantile_score}),
+#' classifies surviving tracks across the gene / TF / histone evidence
+#' dimensions, and falls back to a distance-based Tier 2 call when no
+#' qualifying gene_name evidence remains.
 #'
-#' @return A 1-row tibble with columns: variant_id, target_gene,
-#'   n_target_genes, evidence_tier, distance_to_tss, decay_factor.
+#' @return A 1-row tibble with the evidence columns produced by
+#'   \code{av_score_evidence()}.
 #' @noRd
-.extract_variant_evidence <- function(data, vid, score_col, q_threshold,
-                                      gene_types, has_gene_type,
-                                      decay_half_life) {
+.extract_variant_evidence <- function(var_data, vid, score_col, gatekeeper_col,
+                                      q_threshold, gene_types, has_gene_type,
+                                      agg_method, decay_half_life) {
 
-  var_data <- data[data[["variant_id"]] == vid, ]
+  gate_vals <- var_data[[gatekeeper_col]]
+  gated <- var_data[
+    !is.na(gate_vals) & abs(gate_vals) >= q_threshold,
+  ]
 
-  # --- Attempt Tier 1 -------------------------------------------------------
-  tier1_result <- .try_tier1(var_data, score_col, q_threshold,
-                             gene_types, has_gene_type)
+  ev <- .classify_evidence_targets(gated, score_col, gene_types,
+                                   has_gene_type, agg_method)
 
-  if (!is.null(tier1_result)) {
-    # Tier 1 success: extract real distance_to_tss from data
+  if (!is.null(ev$target_gene)) {
     dist_val <- .extract_variant_dist(var_data)
-
     return(tibble::tibble(
-      variant_id = vid,
-      target_gene = tier1_result$target_gene,
-      n_target_genes = tier1_result$n_target_genes,
-      evidence_tier = "Tier 1 (Direct)",
-      distance_to_tss = dist_val,
-      decay_factor = 1.0
+      variant_id       = vid,
+      target_gene      = ev$target_gene,
+      all_target_genes = ev$all_target_genes,
+      supporting_tfs   = ev$supporting_tfs,
+      supporting_marks = ev$supporting_marks,
+      n_target_genes   = ev$n_target_genes,
+      evidence_tier    = "Tier 1 (Direct)",
+      distance_to_tss  = dist_val,
+      decay_factor     = 1.0
     ))
   }
 
-  # --- Tier 2 Fallback -------------------------------------------------------
   tier2 <- .try_tier2(var_data, decay_half_life)
 
   tibble::tibble(
-    variant_id = vid,
-    target_gene = tier2$target_gene,
-    n_target_genes = 0L,
-    evidence_tier = "Tier 2 (Distal)",
-    distance_to_tss = tier2$distance_to_tss,
-    decay_factor = tier2$decay_factor
+    variant_id       = vid,
+    target_gene      = tier2$target_gene,
+    all_target_genes = NA_character_,
+    supporting_tfs   = ev$supporting_tfs,
+    supporting_marks = ev$supporting_marks,
+    n_target_genes   = 0L,
+    evidence_tier    = "Tier 2 (Distal)",
+    distance_to_tss  = tier2$distance_to_tss,
+    decay_factor     = tier2$decay_factor
   )
 }
 
 
-#' Attempt Tier 1 gene extraction
+#' Classify gated tracks into gene / TF / histone evidence dimensions.
 #'
-#' @return NULL if no qualifying genes, otherwise list(target_gene, n_target_genes).
+#' \code{gene_name}, \code{transcription_factor}, and \code{histone_mark} are
+#' populated by disjoint modality groups in AlphaGenome output, so each
+#' dimension is collected independently. Returns NULL \code{target_gene} when
+#' no gene_name evidence survives — the caller then triggers Tier 2.
+#'
 #' @noRd
-.try_tier1 <- function(var_data, score_col, q_threshold,
-                       gene_types, has_gene_type) {
+.classify_evidence_targets <- function(gated, score_col, gene_types,
+                                       has_gene_type, agg_method) {
+  result <- list(
+    target_gene      = NULL,
+    all_target_genes = NA_character_,
+    supporting_tfs   = NA_character_,
+    supporting_marks = NA_character_,
+    n_target_genes   = 0L
+  )
 
-  if (!"gene_name" %in% names(var_data)) return(NULL)
+  if (nrow(gated) == 0) return(result)
 
-  qualifying <- var_data[
-    abs(var_data[[score_col]]) >= q_threshold &
-      !is.na(var_data[["gene_name"]]) &
-      var_data[["gene_name"]] != "",
-  ]
+  if ("gene_name" %in% names(gated)) {
+    g_mask <- !is.na(gated[["gene_name"]]) &
+      nzchar(trimws(as.character(gated[["gene_name"]])))
+    g <- gated[g_mask, ]
+    if (has_gene_type) {
+      g <- g[!is.na(g[["gene_type"]]) & g[["gene_type"]] %in% gene_types, ]
+    }
+    if (nrow(g) > 0) {
+      agg_fn <- switch(agg_method,
+                       mean = mean,
+                       median = stats::median,
+                       max = max)
+      # Tracks for one gene typically span multiple biosamples / replicates
+      # and are not independent. Median / max are exposed via agg_method as
+      # less pseudo-replication-prone alternatives to mean.
+      ranked <- g |>
+        dplyr::group_by(.data[["gene_name"]]) |>
+        dplyr::summarize(
+          gene_evidence_score = agg_fn(abs(.data[[score_col]])),
+          .groups = "drop"
+        ) |>
+        dplyr::arrange(dplyr::desc(.data[["gene_evidence_score"]]))
 
-  if (nrow(qualifying) == 0) return(NULL)
-
-  if (has_gene_type && "gene_type" %in% names(var_data)) {
-    qualifying <- qualifying[
-      !is.na(qualifying[["gene_type"]]) &
-        qualifying[["gene_type"]] %in% gene_types,
-    ]
-    if (nrow(qualifying) == 0) return(NULL)
+      result$target_gene      <- as.character(ranked[["gene_name"]][1])
+      result$all_target_genes <- paste(sort(as.character(ranked[["gene_name"]])),
+                                       collapse = "|")
+      result$n_target_genes   <- nrow(ranked)
+    }
   }
 
-  gene_scores <- qualifying |>
-    dplyr::group_by(.data[["gene_name"]]) |>
-    dplyr::summarize(
-      gene_evidence_score = mean(abs(.data[[score_col]])),
-      .groups = "drop"
-    ) |>
-    dplyr::arrange(dplyr::desc(.data[["gene_evidence_score"]]))
+  result$supporting_tfs   <- .collapse_unique(gated, "transcription_factor")
+  result$supporting_marks <- .collapse_unique(gated, "histone_mark")
 
-  list(
-    target_gene = gene_scores[["gene_name"]][1],
-    n_target_genes = nrow(gene_scores)
-  )
+  result
 }
 
 
-#' Tier 2 fallback: use annotated nearest gene
+#' Pipe-separated sorted unique values of a column, or NA if empty.
+#' @noRd
+.collapse_unique <- function(df, col_name) {
+  if (!col_name %in% names(df)) return(NA_character_)
+  vals <- stats::na.omit(as.character(df[[col_name]]))
+  vals <- vals[nzchar(trimws(vals))]
+  if (length(vals) == 0) return(NA_character_)
+  paste(sort(unique(vals)), collapse = "|")
+}
+
+
+#' Tier 2 fallback: use annotated nearest gene plus distance decay.
 #'
-#' @return list(target_gene, distance_to_tss, decay_factor).
+#' Decay uses \code{abs(dist_to_tss)} because the penalty represents the
+#' magnitude of regulatory uncertainty regardless of upstream/downstream
+#' direction. The directional value is preserved in \code{distance_to_tss}.
+#'
 #' @noRd
 .try_tier2 <- function(var_data, decay_half_life) {
 
-  # Extract variant-level annotation (should be constant across tracks)
-  # Prioritize gene_symbol over nearest_gene
   target_gene <- NA_character_
   if ("gene_symbol" %in% names(var_data)) {
     vals <- stats::na.omit(unique(as.character(var_data[["gene_symbol"]])))
@@ -297,7 +353,6 @@ av_score_evidence <- function(obj,
     if (length(vals) > 0) target_gene <- vals[1]
   }
 
-  # Extract distance
   dist_val <- .extract_variant_dist(var_data)
 
   decay_factor <- if (is.na(dist_val)) {
@@ -307,25 +362,22 @@ av_score_evidence <- function(obj,
   }
 
   list(
-    target_gene = target_gene,
+    target_gene     = target_gene,
     distance_to_tss = dist_val,
-    decay_factor = decay_factor
+    decay_factor    = decay_factor
   )
 }
 
 
-#' Extract a single dist_to_tss value for a variant
+#' Extract a single dist_to_tss value for a variant.
 #'
-#' Since dist_to_tss is broadcast across all tracks of the same variant
-#' (same genomic coordinate → same nearest gene), we extract the first
-#' non-NA value.
+#' \code{dist_to_tss} is broadcast across all tracks of one variant (same
+#' genomic coordinate = same nearest gene), so the first non-NA value is
+#' authoritative.
 #'
-#' @param var_data Subset of data for one variant.
-#' @return Numeric scalar (or NA_real_).
 #' @noRd
 .extract_variant_dist <- function(var_data) {
   if (!"dist_to_tss" %in% names(var_data)) return(NA_real_)
-
   dists <- var_data[["dist_to_tss"]]
   non_na <- dists[!is.na(dists)]
   if (length(non_na) == 0) return(NA_real_)
@@ -333,14 +385,14 @@ av_score_evidence <- function(obj,
 }
 
 
-# Internal: Method-Specific Index Computation
-
-#' Compute alphavar_index using the simple (data-driven) method
+#' Compute alphavar_index using the data-driven method.
 #'
-#' @param evidence_tbl Tibble with evidence + joined summary columns.
-#' @return Tibble with alphavar_index and confidence_modifier columns added.
+#' With \code{n_tracks == 1}, \code{confidence_modifier} collapses to 1.0 by
+#' construction; downstream code should not over-interpret single-track
+#' variants on this basis alone.
+#'
 #' @noRd
-.compute_index_simple <- function(evidence_tbl) {
+.compute_index_data_driven <- function(evidence_tbl) {
   evidence_tbl |>
     dplyr::mutate(
       confidence_modifier = dplyr::if_else(
@@ -355,91 +407,93 @@ av_score_evidence <- function(obj,
 }
 
 
-#' Compute alphavar_index using the expert (heuristic) method
+#' Compute alphavar_index using the weighted heuristic method.
 #'
-#' @param evidence_tbl Tibble with evidence + joined summary columns.
-#' @param full_data The full obj$data tibble for biosample lookups.
-#' @param region_weights Named list of region type weights.
-#' @param modality_weights Named list of modality weights.
-#' @param biosample_weights Named list of biosample type weights.
-#' @return Tibble with alphavar_index and weight_* columns added.
+#' Tier 1 uses only the region weight (the link is direct, modality and
+#' biosample identity add no information). Tier 2 applies all three weights
+#' plus the distance decay. Pre-builds biosample and region lookups from
+#' \code{full_data} so the per-variant section does no repeated table scans.
+#'
 #' @noRd
-.compute_index_expert <- function(evidence_tbl, full_data,
-                                  region_weights, modality_weights,
-                                  biosample_weights) {
+.compute_index_weighted <- function(evidence_tbl, full_data,
+                                    region_weights, modality_weights,
+                                    biosample_weights) {
 
-  n <- nrow(evidence_tbl)
-  w_region <- numeric(n)
-  w_modality <- rep(NA_real_, n)
-  w_biosample <- rep(NA_real_, n)
-  alphavar_index <- numeric(n)
+  biosample_lookup <- .build_biosample_lookup(full_data)
+  region_lookup    <- .build_variant_value_lookup(full_data, "region_type")
 
-  for (i in seq_len(n)) {
-    row <- evidence_tbl[i, ]
-    vid <- row[["variant_id"]]
-    var_data <- full_data[full_data[["variant_id"]] == vid, ]
+  vids <- as.character(evidence_tbl[["variant_id"]])
+  rt_vec <- unname(vapply(vids, function(v) {
+    val <- region_lookup[[v]]
+    if (is.null(val)) NA_character_ else val
+  }, character(1)))
+  w_region <- unname(vapply(rt_vec,
+                            function(k) .lookup_weight(k, region_weights),
+                            numeric(1)))
 
-    # --- Region weight (always applied) ------------------------------------
-    rt <- .extract_variant_value(var_data, "region_type")
-    rw <- .lookup_weight(rt, region_weights)
-    w_region[i] <- rw
+  is_t2 <- evidence_tbl[["evidence_tier"]] == "Tier 2 (Distal)"
 
-    if (row[["evidence_tier"]] == "Tier 1 (Direct)") {
-      # Tier 1: only region_weight; modality/biosample bypassed (NA)
-      alphavar_index[i] <- row[["max_abs_score"]] * rw
-    } else {
-      # Tier 2: all three weights + distance decay
-      # Modality weight from lead_category
-      lc <- as.character(row[["lead_category"]])
-      mw <- .lookup_weight(lc, modality_weights)
-      w_modality[i] <- mw
+  lc_vec <- as.character(evidence_tbl[["lead_category"]])
+  mw_vec <- unname(vapply(lc_vec,
+                          function(k) .lookup_weight(k, modality_weights),
+                          numeric(1)))
+  w_modality <- ifelse(is_t2, mw_vec, NA_real_)
 
-      # Biosample weight from top_tissue → biosample_type lookup
-      tt <- as.character(row[["top_tissue"]])
-      bst <- .lookup_biosample_type(full_data, tt)
-      bw <- .lookup_weight(bst, biosample_weights)
-      w_biosample[i] <- bw
+  tt_vec <- as.character(evidence_tbl[["top_tissue"]])
+  bst_vec <- unname(vapply(tt_vec, function(t) {
+    if (is.na(t) || !t %in% names(biosample_lookup)) return(NA_character_)
+    biosample_lookup[[t]]
+  }, character(1)))
+  bw_vec <- unname(vapply(bst_vec,
+                          function(k) .lookup_weight(k, biosample_weights),
+                          numeric(1)))
+  w_biosample <- ifelse(is_t2, bw_vec, NA_real_)
 
-      alphavar_index[i] <- row[["max_abs_score"]] * bw * mw * rw *
-        row[["decay_factor"]]
-    }
-  }
-
-  evidence_tbl[["weight_region"]] <- w_region
-  evidence_tbl[["weight_modality"]] <- w_modality
+  evidence_tbl[["weight_region"]]    <- w_region
+  evidence_tbl[["weight_modality"]]  <- w_modality
   evidence_tbl[["weight_biosample"]] <- w_biosample
-  evidence_tbl[["alphavar_index"]] <- alphavar_index
+
+  evidence_tbl[["alphavar_index"]] <- ifelse(
+    is_t2,
+    evidence_tbl[["max_abs_score"]] * w_biosample * w_modality * w_region *
+      evidence_tbl[["decay_factor"]],
+    evidence_tbl[["max_abs_score"]] * w_region
+  )
 
   evidence_tbl
 }
 
 
-#' Extract a single variant-level value from data
-#'
-#' Uses dplyr::first(na.omit()) to safely extract a per-variant value
-#' from a column that is broadcast across all tracks. Returns NA_character_
-#' if the column is absent or all values are NA.
-#'
-#' @param var_data Subset of data for one variant.
-#' @param col_name Character. The column to extract from.
-#' @return Character scalar (or NA_character_).
+#' Build a named character lookup biosample_name -> biosample_type.
 #' @noRd
-.extract_variant_value <- function(var_data, col_name) {
-
-  if (!col_name %in% names(var_data)) return(NA_character_)
-
-  vals <- var_data[[col_name]]
-  non_na <- stats::na.omit(as.character(vals))
-  if (length(non_na) == 0) return(NA_character_)
-  non_na[1]
+.build_biosample_lookup <- function(full_data) {
+  if (!all(c("biosample_name", "biosample_type") %in% names(full_data))) {
+    return(setNames(character(0), character(0)))
+  }
+  bn <- as.character(full_data[["biosample_name"]])
+  bt <- as.character(full_data[["biosample_type"]])
+  keep <- !is.na(bn) & !is.na(bt)
+  if (!any(keep)) return(setNames(character(0), character(0)))
+  pairs <- unique(data.frame(bn = bn[keep], bt = bt[keep],
+                             stringsAsFactors = FALSE))
+  setNames(pairs$bt, pairs$bn)
 }
 
 
-#' Look up a weight from a named list with default fallback
-#'
-#' @param key Character. The key to look up.
-#' @param weight_list Named list with a "default" key.
-#' @return Numeric scalar.
+#' Build a named lookup variant_id -> first non-NA value of \code{col_name}.
+#' @noRd
+.build_variant_value_lookup <- function(full_data, col_name) {
+  if (!col_name %in% names(full_data)) return(list())
+  parts <- split(as.character(full_data[[col_name]]),
+                 as.character(full_data[["variant_id"]]))
+  lapply(parts, function(v) {
+    non_na <- v[!is.na(v)]
+    if (length(non_na) == 0) NA_character_ else non_na[1]
+  })
+}
+
+
+#' Look up a weight from a named list with default fallback.
 #' @noRd
 .lookup_weight <- function(key, weight_list) {
   if (is.na(key) || !key %in% names(weight_list)) {
@@ -449,109 +503,82 @@ av_score_evidence <- function(obj,
 }
 
 
-#' Look up biosample_type for a given biosample_name
+#' Default weights for the weighted evidence-scoring method.
 #'
-#' Searches obj$data for rows matching the given biosample_name and extracts
-#' the first non-NA biosample_type value. Returns NA_character_ if not found.
+#' Modality keys match the canonical AlphaGenome \code{output_type} values
+#' (no aggregated \code{"SPLICE"} key — splicing is reported by AlphaGenome
+#' as \code{SPLICE_JUNCTIONS}, \code{SPLICE_SITES}, and
+#' \code{SPLICE_SITE_USAGE}). The weights encode an interpretation prior
+#' rather than a measured calibration; they are starting points that the
+#' Shiny UI exposes for user adjustment.
 #'
-#' @param full_data The full obj$data tibble.
-#' @param tissue_name Character. The biosample_name to look up.
-#' @return Character scalar (or NA_character_).
-#' @noRd
-.lookup_biosample_type <- function(full_data, tissue_name) {
-  if (is.na(tissue_name)) return(NA_character_)
-  if (!"biosample_name" %in% names(full_data)) return(NA_character_)
-  if (!"biosample_type" %in% names(full_data)) return(NA_character_)
-
-  matches <- full_data[as.character(full_data[["biosample_name"]]) == tissue_name, ]
-  if (nrow(matches) == 0) return(NA_character_)
-
-  bt_vals <- stats::na.omit(as.character(matches[["biosample_type"]]))
-  if (length(bt_vals) == 0) return(NA_character_)
-  bt_vals[1]
-}
-
-
-# Default weight lookup for evidence scoring
-
 #' @noRd
 .default_evidence_weights <- list(
-  # Region types
-  promoter    = 1.0,
-  cds         = 0.9,
-
-  `5utr`      = 0.8,
-  `3utr`      = 0.7,
-  intron      = 0.7,
-  intergenic  = 0.4,
-  # Modality types
-  PROCAP        = 1.0,
-  CAGE          = 1.0,
-  ATAC          = 0.8,
-  CHIP_HISTONE  = 0.8,
-  CHIP_TF       = 0.5,
-  DNASE         = 0.7,
-  RNA_SEQ       = 0.6,
-  SPLICE        = 0.8,
-  # Biosample types
-  tissue                        = 1.0,
-  primary_cell                  = 0.9,
-  in_vitro_differentiated_cells = 0.8,
-  cell_line                     = 0.6,
-  organoid                      = 0.7
+  region = list(
+    promoter   = 1.0,
+    cds        = 0.9,
+    `5utr`     = 0.8,
+    `3utr`     = 0.7,
+    intron     = 0.7,
+    intergenic = 0.4,
+    default    = 0.5
+  ),
+  modality = list(
+    PROCAP            = 1.0,
+    CAGE              = 1.0,
+    ATAC              = 0.8,
+    DNASE             = 0.7,
+    CHIP_HISTONE      = 0.8,
+    CHIP_TF           = 0.5,
+    RNA_SEQ           = 0.6,
+    SPLICE_JUNCTIONS  = 0.8,
+    SPLICE_SITES      = 0.8,
+    SPLICE_SITE_USAGE = 0.8,
+    CONTACT_MAPS      = 0.7,
+    default           = 0.7
+  ),
+  biosample = list(
+    tissue                        = 1.0,
+    primary_cell                  = 0.9,
+    in_vitro_differentiated_cells = 0.8,
+    organoid                      = 0.7,
+    cell_line                     = 0.6,
+    default                       = 0.5
+  )
 )
 
 
-# Data-Driven Weight Category Discovery
-
-#' Discover Available Weight Categories from an AlphaVarSet
+#' Discover available weight categories from an AlphaVarSet.
 #'
-#' Inspects `obj$data` columns to determine which region types, modality types,
-#' and biosample types are present in the dataset. Returns a list of named
-#' vectors with default weight values for each discovered category.
+#' Inspects \code{obj$data} to determine which region types, modalities, and
+#' biosample types are present and returns the matching default weights.
+#' Categories without a default entry fall back to a neutral 0.5.
 #'
-#' @param obj An `AlphaVarSet` object.
-#' @return A named list with elements `region`, `modality`, and `biosample`.
-#'   Each element is a named numeric vector where names are category labels
-#'   and values are default weights from `.default_evidence_weights`.
+#' @param obj An \code{AlphaVarSet} object.
+#' @return A named list with elements \code{region}, \code{modality}, and
+#'   \code{biosample}; each is a named numeric vector.
 #' @export
 av_get_weight_categories <- function(obj) {
   validate_AlphaVarSet(obj)
 
-  # Neutral [0,1] fallback for categories not present in .default_evidence_weights
-  default_weight <- 0.5
+  neutral <- 0.5
   data <- obj$data
 
-  # --- Region types ---
-  region_vals <- character(0)
-  if ("region_type" %in% names(data)) {
-    region_vals <- sort(unique(stats::na.omit(as.character(data[["region_type"]]))))
+  .collect <- function(col_name, defaults) {
+    if (!col_name %in% names(data)) {
+      return(setNames(numeric(0), character(0)))
+    }
+    vals <- sort(unique(stats::na.omit(as.character(data[[col_name]]))))
+    if (length(vals) == 0) return(setNames(numeric(0), character(0)))
+    vapply(vals, function(k) {
+      w <- defaults[[k]]
+      if (is.null(w)) neutral else w
+    }, numeric(1))
   }
-  region_weights <- vapply(region_vals, function(k) {
-    .default_evidence_weights[[k]] %||% default_weight
-  }, numeric(1))
-
-
-  modality_vals <- character(0)
-  if ("output_type" %in% names(data)) {
-    modality_vals <- sort(unique(stats::na.omit(as.character(data[["output_type"]]))))
-  }
-  modality_weights <- vapply(modality_vals, function(k) {
-    .default_evidence_weights[[k]] %||% default_weight
-  }, numeric(1))
-
-  # --- Biosample types ---
-  biosample_vals <- character(0)
-  if ("biosample_type" %in% names(data)) {
-    biosample_vals <- sort(unique(stats::na.omit(as.character(data[["biosample_type"]]))))
-  }
-  biosample_weights <- vapply(biosample_vals, function(k) {
-    .default_evidence_weights[[k]] %||% default_weight
-  }, numeric(1))
 
   list(
-    region    = region_weights,
-    modality  = modality_weights,
-    biosample = biosample_weights
+    region    = .collect("region_type",    .default_evidence_weights$region),
+    modality  = .collect("output_type",    .default_evidence_weights$modality),
+    biosample = .collect("biosample_type", .default_evidence_weights$biosample)
   )
 }

@@ -6,66 +6,72 @@
 \usage{
 av_score_evidence(
   obj,
-  method = c("simple", "expert"),
+  method = c("data_driven", "weighted"),
   q_threshold = 0.95,
   decay_half_life = 50000,
   gene_types = c("protein_coding", "lncRNA"),
-  region_weights = list(promoter = 1, cds = 0.9, `5utr` = 0.9, `3utr` = 0.9, intron =
-    0.7, intergenic = 0.4, default = 0.5),
-  modality_weights = list(PROCAP = 1, CAGE = 1, ATAC = 0.8, CHIP_HISTONE = 0.8, CHIP_TF =
-    0.5, default = 0.7),
-  biosample_weights = list(tissue = 1, primary_cell = 0.9, in_vitro_differentiated_cells
-    = 0.8, cell_line = 0.6, organoid = 0.7, default = 0.5)
+  agg_method = c("mean", "median", "max"),
+  region_weights = NULL,
+  modality_weights = NULL,
+  biosample_weights = NULL
 )
 }
 \arguments{
-\item{obj}{An object of class \code{AlphaVarSet}. Must have
-\code{obj$stats$summary[["variant_id"]]} populated and
-\code{dist_to_tss} column in \code{obj$data}.}
+\item{obj}{An object of class \code{AlphaVarSet}. Requires
+\code{obj$stats$summary[["variant_id"]]} (from
+\code{av_summarize_regulatory_impact()}) and \code{dist_to_tss}
+in \code{obj$data} (from \code{av_annotate_genes()}). When
+\code{method = "weighted"}, also requires \code{top_tissue} and
+\code{lead_category} from \code{av_calc_pleiotropy()}.}
 
-\item{method}{Character. Either \code{"simple"} (data-driven, default)
-or \code{"expert"} (heuristic weights).}
+\item{method}{Character. Either \code{"data_driven"} (default) or
+\code{"weighted"}.}
 
-\item{q_threshold}{Numeric. Minimum \code{abs(score)} for a track to
-qualify as Tier 1 evidence (default: 0.95).}
+\item{q_threshold}{Numeric. Minimum \code{abs(quantile_score)} for a track
+to qualify as Tier 1 evidence. Default 0.95 reflects the top 5\\% rarity
+tail; raise for stricter calls.}
 
-\item{decay_half_life}{Numeric. Distance in base pairs at which the
-Tier 2 penalty reduces the index to 50 percent (default: 50000).}
+\item{decay_half_life}{Numeric. Distance in base pairs at which the Tier 2
+penalty reduces the index to 50\\%. Default 50000 bp matches typical
+enhancer-promoter contact ranges in human regulatory genomics.}
 
-\item{gene_types}{Character vector. Gene biotypes to consider for
-Tier 1 ranking (default: \code{c("protein_coding", "lncRNA")}).}
+\item{gene_types}{Character vector. Gene biotypes to consider for Tier 1
+ranking (default: \code{c("protein_coding", "lncRNA")}).}
 
-\item{region_weights}{Named list. Weights for genomic region types.
-Must include a \code{"default"} key for unknown regions.
-Only used when \code{method = "expert"}.}
+\item{agg_method}{Character. Per-gene aggregation across tracks:
+\code{"mean"} (default), \code{"median"} (robust to track outliers),
+or \code{"max"} (most aggressive call).}
 
-\item{modality_weights}{Named list. Weights for AlphaGenome modalities.
-Must include a \code{"default"} key. Only used when
-\code{method = "expert"}.}
-
-\item{biosample_weights}{Named list. Weights for biosample types.
-Must include a \code{"default"} key. Only used when
-\code{method = "expert"}.}
+\item{region_weights, modality_weights, biosample_weights}{Named lists with
+a \code{"default"} key. Only used when \code{method = "weighted"}. When
+\code{NULL}, defaults from \code{.default_evidence_weights} are applied.}
 }
 \value{
-The updated \code{AlphaVarSet} object with new columns appended
-to \code{obj$stats$summary[["variant_id"]]}:
+The updated \code{AlphaVarSet} with these columns appended to
+\code{obj$stats$summary[["variant_id"]]}:
 \describe{
-\item{target_gene}{Character. The identified causal target gene.}
+\item{target_gene}{Character. Highest-ranked Tier 1 gene, or the
+nearest annotated gene for Tier 2.}
+\item{all_target_genes}{Character. Pipe-separated list of all
+qualifying Tier 1 genes (NA for Tier 2).}
+\item{supporting_tfs}{Character. Pipe-separated TFs from qualifying
+CHIP_TF tracks (NA when absent).}
+\item{supporting_marks}{Character. Pipe-separated histone marks from
+qualifying CHIP_HISTONE tracks (NA when absent).}
 \item{n_target_genes}{Integer. Number of qualifying Tier 1 genes.}
 \item{evidence_tier}{Character. \code{"Tier 1 (Direct)"} or
 \code{"Tier 2 (Distal)"}.}
-\item{distance_to_tss}{Numeric. Distance from variant to TSS (bp).}
+\item{distance_to_tss}{Numeric. Distance from variant to nearest TSS.}
+\item{decay_factor}{Numeric. \code{1.0} for Tier 1 (no penalty applied
+since the link is direct); exponential decay for Tier 2.}
 \item{alphavar_index}{Numeric. Final prioritization score.}
-\item{confidence_modifier}{Numeric. \code{n_sig_tracks / n_tracks}.
-Only present when \code{method = "simple"}.}
-\item{weight_region}{Numeric. Applied region weight.
-Only present when \code{method = "expert"}.}
-\item{weight_modality}{Numeric. Applied modality weight.
-\code{NA} for Tier 1 variants. Only when \code{method = "expert"}.}
-\item{weight_biosample}{Numeric. Applied biosample weight.
-\code{NA} for Tier 1 variants. Only when \code{method = "expert"}.}
+\item{confidence_modifier}{Numeric. Only when \code{method = "data_driven"}.}
+\item{weight_region, weight_modality, weight_biosample}{Numeric. Only
+when \code{method = "weighted"}. Modality and biosample weights are
+\code{NA} for Tier 1.}
 }
+Calling \code{av_score_evidence()} twice is safe: previously-written
+evidence columns are stripped before the merge.
 }
 \description{
 For each variant, identifies the most likely causal target gene using a
@@ -75,21 +81,25 @@ combining AlphaGenome impact scores with evidence-based weighting.
 \details{
 Two scoring methods are available:
 
-\strong{Simple (default):} A data-driven 3-factor model suitable for
-publications. Uses \code{confidence_modifier = n_sig_tracks / n_tracks}
-to weight the index. No heuristic weights are applied.
+\strong{data_driven (default):} A 3-factor model suitable for publications.
+Uses \code{confidence_modifier = n_sig_tracks / n_tracks} together with the
+distance decay; no heuristic weights are applied.
 
-\strong{Expert:} A heuristic-weighted model designed for interactive
+\strong{weighted:} A heuristic-weighted model designed for interactive
 exploration (Shiny UI). Applies user-tunable weights for genomic region,
-modality, and biosample type. Transparency columns are stored so the user
-can inspect the exact penalty decomposition.
+modality, and biosample type. Requires \code{av_calc_pleiotropy()} to have
+been run.
 
-\strong{Tier 1 (Direct Link):} If any tracks for a variant have
-\code{abs(score) >= q_threshold} with a valid \code{gene} annotation,
-the highest-scoring gene is selected.
+\strong{Tier 1 (Direct Link):} Tracks whose \code{quantile_score} satisfies
+\code{abs(.) >= q_threshold} qualify as direct evidence. The highest-ranked
+\code{gene_name} (aggregated over the active impact score) becomes the
+target gene. Multiple qualifying genes are reported pipe-separated in
+\code{all_target_genes}. CHIP_TF and CHIP_HISTONE tracks contribute their
+\code{transcription_factor} / \code{histone_mark} annotations as parallel
+evidence dimensions (\code{supporting_tfs}, \code{supporting_marks}).
 
-\strong{Tier 2 (Proximity Fallback):} If no directly-annotated tracks pass
-the threshold, the nearest gene from \code{av_annotate_genes()} is used
+\strong{Tier 2 (Proximity Fallback):} When no directly-annotated tracks
+pass the gate, the nearest gene from \code{av_annotate_genes()} is used
 with an exponential distance decay penalty.
 }
 \examples{
@@ -99,11 +109,8 @@ obj <- av_summarize_regulatory_impact(obj)
 obj <- av_calc_pleiotropy(obj)
 obj <- av_annotate_genes(obj)
 
-# Publication-ready (data-driven)
-obj <- av_score_evidence(obj, method = "simple")
-
-# Interactive exploration (heuristic weights)
-obj <- av_score_evidence(obj, method = "expert")
+obj <- av_score_evidence(obj, method = "data_driven")
+obj <- av_score_evidence(obj, method = "weighted")
 obj$stats$summary[["variant_id"]]
 }
 }

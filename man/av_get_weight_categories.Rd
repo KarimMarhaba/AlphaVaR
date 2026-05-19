@@ -2,7 +2,7 @@
 % Please edit documentation in R/17_evidence.R
 \name{av_get_weight_categories}
 \alias{av_get_weight_categories}
-\title{Discover Available Weight Categories from an AlphaVarSet}
+\title{Discover available weight categories from an AlphaVarSet.}
 \usage{
 av_get_weight_categories(obj)
 }
@@ -10,12 +10,11 @@ av_get_weight_categories(obj)
 \item{obj}{An \code{AlphaVarSet} object.}
 }
 \value{
-A named list with elements \code{region}, \code{modality}, and \code{biosample}.
-Each element is a named numeric vector where names are category labels
-and values are default weights from \code{.default_evidence_weights}.
+A named list with elements \code{region}, \code{modality}, and
+\code{biosample}; each is a named numeric vector.
 }
 \description{
-Inspects \code{obj$data} columns to determine which region types, modality types,
-and biosample types are present in the dataset. Returns a list of named
-vectors with default weight values for each discovered category.
+Inspects \code{obj$data} to determine which region types, modalities, and
+biosample types are present and returns the matching default weights.
+Categories without a default entry fall back to a neutral 0.5.
 }

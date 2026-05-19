@@ -10,6 +10,14 @@
 NULL
 
 
+# Shared palette for evidence-tier visualisations (plots, Shiny badges, reports).
+# Kept here so a palette change is a single-file edit.
+.av_tier_colors <- c(
+  "Tier 1 (Direct)" = "#18BC9C",
+  "Tier 2 (Distal)" = "#E74C3C"
+)
+
+
 #' AlphaVaR Publication Theme
 #'
 #' Centralized ggplot2 theme for all \code{av_plot_*} functions.
