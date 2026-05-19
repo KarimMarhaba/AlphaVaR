@@ -135,7 +135,6 @@ Pleiotropy and evidence columns appended to `$stats$summary[["variant_id"]]` by 
 | `09_report_builder.R` | `AlphaVarReportSpec` class, block registry, console API |
 | `09_plots_annotation.R` | `av_plot_annotation()` (region/tss/custom) |
 | `10_comparison.R` | `av_compare_groups()`, `av_compare_against_reference()`, `av_compare_target()`, `av_compare_regions()`, cohort tools |
-| `10_exports.R` | `av_export_browser_track()` (BedGraph) |
 | `11_shiny.R` | `av_run_shiny()`, `av_explore()`, full Shiny server |
 | `11_shiny_report_builder.R` | Report Builder tab server logic |
 | `13_exploration.R` | `av_subset()`, `av_get_top()`, filter history/breadcrumbs |
