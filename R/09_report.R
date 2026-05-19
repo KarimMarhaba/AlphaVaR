@@ -49,7 +49,7 @@ av_create_report <- function(obj, output_file = "AlphaVariant_Report.html", open
   }
 
   if (use_modular) {
-    template_path <- .locate_template("report_modular.Rmd")
+    template_path <- .locate_modular_template()
 
     if (template_path == "" || !file.exists(template_path)) {
       stop("Modular report template (report_modular.Rmd) not found. ",
@@ -76,11 +76,7 @@ av_create_report <- function(obj, output_file = "AlphaVariant_Report.html", open
       obj <- av_calc_shift(obj)
     }
 
-    template_path <- if (!is.null(custom_template)) {
-      custom_template
-    } else {
-      .locate_template("report_master.Rmd")
-    }
+    template_path <- .locate_legacy_template(custom_template)
 
     if (template_path == "" || !file.exists(template_path)) {
       stop("Report template not found. Try reinstalling the package ",
@@ -110,19 +106,33 @@ av_create_report <- function(obj, output_file = "AlphaVariant_Report.html", open
 }
 
 
-#' Locate a packaged Rmd template
-#'
-#' Resolves an installed template via \code{system.file()} and falls back to
-#' the in-source \code{inst/rmd/} tree so the function still works under
-#' \code{devtools::load_all()}.
-#' @param name Filename of the template (e.g. \code{"report_master.Rmd"}).
+#' Locate the modular Rmd template
 #' @noRd
-.locate_template <- function(name) {
-  path <- system.file("rmd", name, package = "AlphaVaR")
+.locate_modular_template <- function() {
+  path <- system.file("rmd", "report_modular.Rmd", package = "AlphaVaR")
   if (path == "") {
     candidates <- c(
-      file.path("inst/rmd", name),
-      file.path("../../inst/rmd", name)
+      "inst/rmd/report_modular.Rmd",
+      "../../inst/rmd/report_modular.Rmd"
+    )
+    found <- Filter(file.exists, candidates)
+    if (length(found) > 0L) path <- found[1L]
+  }
+  path
+}
+
+
+#' Locate the legacy (static) Rmd template
+#' @param custom_template Path provided by user, or NULL.
+#' @noRd
+.locate_legacy_template <- function(custom_template = NULL) {
+  if (!is.null(custom_template)) return(custom_template)
+
+  path <- system.file("rmd", "report_master.Rmd", package = "AlphaVaR")
+  if (path == "") {
+    candidates <- c(
+      "inst/rmd/report_master.Rmd",
+      "../../inst/rmd/report_master.Rmd"
     )
     found <- Filter(file.exists, candidates)
     if (length(found) > 0L) path <- found[1L]
