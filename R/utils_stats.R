@@ -11,8 +11,9 @@
 
 #' Safe Wilcoxon test wrapper
 #'
-#' Catches both errors (returns NA result) and warnings (suppresses the
-#' "cannot compute exact p-value with ties" message and re-runs).
+#' Uses the normal approximation (\code{exact = FALSE}) to avoid the
+#' "cannot compute exact p-value with ties" warning. Errors return an
+#' NA result so callers can keep iterating over items.
 #'
 #' @param x Numeric vector (first sample).
 #' @param y Numeric vector (second sample).
@@ -22,10 +23,7 @@
 .safe_wilcox <- function(x, y) {
   tryCatch(
     stats::wilcox.test(x, y, exact = FALSE),
-    error = function(e) list(p.value = NA_real_, statistic = NA_real_),
-    warning = function(w) {
-      suppressWarnings(stats::wilcox.test(x, y, exact = FALSE))
-    }
+    error = function(e) list(p.value = NA_real_, statistic = NA_real_)
   )
 }
 

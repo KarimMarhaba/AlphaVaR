@@ -173,7 +173,7 @@ av_gene_impact_summary <- function(obj, threshold = 0.5, fdr_cutoff = 0.05) {
   tmp_obj <- obj
   tmp_obj$stats <- list()
   tmp_obj <- av_calc_enrichment(tmp_obj, group_by = "gene_name",
-                                threshold = threshold, run_wilcoxon = FALSE)
+                                threshold = threshold)
 
   enrichment <- tmp_obj$stats$comparisons[["enrichment"]]$fisher_tidy
   if (!is.null(enrichment) && nrow(enrichment) > 0) {

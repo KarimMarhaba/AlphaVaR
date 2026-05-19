@@ -29,7 +29,6 @@
 av_create_report <- function(obj, output_file = "AlphaVariant_Report.html", open = TRUE, custom_template = NULL, top_n_genes = 5) {
   validate_AlphaVarSet(obj)
 
-  # --- Dispatch: determine rendering mode ---
   use_modular <- FALSE
   spec <- NULL
 
@@ -46,12 +45,11 @@ av_create_report <- function(obj, output_file = "AlphaVariant_Report.html", open
       spec <- av_report_load_template(custom_template)
       use_modular <- TRUE
     }
-    # else: .Rmd or other — falls through to legacy path below
+    # else: .Rmd or other extension falls through to legacy path below
   }
 
   if (use_modular) {
-    # ---- Modular rendering engine ----
-    template_path <- .locate_modular_template()
+    template_path <- .locate_template("report_modular.Rmd")
 
     if (template_path == "" || !file.exists(template_path)) {
       stop("Modular report template (report_modular.Rmd) not found. ",
@@ -69,15 +67,20 @@ av_create_report <- function(obj, output_file = "AlphaVariant_Report.html", open
     )
 
   } else {
-    # ---- Legacy rendering engine (report_master.Rmd) ----
-
-    # Auto-compute enrichment stats if missing (legacy behavior)
     if (is.null(obj$stats$comparisons[["enrichment"]])) {
-      message("Statistics not found. Computing now (defaults)...")
+      message("Enrichment statistics not found. Computing now (defaults)...")
       obj <- av_calc_enrichment(obj)
     }
+    if (is.null(obj$stats$comparisons[["shift"]])) {
+      message("Distribution-shift statistics not found. Computing now (defaults)...")
+      obj <- av_calc_shift(obj)
+    }
 
-    template_path <- .locate_legacy_template(custom_template)
+    template_path <- if (!is.null(custom_template)) {
+      custom_template
+    } else {
+      .locate_template("report_master.Rmd")
+    }
 
     if (template_path == "" || !file.exists(template_path)) {
       stop("Report template not found. Try reinstalling the package ",
@@ -95,7 +98,6 @@ av_create_report <- function(obj, output_file = "AlphaVariant_Report.html", open
     )
   }
 
-  # Open
   if (open) {
     if (interactive()) {
       utils::browseURL(output_file)
@@ -108,33 +110,19 @@ av_create_report <- function(obj, output_file = "AlphaVariant_Report.html", open
 }
 
 
-#' Locate the modular Rmd template
+#' Locate a packaged Rmd template
+#'
+#' Resolves an installed template via \code{system.file()} and falls back to
+#' the in-source \code{inst/rmd/} tree so the function still works under
+#' \code{devtools::load_all()}.
+#' @param name Filename of the template (e.g. \code{"report_master.Rmd"}).
 #' @noRd
-.locate_modular_template <- function() {
-  path <- system.file("rmd", "report_modular.Rmd", package = "AlphaVaR")
+.locate_template <- function(name) {
+  path <- system.file("rmd", name, package = "AlphaVaR")
   if (path == "") {
     candidates <- c(
-      "inst/rmd/report_modular.Rmd",
-      "../../inst/rmd/report_modular.Rmd"
-    )
-    found <- Filter(file.exists, candidates)
-    if (length(found) > 0L) path <- found[1L]
-  }
-  path
-}
-
-
-#' Locate the legacy (static) Rmd template
-#' @param custom_template Path provided by user, or NULL.
-#' @noRd
-.locate_legacy_template <- function(custom_template = NULL) {
-  if (!is.null(custom_template)) return(custom_template)
-
-  path <- system.file("rmd", "report_master.Rmd", package = "AlphaVaR")
-  if (path == "") {
-    candidates <- c(
-      "inst/rmd/report_master.Rmd",
-      "../../inst/rmd/report_master.Rmd"
+      file.path("inst/rmd", name),
+      file.path("../../inst/rmd", name)
     )
     found <- Filter(file.exists, candidates)
     if (length(found) > 0L) path <- found[1L]
@@ -165,54 +153,38 @@ av_create_report <- function(obj, output_file = "AlphaVariant_Report.html", open
 #'   av_export_pdf(my_data, "report.pdf")
 #' }
 av_export_pdf <- function(obj, output_file, open = TRUE, ...) {
-  # 1. Check Class
-  if (!inherits(obj, "AlphaVarSet")) {
-    stop("Input must be of class 'AlphaVarSet'")
-  }
-  
-  # 2. Check Dependency
   if (!requireNamespace("pagedown", quietly = TRUE)) {
     stop("Package 'pagedown' is required for PDF export. Please install it using install.packages('pagedown').")
   }
-  
-  # 3. Validation of output path
+
   if (!grepl("\\.pdf$", output_file, ignore.case = TRUE)) {
     warning("output_file does not end with .pdf. Appending extension.")
     output_file <- paste0(output_file, ".pdf")
   }
-  
+
   message("Generating intermediate HTML report...")
-  
-  # 4. Create temporary HTML using the existing logic
-  # We use a temp file for the HTML so we don't clutter the user's directory
+
   temp_html <- tempfile(fileext = ".html")
-  
-  tryCatch({
-    av_create_report(obj, output_file = temp_html, open = FALSE, ...)
-  }, error = function(e) {
-    stop("Failed to generate intermediate HTML report: ", e$message)
-  })
-  
+
+  av_create_report(obj, output_file = temp_html, open = FALSE, ...)
+
   message("Converting HTML to PDF via pagedown (this requires Chrome/Chromium)...")
-  
-  # 5. Convert to PDF
+
   tryCatch({
     pagedown::chrome_print(input = temp_html, output = output_file)
   }, error = function(e) {
     stop("PDF conversion failed. Ensure Chrome is installed. Error: ", e$message)
   })
-  
-  # 6. Cleanup
+
   if (file.exists(temp_html)) {
     unlink(temp_html)
   }
-  
+
   message("PDF Report successfully created: ", output_file)
-  
-  # 7. Open if requested
+
   if (open) {
     utils::browseURL(output_file)
   }
-  
+
   invisible(output_file)
 }

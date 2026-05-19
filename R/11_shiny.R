@@ -24,9 +24,8 @@ av_explore <- function(file, max_upload_mb = 500) {
   message("Importing data...")
   obj <- av_import_csv(file)
 
-  # Compute statistics
   message("Computing enrichment statistics...")
-  obj <- av_calc_enrichment(obj, run_wilcoxon = FALSE)
+  obj <- av_calc_enrichment(obj)
 
   # Launch app
   message("Launching explorer...")

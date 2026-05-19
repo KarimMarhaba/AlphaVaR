@@ -2,14 +2,13 @@
 % Please edit documentation in R/03_core_stats.R
 \name{av_calc_enrichment}
 \alias{av_calc_enrichment}
-\title{Calculate Enrichment Statistics}
+\title{Calculate Fisher Enrichment Statistics}
 \usage{
 av_calc_enrichment(
   obj,
   group_by = "output_type",
   threshold = 0.5,
-  abs_score = TRUE,
-  run_wilcoxon = TRUE
+  return_only = FALSE
 )
 }
 \arguments{
@@ -18,38 +17,38 @@ av_calc_enrichment(
 \item{group_by}{The column to group by (default \code{"output_type"}).}
 
 \item{threshold}{The score threshold for Fisher's test (default 0.5).
-Applied to absolute scores regardless of \code{abs_score}.}
+Applied to absolute scores.}
 
-\item{abs_score}{Logical. If \code{TRUE} (default), uses absolute scores
-for the Wilcoxon test. Set to \code{FALSE} to use raw (directional) scores.}
-
-\item{run_wilcoxon}{Logical, whether to run the Wilcoxon test (default
-\code{TRUE}). Set to \code{FALSE} for speed when only Fisher results are
-needed (e.g., in the Shiny app).}
+\item{return_only}{Logical. If \code{TRUE}, returns the \code{fisher_tidy}
+tibble directly without mutating \code{obj$stats}. Use this when an
+integration function needs enrichment results as input without polluting
+the caller's stored stats (default \code{FALSE}).}
 }
 \value{
-The updated \code{AlphaVarSet} object with results stored in
+If \code{return_only = FALSE} (default), the updated
+\code{AlphaVarSet} object with results stored in
 \code{obj$stats$comparisons[["enrichment"]]} as a list containing:
 \describe{
-\item{method}{Character. \code{"Fisher Exact + Wilcoxon Rank Sum"}.}
-\item{global_p}{\code{NA_real_} (not applicable for enrichment analysis).}
-\item{results_tidy}{A tibble with the Wilcoxon results in the canonical
-comparison schema (columns: \code{group}, \code{median_diff}, \code{p_val},
-\code{p_adj}, \code{effect_size}, \code{effect_type},
-\code{significance_stars}). \code{NULL} if
-\code{run_wilcoxon = FALSE}.}
-\item{fisher_tidy}{A tibble with the Fisher results (columns:
-\code{group}, \code{n_obs}, \code{n_hits}, \code{or}, \code{log2OR},
-\code{p_adj}, \code{neg_log10_fdr}).}
-\item{params}{List. The parameters used: \code{threshold},
-\code{group_by}, \code{abs_score}, \code{score_col}.}
+\item{method}{Character. \code{"Fisher Exact (BH)"}.}
+\item{global_p}{\code{NA_real_} (not applicable for per-group Fisher tests).}
+\item{fisher_tidy}{A tibble with columns \code{group}, \code{n_obs},
+\code{n_hits}, \code{or}, \code{log2OR}, \code{p_raw}, \code{p_adj},
+\code{neg_log10_fdr}.}
+\item{params}{List with \code{threshold}, \code{group_by}, \code{score_col}.}
 }
+If \code{return_only = TRUE}, returns the \code{fisher_tidy} tibble alone.
 }
 \description{
-Performs Fisher's Exact Test and Wilcoxon Rank Sum Test on the variants.
-Uses the active score column (quantile or raw) set via
-\code{av_set_active_score()}. Results are stored in the unified comparison
-architecture at \code{obj$stats$comparisons[["enrichment"]]}.
+Performs Fisher's Exact Test on per-group hit rates against the rest of the
+dataset. A "hit" is a variant whose absolute active score meets or exceeds
+\code{threshold}. Uses the active score column set via
+\code{av_set_active_score()}. Results are stored at
+\code{obj$stats$comparisons[["enrichment"]]}.
+}
+\details{
+Distribution-shift analysis (Wilcoxon rank-sum one-vs-rest) lives in
+\code{\link{av_calc_shift}}. Use \code{\link{av_table_enrichment_summary}}
+to join Fisher and shift results into one table.
 }
 \examples{
 example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")

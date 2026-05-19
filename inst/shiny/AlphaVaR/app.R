@@ -708,7 +708,7 @@ server <- function(input, output, session) {
     if ("raw_score" %in% names(obj$data)) {
       tryCatch({
         other_obj <- av_set_active_score(obj, score_type = other_type)
-        other_obj <- av_calc_enrichment(other_obj, run_wilcoxon = FALSE)
+        other_obj <- av_calc_enrichment(other_obj)
         enrichment_cache[[other_type]] <- other_obj
       }, error = function(e) {
         enrichment_cache[[other_type]] <- NULL
@@ -745,7 +745,7 @@ server <- function(input, output, session) {
       })
     }
     if (nrow(obj$data) > 0) {
-      obj <- tryCatch(av_calc_enrichment(obj, run_wilcoxon = FALSE),
+      obj <- tryCatch(av_calc_enrichment(obj),
                       error = function(e) obj)
     }
     current_obj(obj)
@@ -777,7 +777,7 @@ server <- function(input, output, session) {
         # Fallback: compute synchronously if cache miss
         obj <- av_set_active_score(obj, score_type = score_type)
         if (nrow(obj$data) > 0) {
-          obj <- av_calc_enrichment(obj, run_wilcoxon = FALSE)
+          obj <- av_calc_enrichment(obj)
         }
         current_obj(obj)
         # Store in cache for next time
@@ -801,7 +801,7 @@ server <- function(input, output, session) {
       # Calculate enrichment if not already present
       if (is.null(preload$stats$comparisons[["enrichment"]])) {
         preload <- tryCatch(
-          av_calc_enrichment(preload, run_wilcoxon = FALSE),
+          av_calc_enrichment(preload),
           error = function(e) preload
         )
       }
@@ -817,7 +817,7 @@ server <- function(input, output, session) {
     req(input$csv_file)
     tryCatch({
       obj <- av_import_csv(input$csv_file$datapath)
-      obj <- av_calc_enrichment(obj, run_wilcoxon = FALSE)
+      obj <- av_calc_enrichment(obj)
       original_obj(obj)
       current_obj(obj)
       # A2: Pre-compute enrichment for both score types
@@ -1887,7 +1887,7 @@ server <- function(input, output, session) {
     
     # Recalculate enrichment with new threshold and group_by
     tryCatch(
-      av_calc_enrichment(obj, group_by = group_by, threshold = threshold, run_wilcoxon = FALSE),
+      av_calc_enrichment(obj, group_by = group_by, threshold = threshold),
       error = function(e) obj
     )
   })
