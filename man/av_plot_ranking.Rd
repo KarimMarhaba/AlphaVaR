@@ -10,27 +10,39 @@ av_plot_ranking(
   group_by = "output_type",
   filter_groups = NULL,
   orientation = c("horizontal", "vertical"),
-  add_jitter = FALSE
+  add_jitter = FALSE,
+  drop_na = TRUE
 )
 }
 \arguments{
 \item{obj}{An \code{AlphaVarSet} object.}
 
-\item{abs_score}{Logical. Use absolute scores?}
+\item{abs_score}{Logical. Use absolute scores (default TRUE).}
 
-\item{group_by}{Character. Column name to group by (default "output_type").}
+\item{group_by}{Character. Column name to group by (default "output_type").
+Can be any categorical column in the data (e.g., "gene_name",
+"biosample_name").}
 
-\item{filter_groups}{Character vector. Optional subset of groups to display.}
+\item{filter_groups}{Character vector. Optional subset of groups to display.
+Unknown values trigger a warning and are ignored.}
 
-\item{orientation}{Character. One of "horizontal" (default, coord_flip) or "vertical".}
+\item{orientation}{Character. One of "horizontal" (default, coord_flip) or
+"vertical".}
 
-\item{add_jitter}{Logical. If TRUE, overlay jittered points on boxplots (default FALSE).}
+\item{add_jitter}{Logical. If TRUE, overlay jittered points on boxplots
+(default FALSE). When more than 2000 rows are plotted, a reproducible
+sample of 2000 is drawn so the renderer doesn't stall.}
+
+\item{drop_na}{Logical. If TRUE (default), drops rows with NA in
+\code{group_by} or the active score column.}
 }
 \value{
 A ggplot object.
 }
 \description{
-Displays boxplots of scores, sorted by median value or Wilcoxon shift.
+Displays boxplots of scores, sorted by median value or by the per-group
+Wilcoxon shift from \code{av_calc_shift} when run on the same
+\code{group_by} column.
 Uses the active score column (quantile or raw) set via av_set_active_score().
 Supports customizable orientation and optional jitter overlay.
 }

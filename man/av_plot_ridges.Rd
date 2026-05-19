@@ -8,7 +8,8 @@ av_plot_ridges(
   obj,
   abs_score = TRUE,
   group_by = "output_type",
-  filter_groups = NULL
+  filter_groups = NULL,
+  drop_na = TRUE
 )
 }
 \arguments{
@@ -17,17 +18,23 @@ av_plot_ridges(
 \item{abs_score}{Logical. If TRUE (default), uses absolute scores.}
 
 \item{group_by}{Character. Column name to group by (default "output_type").
-Can be any categorical column in the data (e.g., "gene_name", "tissue").}
+Can be any categorical column in the data (e.g., "gene_name",
+"biosample_name").}
 
 \item{filter_groups}{Character vector. Optional subset of groups to display.
-If NULL (default), all groups are shown.}
+If NULL (default), all groups are shown. Unknown values trigger a warning
+and are ignored.}
+
+\item{drop_na}{Logical. If TRUE (default), drops rows with NA in
+\code{group_by} or the active score column.}
 }
 \value{
 A ggplot object.
 }
 \description{
 Creates a ridge plot (joyplot) of variant scores per group.
-Automatically sorts groups by median shift if \code{av_calc_enrichment} was run.
+Automatically sorts groups by median shift if \code{av_calc_shift} was run
+on the same \code{group_by} column.
 Uses the active score column (quantile or raw) set via av_set_active_score().
 }
 \section{Interpretation}{

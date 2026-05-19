@@ -195,6 +195,9 @@ cat("*No logical `is_*` / `in_*` columns found. Run `av_annotate_regions()`.*\n"
 
 ```{r region-prio, eval=has_custom, fig.height=6}
 .trymsg({
+  if (is.null(obj$stats$target_comparisons[[custom_cols[1]]])) {
+    obj <- av_compare_regions(obj, region_col = custom_cols[1])
+  }
   print(av_plot_prioritization(obj, region_col = custom_cols[1], plot_type = "violin"))
   cat(paste0("\n*Region column used: `", custom_cols[1], "`*\n"))
 }, fallback = "Region prioritization unavailable")
@@ -241,7 +244,7 @@ cat("*Requires custom annotation columns.*\n")
 ```{r directionality, fig.height=6}
 .trymsg({
   if ("raw_score" %in% names(obj$data)) {
-    print(av_plot_directionality(obj, facet_by = "output_type"))
+    print(av_plot_directionality(obj, group_by = "output_type"))
   } else {
     cat("*Requires a `raw_score` column.*\n")
   }

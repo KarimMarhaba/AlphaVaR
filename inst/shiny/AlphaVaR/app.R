@@ -1319,7 +1319,7 @@ server <- function(input, output, session) {
     }
     
     tryCatch({
-      p <- av_plot_directionality(obj, facet_by = facet_by, filter_groups = filter_groups)
+      p <- av_plot_directionality(obj, group_by = facet_by, filter_groups = filter_groups)
       av_finalize_plotly(p)
     },
       error = function(e) {

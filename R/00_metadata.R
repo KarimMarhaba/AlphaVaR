@@ -119,6 +119,39 @@ av_plot_info <- list(
     )
   ),
 
+  threshold_scan = list(
+    title = "Enrichment Threshold Sensitivity",
+    desc = paste(
+      "Iterates Fisher enrichment over a sequence of quantile-score thresholds",
+      "and plots the log2(OR) trajectory per group. Each line shows how a",
+      "group's enrichment signal moves as the hit/non-hit cutoff shifts."
+    ),
+    interpretation = paste(
+      "Flat trajectories indicate threshold-robust enrichment: the group is",
+      "consistently over- or under-represented across stringency levels.",
+      "Steeply rising or falling curves indicate that the enrichment depends",
+      "on where the cutoff is placed, and any single-threshold result for that",
+      "group should be reported with the sensitivity caveat. Lines crossing",
+      "y = 0 flip from enrichment to depletion (or vice versa) as the cutoff",
+      "changes."
+    )
+  ),
+
+  drilldown = list(
+    title = "Drill-Down Plot",
+    desc = paste(
+      "Filters the dataset to one level of an outer grouping (e.g., one",
+      "output_type) and re-runs a distribution plot with a finer inner",
+      "grouping (e.g., biosample_name)."
+    ),
+    interpretation = paste(
+      "Use to inspect the composition of a single category seen in a",
+      "top-level plot. A loss/gain imbalance, score-distribution shift, or",
+      "outlier sub-group visible at the inner grouping localises the signal",
+      "that the outer plot only shows in aggregate."
+    )
+  ),
+
   # --- Enrichment Plots (06_viz_enrichment.R) ---
 
   volcano = list(

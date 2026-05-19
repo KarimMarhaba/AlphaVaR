@@ -6,7 +6,7 @@
 \usage{
 av_plot_directionality(
   obj,
-  facet_by = "output_type",
+  group_by = "output_type",
   filter_groups = NULL,
   loss_color = "#B22222",
   gain_color = "#2E8B57"
@@ -15,10 +15,11 @@ av_plot_directionality(
 \arguments{
 \item{obj}{An \code{AlphaVarSet} object.}
 
-\item{facet_by}{Column to facet by (default "output_type").}
+\item{group_by}{Character. Column to facet by (default "output_type"). Can
+be any categorical column in the data.}
 
 \item{filter_groups}{Character vector. Optional subset of groups to display.
-If NULL (default), all groups are shown.}
+Unknown values trigger a warning and are ignored.}
 
 \item{loss_color}{Color for loss-of-function effects (default "#B22222" red).}
 
@@ -28,14 +29,17 @@ If NULL (default), all groups are shown.}
 A ggplot object.
 }
 \description{
-Creates a visualization of raw scores (not absolute) to show the direction
-of variant effects (Loss vs Gain). Uses a diverging color scale.
-Uses the active score column (quantile or raw) set via av_set_active_score().
+Creates a visualization of signed scores to show the direction of variant
+effects (Loss vs Gain). Uses a diverging color scale. Reads the active score
+column (quantile or raw) set via av_set_active_score() — both can carry sign
+under AlphaGenome's two-tailed quantile convention.
 }
 \details{
 This plot is useful for understanding the balance of activating vs repressing
 effects in your dataset. Negative scores indicate loss/repression, positive
-scores indicate gain/activation.
+scores indicate gain/activation. When the facet contains more than one
+panel, the subtitle is prefixed with "Global:" because the loss/gain counts
+aggregate across all panels.
 }
 \section{Interpretation}{
 

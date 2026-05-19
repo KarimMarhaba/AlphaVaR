@@ -15,11 +15,10 @@ av_plot_prioritization(
 )
 }
 \arguments{
-\item{obj}{An \code{AlphaVarSet} object with a logical region column
-(created by \code{av_annotate_regions}).}
+\item{obj}{An \code{AlphaVarSet} object with a logical region column.}
 
 \item{region_col}{Character. Name of the logical column indicating region
-membership (e.g., "is_HAR"). Required.}
+membership (e.g., "is_ROI"). Required.}
 
 \item{plot_type}{Character. One of "violin" (default) or "ecdf".}
 
@@ -27,27 +26,18 @@ membership (e.g., "is_HAR"). Required.}
 
 \item{show_pvalue}{Logical. If TRUE (default), displays p-value on plot.}
 
-\item{inside_color}{Color for variants inside the region (default "#E41A1C" red).}
+\item{inside_color}{Color for variants inside the region (default "#E41A1C").}
 
-\item{outside_color}{Color for variants outside the region (default "#377EB8" blue).}
+\item{outside_color}{Color for variants outside the region (default "#377EB8").}
 }
 \value{
 A ggplot object.
 }
 \description{
-Creates a visualization comparing variant scores inside vs outside annotated
-genomic regions. Reads pre-computed statistics from
-\code{$stats$region_comparisons} or auto-computes them if missing.
-}
-\details{
-The violin plot shows the full score distribution for both groups, making it
-easy to see if variants in the annotated regions have systematically higher
-(or lower) impact scores. The ECDF plot shows the cumulative distribution,
-useful for detecting shifts at specific score thresholds.
-
-Statistics are computed by the internal engine in \code{R/10_comparison.R}
-and cached in \code{$stats$region_comparisons[[region_col]]}. If no
-pre-computed result is found, the comparison is auto-computed on first call.
+Backwards-compatible wrapper around \code{av_plot_target_vs_background()}
+for logical region columns produced by \code{av_annotate_regions()}.
+Reads cached statistics from \code{$stats$target_comparisons[[region_col]]}.
+Run \code{av_compare_regions()} first.
 }
 \section{Interpretation}{
 
@@ -56,8 +46,9 @@ A significant p-value (< 0.05) with higher median inside the region suggests tha
 
 \examples{
 \dontrun{
-obj <- av_annotate_regions(obj, "HARs.bed", label = "is_HAR")
-av_plot_prioritization(obj, region_col = "is_HAR")
+obj <- av_annotate_regions(obj, "ROIs.bed", label = "is_ROI")
+obj <- av_compare_regions(obj, region_col = "is_ROI")
+av_plot_prioritization(obj, region_col = "is_ROI")
 }
 
 }

@@ -12,7 +12,7 @@
 av_report_registry <- function() {
   list(
 
-    # --- Section Headers & Text ---
+    # layout blocks
     section_header = list(
       type = "section",
       function_name = NA_character_,
@@ -34,7 +34,7 @@ av_report_registry <- function() {
       requires_stats = character(0)
     ),
 
-    # --- QC ---
+    # QC blocks
     summary_qc = list(
       type = "table",
       function_name = "av_qc_summary",
@@ -53,7 +53,7 @@ av_report_registry <- function() {
       requires_stats = character(0)
     ),
 
-    # --- Distribution Plots ---
+    # score distributions
     plot_ridges = list(
       type = "plot",
       function_name = "av_plot_ridges",
@@ -97,7 +97,7 @@ av_report_registry <- function() {
       function_name = "av_plot_directionality",
       label = "Effect Directionality",
       params = list(
-        facet_by      = list(type = "character", default = "output_type"),
+        group_by      = list(type = "character", default = "output_type"),
         filter_groups = list(type = "character", default = NULL)
       ),
       requires_stats = character(0)
@@ -115,7 +115,7 @@ av_report_registry <- function() {
       requires_stats = character(0)
     ),
 
-    # --- Enrichment ---
+    # enrichment
     plot_volcano = list(
       type = "plot",
       function_name = "av_plot_volcano",
@@ -147,7 +147,7 @@ av_report_registry <- function() {
       requires_stats = "comparisons.enrichment"
     ),
 
-    # --- Genomic ---
+    # genomic browser
     plot_interval = list(
       type = "plot",
       function_name = "av_plot_interval",
@@ -170,7 +170,7 @@ av_report_registry <- function() {
       requires_stats = character(0)
     ),
 
-    # --- Annotation ---
+    # annotation overlays
     plot_annotation_region = list(
       type = "plot",
       function_name = "av_plot_annotation",
@@ -201,7 +201,7 @@ av_report_registry <- function() {
       requires_stats = character(0)
     ),
 
-    # --- Gene Analysis ---
+    # gene-level
     table_gene_impact = list(
       type = "table",
       function_name = "av_gene_impact_summary",
@@ -225,7 +225,7 @@ av_report_registry <- function() {
       requires_stats = character(0)
     ),
 
-    # --- Comparison ---
+    # group comparison
     plot_comparison = list(
       type = "plot",
       function_name = "av_plot_comparison",
@@ -239,7 +239,7 @@ av_report_registry <- function() {
       requires_stats = character(0)
     ),
 
-    # --- Prioritization ---
+    # prioritization / target tests
     plot_prioritization = list(
       type = "plot",
       function_name = "av_plot_prioritization",
@@ -253,7 +253,46 @@ av_report_registry <- function() {
       requires_stats = character(0)
     ),
 
-    # --- Data Tables ---
+    plot_target_vs_background = list(
+      type = "plot",
+      function_name = "av_plot_target_vs_background",
+      label = "Target vs Background (Generic)",
+      params = list(
+        target_col   = list(type = "character", default = NULL),
+        target_value = list(type = "character", default = "TRUE"),
+        plot_type    = list(type = "character", default = "violin"),
+        abs_score    = list(type = "logical", default = TRUE),
+        show_pvalue  = list(type = "logical", default = TRUE)
+      ),
+      requires_stats = character(0)
+    ),
+
+    plot_threshold_scan = list(
+      type = "plot",
+      function_name = "av_plot_threshold_scan",
+      label = "Threshold-Scan Sensitivity",
+      params = list(
+        thresholds = list(type = "numeric", default = NULL),
+        group_by   = list(type = "character", default = "output_type"),
+        top_n      = list(type = "integer", default = NULL)
+      ),
+      requires_stats = character(0)
+    ),
+
+    plot_drilldown = list(
+      type = "plot",
+      function_name = "av_plot_drilldown",
+      label = "Drill-Down (Inner Group within Outer Group)",
+      params = list(
+        outer_group_by = list(type = "character", default = "output_type"),
+        outer_value    = list(type = "character", default = NULL),
+        inner_group_by = list(type = "character", default = "biosample_name"),
+        drilldown      = list(type = "character", default = "directionality")
+      ),
+      requires_stats = character(0)
+    ),
+
+    # variant table
     table_variant_data = list(
       type = "table",
       function_name = ".render_variant_table",
@@ -265,7 +304,7 @@ av_report_registry <- function() {
       requires_stats = character(0)
     ),
 
-    # --- Gene Deep-Dive (composite block) ---
+    # composite: gene deep-dive
     gene_deep_dive = list(
       type = "composite",
       function_name = ".render_gene_deep_dive",
@@ -279,8 +318,6 @@ av_report_registry <- function() {
   )
 }
 
-
-# AlphaVarReportSpec class
 
 #' Create a new AlphaVarReportSpec
 #'
@@ -383,8 +420,6 @@ print.AlphaVarReportSpec <- function(x, ...) {
 }
 
 
-# Console API
-
 #' Default Report Template
 #'
 #' Returns an \code{AlphaVarReportSpec} that mirrors the structure of the
@@ -399,7 +434,7 @@ av_report_template_default <- function() {
   new_report_spec(
     title = "AlphaGenome Variant Analysis Report",
     blocks = list(
-      # --- 1. Executive Summary (QC) ---
+      # 1. exec summary (QC)
       list(block_id = "section_header",
            params = list(title = "Executive Summary (QC)", level = 1L)),
       list(block_id = "text_markdown",
@@ -412,7 +447,7 @@ av_report_template_default <- function() {
       list(block_id = "plot_qc_dist",
            params = list(type = "histogram")),
 
-      # --- 2. Scored Genomic Interval ---
+      # 2. genomic interval
       list(block_id = "section_header",
            params = list(title = "Scored Genomic Interval", level = 1L)),
       list(block_id = "text_markdown",
@@ -422,22 +457,22 @@ av_report_template_default <- function() {
            ))),
       list(block_id = "plot_interval"),
 
-      # --- 3. Global Score Distributions ---
+      # 3. global distributions
       list(block_id = "section_header",
            params = list(title = "Global Score Distributions", level = 1L)),
       list(block_id = "plot_ecdf",
            params = list(abs_score = TRUE)),
       list(block_id = "plot_directionality",
-           params = list(facet_by = "output_type")),
+           params = list(group_by = "output_type")),
       list(block_id = "plot_ridges"),
 
-      # --- 4. Gene Deep-Dive ---
+      # 4. gene deep-dive
       list(block_id = "section_header",
            params = list(title = "Gene Deep-Dive", level = 1L)),
       list(block_id = "gene_deep_dive",
            params = list(top_n_genes = 5L, method = "mean")),
 
-      # --- 5. Statistical Enrichment ---
+      # 5. enrichment
       list(block_id = "section_header",
            params = list(title = "Statistical Enrichment", level = 1L)),
       list(block_id = "table_enrichment"),
@@ -445,13 +480,13 @@ av_report_template_default <- function() {
       list(block_id = "plot_volcano",
            params = list(label_top_n = 15L)),
 
-      # --- 6. Gene Impact Analysis ---
+      # 6. gene impact
       list(block_id = "section_header",
            params = list(title = "Gene Impact Analysis", level = 1L)),
       list(block_id = "table_gene_impact",
            params = list(method = "max")),
 
-      # --- 7. Interactive Variant Table ---
+      # 7. variant table
       list(block_id = "section_header",
            params = list(title = "Interactive Variant Table", level = 1L)),
       list(block_id = "table_variant_data",
@@ -591,7 +626,6 @@ av_report_load_template <- function(file) {
 
   raw <- yaml::read_yaml(file)
 
-  # Reconstruct class
   spec <- new_report_spec(
     title  = raw$title %||% "Untitled Report",
     blocks = raw$blocks %||% list()
@@ -602,8 +636,6 @@ av_report_load_template <- function(file) {
   spec
 }
 
-
-# Internal: Render helpers for the modular Rmd engine
 
 #' Check that required stats exist in an AlphaVarSet
 #'
@@ -647,14 +679,12 @@ av_report_load_template <- function(file) {
   reg <- registry[[bid]]
   block_params <- block$params %||% list()
 
-  # Merge with defaults from registry
   for (pname in names(reg$params)) {
     if (!pname %in% names(block_params)) {
       block_params[[pname]] <- reg$params[[pname]]$default
     }
   }
 
-  # --- Section Header ---
   if (bid == "section_header") {
     hdr_title <- block_params$title %||% "Untitled"
     hdr_level <- block_params$level %||% 1L
@@ -664,18 +694,15 @@ av_report_load_template <- function(file) {
     return(paste0("\n", hashes, " ", display_title, "\n\n"))
   }
 
-  # --- Markdown Text ---
   if (bid == "text_markdown") {
     content <- block_params$content %||% ""
     return(paste0("\n", content, "\n\n"))
   }
 
-  # --- Plot / Table / Composite blocks ---
   chunk_label <- paste0("block_", block_index, "_", bid)
 
   fn_name <- reg$function_name
 
-  # Determine fig dimensions
   fig_height <- if (reg$type == "plot") "6" else NULL
   fig_width  <- if (reg$type == "plot") "10" else NULL
 
@@ -690,7 +717,6 @@ av_report_load_template <- function(file) {
     title_line <- paste0("\n**", block$title, "**\n\n")
   }
 
-  # Special handling for internal render functions
   if (fn_name == ".render_enrichment_table") {
     code <- .build_enrichment_table_code()
   } else if (fn_name == ".render_variant_table") {
@@ -721,7 +747,6 @@ av_report_load_template <- function(file) {
 
   call_str <- paste0("result <- ", fn_name, "(params$obj", args_str, ")")
 
-  # For tables, wrap in DT or kable
   if (block_type == "table") {
     paste0(call_str, "\n",
            "if (inherits(result, 'data.frame')) {\n",
@@ -729,6 +754,7 @@ av_report_load_template <- function(file) {
            "} else if (inherits(result, 'AlphaVarQC')) {\n",
            "  DT::datatable(result$summary, options = list(pageLength = 15, scrollX = TRUE))\n",
            "} else {\n",
+           "  warning(\"Table block '", fn_name, "' returned unexpected class: \", paste(class(result), collapse = '/'), \". Rendering raw.\")\n",
            "  result\n",
            "}\n")
   } else {
@@ -741,12 +767,18 @@ av_report_load_template <- function(file) {
 #' @noRd
 .build_enrichment_table_code <- function() {
   paste0(
-    'res <- params$obj$stats$comparisons[["enrichment"]]$fisher_tidy\n',
+    'if (!is.null(params$obj$stats$comparisons[["shift"]])) {\n',
+    '  res <- av_table_enrichment_summary(params$obj)\n',
+    '  cap <- "Enrichment + Shift (Fisher and Wilcoxon, BH-adjusted)"\n',
+    '} else {\n',
+    '  res <- params$obj$stats$comparisons[["enrichment"]]$fisher_tidy\n',
+    '  cap <- "Enrichment Statistics (Fisher\'s Exact Test, BH-adjusted)"\n',
+    '}\n',
     'DT::datatable(\n',
     '  res,\n',
     '  filter = "top",\n',
-    '  caption = "Enrichment Statistics (Fisher\'s Exact Test, BH-adjusted)",\n',
-    '  options = list(pageLength = 15)\n',
+    '  caption = cap,\n',
+    '  options = list(pageLength = 15, scrollX = TRUE)\n',
     ')\n'
   )
 }
@@ -820,7 +852,7 @@ av_report_load_template <- function(file) {
     '  gene_stats <- top_genes_df |> dplyr::filter(.data$gene_name == .env$current_gene)\n',
     '  cat(paste0("\\n## ", i, ". ", current_gene, "\\n\\n"))\n',
     '  cat(paste0("**Max Absolute Score:** ", round(gene_stats$max_abs_score, 3),\n',
-    '             " | **N Entries:** ", gene_stats$n_variants, "\\n\\n"))\n',
+    '             " | **N Variants:** ", gene_stats$n_variants, "\\n\\n"))\n',
     '  gene_subset <- tryCatch(\n',
     '    av_subset(params$obj, gene_name == current_gene,\n',
     '             .description = paste("Gene:", current_gene)),\n',

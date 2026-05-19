@@ -64,7 +64,7 @@ test_that("av_plot_ecdf supports filter_groups parameter", {
   # Empty filter should warn
   expect_warning(
     av_plot_ecdf(obj, group_by = "gene_name", filter_groups = c("NONEXISTENT")),
-    "No data remaining"
+    "ignoring unknown"
   )
 })
 
@@ -124,7 +124,7 @@ test_that("av_plot_ranking supports orientation parameter", {
   expect_true(inherits(p_v, "ggplot"))
 
   # Invalid orientation errors
-  expect_error(av_plot_ranking(obj, orientation = "diagonal"), "should be one of")
+  expect_error(av_plot_ranking(obj, orientation = "diagonal"), "must be one of")
 })
 
 test_that("av_plot_ranking supports add_jitter parameter", {
@@ -183,13 +183,13 @@ test_that("av_plot_directionality supports filter_groups", {
   expect_true(inherits(p1, "ggplot"))
   
   # Filter to specific modalities
-  p2 <- av_plot_directionality(obj, facet_by = "output_type", filter_groups = c("A", "B"))
+  p2 <- av_plot_directionality(obj, group_by = "output_type", filter_groups = c("A", "B"))
   expect_true(inherits(p2, "ggplot"))
   
   # Empty filter should warn
   expect_warning(
     av_plot_directionality(obj, filter_groups = c("NONEXISTENT")),
-    "No data remaining"
+    "ignoring unknown"
   )
 })
 

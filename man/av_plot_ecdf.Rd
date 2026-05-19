@@ -8,7 +8,8 @@ av_plot_ecdf(
   obj,
   abs_score = TRUE,
   group_by = "output_type",
-  filter_groups = NULL
+  filter_groups = NULL,
+  drop_na = TRUE
 )
 }
 \arguments{
@@ -16,11 +17,15 @@ av_plot_ecdf(
 
 \item{abs_score}{Logical. If TRUE (default), uses absolute scores.}
 
-\item{group_by}{Character. Column name to group/color by (default "output_type").
-Can be any categorical column in the data (e.g., "gene_name", "tissue", "biosample_name").}
+\item{group_by}{Character. Column name to group/color by (default
+"output_type"). Can be any categorical column in the data (e.g.,
+"gene_name", "biosample_name").}
 
 \item{filter_groups}{Character vector. Optional subset of groups to display.
-If NULL (default), all groups are shown.}
+Unknown values trigger a warning and are ignored.}
+
+\item{drop_na}{Logical. If TRUE (default), drops rows with NA in
+\code{group_by} or the active score column.}
 }
 \value{
 A ggplot object.

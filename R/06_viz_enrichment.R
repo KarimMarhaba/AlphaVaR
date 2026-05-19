@@ -1,15 +1,41 @@
+#' Shared preamble for enrichment plot functions
+#'
+#' Validates the AlphaVarSet, asserts that enrichment statistics are present,
+#' and returns the Fisher results, enrichment parameters, and the active-score
+#' label used in plot titles.
+#'
+#' @keywords internal
+#' @noRd
+.av_enrich_preamble <- function(obj) {
+  validate_AlphaVarSet(obj)
+
+  if (is.null(obj$stats$comparisons[["enrichment"]])) {
+    stop("No enrichment statistics found. Please run av_calc_enrichment() first.")
+  }
+
+  score_col <- get_sc(obj)
+  list(
+    res           = obj$stats$comparisons[["enrichment"]]$fisher_tidy,
+    enrich_params = obj$stats$comparisons[["enrichment"]]$params,
+    score_mode    = if (score_col == "raw_score") "Raw Score" else "Quantile Score"
+  )
+}
+
+
 #' Plot Enrichment Volcano
 #'
 #' Visualizes Fisher's Exact Test results (Log2 Odds Ratio vs -Log10 adjusted
 #' P-value). Color encodes direction (Enriched/Depleted via Log2 OR sign) and
 #' significance gating (adj. P < threshold = colored, otherwise grey).
-#' Requires \code{av_calc_enrichment()} to be run first.
+#' Highlighted groups receive an additional outline ring without overriding the
+#' significance color. Requires \code{av_calc_enrichment()} to be run first.
 #'
 #' @param obj An \code{AlphaVarSet} object with computed stats.
 #' @param label_top_n Number of top hits to label (default 15).
 #' @param highlight Character vector of group names to highlight (optional).
-#'   When provided, these groups are shown in a distinct color and labeled.
-#' @param highlight_color Color for highlighted points (default "#FF6600").
+#'   Highlighted groups are wrapped in a ring of \code{highlight_color} and
+#'   labeled. Entries not present in the enrichment results trigger a warning.
+#' @param highlight_color Color for the highlight ring (default "#FF6600").
 #' @param fdr_threshold Adjusted P-value cutoff for significance coloring
 #'   (default 0.05).
 #'
@@ -23,77 +49,83 @@
 #' obj <- av_calc_enrichment(obj)
 #' av_plot_volcano(obj, label_top_n = 5)
 av_plot_volcano <- function(obj, label_top_n = 15, highlight = NULL, highlight_color = "#FF6600", fdr_threshold = 0.05) {
-  validate_AlphaVarSet(obj)
+  ctx <- .av_enrich_preamble(obj)
+  res <- ctx$res
 
-  # 1. Check if stats exist
-  if (is.null(obj$stats$comparisons[["enrichment"]])) {
-    stop("No enrichment statistics found. Please run av_calc_enrichment() first.")
+  if (nrow(res) < 15) {
+    rlang::inform(
+      "Fewer than 15 enrichment groups. Consider av_plot_enrichment_bar() for small group counts."
+    )
   }
 
-  res <- obj$stats$comparisons[["enrichment"]]$fisher_tidy
-  enrich_params <- obj$stats$comparisons[["enrichment"]]$params
-
-  # Determine score mode label
-  score_col <- get_sc(obj)
-  score_mode <- if (score_col == "raw_score") "Raw Score" else "Quantile Score"
-
-  # 2. Classify: significance via p_adj only; direction via log2OR sign
+  if (!is.null(highlight)) {
+    missing_hl <- setdiff(highlight, as.character(res$group))
+    if (length(missing_hl) > 0) {
+      rlang::warn(sprintf(
+        "highlight entries not found in enrichment results: %s",
+        paste(missing_hl, collapse = ", ")
+      ))
+    }
+  }
 
   plot_dat <- res |>
     dplyr::mutate(
       class = dplyr::case_when(
-        !is.null(highlight) & group %in% highlight ~ "Highlighted",
-        p_adj < fdr_threshold & log2OR > 0 ~ "Enriched",
-        p_adj < fdr_threshold & log2OR < 0 ~ "Depleted",
+        .data$p_adj < fdr_threshold & .data$log2OR > 0 ~ "Enriched",
+        .data$p_adj < fdr_threshold & .data$log2OR < 0 ~ "Depleted",
         TRUE ~ "NS"
       ),
-      is_highlighted = !is.null(highlight) & group %in% highlight,
-      # Hover text for plotly
+      is_highlighted = .data$group %in% highlight,
       hover_text = paste0(
-        group, "\n",
-        "Log2 OR: ", round(log2OR, 2), "\n",
-        "adj. P: ", format(p_adj, digits = 3, scientific = TRUE), "\n",
-        "N entries: ", n_obs
+        .data$group, "\n",
+        "Log2 OR: ", round(.data$log2OR, 2), "\n",
+        "adj. P: ", format(.data$p_adj, digits = 3, scientific = TRUE), "\n",
+        "N entries: ", .data$n_obs
       )
     )
 
-  # Determine label set
   if (!is.null(highlight)) {
-    label_dat <- plot_dat |> dplyr::filter(is_highlighted)
+    label_dat <- dplyr::filter(plot_dat, .data$is_highlighted)
   } else {
-    # Top N by significance (already sorted by p_adj from av_calc_enrichment)
-    label_dat <- utils::head(plot_dat, label_top_n)
+    # Re-sort locally so labeling does not depend on av_calc_enrichment row order.
+    label_dat <- plot_dat |>
+      dplyr::arrange(.data$p_adj, dplyr::desc(abs(.data$log2OR))) |>
+      utils::head(label_top_n)
   }
 
-  # 3. Define colors
   color_values <- c(
-    "Highlighted" = highlight_color,
     "Enriched" = "#B22222",
     "Depleted" = "#4682B4",
-    "NS" = "grey80"
+    "NS"       = "grey80"
   )
 
-  # 4. Plot
   p <- ggplot2::ggplot(
     plot_dat,
-    ggplot2::aes(x = log2OR, y = neg_log10_fdr, text = hover_text)
+    ggplot2::aes(x = .data$log2OR, y = .data$neg_log10_fdr, text = .data$hover_text)
   ) +
     ggplot2::geom_point(
-      ggplot2::aes(
-        color = class, size = n_obs,
-        alpha = ifelse(is_highlighted, 1, 0.6)
-      )
-    ) +
+      ggplot2::aes(color = .data$class, size = .data$n_obs)
+    )
+
+  if (!is.null(highlight) && any(plot_dat$is_highlighted)) {
+    p <- p + ggplot2::geom_point(
+      data = dplyr::filter(plot_dat, .data$is_highlighted),
+      ggplot2::aes(x = .data$log2OR, y = .data$neg_log10_fdr, size = .data$n_obs),
+      shape = 21, fill = NA, color = highlight_color, stroke = 1.5,
+      show.legend = FALSE
+    )
+  }
+
+  p <- p +
     ggrepel::geom_text_repel(
       data = label_dat,
-      ggplot2::aes(label = group),
+      ggplot2::aes(label = .data$group),
       size = 3,
       max.overlaps = 20,
       force = 2,
       fontface = "bold"
     ) +
     ggplot2::scale_color_manual(values = color_values) +
-    ggplot2::scale_alpha_identity() +
     ggplot2::geom_hline(
       yintercept = -log10(fdr_threshold),
       linetype = "dashed", alpha = 0.4
@@ -102,7 +134,7 @@ av_plot_volcano <- function(obj, label_top_n = 15, highlight = NULL, highlight_c
     ggplot2::labs(
       title = paste0(
         "Enrichment Volcano Plot (",
-        score_mode, " \u2265 ", enrich_params$threshold, ")"
+        ctx$score_mode, " \u2265 ", ctx$enrich_params$threshold, ")"
       ),
       x = "Log2 Odds Ratio",
       y = expression(-log[10](p[adj])),
@@ -110,12 +142,11 @@ av_plot_volcano <- function(obj, label_top_n = 15, highlight = NULL, highlight_c
       size = "N Entries",
       caption = paste0(
         "P-values adjusted via Benjamini-Hochberg | ",
-        "Grouped by: ", enrich_params$group_by
+        "Grouped by: ", ctx$enrich_params$group_by
       )
     ) +
     av_theme_alpha()
 
-  # Add subtitle if highlighting
   if (!is.null(highlight)) {
     p <- p + ggplot2::labs(
       subtitle = paste("Highlighted:", paste(highlight, collapse = ", "))
@@ -148,44 +179,39 @@ av_plot_volcano <- function(obj, label_top_n = 15, highlight = NULL, highlight_c
 #' obj <- av_calc_enrichment(obj)
 #' av_plot_enrichment_bar(obj)
 av_plot_enrichment_bar <- function(obj, fdr_threshold = 0.05, top_n = 20) {
-  validate_AlphaVarSet(obj)
+  ctx <- .av_enrich_preamble(obj)
 
-  if (is.null(obj$stats$comparisons[["enrichment"]])) {
-    stop("No enrichment statistics found. Please run av_calc_enrichment() first.")
-  }
-
-  res <- obj$stats$comparisons[["enrichment"]]$fisher_tidy
-  enrich_params <- obj$stats$comparisons[["enrichment"]]$params
-
-  # Determine score mode label
-  score_col <- get_sc(obj)
-  score_mode <- if (score_col == "raw_score") "Raw Score" else "Quantile Score"
-
-  # Prepare data: direction via log2OR sign, take top_n by significance
-  plot_dat <- res |>
+  plot_dat <- ctx$res |>
     dplyr::mutate(
-      direction = dplyr::if_else(log2OR >= 0, "Enriched", "Depleted"),
-      # Hover text for plotly
+      direction = dplyr::case_when(
+        .data$log2OR > 0 ~ "Enriched",
+        .data$log2OR < 0 ~ "Depleted",
+        TRUE ~ "Neutral"
+      ),
       hover_text = paste0(
-        group, "\n",
-        "Log2 OR: ", round(log2OR, 2), "\n",
-        "adj. P: ", format(p_adj, digits = 3, scientific = TRUE), "\n",
-        "N entries: ", n_obs
+        .data$group, "\n",
+        "Log2 OR: ", round(.data$log2OR, 2), "\n",
+        "adj. P: ", format(.data$p_adj, digits = 3, scientific = TRUE), "\n",
+        "N entries: ", .data$n_obs
       )
     ) |>
-    dplyr::arrange(dplyr::desc(neg_log10_fdr)) |>
-    utils::head(top_n) |>
+    dplyr::slice_max(.data$neg_log10_fdr, n = top_n, with_ties = FALSE) |>
     dplyr::mutate(
-      group = stats::reorder(group, neg_log10_fdr)
+      group = stats::reorder(.data$group, .data$neg_log10_fdr)
     )
 
-  # Color palette (consistent with volcano)
-  dir_colors <- c("Enriched" = "#B22222", "Depleted" = "#4682B4")
+  dir_colors <- c(
+    "Enriched" = "#B22222",
+    "Depleted" = "#4682B4",
+    "Neutral"  = "grey60"
+  )
+  dir_colors <- dir_colors[names(dir_colors) %in% plot_dat$direction]
 
   p <- ggplot2::ggplot(
     plot_dat,
     ggplot2::aes(
-      x = neg_log10_fdr, y = group, fill = direction, text = hover_text
+      x = .data$neg_log10_fdr, y = .data$group,
+      fill = .data$direction, text = .data$hover_text
     )
   ) +
     ggplot2::geom_col(alpha = 0.85, width = 0.7) +
@@ -197,14 +223,14 @@ av_plot_enrichment_bar <- function(obj, fdr_threshold = 0.05, top_n = 20) {
     ggplot2::labs(
       title = paste0(
         "Enrichment Significance (",
-        score_mode, " \u2265 ", enrich_params$threshold, ")"
+        ctx$score_mode, " \u2265 ", ctx$enrich_params$threshold, ")"
       ),
       x = expression(-log[10](p[adj])),
       y = NULL,
       caption = paste0(
         "P-values adjusted via Benjamini-Hochberg | ",
         "Dashed line: adj. P = ", fdr_threshold, " | ",
-        "Grouped by: ", enrich_params$group_by
+        "Grouped by: ", ctx$enrich_params$group_by
       )
     ) +
     av_theme_alpha() +

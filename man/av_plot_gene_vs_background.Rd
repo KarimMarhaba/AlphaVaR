@@ -14,14 +14,16 @@ av_plot_gene_vs_background(
 )
 }
 \arguments{
-\item{obj}{An \code{AlphaVarSet} object with a \code{gene} column.}
+\item{obj}{An \code{AlphaVarSet} object with a \code{gene_name} column.}
 
 \item{gene_name}{Character. The gene to highlight.}
 
 \item{abs_score}{Logical. If TRUE (default), uses absolute scores.}
 
-\item{threshold}{Numeric. Score threshold for enrichment p-value
-calculation (default 0.5).}
+\item{threshold}{Deprecated. Ignored. Kept in the signature so existing
+call sites do not break; the Wilcoxon annotation does not use a
+threshold. Call \code{av_gene_impact_summary(obj, threshold = ...)} for
+the threshold-based Fisher view.}
 
 \item{gene_color}{Color for the gene distribution (default "#E74C3C" red).}
 
@@ -31,10 +33,24 @@ calculation (default 0.5).}
 A ggplot object.
 }
 \description{
-Creates a density overlay plot comparing the score distribution of a
-specific gene against all other variants in the dataset (background).
-Optionally annotates the plot with the Fisher enrichment p-value from
-\code{av_gene_impact_summary()}.
+Backwards-compatible wrapper around \code{av_plot_target_vs_background()}
+that highlights variants assigned to a specific gene against the rest of
+the dataset.
+}
+\details{
+The annotation overlaid on the plot is a two-sided Wilcoxon-Mann-Whitney
+score-shift test comparing the gene's variant scores to the background. The
+p-value is read from
+\code{obj$stats$target_comparisons[["gene_name=<gene_name>"]]} and computed
+via \code{av_compare_target()} if not cached.
+
+Wilcoxon was chosen over the previous Fisher threshold-based annotation
+from \code{av_gene_impact_summary()} for two reasons: (1) it operates on
+the continuous score distribution and has higher power than dichotomising
+the scores at any fixed threshold, and (2) it does not introduce a
+threshold parameter into the visualisation. For a threshold-based
+enrichment view of all genes, use \code{av_gene_impact_summary()} directly;
+that table reports Fisher p_adj and OR per gene.
 }
 \section{Interpretation}{
 

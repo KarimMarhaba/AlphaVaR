@@ -18,9 +18,10 @@ av_plot_volcano(
 \item{label_top_n}{Number of top hits to label (default 15).}
 
 \item{highlight}{Character vector of group names to highlight (optional).
-When provided, these groups are shown in a distinct color and labeled.}
+Highlighted groups are wrapped in a ring of \code{highlight_color} and
+labeled. Entries not present in the enrichment results trigger a warning.}
 
-\item{highlight_color}{Color for highlighted points (default "#FF6600").}
+\item{highlight_color}{Color for the highlight ring (default "#FF6600").}
 
 \item{fdr_threshold}{Adjusted P-value cutoff for significance coloring
 (default 0.05).}
@@ -32,7 +33,8 @@ A ggplot object.
 Visualizes Fisher's Exact Test results (Log2 Odds Ratio vs -Log10 adjusted
 P-value). Color encodes direction (Enriched/Depleted via Log2 OR sign) and
 significance gating (adj. P < threshold = colored, otherwise grey).
-Requires \code{av_calc_enrichment()} to be run first.
+Highlighted groups receive an additional outline ring without overriding the
+significance color. Requires \code{av_calc_enrichment()} to be run first.
 }
 \section{Interpretation}{
 
