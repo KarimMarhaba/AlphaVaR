@@ -67,8 +67,14 @@ test_that("Locus plot catches unparseable variant_id", {
     gene_name = c("G", "G")
   )
   obj <- AlphaVarSet(dat)
-  
-  expect_error(av_plot_locus(obj, "G"), "Could not parse variant positions")
+
+  # parse_variant_position warns on every unparseable entry; av_plot_locus then
+  # stops with the message below. Assert both: the warning is part of the
+  # contract, the error is the user-facing failure mode.
+  expect_warning(
+    expect_error(av_plot_locus(obj, "G"), "Could not parse variant positions"),
+    "could not be parsed"
+  )
 })
 
 # --- .av_get_gene_coords() ---

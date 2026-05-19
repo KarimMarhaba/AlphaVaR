@@ -40,11 +40,27 @@ parse_coords <- function(coord_vec) {
 #' Parse Variant Position from variant_id
 #'
 #' Extracts genomic position from variant_id strings like "chr6:125749643:T>A".
+#' The accepted alphabet for `ref` and `alt` is uppercase `[ACGT]+`, matching
+#' AlphaGenome's standardized SNV/MNV output. Indels (e.g. `ATG>A`), IUPAC
+#' ambiguity codes (`N`, `R`, ...), and lowercase bases do not match and yield
+#' an NA row plus a parse-failure warning.
+#'
+#' @param variant_id_vec Character vector of variant_id strings.
+#' @return A tibble with columns `var_chrom` (chr), `var_pos` (numeric, 1-based),
+#'   `ref`, `alt`. Unparseable entries are returned as NA rows.
 #' @keywords internal
 parse_variant_position <- function(variant_id_vec) {
   pattern <- "^([\\w\\d]+):(\\d+):([ACGT]+)>([ACGT]+)$"
   parts <- stringr::str_match(variant_id_vec, pattern)
-  
+
+  still_na <- is.na(parts[, 2])
+  if (any(still_na)) {
+    warning(sprintf(
+      "%d variant_id entries could not be parsed. Expected format 'chr:pos:ref>alt' (uppercase A/C/G/T only).",
+      sum(still_na)
+    ), call. = FALSE)
+  }
+
   dplyr::tibble(
     var_chrom = parts[, 2],
     var_pos   = as.numeric(parts[, 3]),
@@ -60,7 +76,10 @@ parse_variant_position <- function(variant_id_vec) {
 #'
 #' @param obj An \code{AlphaVarSet} object.
 #' @param gene_name The gene to plot (filters variants for this gene).
-#' @param flank_bp Number of base pairs to extend the plotting window (default 500).
+#' @param flank_bp Number of base pairs to extend the plotting window when the
+#'   TxDb lookup fails and only the variant range is available (default 0). The
+#'   TxDb success path uses a 10% gene-span flank with a 1 kb minimum and ignores
+#'   this argument.
 #' @param color_by Column to map to color (default "output_type").
 #'
 #' @return A ggplot object.
@@ -95,19 +114,15 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "output_type"
                "\nExpected variant_id format: 'chr:position:ref>alt'"))
   }
   
-  # Gene boundaries (true range of variants for this gene)
   var_start <- min(plot_dat$var_pos)
   var_end   <- max(plot_dat$var_pos)
   chrom     <- plot_dat$var_chrom[1]
 
-  # Try to look up real gene coordinates from TxDb
-
   gene_coords <- .av_get_gene_coords(gene_name)
 
   if (!is.null(gene_coords)) {
-    # SUCCESS: use biological gene boundaries + 10% padding
     gene_span <- gene_coords$end - gene_coords$start
-    padding   <- max(gene_span * 0.10, 1000)  # at least 1 kb padding
+    padding   <- max(gene_span * 0.10, 1000)  # 10% flank, never less than 1 kb
     min_pos   <- gene_coords$start - padding
     max_pos   <- gene_coords$end + padding
     subtitle_text <- paste0(
@@ -117,7 +132,7 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "output_type"
       " (", nrow(plot_dat), " variants)"
     )
   } else {
-    # FAIL: fall back to variant range + user-supplied flank
+    # TxDb lookup failed; use variant span with user-supplied flank
     min_pos <- var_start - flank_bp
     max_pos <- var_end + flank_bp
     subtitle_text <- paste0(
@@ -157,8 +172,6 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "output_type"
 }
 
 
-# Internal Helper: Gene Coordinates from TxDb
-
 #' Look up genomic coordinates for a gene symbol via TxDb
 #'
 #' Uses org.Hs.eg.db (Symbol -> Entrez ID) and TxDb.Hsapiens.UCSC.hg38.knownGene
@@ -170,8 +183,6 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "output_type"
 #' @keywords internal
 #' @noRd
 .av_get_gene_coords <- function(gene_name) {
-  # Guard: both annotation packages must be available
-
   if (!requireNamespace("org.Hs.eg.db", quietly = TRUE) ||
       !requireNamespace("AnnotationDbi", quietly = TRUE) ||
       !requireNamespace("TxDb.Hsapiens.UCSC.hg38.knownGene", quietly = TRUE)) {
@@ -179,7 +190,6 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "output_type"
   }
 
   tryCatch({
-    # Step 1: Symbol -> Entrez ID
     entrez_id <- suppressMessages(AnnotationDbi::mapIds(
       org.Hs.eg.db::org.Hs.eg.db,
       keys      = gene_name,
@@ -190,16 +200,14 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "output_type"
 
     if (is.na(entrez_id) || length(entrez_id) == 0) return(NULL)
 
-    # Step 2: Entrez ID -> GRanges from TxDb
     txdb <- TxDb.Hsapiens.UCSC.hg38.knownGene::TxDb.Hsapiens.UCSC.hg38.knownGene
     gene_gr <- GenomicFeatures::genes(
       txdb,
-      filter = list(gene_id = as.character(entrez_id))
+      filter = list(gene_id = unname(entrez_id))
     )
 
     if (length(gene_gr) == 0) return(NULL)
 
-    # Step 3: Extract coordinates from the first (and typically only) hit
     list(
       chrom = as.character(GenomeInfoDb::seqnames(gene_gr)[1]),
       start = BiocGenerics::start(gene_gr)[1],
@@ -211,13 +219,107 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "output_type"
 }
 
 
-# UCSC-Style Genome Browser View
+#' Fetch overlapping transcripts and their exons from a TxDb in tidy form
+#'
+#' Given a genomic interval, returns one row per (transcript, exon) with
+#' transcript bounds, exon bounds, strand, Entrez gene ID, and HGNC symbol.
+#' Symbol resolution delegates to \code{.resolve_gene_symbols()}. On TxDb
+#' error or no overlapping transcripts, returns \code{NULL} and emits a
+#' diagnostic warning so the caller can fall back to a no-gene-models plot.
+#'
+#' @param txdb A TxDb object.
+#' @param chrom Character. Sequence name of the interval.
+#' @param start,end Integer. 1-based interval bounds.
+#' @param show_all_transcripts Logical. If FALSE, keep only the longest
+#'   transcript per gene.
+#' @return Tibble with columns \code{tx_name}, \code{gene_id}, \code{tx_start},
+#'   \code{tx_end}, \code{tx_width}, \code{exon_start}, \code{exon_end},
+#'   \code{strand}, \code{gene_symbol}; or \code{NULL}.
+#' @keywords internal
+#' @noRd
+.av_fetch_transcripts_in_interval <- function(txdb, chrom, start, end, show_all_transcripts = FALSE) {
+  gene_data <- NULL
+
+  interval_gr <- GenomicRanges::GRanges(
+    seqnames = chrom,
+    ranges   = IRanges::IRanges(start = start, end = end)
+  )
+
+  tryCatch({
+    tx <- GenomicFeatures::transcripts(txdb, columns = c("tx_id", "tx_name", "gene_id"))
+    tx_overlap <- IRanges::subsetByOverlaps(tx, interval_gr)
+
+    if (length(tx_overlap) > 0) {
+      exons_by_tx <- GenomicFeatures::exonsBy(txdb, by = "tx", use.names = TRUE)
+      tx_names    <- S4Vectors::mcols(tx_overlap)$tx_name
+      exons_by_tx <- exons_by_tx[names(exons_by_tx) %in% tx_names]
+
+      if (length(exons_by_tx) > 0) {
+        tx_data_list <- lapply(names(exons_by_tx), function(tx_name) {
+          exons   <- exons_by_tx[[tx_name]]
+          tx_info <- tx_overlap[S4Vectors::mcols(tx_overlap)$tx_name == tx_name]
+
+          gene_ids <- S4Vectors::mcols(tx_info)$gene_id
+          gene_id <- if (length(gene_ids) > 0 && !is.null(gene_ids[[1]])) {
+            gene_ids[[1]][1]
+          } else {
+            tx_name
+          }
+
+          dplyr::tibble(
+            tx_name    = tx_name,
+            gene_id    = gene_id,
+            tx_start   = min(GenomicRanges::start(tx_info)),
+            tx_end     = max(GenomicRanges::end(tx_info)),
+            tx_width   = max(GenomicRanges::end(tx_info)) - min(GenomicRanges::start(tx_info)),
+            exon_start = GenomicRanges::start(exons),
+            exon_end   = GenomicRanges::end(exons),
+            strand     = as.character(GenomicRanges::strand(tx_info))[1]
+          )
+        })
+
+        gene_data <- dplyr::bind_rows(tx_data_list)
+        n_before  <- nrow(gene_data)
+        gene_data <- gene_data |> dplyr::filter(!is.na(gene_id))
+        n_dropped <- n_before - nrow(gene_data)
+        if (n_dropped > 0) {
+          rlang::warn(sprintf(
+            "Dropped %d orphan transcript rows with no associated gene_id from the TxDb annotation.",
+            n_dropped
+          ))
+        }
+
+        if (nrow(gene_data) > 0) {
+          gene_data$gene_symbol <- .resolve_gene_symbols(gene_data$gene_id)
+        }
+
+        if (!show_all_transcripts && nrow(gene_data) > 0) {
+          longest_tx <- gene_data |>
+            dplyr::distinct(tx_name, gene_id, tx_width) |>
+            dplyr::group_by(gene_id) |>
+            dplyr::slice_max(tx_width, n = 1, with_ties = FALSE) |>
+            dplyr::ungroup()
+
+          gene_data <- gene_data |>
+            dplyr::filter(tx_name %in% longest_tx$tx_name)
+        }
+      }
+    }
+  }, error = function(e) {
+    warning(sprintf(
+      "av_plot_interval: TxDb transcript query failed (%s: %s). Plot will show variants without gene models.",
+      class(e)[1], conditionMessage(e)
+    ), call. = FALSE)
+  })
+
+  gene_data
+}
+
 
 #' Plot Scored Interval (UCSC Genome Browser Style)
 #'
-#' Creates a multi-track visualization of the scored genomic interval similar to 
-
-#' the UCSC Genome Browser or AlphaGenome's native view. Shows the scored interval 
+#' Creates a multi-track visualization of the scored genomic interval similar to
+#' the UCSC Genome Browser or AlphaGenome's native view. Shows the scored interval
 #' with gene transcripts and variant positions.
 #'
 #' @param obj An \code{AlphaVarSet} object.
@@ -226,7 +328,9 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "output_type"
 #' @param show_all_transcripts Logical. If FALSE (default), show only the longest 
 #'   transcript per gene. If TRUE, show all transcripts.
 #' @param variant_color Color for variant marker(s). Default "red".
-#' @param gene_colors Named vector of colors for gene features. Defaults provided.
+#' @param gene_colors Named vector of colors for gene features. Recognized
+#'   slots: `exon` (rectangle fill, also used for gene labels) and `intron`
+#'   (transcript line and strand-direction arrows). Defaults provided.
 #' @param label_genes Logical. Label gene names on the plot? Default TRUE.
 #' @param highlight_variant Character. Specific variant_id to highlight (optional).
 #'
@@ -251,9 +355,8 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "output_type"
 #' # View without gene models (just interval and variants)
 #' av_plot_interval(obj)
 #' }
-av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, variant_color = "#E74C3C", gene_colors = c(exon = "#2C3E50", utr = "#7F8C8D", intron = "#BDC3C7"), label_genes = TRUE, highlight_variant = NULL) {
-  
- validate_AlphaVarSet(obj)
+av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, variant_color = "#E74C3C", gene_colors = c(exon = "#2C3E50", intron = "#BDC3C7"), label_genes = TRUE, highlight_variant = NULL) {
+  validate_AlphaVarSet(obj)
   dat <- obj$data
   
   if (!"scored_interval" %in% names(dat)) {
@@ -261,15 +364,20 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, var
   }
   interval_col <- "scored_interval"
   
-  # Parse the interval - take the first unique one (all should be same interval)
+  # All variants share the same scored interval; take the first non-NA entry
   unique_intervals <- unique(dat[[interval_col]])
   unique_intervals <- unique_intervals[!is.na(unique_intervals)]
-  
+
   if (length(unique_intervals) == 0) {
     stop("No valid interval coordinates found.")
   }
+  if (length(unique_intervals) > 1) {
+    warning(sprintf(
+      "av_plot_interval: found %d distinct scored_interval values; plotting the first only (%s). Subset the object to a single interval to silence this warning.",
+      length(unique_intervals), unique_intervals[1]
+    ), call. = FALSE)
+  }
   
-  # Parse first interval
   interval_parsed <- parse_coords(unique_intervals[1])
   if (is.na(interval_parsed$chrom[1])) {
     stop("Could not parse interval: ", unique_intervals[1])
@@ -280,16 +388,13 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, var
   interval_end <- interval_parsed$end[1]
   interval_width <- interval_end - interval_start
   
-  # --- 2. Parse variant positions ---
   if (!"variant_id" %in% names(dat)) {
     stop("No 'variant_id' column found. Required for variant visualization.")
   }
-  
-  # Get unique variants
+
   unique_variants <- unique(dat$variant_id)
   unique_variants <- unique_variants[!is.na(unique_variants)]
-  
-  # Parse positions
+
   variant_positions <- parse_variant_position(unique_variants)
   variant_positions$variant_id <- unique_variants
   variant_positions <- variant_positions[!is.na(variant_positions$var_pos), ]
@@ -297,124 +402,42 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, var
   if (nrow(variant_positions) == 0) {
     stop("Could not parse any variant positions from variant_id column.")
   }
-  
-  # --- 3. Initialize plot layers ---
-  plot_layers <- list()
-  y_levels <- list()  # Track y-positions for different elements
-  current_y <- 0
 
-  # --- Helper: Convert Entrez IDs to Gene Symbols ---
-  entrez_to_symbol <- function(entrez_ids) {
-    if (!requireNamespace("org.Hs.eg.db", quietly = TRUE) ||
-        !requireNamespace("AnnotationDbi", quietly = TRUE)) {
-      return(entrez_ids)  # Return as-is if packages not available
-    }
-    
-    tryCatch({
-      symbols <- suppressMessages(AnnotationDbi::mapIds(
-        org.Hs.eg.db::org.Hs.eg.db,
-        keys = as.character(entrez_ids),
-        column = "SYMBOL",
-        keytype = "ENTREZID",
-        multiVals = "first"
-      ))
-      # Replace NAs with original IDs
-      symbols[is.na(symbols)] <- entrez_ids[is.na(symbols)]
-      symbols
-    }, error = function(e) {
-      entrez_ids
-    })
-  }
-  
-  # --- 4. Get transcripts if txdb provided ---
-  gene_data <- NULL
-  if (!is.null(txdb)) {
-    
-    # Create GRanges for interval
-    interval_gr <- GenomicRanges::GRanges(
-      seqnames = interval_chrom,
-      ranges = IRanges::IRanges(start = interval_start, end = interval_end)
+  # Layout constants (data units on the genomic-coord axes). Centralised here
+  # so the function body below contains no magic numbers.
+  # Horizontal padding fractions. Right side is wider to leave room for the
+  # italicised gene labels drawn just past the end of each transcript.
+  x_pad_left_frac          <- 0.05
+  x_pad_right_frac         <- 0.08
+  # Vertical layout. y = 0 is the scored-interval bar; transcripts stack at
+  # y = 1, 2, ..., variants sit above. Gaps separate tracks visually.
+  plot_y_bottom            <- -0.8   # ylim lower bound (room for interval label)
+  interval_bar_half_h      <- 0.15   # half-height of the scored-interval rectangle
+  interval_label_dy        <- 0.55   # vertical offset of "Scored Interval" label
+  exon_half_h              <- 0.3    # half-height of exon rectangles
+  gene_to_variant_gap      <- 1.5    # y gap between top transcript and variant track
+  variant_to_top_gap       <- 1.5    # y gap above variant markers (ylim headroom)
+  variant_stem_bottom      <- -0.5   # y where variant stems start
+  # Strand arrows along introns.
+  max_arrows_per_tx        <- 5L     # arrows per transcript, hard cap
+  arrow_pitch_frac         <- 1 / 20 # min spacing as fraction of plot_width
+  # ggrepel and highlight box.
+  variant_label_nudge_y    <- 0.5
+  highlight_halfwidth_frac <- 0.01   # of interval_width
+  highlight_y_top_offset   <- 1      # how far above variant_y the highlight box extends
+  gene_label_offset_frac   <- 0.01   # of plot_width, past transcript end
+  gene_label_max_overflow  <- 0.06   # max overflow into right padding
+
+  gene_data <- if (!is.null(txdb)) {
+    .av_fetch_transcripts_in_interval(
+      txdb, interval_chrom, interval_start, interval_end,
+      show_all_transcripts = show_all_transcripts
     )
-    
-    # Get transcripts overlapping interval
-    tryCatch({
-      tx <- GenomicFeatures::transcripts(txdb, columns = c("tx_id", "tx_name", "gene_id"))
-      tx_overlap <- IRanges::subsetByOverlaps(tx, interval_gr)
-      
-      if (length(tx_overlap) > 0) {
-        # Get exons for these transcripts
-        tx_ids <- S4Vectors::mcols(tx_overlap)$tx_id
-        
-        # Get exons by transcript
-        exons_by_tx <- GenomicFeatures::exonsBy(txdb, by = "tx", use.names = TRUE)
-        
-        tx_names <- S4Vectors::mcols(tx_overlap)$tx_name
-        exons_by_tx <- exons_by_tx[names(exons_by_tx) %in% tx_names]
-        
-        if (length(exons_by_tx) > 0) {
-          tx_data_list <- lapply(names(exons_by_tx), function(tx_name) {
-            exons <- exons_by_tx[[tx_name]]
-            tx_info <- tx_overlap[S4Vectors::mcols(tx_overlap)$tx_name == tx_name]
-            
-            # Get gene_id
-            gene_ids <- S4Vectors::mcols(tx_info)$gene_id
-            gene_id <- if (length(gene_ids) > 0 && !is.null(gene_ids[[1]])) {
-              gene_ids[[1]][1]
-            } else {
-              tx_name
-            }
-            
-            exon_df <- dplyr::tibble(
-              tx_name = tx_name,
-              gene_id = gene_id,
-              tx_start = min(GenomicRanges::start(tx_info)),
-              tx_end = max(GenomicRanges::end(tx_info)),
-              tx_width = max(GenomicRanges::end(tx_info)) - min(GenomicRanges::start(tx_info)),
-              exon_start = GenomicRanges::start(exons),
-              exon_end = GenomicRanges::end(exons),
-              strand = as.character(GenomicRanges::strand(tx_info))[1]
-            )
-            exon_df
-          })
-          
-          gene_data <- dplyr::bind_rows(tx_data_list)
-          
-          # Remove transcripts without gene_id (orphan transcripts)
-          gene_data <- gene_data |>
-            dplyr::filter(!is.na(gene_id))
-          
-          # Convert Entrez IDs to Gene Symbols
-          if (nrow(gene_data) > 0) {
-            unique_entrez <- unique(gene_data$gene_id)
-            symbol_map <- entrez_to_symbol(unique_entrez)
-            gene_data$gene_symbol <- symbol_map[gene_data$gene_id]
-          }
-          
-          if (!show_all_transcripts && nrow(gene_data) > 0) {
-            # Get unique transcripts with their widths
-            tx_widths <- gene_data |>
-              dplyr::distinct(tx_name, gene_id, tx_width) |>
-              dplyr::group_by(gene_id) |>
-              dplyr::slice_max(tx_width, n = 1, with_ties = FALSE) |>
-              dplyr::ungroup()
-            
-            gene_data <- gene_data |>
-              dplyr::filter(tx_name %in% tx_widths$tx_name)
-          }
-        }
-      }
-    }, error = function(e) {
-      warning("Could not retrieve transcript data: ", e$message)
-    })
+  } else {
+    NULL
   }
   
-  # --- 5. Build the plot ---
-  
-  # Track layout: from bottom to top
-  # - Interval bar (y = 0)
-  # - Transcripts (y = 1, 2, 3, ...)
-  # - Variant markers at top
-  
+  # Track layout (bottom to top): interval bar (y=0), transcripts (y=1..n), variant markers on top
   plot_xmin <- interval_start
   plot_xmax <- interval_end
   
@@ -423,71 +446,66 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, var
     plot_xmax <- max(plot_xmax, max(gene_data$tx_end, na.rm = TRUE))
   }
   
-  plot_width <- plot_xmax - plot_xmin
-  
-  # Base data frame for ggplot
-  plot_df <- dplyr::tibble(x = 0, y = 0)  # Placeholder
-  
-  # Pre-calculate y_max for proper scaling
+  plot_width  <- plot_xmax - plot_xmin
+  x_range_min <- plot_xmin - plot_width * x_pad_left_frac
+  x_range_max <- plot_xmax + plot_width * x_pad_right_frac
+
   n_genes <- if (!is.null(gene_data) && nrow(gene_data) > 0) {
     length(unique(gene_data$gene_id))
   } else {
     0
   }
-  estimated_variant_y <- n_genes + 1.5
-  estimated_y_max <- estimated_variant_y + 1.5
-  
-  # Create boundary points to force correct scale limits
+  estimated_variant_y <- n_genes + gene_to_variant_gap
+  estimated_y_max     <- estimated_variant_y + variant_to_top_gap
+
+  # Invisible corner anchors. ggplot computes its initial scale from geom data;
+  # the interval bar and gene tracks only span a fraction of the desired window,
+  # and the txdb = NULL path has almost no geom data at all. These four points
+  # force the scale to cover the full padded range before coord_cartesian zooms
+  # to the final viewport.
   boundary_df <- dplyr::tibble(
-    x = c(plot_xmin - plot_width * 0.05, plot_xmax + plot_width * 0.08,
-          plot_xmin - plot_width * 0.05, plot_xmax + plot_width * 0.08),
-    y = c(-0.8, -0.8, estimated_y_max, estimated_y_max)
+    x = c(x_range_min, x_range_max, x_range_min, x_range_max),
+    y = c(plot_y_bottom, plot_y_bottom, estimated_y_max, estimated_y_max)
   )
   
   p <- ggplot2::ggplot() +
-    # Invisible boundary layer to set scale limits
     ggplot2::geom_point(
       data = boundary_df,
       ggplot2::aes(x = x, y = y),
       alpha = 0, size = 0
     )
   
-  # --- 5a. Draw scored interval bar ---
   interval_y <- 0
-  p <- p + 
+  p <- p +
     ggplot2::annotate(
       "rect",
       xmin = interval_start, xmax = interval_end,
-      ymin = interval_y - 0.15, ymax = interval_y + 0.15,
+      ymin = interval_y - interval_bar_half_h, ymax = interval_y + interval_bar_half_h,
       fill = "#3498DB", alpha = 0.3, color = "#3498DB", linewidth = 0.5
     ) +
     ggplot2::annotate(
       "text",
-      x = interval_start, y = interval_y - 0.55,
+      x = interval_start, y = interval_y - interval_label_dy,
       label = "Scored Interval",
       hjust = 0, size = .av_scaled_size(3), color = "#3498DB", fontface = "bold"
     )
-  
+
+  # Default variant-track y when no transcripts overlap the interval.
+  # When gene_data exists, this is overwritten below to sit above the top gene row.
   current_y <- 1
-  
-  # --- 5b. Draw gene tracks ---
+
   if (!is.null(gene_data) && nrow(gene_data) > 0) {
-    # Use gene_symbol if available, fallback to gene_id
     if (!"gene_symbol" %in% names(gene_data)) {
       gene_data$gene_symbol <- gene_data$gene_id
     }
     
-    # Assign y-positions to genes
     unique_genes <- unique(gene_data$gene_id)
     gene_y_map <- setNames(seq_along(unique_genes), unique_genes)
     
     gene_data$y_pos <- gene_y_map[gene_data$gene_id]
-    
-    # Draw intron lines (thin line spanning full transcript)
-    # Clip to plot range to avoid "removed rows" warnings
-    x_range_min <- plot_xmin - plot_width * 0.05
-    x_range_max <- plot_xmax + plot_width * 0.08
-    
+
+    # Clip transcript and exon spans to the visible x-range so ggplot doesn't
+    # drop them with a "removed N rows" warning.
     intron_data <- gene_data |>
       dplyr::distinct(tx_name, gene_id, gene_symbol, tx_start, tx_end, y_pos, strand) |>
       dplyr::mutate(
@@ -503,32 +521,29 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, var
         linewidth = 0.5
       )
     
-    # Draw exons (thick rectangles) - clip to plot range
-    exon_height <- 0.3
     exon_draw_data <- gene_data |>
       dplyr::filter(exon_end >= x_range_min, exon_start <= x_range_max) |>
       dplyr::mutate(
         exon_start = pmax(exon_start, x_range_min),
         exon_end = pmin(exon_end, x_range_max)
       )
-    
-    p <- p + 
+
+    p <- p +
       ggplot2::geom_rect(
         data = exon_draw_data,
         ggplot2::aes(
           xmin = exon_start, xmax = exon_end,
-          ymin = y_pos - exon_height, ymax = y_pos + exon_height
+          ymin = y_pos - exon_half_h, ymax = y_pos + exon_half_h
         ),
         fill = gene_colors["exon"],
         color = NA
       )
     
-    # Draw strand direction arrows on introns (as a single layer)
     arrow_data_list <- lapply(seq_len(nrow(intron_data)), function(i) {
       tx_row <- intron_data[i, ]
       arrow_dir <- if (tx_row$strand == "-") "<" else ">"
       
-      n_arrows <- min(5, floor((tx_row$tx_end - tx_row$tx_start) / (plot_width / 20)))
+      n_arrows <- min(max_arrows_per_tx, floor((tx_row$tx_end - tx_row$tx_start) / (plot_width * arrow_pitch_frac)))
       if (n_arrows > 0) {
         arrow_positions <- seq(tx_row$tx_start, tx_row$tx_end, length.out = n_arrows + 2)
         arrow_positions <- arrow_positions[-c(1, length(arrow_positions))]
@@ -554,12 +569,11 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, var
         )
     }
     
-    # Add gene labels (using gene_symbol) - place at end of transcript
     if (label_genes) {
       label_data <- gene_data |>
         dplyr::distinct(gene_id, gene_symbol, tx_start, tx_end, y_pos) |>
-        dplyr::mutate(label_x = pmin(tx_end, x_range_max) + plot_width * 0.01) |>
-        dplyr::filter(label_x <= x_range_max + plot_width * 0.06)
+        dplyr::mutate(label_x = pmin(tx_end, x_range_max) + plot_width * gene_label_offset_frac) |>
+        dplyr::filter(label_x <= x_range_max + plot_width * gene_label_max_overflow)
       
       p <- p + 
         ggplot2::geom_text(
@@ -569,25 +583,19 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, var
         )
     }
     
-    current_y <- max(gene_data$y_pos) + 1.5
+    current_y <- max(gene_data$y_pos) + gene_to_variant_gap
   }
-  
-  # --- 5c. Draw variant markers ---
+
   variant_y <- current_y
-  
-  # Filter variants within the visible plot range
-  plot_xmin_vis <- plot_xmin - plot_width * 0.05
-  plot_xmax_vis <- plot_xmax + plot_width * 0.08
-  
+
   variants_in_range <- variant_positions |>
-    dplyr::filter(var_pos >= plot_xmin_vis & var_pos <= plot_xmax_vis)
+    dplyr::filter(var_pos >= x_range_min & var_pos <= x_range_max)
   
   if (nrow(variants_in_range) > 0) {
-    # Draw vertical lines from bottom to variant position
-    p <- p + 
+    p <- p +
       ggplot2::geom_segment(
         data = variants_in_range,
-        ggplot2::aes(x = var_pos, xend = var_pos, y = -0.5, yend = variant_y),
+        ggplot2::aes(x = var_pos, xend = var_pos, y = variant_stem_bottom, yend = variant_y),
         color = variant_color, linewidth = 1.5, alpha = 0.8,
         linetype = "solid"
       ) +
@@ -596,9 +604,8 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, var
         ggplot2::aes(x = var_pos, y = variant_y),
         color = variant_color, size = 5, shape = 18
       )
-    
-    # Add variant labels above (using ggrepel for dense regions)
-    p <- p + 
+
+    p <- p +
       ggrepel::geom_text_repel(
         data = variants_in_range,
         ggplot2::aes(
@@ -606,7 +613,7 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, var
           label = paste0(ref, ">", alt)
         ),
         size = .av_scaled_size(3), color = variant_color, fontface = "bold",
-        nudge_y = 0.5,
+        nudge_y = variant_label_nudge_y,
         direction = "x",
         segment.color = variant_color,
         segment.alpha = 0.4,
@@ -617,7 +624,6 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, var
       )
   }
   
-  # --- 5d. Highlight specific variant if requested ---
   if (!is.null(highlight_variant)) {
     highlight_row <- variants_in_range |>
       dplyr::filter(variant_id == highlight_variant)
@@ -626,22 +632,20 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, var
       p <- p + 
         ggplot2::annotate(
           "rect",
-          xmin = highlight_row$var_pos[1] - interval_width * 0.01,
-          xmax = highlight_row$var_pos[1] + interval_width * 0.01,
-          ymin = -1, ymax = variant_y + 1,
+          xmin = highlight_row$var_pos[1] - interval_width * highlight_halfwidth_frac,
+          xmax = highlight_row$var_pos[1] + interval_width * highlight_halfwidth_frac,
+          ymin = plot_y_bottom, ymax = variant_y + highlight_y_top_offset,
           fill = variant_color, alpha = 0.1
         )
     }
   }
   
-  # --- 6. Final styling ---
-  y_max <- variant_y + 1.5
-  
+  y_max <- variant_y + variant_to_top_gap
+
   p <- p +
     ggplot2::coord_cartesian(
-      xlim = c(plot_xmin - plot_width * 0.05, 
-               plot_xmax + plot_width * 0.08),
-      ylim = c(-0.8, y_max),
+      xlim = c(x_range_min, x_range_max),
+      ylim = c(plot_y_bottom, y_max),
       clip = "on"
     ) +
     ggplot2::scale_x_continuous(

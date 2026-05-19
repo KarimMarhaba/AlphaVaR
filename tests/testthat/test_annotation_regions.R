@@ -1,11 +1,11 @@
 test_that("av_annotate_regions flags variants in custom regions", {
   # 1. Mock AlphaVarSet
   mock_data <- tibble::tibble(
-    variant_id = c("v1_in_HAR", "v2_outside"),
+    variant_id = c("chr1:100:A>C", "chr1:500:A>C"),
     quantile_score = c(0.9, 0.1),
     output_type = c("test", "test"),
     gene_name = c("A", "B"),
-    scored_interval = c("chr1:100-100", "chr1:500-500") # v1 at 100, v2 at 500
+    scored_interval = c("chr1:100-100", "chr1:500-500")
   )
   obj <- new_AlphaVarSet(mock_data)
   
@@ -25,4 +25,29 @@ test_that("av_annotate_regions flags variants in custom regions", {
   expect_true("is_HAR" %in% names(res$data))
   expect_true(res$data$is_HAR[1])  # v1 should be TRUE
   expect_false(res$data$is_HAR[2]) # v2 should be FALSE
+  expect_true("is_HAR" %in% res$meta$custom_regions)
+})
+
+test_that("av_annotate_regions invalidates cached region comparison on re-run", {
+  mock_data <- tibble::tibble(
+    variant_id      = c("chr1:100:A>C", "chr1:500:A>C"),
+    quantile_score  = c(0.9, 0.1),
+    scored_interval = c("chr1:100-100", "chr1:500-500")
+  )
+  obj <- new_AlphaVarSet(mock_data, meta = list(active_score = "quantile_score"))
+
+  region1 <- GenomicRanges::GRanges("chr1", IRanges::IRanges(50, 150))
+  obj <- av_annotate_regions(obj, regions = region1, label = "is_HAR")
+
+  # Plant a stale stats cache as a stand-in for what av_compare_regions would write.
+  obj$stats$target_comparisons <- list(is_HAR = list(p_value = 0.123, stale = TRUE))
+
+  region2 <- GenomicRanges::GRanges("chr1", IRanges::IRanges(400, 600))
+  res <- suppressWarnings(
+    av_annotate_regions(obj, regions = region2, label = "is_HAR")
+  )
+
+  expect_null(res$stats$target_comparisons[["is_HAR"]])
+  expect_true(res$data$is_HAR[2])
+  expect_false(res$data$is_HAR[1])
 })

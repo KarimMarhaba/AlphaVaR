@@ -11,7 +11,10 @@ av_plot_locus(obj, gene_name, flank_bp = 0, color_by = "output_type")
 
 \item{gene_name}{The gene to plot (filters variants for this gene).}
 
-\item{flank_bp}{Number of base pairs to extend the plotting window (default 500).}
+\item{flank_bp}{Number of base pairs to extend the plotting window when the
+TxDb lookup fails and only the variant range is available (default 0). The
+TxDb success path uses a 10\% gene-span flank with a 1 kb minimum and ignores
+this argument.}
 
 \item{color_by}{Column to map to color (default "output_type").}
 }

@@ -9,7 +9,7 @@ av_plot_interval(
   txdb = NULL,
   show_all_transcripts = FALSE,
   variant_color = "#E74C3C",
-  gene_colors = c(exon = "#2C3E50", utr = "#7F8C8D", intron = "#BDC3C7"),
+  gene_colors = c(exon = "#2C3E50", intron = "#BDC3C7"),
   label_genes = TRUE,
   highlight_variant = NULL
 )
@@ -25,7 +25,9 @@ transcript per gene. If TRUE, show all transcripts.}
 
 \item{variant_color}{Color for variant marker(s). Default "red".}
 
-\item{gene_colors}{Named vector of colors for gene features. Defaults provided.}
+\item{gene_colors}{Named vector of colors for gene features. Recognized
+slots: \code{exon} (rectangle fill, also used for gene labels) and \code{intron}
+(transcript line and strand-direction arrows). Defaults provided.}
 
 \item{label_genes}{Logical. Label gene names on the plot? Default TRUE.}
 

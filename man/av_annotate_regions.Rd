@@ -7,11 +7,15 @@
 av_annotate_regions(obj, regions, label = "in_region")
 }
 \arguments{
-\item{obj}{An object of class \code{AlphaVarSet}.}
+\item{obj}{An object of class \code{AlphaVarSet}. Must carry a \code{variant_id}
+column in the AlphaGenome format \code{chr:pos:REF>ALT}.}
 
 \item{regions}{Path to a BED file (character) or a \code{GRanges} object.}
 
-\item{label}{Character string. Name of the new column (default: "in_region").}
+\item{label}{Character string. Name of the new column (default: "in_region").
+Also registered in \code{obj$meta$custom_regions} so downstream consumers
+(e.g. \code{av_plot_annotation(type = "custom")}) can discover the column
+regardless of its naming convention.}
 }
 \value{
 An \code{AlphaVarSet} object with a new boolean column indicating overlap.
@@ -19,4 +23,7 @@ An \code{AlphaVarSet} object with a new boolean column indicating overlap.
 \description{
 Checks for overlap between variants and a set of genomic regions provided
 either as a BED file or a GRanges object. Adds a boolean column to the data.
+Uses the 1-bp variant anchor parsed from \code{variant_id} (format
+\code{chr:pos:REF>ALT}); deduplicates across rows that share a variant
+before the overlap call and joins the result back.
 }

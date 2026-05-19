@@ -6,7 +6,18 @@
 \usage{
 parse_variant_position(variant_id_vec)
 }
+\arguments{
+\item{variant_id_vec}{Character vector of variant_id strings.}
+}
+\value{
+A tibble with columns \code{var_chrom} (chr), \code{var_pos} (numeric, 1-based),
+\code{ref}, \code{alt}. Unparseable entries are returned as NA rows.
+}
 \description{
 Extracts genomic position from variant_id strings like "chr6:125749643:T>A".
+The accepted alphabet for \code{ref} and \code{alt} is uppercase \verb{[ACGT]+}, matching
+AlphaGenome's standardized SNV/MNV output. Indels (e.g. \code{ATG>A}), IUPAC
+ambiguity codes (\code{N}, \code{R}, ...), and lowercase bases do not match and yield
+an NA row plus a parse-failure warning.
 }
 \keyword{internal}

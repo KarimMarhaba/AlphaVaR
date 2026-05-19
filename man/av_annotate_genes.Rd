@@ -12,7 +12,8 @@ av_annotate_genes(
 )
 }
 \arguments{
-\item{obj}{An object of class \code{AlphaVarSet}.}
+\item{obj}{An object of class \code{AlphaVarSet}. Must carry a
+\code{variant_id} column in the AlphaGenome format \code{chr:pos:REF>ALT}.}
 
 \item{txdb_package}{Character string. Name of the TxDb package to use
 (default: \code{"TxDb.Hsapiens.UCSC.hg38.knownGene"}).
@@ -26,12 +27,16 @@ the promoter region (default: 200).}
 }
 \value{
 An \code{AlphaVarSet} object with columns \code{nearest_gene},
-\code{gene_symbol}, \code{dist_to_tss}, and \code{region_type} appended
-to \code{$data}.
+\code{gene_symbol}, \code{dist_to_tss}, and \code{region_type} joined
+onto \code{$data} by \code{variant_id}.
 }
 \description{
-This function maps genomic coordinates from the \code{AlphaVarSet} to a reference
-transcript database (TxDb). It appends four columns to the \verb{$data} slot:
+Maps the exact 1-bp variant position (parsed from \code{obj$data$variant_id},
+format \code{chr:pos:REF>ALT}) to a reference transcript database (TxDb).
+Bioconductor lookups run on the deduplicated set of variant positions, so
+AlphaGenome inputs with many tracks per variant only pay one lookup cost per
+unique variant. The four annotation columns are joined back onto every row
+of \code{$data}:
 \itemize{
 \item \code{nearest_gene}: The Entrez ID of the closest gene.
 \item \code{gene_symbol}: The HGNC symbol (resolved via \code{org.Hs.eg.db}).

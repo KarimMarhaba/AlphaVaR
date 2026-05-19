@@ -6,8 +6,12 @@
 #' fine-grained hierarchical scheme.
 #'
 #' @description
-#' This function maps genomic coordinates from the `AlphaVarSet` to a reference
-#' transcript database (TxDb). It appends four columns to the `$data` slot:
+#' Maps the exact 1-bp variant position (parsed from \code{obj$data$variant_id},
+#' format \code{chr:pos:REF>ALT}) to a reference transcript database (TxDb).
+#' Bioconductor lookups run on the deduplicated set of variant positions, so
+#' AlphaGenome inputs with many tracks per variant only pay one lookup cost per
+#' unique variant. The four annotation columns are joined back onto every row
+#' of \code{$data}:
 #' \itemize{
 #'   \item \code{nearest_gene}: The Entrez ID of the closest gene.
 #'   \item \code{gene_symbol}: The HGNC symbol (resolved via \code{org.Hs.eg.db}).
@@ -20,7 +24,8 @@
 #'     \code{"promoter"} > \code{"intergenic"}.
 #' }
 #'
-#' @param obj An object of class \code{AlphaVarSet}.
+#' @param obj An object of class \code{AlphaVarSet}. Must carry a
+#'   \code{variant_id} column in the AlphaGenome format \code{chr:pos:REF>ALT}.
 #' @param txdb_package Character string. Name of the TxDb package to use
 #'   (default: \code{"TxDb.Hsapiens.UCSC.hg38.knownGene"}).
 #'   Can also be a \code{TxDb} object directly.
@@ -30,8 +35,8 @@
 #'   the promoter region (default: 200).
 #'
 #' @return An \code{AlphaVarSet} object with columns \code{nearest_gene},
-#'   \code{gene_symbol}, \code{dist_to_tss}, and \code{region_type} appended
-#'   to \code{$data}.
+#'   \code{gene_symbol}, \code{dist_to_tss}, and \code{region_type} joined
+#'   onto \code{$data} by \code{variant_id}.
 #' @export
 #' @importFrom GenomicRanges GRanges mcols distanceToNearest promoters findOverlaps start end seqnames
 #' @importFrom IRanges IRanges
@@ -50,26 +55,35 @@
 #' }
 av_annotate_genes <- function(obj, txdb_package = "TxDb.Hsapiens.UCSC.hg38.knownGene", promoter_upstream = 2000, promoter_downstream = 200) {
 
-  # --- 1. Validation ---
   if (!inherits(obj, "AlphaVarSet")) stop("Input must be an AlphaVarSet object.")
+  if (!"variant_id" %in% names(obj$data)) {
+    stop("Column 'variant_id' not found in obj$data. Required for annotation.")
+  }
 
-  # Load TxDb database
   txdb <- .load_txdb(txdb_package)
 
-  # --- 2. Parse User Coordinates to GRanges ---
-  variants_gr <- .parse_coords_to_gr(obj$data$scored_interval)
+  # AlphaGenome CSVs carry many tracks per variant; deduplicate before TxDb lookup.
+  unique_vids <- unique(obj$data$variant_id)
+  variants_gr <- .parse_variant_to_gr(unique_vids)
 
-  # --- 3. Extract Genomic Features ---
-  message("Extracting gene information from annotation database...")
+  rlang::inform("Extracting gene information from annotation database...")
   genes_gr <- GenomicFeatures::genes(txdb)
-
   # Keep only standard chromosomes (chr1-22, chrX, chrY, chrM).
   genes_gr <- GenomeInfoDb::keepStandardChromosomes(genes_gr, pruning.mode = "coarse")
 
-  # --- 4. Compute Strand-Aware TSS Distance ---
-  message("Calculating strand-aware distances to nearest TSS...")
+  off_chrom <- !(as.character(GenomicRanges::seqnames(variants_gr)) %in%
+                   GenomeInfoDb::seqlevels(genes_gr))
+  n_off <- sum(off_chrom)
+  if (n_off > 0) {
+    rlang::warn(sprintf(
+      "%d unique variant(s) on non-standard contigs: nearest_gene/dist_to_tss will be NA and region_type 'intergenic'.",
+      n_off
+    ))
+  }
 
-  # Construct 1-bp TSS GRanges: + strand -> start, - strand -> end
+  rlang::inform("Calculating strand-aware distances to nearest TSS...")
+
+  # 1-bp TSS GRanges: + strand uses gene start, - strand uses gene end.
   tss_pos <- ifelse(
     as.character(BiocGenerics::strand(genes_gr)) == "-",
     GenomicRanges::end(genes_gr),
@@ -82,13 +96,12 @@ av_annotate_genes <- function(obj, txdb_package = "TxDb.Hsapiens.UCSC.hg38.known
   )
   names(tss_gr) <- names(genes_gr)
 
-  hits <- GenomicRanges::distanceToNearest(variants_gr, tss_gr,
-                                           ignore.strand = TRUE)
+  hits <- GenomicRanges::distanceToNearest(variants_gr, tss_gr, ignore.strand = TRUE)
 
-  n_vars <- nrow(obj$data)
-  res_gene_id <- rep(NA_character_, n_vars)
-  res_dist    <- rep(NA_real_, n_vars)
-  res_type    <- rep("intergenic", n_vars)
+  n_uniq <- length(variants_gr)
+  res_gene_id <- rep(NA_character_, n_uniq)
+  res_dist    <- rep(NA_real_, n_uniq)
+  res_type    <- rep("intergenic", n_uniq)
 
   query_idx   <- S4Vectors::queryHits(hits)
   subject_idx <- S4Vectors::subjectHits(hits)
@@ -97,47 +110,47 @@ av_annotate_genes <- function(obj, txdb_package = "TxDb.Hsapiens.UCSC.hg38.known
   res_gene_id[query_idx] <- gene_ids[subject_idx]
   res_dist[query_idx]    <- S4Vectors::mcols(hits)$distance
 
-  # --- 5. Gene Symbol Resolution ---
-  message("Resolving gene symbols...")
+  rlang::inform("Resolving gene symbols...")
   res_symbol <- .resolve_gene_symbols(res_gene_id)
 
-  # --- 6. Hierarchical Region Classification ---
-  # Order: cds > 5utr > 3utr > intron > promoter > intergenic
-  message("Classifying genomic regions (hierarchical)...")
+  # Hierarchical region classification, priority: cds > 5utr > 3utr > intron > promoter > intergenic.
+  rlang::inform("Classifying genomic regions (hierarchical)...")
 
-  # 6a. CDS
   cds_gr <- .safe_extract_features(txdb, "cds")
-  if (!is.null(cds_gr)) {
+  if (is.null(cds_gr)) {
+    rlang::warn("TxDb has no CDS annotation. Skipping CDS priority tier.")
+  } else {
     cds_ov <- GenomicRanges::findOverlaps(variants_gr, cds_gr)
     res_type[unique(S4Vectors::queryHits(cds_ov))] <- "cds"
   }
 
-  # 6b. 5' UTR
   utr5_gr <- .safe_extract_features(txdb, "5utr")
-  if (!is.null(utr5_gr)) {
+  if (is.null(utr5_gr)) {
+    rlang::warn("TxDb has no 5' UTR annotation. Skipping 5utr priority tier.")
+  } else {
     utr5_ov <- GenomicRanges::findOverlaps(variants_gr, utr5_gr)
     idx_5utr <- unique(S4Vectors::queryHits(utr5_ov))
-    # Only override if not already classified as something higher priority
+    # Override only if not already classified at higher priority.
     still_intergenic <- res_type[idx_5utr] == "intergenic"
     res_type[idx_5utr[still_intergenic]] <- "5utr"
   }
 
-  # 6c. 3' UTR
   utr3_gr <- .safe_extract_features(txdb, "3utr")
-  if (!is.null(utr3_gr)) {
+  if (is.null(utr3_gr)) {
+    rlang::warn("TxDb has no 3' UTR annotation. Skipping 3utr priority tier.")
+  } else {
     utr3_ov <- GenomicRanges::findOverlaps(variants_gr, utr3_gr)
     idx_3utr <- unique(S4Vectors::queryHits(utr3_ov))
     still_lower <- res_type[idx_3utr] %in% c("intergenic")
     res_type[idx_3utr[still_lower]] <- "3utr"
   }
 
-  # 6d. Intron (inside gene body but not exonic/UTR/CDS)
+  # Gene-body residue after CDS/UTR pass is intronic.
   gene_ov <- GenomicRanges::findOverlaps(variants_gr, genes_gr)
   idx_gene <- unique(S4Vectors::queryHits(gene_ov))
   still_intergenic_gene <- res_type[idx_gene] == "intergenic"
   res_type[idx_gene[still_intergenic_gene]] <- "intron"
 
-  # 6e. Promoter
   promoters_gr <- GenomicRanges::trim(
     GenomicRanges::promoters(genes_gr,
                              upstream = promoter_upstream,
@@ -148,13 +161,21 @@ av_annotate_genes <- function(obj, txdb_package = "TxDb.Hsapiens.UCSC.hg38.known
   still_intergenic_prom <- res_type[idx_prom] == "intergenic"
   res_type[idx_prom[still_intergenic_prom]] <- "promoter"
 
-  # --- 7. Update and Return Object ---
-  obj$data$nearest_gene <- res_gene_id
-  obj$data$gene_symbol  <- res_symbol
-  obj$data$dist_to_tss  <- res_dist
-  obj$data$region_type  <- res_type
+  lookup_tbl <- tibble::tibble(
+    variant_id   = unique_vids,
+    nearest_gene = res_gene_id,
+    gene_symbol  = res_symbol,
+    dist_to_tss  = res_dist,
+    region_type  = res_type
+  )
 
-  message("Annotation complete.")
+  # Drop any pre-existing annotation columns so a re-run replaces rather than duplicates.
+  out_cols <- c("nearest_gene", "gene_symbol", "dist_to_tss", "region_type")
+  obj$data <- obj$data |>
+    dplyr::select(-dplyr::any_of(out_cols)) |>
+    dplyr::left_join(lookup_tbl, by = "variant_id")
+
+  rlang::inform("Annotation complete.")
   obj
 }
 
@@ -162,10 +183,17 @@ av_annotate_genes <- function(obj, txdb_package = "TxDb.Hsapiens.UCSC.hg38.known
 #'
 #' Checks for overlap between variants and a set of genomic regions provided
 #' either as a BED file or a GRanges object. Adds a boolean column to the data.
+#' Uses the 1-bp variant anchor parsed from \code{variant_id} (format
+#' \code{chr:pos:REF>ALT}); deduplicates across rows that share a variant
+#' before the overlap call and joins the result back.
 #'
-#' @param obj An object of class `AlphaVarSet`.
+#' @param obj An object of class `AlphaVarSet`. Must carry a \code{variant_id}
+#'   column in the AlphaGenome format \code{chr:pos:REF>ALT}.
 #' @param regions Path to a BED file (character) or a `GRanges` object.
 #' @param label Character string. Name of the new column (default: "in_region").
+#'   Also registered in \code{obj$meta$custom_regions} so downstream consumers
+#'   (e.g. \code{av_plot_annotation(type = "custom")}) can discover the column
+#'   regardless of its naming convention.
 #'
 #' @return An `AlphaVarSet` object with a new boolean column indicating overlap.
 #' @export
@@ -173,14 +201,14 @@ av_annotate_genes <- function(obj, txdb_package = "TxDb.Hsapiens.UCSC.hg38.known
 #' @importFrom S4Vectors queryHits
 #' @importFrom methods is
 av_annotate_regions <- function(obj, regions, label = "in_region") {
-  
-  # 1. Validation
+
   if (!inherits(obj, "AlphaVarSet")) stop("Input must be an AlphaVarSet object.")
+  if (!"variant_id" %in% names(obj$data)) {
+    stop("Column 'variant_id' not found in obj$data. Required for annotation.")
+  }
   if (label %in% names(obj$data)) warning(sprintf("Column '%s' already exists and will be overwritten.", label))
-  
-  # 2. Parse Regions
+
   region_gr <- NULL
-  
   if (methods::is(regions, "GRanges")) {
     region_gr <- regions
   } else if (is.character(regions) && file.exists(regions)) {
@@ -191,38 +219,37 @@ av_annotate_regions <- function(obj, regions, label = "in_region") {
   } else {
     stop("Argument 'regions' must be a GRanges object or a valid file path.")
   }
-  
-  # 3. Parse Variant Coords
-  # Reuse internal helper from previous task
-  variants_gr <- .parse_coords_to_gr(obj$data$scored_interval)
-  
-  # 4. Find Overlaps
-  # If no sequence levels in common (e.g., regions on different chromosomes),
-  # no overlap is possible; return early with all-FALSE vector
+
+  unique_vids <- unique(obj$data$variant_id)
+  variants_gr <- .parse_variant_to_gr(unique_vids)
+
+  # No shared seqlevels (disjoint chromosome sets): no overlap possible.
   common_seqs <- intersect(
     GenomeInfoDb::seqlevelsInUse(variants_gr),
     GenomeInfoDb::seqlevelsInUse(region_gr)
   )
   if (length(common_seqs) == 0) {
-    obj$data[[label]] <- rep(FALSE, nrow(obj$data))
-    return(obj)
+    res_vec <- rep(FALSE, length(unique_vids))
+  } else {
+    ov <- GenomicRanges::findOverlaps(variants_gr, region_gr)
+    res_vec <- rep(FALSE, length(unique_vids))
+    res_vec[unique(S4Vectors::queryHits(ov))] <- TRUE
   }
-  
-  # minoverlap=1 is standard. strict overlap.
-  ov <- GenomicRanges::findOverlaps(variants_gr, region_gr)
-  
-  # 5. Create Result Column
-  res_vec <- rep(FALSE, nrow(obj$data))
-  
-  # Set TRUE for hits
-  # queryHits returns indices of variants that overlap
-  res_vec[unique(S4Vectors::queryHits(ov))] <- TRUE
-  
-  obj$data[[label]] <- res_vec
+
+  lookup_tbl <- tibble::tibble(variant_id = unique_vids)
+  lookup_tbl[[label]] <- res_vec
+
+  # Invalidate any cached target comparison keyed on this label, since the
+  # boolean assignment may have changed.
+  obj$stats$target_comparisons[[label]] <- NULL
+
+  obj$data <- obj$data |>
+    dplyr::select(-dplyr::any_of(label)) |>
+    dplyr::left_join(lookup_tbl, by = "variant_id")
+
+  obj$meta$custom_regions <- unique(c(obj$meta$custom_regions, label))
   obj
 }
-
-# --- Internal Helper Functions ---
 
 #' Load TxDb object safely
 #' @noRd
@@ -233,40 +260,68 @@ av_annotate_regions <- function(obj, regions, label = "in_region") {
     if (!requireNamespace(pkg_or_obj, quietly = TRUE)) {
       stop(sprintf("Package '%s' is required but not installed.", pkg_or_obj))
     }
-    # Dynamically load the package namespace
     return(eval(parse(text = paste0(pkg_or_obj, "::", pkg_or_obj))))
   } else {
     stop("Argument 'txdb_package' must be a character string or a TxDb object.")
   }
 }
 
-#' Parse "chr:start-end" strings into GRanges (vectorized)
+#' Parse AlphaGenome variant_id into 1-bp anchor GRanges (vectorized)
 #'
-#' Uses `stringr::str_split_fixed()` for vectorized parsing. Handles formats:
+#' Splits the AlphaGenome `variant_id` format `chr:pos:REF>ALT` into a GRanges
+#' whose ranges are 1-bp anchors at `pos`. SNVs and indels share the same
+#' anchor convention; precise indel width is not modeled because TSS distance
+#' and exonic overlap for AlphaGenome variants are dominated by the anchor.
+#'
+#' @param variant_ids Character vector of variant_id strings.
+#' @return A \code{GRanges} of length(variant_ids), each width 1.
+#' @noRd
+.parse_variant_to_gr <- function(variant_ids) {
+  if (any(is.na(variant_ids))) {
+    stop("NA values found in variant_id. Cannot parse.")
+  }
+
+  parts <- stringr::str_split_fixed(variant_ids, ":", 3)
+  seqnames <- parts[, 1]
+  pos      <- as.integer(parts[, 2])
+
+  if (any(is.na(pos))) {
+    stop("Failed to parse variant_id. Expected format 'chr:pos:REF>ALT'.")
+  }
+
+  GenomicRanges::GRanges(
+    seqnames = seqnames,
+    ranges   = IRanges::IRanges(start = pos, width = 1L)
+  )
+}
+
+#' Parse "chr:start-end" interval strings into GRanges (vectorized)
+#'
+#' Used for interval inputs (e.g. AlphaGenome `scored_interval`, locus-plot
+#' windows). Handles formats:
 #' \itemize{
 #'   \item \code{"chr1:100-200"} (standard interval)
-#'   \item \code{"chr1:100-100"} (SNV with explicit end)
+#'   \item \code{"chr1:100-100"} (single-base with explicit end)
 #'   \item \code{"chr1:100-200:+"} or \code{"chr1:100-200:."} (with strand)
 #' }
 #'
-#' @param coord_strings Character vector of coordinate strings.
+#' @param coord_strings Character vector of interval coordinate strings.
 #' @return A \code{GRanges} object.
 #' @noRd
-.parse_coords_to_gr <- function(coord_strings) {
+.parse_interval_to_gr <- function(coord_strings) {
   if (any(is.na(coord_strings))) {
     stop("NA values found in coordinate strings. Cannot parse.")
   }
 
-  # Remove strand suffix if present (trailing :. or :+ or :-)
+  # Strip trailing strand suffix (:., :+, :-) before splitting.
   clean_coords <- stringr::str_replace(coord_strings, ":[.+-]$", "")
 
-  # Vectorized split: chr:start-end -> 3 columns
   parts <- stringr::str_split_fixed(clean_coords, "[:-]", 3)
 
   seqnames  <- parts[, 1]
   start_pos <- as.integer(parts[, 2])
 
-  # Handle SNVs: if no end coordinate, end = start
+  # Single-base intervals may arrive without an end coordinate; default end = start.
   end_raw <- parts[, 3]
   end_pos <- as.integer(end_raw)
   no_end  <- end_raw == "" | is.na(end_pos)
@@ -291,7 +346,6 @@ av_annotate_regions <- function(obj, regions, label = "in_region") {
 #' @return Character vector of gene symbols (same length as input).
 #' @noRd
 .resolve_gene_symbols <- function(entrez_ids) {
-  # Fallback: return Entrez IDs unchanged
   if (!requireNamespace("org.Hs.eg.db", quietly = TRUE)) {
     rlang::warn(
       paste0(
@@ -308,11 +362,10 @@ av_annotate_regions <- function(obj, regions, label = "in_region") {
     return(entrez_ids)
   }
 
-  # Only map non-NA, unique IDs for efficiency
+  # Map only unique non-NA IDs; results are scattered back over the full vector below.
   unique_ids <- unique(stats::na.omit(entrez_ids))
   if (length(unique_ids) == 0) return(entrez_ids)
 
-  # Batch mapping: Entrez -> Symbol
   symbol_map <- tryCatch(
     AnnotationDbi::mapIds(
       org.Hs.eg.db::org.Hs.eg.db,
@@ -327,11 +380,10 @@ av_annotate_regions <- function(obj, regions, label = "in_region") {
     }
   )
 
-  # Map back to full vector
   result <- symbol_map[entrez_ids]
   names(result) <- NULL
 
-  # Where mapping returned NA but Entrez ID existed, keep Entrez ID as fallback
+  # Where the symbol lookup returned NA but the Entrez ID was present, keep the Entrez ID.
   fallback_mask <- is.na(result) & !is.na(entrez_ids)
   result[fallback_mask] <- entrez_ids[fallback_mask]
 
@@ -363,12 +415,3 @@ av_annotate_regions <- function(obj, regions, label = "in_region") {
     NULL
   })
 }
-
-
-# NOTE: av_calc_region_enrichment was removed in TASK_REFACTOR_05.
-# Region enrichment is now handled via the unified comparison engine:
-#   1. av_annotate_regions(obj, bed_file, label = "is_HAR")
-#   2. av_compare_groups(obj, group_by = "is_HAR", compare_by = "gene_name")
-# For visualization, use av_plot_prioritization(obj, region_col = "is_HAR").
-# Stats are computed by .compute_region_comparison() in R/10_comparison.R
-# and cached in $stats$region_comparisons[[region_col]].
