@@ -35,7 +35,7 @@ count_hits → \code{n_sig_tracks}.}
 \item{threshold}{Quantile-score threshold (0-1) for the "count_hits"
 method. Default 0.5 (permissive: any track above median rarity counts as
 a hit). Only meaningful when the active score is a quantile-style score
-in \link{0, 1}; for raw_score the absolute scale makes this threshold
+in the 0-1 range; for raw_score the absolute scale makes this threshold
 uninterpretable. Passed to \code{av_summarize(q_threshold = ...)}.}
 }
 \value{

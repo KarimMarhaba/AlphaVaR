@@ -18,16 +18,14 @@
 #' av_explore("variant_scores.csv", max_upload_mb = 1000)
 #' }
 #' @importFrom shiny runApp shinyOptions
-#' @importFrom bslib bs_theme
-#' @importFrom shinyjs useShinyjs addClass removeClass
 av_explore <- function(file, max_upload_mb = 500) {
   message("Importing data...")
   obj <- av_import_csv(file)
 
   message("Computing enrichment statistics...")
   obj <- av_calc_enrichment(obj)
+  obj <- av_calc_shift(obj)
 
-  # Launch app
   message("Launching explorer...")
   av_run_shiny(obj, max_upload_mb = max_upload_mb)
 }
@@ -58,34 +56,28 @@ av_explore <- function(file, max_upload_mb = 500) {
 #' av_run_shiny(max_upload_mb = 1000)
 #' }
 #' @importFrom shiny runApp shinyOptions
-#' @importFrom tools file_path_sans_ext
 av_run_shiny <- function(obj = NULL, max_upload_mb = 500) {
-  # Validate upload limit
   if (!is.numeric(max_upload_mb) || length(max_upload_mb) != 1 ||
       max_upload_mb <= 0) {
     stop("`max_upload_mb` must be a positive number.", call. = FALSE)
   }
 
-  # Set upload size limit and restore on exit
-
-  old_max <- getOption("shiny.maxRequestSize")
-  options(shiny.maxRequestSize = max_upload_mb * 1024^2)
-  on.exit(options(shiny.maxRequestSize = old_max), add = TRUE)
-  # Validate object if provided
   if (!is.null(obj)) {
     validate_AlphaVarSet(obj)
-    # Store object in shiny options for the app to access
     shiny::shinyOptions(alphavar_preload = obj)
   } else {
     shiny::shinyOptions(alphavar_preload = NULL)
   }
+
+  old_max <- getOption("shiny.maxRequestSize")
+  options(shiny.maxRequestSize = max_upload_mb * 1024^2)
+  on.exit(options(shiny.maxRequestSize = old_max))
 
   # Try installed package location first
   app_dir <- system.file("shiny", "AlphaVaR", package = "AlphaVaR")
 
   # Fallback for devtools::load_all() development mode
   if (app_dir == "" || !dir.exists(app_dir)) {
-    # Check if running from source directory
     dev_path <- file.path(getwd(), "inst", "shiny", "AlphaVaR")
     if (dir.exists(dev_path)) {
       app_dir <- dev_path
@@ -96,7 +88,7 @@ av_run_shiny <- function(obj = NULL, max_upload_mb = 500) {
     stop("Could not find the Shiny app directory. Try re-installing the package.")
   }
 
-  # Use ragg backend for high-quality anti-aliased rendering
+  # Anti-aliased rendering for plot output
   options(shiny.useragg = TRUE)
 
   shiny::runApp(app_dir, display.mode = "normal")

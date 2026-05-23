@@ -1,5 +1,5 @@
 # R/00_metadata.R
-# Single Source of Truth for ALL help texts — plots, tabs, and UI elements.
+# Single Source of Truth for ALL help texts: plots, tabs, and UI elements.
 # Used by:
 #   - Shiny App: av_ui_plot_card() / av_ui_help_popover() render popovers
 #   - Roxygen:   @eval AlphaVaR:::av_doc_plot_info("id") / av_doc_help_info("id")
@@ -345,7 +345,7 @@ av_plot_info <- list(
     ),
     interpretation = paste(
       "Variants in the upper-left quadrant (high impact, low pleiotropy) have",
-      "strong, tissue-specific regulatory effects — prime candidates for",
+      "strong, tissue-specific regulatory effects, prime candidates for",
       "context-specific causal variants. Variants in the upper-right quadrant",
       "(high impact, high pleiotropy) show broad systemic effects across many",
       "tissues. Green points (Tier 1) have direct gene-score evidence;",

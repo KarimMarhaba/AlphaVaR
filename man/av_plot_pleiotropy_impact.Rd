@@ -43,7 +43,7 @@ have already been run on \code{obj}.
 }
 \section{Interpretation}{
 
-Variants in the upper-left quadrant (high impact, low pleiotropy) have strong, tissue-specific regulatory effects — prime candidates for context-specific causal variants. Variants in the upper-right quadrant (high impact, high pleiotropy) show broad systemic effects across many tissues. Green points (Tier 1) have direct gene-score evidence; red points (Tier 2) rely on proximity-based target gene assignment.
+Variants in the upper-left quadrant (high impact, low pleiotropy) have strong, tissue-specific regulatory effects, prime candidates for context-specific causal variants. Variants in the upper-right quadrant (high impact, high pleiotropy) show broad systemic effects across many tissues. Green points (Tier 1) have direct gene-score evidence; red points (Tier 2) rely on proximity-based target gene assignment.
 }
 
 \examples{
