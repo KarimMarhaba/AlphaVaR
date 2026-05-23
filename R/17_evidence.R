@@ -427,16 +427,12 @@ av_score_evidence <- function(obj,
     val <- region_lookup[[v]]
     if (is.null(val)) NA_character_ else val
   }, character(1)))
-  w_region <- unname(vapply(rt_vec,
-                            function(k) .lookup_weight(k, region_weights),
-                            numeric(1)))
+  w_region <- unname(vapply(rt_vec, .lookup_weight, numeric(1), region_weights))
 
   is_t2 <- evidence_tbl[["evidence_tier"]] == "Tier 2 (Distal)"
 
   lc_vec <- as.character(evidence_tbl[["lead_category"]])
-  mw_vec <- unname(vapply(lc_vec,
-                          function(k) .lookup_weight(k, modality_weights),
-                          numeric(1)))
+  mw_vec <- unname(vapply(lc_vec, .lookup_weight, numeric(1), modality_weights))
   w_modality <- ifelse(is_t2, mw_vec, NA_real_)
 
   tt_vec <- as.character(evidence_tbl[["top_tissue"]])
@@ -444,9 +440,7 @@ av_score_evidence <- function(obj,
     if (is.na(t) || !t %in% names(biosample_lookup)) return(NA_character_)
     biosample_lookup[[t]]
   }, character(1)))
-  bw_vec <- unname(vapply(bst_vec,
-                          function(k) .lookup_weight(k, biosample_weights),
-                          numeric(1)))
+  bw_vec <- unname(vapply(bst_vec, .lookup_weight, numeric(1), biosample_weights))
   w_biosample <- ifelse(is_t2, bw_vec, NA_real_)
 
   evidence_tbl[["weight_region"]]    <- w_region

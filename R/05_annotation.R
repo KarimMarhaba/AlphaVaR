@@ -141,7 +141,7 @@ av_annotate_genes <- function(obj, txdb_package = "TxDb.Hsapiens.UCSC.hg38.known
   } else {
     utr3_ov <- GenomicRanges::findOverlaps(variants_gr, utr3_gr)
     idx_3utr <- unique(S4Vectors::queryHits(utr3_ov))
-    still_lower <- res_type[idx_3utr] %in% c("intergenic")
+    still_lower <- res_type[idx_3utr] == "intergenic"
     res_type[idx_3utr[still_lower]] <- "3utr"
   }
 
@@ -255,12 +255,12 @@ av_annotate_regions <- function(obj, regions, label = "in_region") {
 #' @noRd
 .load_txdb <- function(pkg_or_obj) {
   if (methods::is(pkg_or_obj, "TxDb")) {
-    return(pkg_or_obj)
+    pkg_or_obj
   } else if (is.character(pkg_or_obj)) {
     if (!requireNamespace(pkg_or_obj, quietly = TRUE)) {
       stop(sprintf("Package '%s' is required but not installed.", pkg_or_obj))
     }
-    return(eval(parse(text = paste0(pkg_or_obj, "::", pkg_or_obj))))
+    eval(parse(text = paste0(pkg_or_obj, "::", pkg_or_obj)))
   } else {
     stop("Argument 'txdb_package' must be a character string or a TxDb object.")
   }

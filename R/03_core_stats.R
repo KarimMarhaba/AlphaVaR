@@ -42,8 +42,7 @@
 #' obj <- av_import_csv(example_file)
 #' obj <- av_calc_enrichment(obj, group_by = "output_type", threshold = 0.5)
 #' obj$stats$comparisons[["enrichment"]]$fisher_tidy
-av_calc_enrichment <- function(obj, group_by = "output_type", threshold = 0.5,
-                               return_only = FALSE) {
+av_calc_enrichment <- function(obj, group_by = "output_type", threshold = 0.5, return_only = FALSE) {
   validate_AlphaVarSet(obj)
 
   score_col <- get_sc(obj)
@@ -170,8 +169,7 @@ av_calc_enrichment <- function(obj, group_by = "output_type", threshold = 0.5,
 #' obj <- av_import_csv(example_file)
 #' obj <- av_calc_shift(obj, group_by = "output_type")
 #' obj$stats$comparisons[["shift"]]$results_tidy
-av_calc_shift <- function(obj, group_by = "output_type", abs_score = TRUE,
-                          omnibus = TRUE, min_n = 5L) {
+av_calc_shift <- function(obj, group_by = "output_type", abs_score = TRUE, omnibus = TRUE, min_n = 5L) {
   validate_AlphaVarSet(obj)
 
   score_col <- get_sc(obj)

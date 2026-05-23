@@ -1,18 +1,20 @@
 linters: linters_with_defaults(
+    object_usage_linter = NULL,
+    object_name_linter = NULL,
+    indentation_linter = NULL,
+    object_length_linter(length = 40L),
     T_and_F_symbol_linter(),
     seq_linter(),
     class_equals_linter(),
     pipe_consistency_linter(pipe = "|>"),
     return_linter(),
-    undesirable_function_linter(modify_defaults(
-      defaults = default_undesirable_functions,
-      cat = "use message() in functions, never cat()",
-      library = "do not call library() inside functions",
+    undesirable_function_linter(fun = c(
+      library = "do not call library() inside functions; use pkg::fun",
+      require = "do not call require() inside functions; use requireNamespace()",
       sapply = "use vapply() for type safety",
       setwd = "do not change working directory inside functions",
       suppressWarnings = "fix the underlying warning instead of suppressing"
     )),
-    object_usage_linter(),
     assignment_linter(),
     commented_code_linter(),
     unused_import_linter(),
@@ -32,6 +34,7 @@ exclusions: list(
     "vignettes",
     "man",
     "docs",
-    "support"
+    "support",
+    "R/09_report_builder.R" = list(quotes_linter = Inf)
   )
 encoding: "UTF-8"

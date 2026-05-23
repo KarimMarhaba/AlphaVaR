@@ -1093,7 +1093,7 @@ av_tag_cohort <- function(obj, filtered_obj, cohort_name, col_name  = "custom_co
     dat[[col_name]][to_tag] <- cohort_name
 
   } else {
-    candidate_keys <- c("variant_id")
+    candidate_keys <- "variant_id"
     if ("output_type" %in% names(dat) && "output_type" %in% names(filtered_obj$data)) {
       candidate_keys <- c(candidate_keys, "output_type")
     }

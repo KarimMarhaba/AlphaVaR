@@ -6,8 +6,7 @@
 #'
 #' @keywords internal
 #' @noRd
-.av_prep_distribution_data <- function(obj, group_by, abs_score = TRUE,
-                                       filter_groups = NULL, drop_na = TRUE) {
+.av_prep_distribution_data <- function(obj, group_by, abs_score = TRUE, filter_groups = NULL, drop_na = TRUE) {
   validate_AlphaVarSet(obj)
 
   dat <- obj$data
@@ -118,8 +117,7 @@
 #' obj <- av_import_csv(example_file)
 #' av_plot_ridges(obj)
 #' av_plot_ridges(obj, group_by = "gene_name", filter_groups = c("NPAS3", "FOXP2", "SHANK3"))
-av_plot_ridges <- function(obj, abs_score = TRUE, group_by = "output_type",
-                           filter_groups = NULL, drop_na = TRUE) {
+av_plot_ridges <- function(obj, abs_score = TRUE, group_by = "output_type", filter_groups = NULL, drop_na = TRUE) {
   plot_dat <- .av_prep_distribution_data(
     obj, group_by = group_by, abs_score = abs_score,
     filter_groups = filter_groups, drop_na = drop_na
@@ -783,7 +781,7 @@ av_plot_target_vs_background <- function(obj, target_col, target_value = TRUE,
     )
   }
 
-  # plot_type == "density"
+  # density branch (default plot_type)
   p <- ggplot2::ggplot(dat,
                        ggplot2::aes(x = val, fill = target_status)) +
     ggplot2::geom_density(alpha = 0.5, color = NA) +

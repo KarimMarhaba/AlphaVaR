@@ -151,7 +151,7 @@ av_create_report <- function(obj, output_file = "AlphaVariant_Report.html", open
 #' @param ... Additional arguments passed to \code{av_create_report} or internal rendering.
 #'
 #' @details
-#' This function requires the \code{pagedown} package and a strictly local installation 
+#' This function requires the \code{pagedown} package and a strictly local installation
 #' of Chrome or Chromium. It generates a temporary HTML report first, then prints it to PDF.
 #'
 #' @return The path to the generated PDF file (invisibly).

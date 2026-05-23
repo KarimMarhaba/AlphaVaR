@@ -8,19 +8,19 @@ parse_coords <- function(coord_vec) {
   # Strand can be +, -, or . (unstranded)
   pattern_with_strand <- "^([\\w\\d]+):(\\d+)-(\\d+):([+\\-\\.])$"
   parts <- stringr::str_match(coord_vec, pattern_with_strand)
-  
+
   # If some didn't match, try without strand
   no_match <- is.na(parts[, 1])
   if (any(no_match)) {
     pattern_simple <- "^([\\w\\d]+):(\\d+)-(\\d+)$"
     parts_simple <- stringr::str_match(coord_vec[no_match], pattern_simple)
-    
+
     parts[no_match, 2] <- parts_simple[, 2]
     parts[no_match, 3] <- parts_simple[, 3]
     parts[no_match, 4] <- parts_simple[, 4]
     parts[no_match, 5] <- NA_character_
   }
-  
+
   still_na <- is.na(parts[, 2])
   if (any(still_na)) {
     warning(sprintf(
@@ -28,7 +28,7 @@ parse_coords <- function(coord_vec) {
       sum(still_na)
     ))
   }
-  
+
   dplyr::tibble(
     chrom  = parts[, 2],
     start  = as.numeric(parts[, 3]),
@@ -104,16 +104,16 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "output_type"
   target <- gene_name
   sub_dat <- dat |> dplyr::filter(.data$gene_name == .env$target)
   if (nrow(sub_dat) == 0) stop(paste("No variants found for gene:", target))
-  
+
   parsed <- parse_variant_position(sub_dat$variant_id)
   plot_dat <- dplyr::bind_cols(sub_dat, parsed) |>
     dplyr::filter(!is.na(var_pos))
-  
+
   if (nrow(plot_dat) == 0) {
     stop(paste("Could not parse variant positions for gene:", gene_name,
                "\nExpected variant_id format: 'chr:position:ref>alt'"))
   }
-  
+
   var_start <- min(plot_dat$var_pos)
   var_end   <- max(plot_dat$var_pos)
   chrom     <- plot_dat$var_chrom[1]
@@ -141,7 +141,7 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "output_type"
       nrow(plot_dat), " variants)"
     )
   }
-  
+
   score_col <- get_sc(obj)
   plot_summary <- plot_dat |>
     dplyr::group_by(var_pos, .data[[color_by]]) |>
@@ -150,7 +150,7 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "output_type"
       n_entries = dplyr::n(),
       .groups = "drop"
     )
-  
+
   ggplot2::ggplot(plot_summary, ggplot2::aes(x = var_pos, xend = var_pos, y = 0, yend = max_score)) +
     ggplot2::geom_segment(ggplot2::aes(color = .data[[color_by]]), linewidth = 1.2, alpha = 0.8) +
     ggplot2::geom_point(ggplot2::aes(y = max_score, color = .data[[color_by]], size = n_entries), alpha = 0.8) +
@@ -325,7 +325,7 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "output_type"
 #' @param obj An \code{AlphaVarSet} object.
 #' @param txdb A TxDb object for transcript annotations (e.g., TxDb.Hsapiens.UCSC.hg38.knownGene).
 #'   If NULL, only variant positions are shown without gene models.
-#' @param show_all_transcripts Logical. If FALSE (default), show only the longest 
+#' @param show_all_transcripts Logical. If FALSE (default), show only the longest
 #'   transcript per gene. If TRUE, show all transcripts.
 #' @param variant_color Color for variant marker(s). Default "red".
 #' @param gene_colors Named vector of colors for gene features. Recognized
@@ -337,33 +337,33 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "output_type"
 #' @return A ggplot object showing the genomic interval with transcripts and variants.
 #' @eval AlphaVaR:::av_doc_plot_info("interval")
 #' @importFrom dplyr filter mutate arrange distinct group_by slice_max ungroup
-#' @importFrom ggplot2 ggplot aes geom_rect geom_segment geom_point geom_text 
-#'   scale_y_continuous scale_x_continuous labs theme_minimal theme 
+#' @importFrom ggplot2 ggplot aes geom_rect geom_segment geom_point geom_text
+#'   scale_y_continuous scale_x_continuous labs theme_minimal theme
 #'   element_blank element_text coord_cartesian annotate
 #' @importFrom stringr str_match
 #' @importFrom scales comma
 #' @export
-#' 
+#'
 #' @examples
 #' \dontrun{
 #' library(TxDb.Hsapiens.UCSC.hg38.knownGene)
 #' obj <- av_import_csv("variant_scores.csv")
-#' 
+#'
 #' # Basic view with gene models
 #' av_plot_interval(obj, txdb = TxDb.Hsapiens.UCSC.hg38.knownGene)
-#' 
+#'
 #' # View without gene models (just interval and variants)
 #' av_plot_interval(obj)
 #' }
 av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, variant_color = "#E74C3C", gene_colors = c(exon = "#2C3E50", intron = "#BDC3C7"), label_genes = TRUE, highlight_variant = NULL) {
   validate_AlphaVarSet(obj)
   dat <- obj$data
-  
+
   if (!"scored_interval" %in% names(dat)) {
     stop("No 'scored_interval' column found. Required for interval visualization.")
   }
   interval_col <- "scored_interval"
-  
+
   # All variants share the same scored interval; take the first non-NA entry
   unique_intervals <- unique(dat[[interval_col]])
   unique_intervals <- unique_intervals[!is.na(unique_intervals)]
@@ -377,17 +377,17 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, var
       length(unique_intervals), unique_intervals[1]
     ), call. = FALSE)
   }
-  
+
   interval_parsed <- parse_coords(unique_intervals[1])
   if (is.na(interval_parsed$chrom[1])) {
     stop("Could not parse interval: ", unique_intervals[1])
   }
-  
+
   interval_chrom <- interval_parsed$chrom[1]
   interval_start <- interval_parsed$start[1]
   interval_end <- interval_parsed$end[1]
   interval_width <- interval_end - interval_start
-  
+
   if (!"variant_id" %in% names(dat)) {
     stop("No 'variant_id' column found. Required for variant visualization.")
   }
@@ -398,7 +398,7 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, var
   variant_positions <- parse_variant_position(unique_variants)
   variant_positions$variant_id <- unique_variants
   variant_positions <- variant_positions[!is.na(variant_positions$var_pos), ]
-  
+
   if (nrow(variant_positions) == 0) {
     stop("Could not parse any variant positions from variant_id column.")
   }
@@ -436,16 +436,16 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, var
   } else {
     NULL
   }
-  
+
   # Track layout (bottom to top): interval bar (y=0), transcripts (y=1..n), variant markers on top
   plot_xmin <- interval_start
   plot_xmax <- interval_end
-  
+
   if (!is.null(gene_data) && nrow(gene_data) > 0) {
     plot_xmin <- min(plot_xmin, min(gene_data$tx_start, na.rm = TRUE))
     plot_xmax <- max(plot_xmax, max(gene_data$tx_end, na.rm = TRUE))
   }
-  
+
   plot_width  <- plot_xmax - plot_xmin
   x_range_min <- plot_xmin - plot_width * x_pad_left_frac
   x_range_max <- plot_xmax + plot_width * x_pad_right_frac
@@ -467,14 +467,14 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, var
     x = c(x_range_min, x_range_max, x_range_min, x_range_max),
     y = c(plot_y_bottom, plot_y_bottom, estimated_y_max, estimated_y_max)
   )
-  
+
   p <- ggplot2::ggplot() +
     ggplot2::geom_point(
       data = boundary_df,
       ggplot2::aes(x = x, y = y),
       alpha = 0, size = 0
     )
-  
+
   interval_y <- 0
   p <- p +
     ggplot2::annotate(
@@ -498,10 +498,10 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, var
     if (!"gene_symbol" %in% names(gene_data)) {
       gene_data$gene_symbol <- gene_data$gene_id
     }
-    
+
     unique_genes <- unique(gene_data$gene_id)
     gene_y_map <- setNames(seq_along(unique_genes), unique_genes)
-    
+
     gene_data$y_pos <- gene_y_map[gene_data$gene_id]
 
     # Clip transcript and exon spans to the visible x-range so ggplot doesn't
@@ -512,15 +512,15 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, var
         tx_start = pmax(tx_start, x_range_min),
         tx_end = pmin(tx_end, x_range_max)
       )
-    
-    p <- p + 
+
+    p <- p +
       ggplot2::geom_segment(
         data = intron_data,
         ggplot2::aes(x = tx_start, xend = tx_end, y = y_pos, yend = y_pos),
         color = gene_colors["intron"],
         linewidth = 0.5
       )
-    
+
     exon_draw_data <- gene_data |>
       dplyr::filter(exon_end >= x_range_min, exon_start <= x_range_max) |>
       dplyr::mutate(
@@ -538,16 +538,16 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, var
         fill = gene_colors["exon"],
         color = NA
       )
-    
+
     arrow_data_list <- lapply(seq_len(nrow(intron_data)), function(i) {
       tx_row <- intron_data[i, ]
       arrow_dir <- if (tx_row$strand == "-") "<" else ">"
-      
+
       n_arrows <- min(max_arrows_per_tx, floor((tx_row$tx_end - tx_row$tx_start) / (plot_width * arrow_pitch_frac)))
       if (n_arrows > 0) {
         arrow_positions <- seq(tx_row$tx_start, tx_row$tx_end, length.out = n_arrows + 2)
         arrow_positions <- arrow_positions[-c(1, length(arrow_positions))]
-        
+
         dplyr::tibble(
           x = arrow_positions,
           y = tx_row$y_pos,
@@ -557,32 +557,32 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, var
         NULL
       }
     })
-    
+
     arrow_data <- dplyr::bind_rows(arrow_data_list)
-    
+
     if (nrow(arrow_data) > 0) {
-      p <- p + 
+      p <- p +
         ggplot2::geom_text(
           data = arrow_data,
           ggplot2::aes(x = x, y = y, label = label),
           size = .av_scaled_size(2), color = gene_colors["intron"]
         )
     }
-    
+
     if (label_genes) {
       label_data <- gene_data |>
         dplyr::distinct(gene_id, gene_symbol, tx_start, tx_end, y_pos) |>
         dplyr::mutate(label_x = pmin(tx_end, x_range_max) + plot_width * gene_label_offset_frac) |>
         dplyr::filter(label_x <= x_range_max + plot_width * gene_label_max_overflow)
-      
-      p <- p + 
+
+      p <- p +
         ggplot2::geom_text(
           data = label_data,
           ggplot2::aes(x = label_x, y = y_pos, label = gene_symbol),
           hjust = 0, size = .av_scaled_size(3), fontface = "italic", color = gene_colors["exon"]
         )
     }
-    
+
     current_y <- max(gene_data$y_pos) + gene_to_variant_gap
   }
 
@@ -590,7 +590,7 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, var
 
   variants_in_range <- variant_positions |>
     dplyr::filter(var_pos >= x_range_min & var_pos <= x_range_max)
-  
+
   if (nrow(variants_in_range) > 0) {
     p <- p +
       ggplot2::geom_segment(
@@ -623,13 +623,13 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, var
         box.padding = 0.3
       )
   }
-  
+
   if (!is.null(highlight_variant)) {
     highlight_row <- variants_in_range |>
       dplyr::filter(variant_id == highlight_variant)
-    
+
     if (nrow(highlight_row) > 0) {
-      p <- p + 
+      p <- p +
         ggplot2::annotate(
           "rect",
           xmin = highlight_row$var_pos[1] - interval_width * highlight_halfwidth_frac,
@@ -639,7 +639,7 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, var
         )
     }
   }
-  
+
   y_max <- variant_y + variant_to_top_gap
 
   p <- p +
@@ -659,8 +659,8 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, var
     ggplot2::labs(
       title = "Genomic Interval View",
       subtitle = paste0(
-        interval_chrom, ":", 
-        scales::comma(interval_start), "-", 
+        interval_chrom, ":",
+        scales::comma(interval_start), "-",
         scales::comma(interval_end),
         " (", scales::comma(interval_width), " bp)"
       ),
@@ -678,6 +678,6 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, var
       panel.grid.major.y = ggplot2::element_blank(),
       plot.margin = ggplot2::margin(10, 40, 10, 10)
     )
-  
+
   p
 }

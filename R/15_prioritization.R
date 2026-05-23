@@ -59,8 +59,7 @@
 #' obj <- av_import_csv(example_file)
 #' obj <- av_summarize(obj, group_by = "variant_id", balance_by = "output_type")
 #' obj$stats$summary[["variant_id"]]
-av_summarize <- function(obj, group_by, balance_by = NULL, lead_by = NULL,
-                         q_threshold = 0.95) {
+av_summarize <- function(obj, group_by, balance_by = NULL, lead_by = NULL, q_threshold = 0.95) {
   validate_AlphaVarSet(obj)
   # q_threshold = 0.95 marks the top-5% quantile, matching the significance
   # convention used by av_calc_enrichment.
