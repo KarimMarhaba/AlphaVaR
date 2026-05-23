@@ -44,12 +44,34 @@ magic_allow_re='^(-?(0|1|2|10|100|1000|10000|1e[+-]?[0-9]+)|NA|NA_real_|NA_integ
 
 scan_magic_numbers() {
   local file="$1"
-  # walk code lines, extract any "<op> <number>" occurrences, check allow-list
+  # walk code lines, extract any "<op> <number>" occurrences, check allow-list.
+  # Parameter defaults inside a function(...) header are skipped: the parameter
+  # name already documents the value, which is what the rule asks for.
   local hits
   hits=$(awk '
+    function count_open(s,   i, ch, d) {
+      d = 0
+      for (i = 1; i <= length(s); i++) {
+        ch = substr(s, i, 1)
+        if (ch == "(") d++
+        else if (ch == ")") d--
+      }
+      return d
+    }
+    BEGIN { sig = 0 }
     /^[[:space:]]*#'\''/ { next }
     {
       line = $0
+      if (sig > 0) {
+        sig += count_open(line)
+        if (sig < 0) sig = 0
+        next
+      }
+      if (match(line, /function[[:space:]]*\(/)) {
+        sig = count_open(substr(line, RSTART))
+        if (sig < 0) sig = 0
+        line = substr(line, 1, RSTART - 1)
+      }
       while (match(line, /(<-|=|return\()[[:space:]]*-?(\.[0-9]+|[0-9]+\.?[0-9]*)([eE][+-]?[0-9]+)?/)) {
         m = substr(line, RSTART, RLENGTH)
         printf "%d\t%s\n", NR, m
