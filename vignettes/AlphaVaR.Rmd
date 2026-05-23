@@ -80,19 +80,20 @@ obj
 
 ### Step 1: Data Import
 
-AlphaVaR imports CSV files with automatic column mapping. The default mapping 
-handles standard AlphaGenome output formats:
+AlphaVaR imports CSV files while preserving the canonical AlphaGenome column
+names. No columns are renamed:
 
-| CSV Column | Internal Name | Description |
-|------------|---------------|-------------|
-| `quantile_score` | `score` | The numeric effect prediction |
-| `output_type` | `modality` | Assay/tissue type |
-| `variant_id` | `variant_id` | Unique identifier |
-| `gene_name` | `gene` | Associated gene |
-| `scored_interval` | `coords` | Genomic coordinates |
+| CSV Column | Required? | Description |
+|------------|-----------|-------------|
+| `variant_id` | Yes | Unique variant identifier (`chr:pos:ref>alt`) |
+| `quantile_score` / `raw_score` | One required | Effect prediction; the active score is selected via `get_sc()` and defaults to `quantile_score` |
+| `output_type` | No | Assay/modality type |
+| `gene_name` | No | Associated gene |
+| `scored_interval` | No | Genomic coordinates |
 
-Only `variant_id` and `score` are required. All other columns are preserved 
-for flexible downstream analysis.
+Only `variant_id` and at least one score column (`quantile_score` or
+`raw_score`) are required. All other columns are preserved for flexible
+downstream analysis.
 
 ```{r import}
 # Standard import
@@ -166,8 +167,7 @@ av_plot_directionality(obj)
 
 Aggregate variant scores at the gene level to identify high-impact genes:
 ```{r gene-impact}
-# Aggregate by maximum absolute score
-gene_impact <- av_aggregate_genes(obj, method = "max")
+gene_impact <- av_gene_impact_summary(obj)
 head(gene_impact, 10)
 ```
 
@@ -197,7 +197,7 @@ and breadcrumb tracking.
 ```{r subsetting}
 # Filter to high-impact variants
 high_impact <- obj |>
-  av_subset(abs(score) > 0.5)
+  av_subset(abs(quantile_score) > 0.5)
 
 high_impact
 ```
@@ -223,7 +223,7 @@ Every filtering operation is recorded:
 ```{r breadcrumbs}
 # Chain multiple filters
 filtered_obj <- obj |>
-  av_subset(modality == "H3K27ac", .description = "H3K27ac enhancers") |>
+  av_subset(output_type == "CHIP_HISTONE", .description = "Histone ChIP tracks") |>
   av_get_top(n = 3, group_by = "gene_name")
 
 # View the analysis path

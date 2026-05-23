@@ -12,3 +12,5 @@
 ^inst/extdata/archive$
 ^\.claude$
 ^CLAUDE\.md$
+^doc$
+^Meta$
