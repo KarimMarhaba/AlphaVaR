@@ -45,16 +45,24 @@ fisher_mod <- obj$stats$comparisons[["enrichment"]]$fisher_tidy
 cat("  Modalities by -log10(p_adj):\n")
 print(fisher_mod[order(-fisher_mod$neg_log10_fdr), ])
 
-cat("\n== Regulatory impact -> Pleiotropy -> Evidence\n")
+cat("\n== Regulatory impact -> Specificity -> Evidence\n")
 obj <- av_summarize_regulatory_impact(obj)
-obj <- av_calc_pleiotropy(obj)
+obj <- av_calc_specificity(obj)
 obj <- av_score_evidence(obj, method = "data_driven")
 
 summary_tbl <- obj$stats$summary[["variant_id"]]
+# Specificity now lives in its own stats slot; join it back for the printout.
+# (n_tissues already exists in the summary from av_summarize_regulatory_impact.)
+spec_bio <- obj$stats$specificity[["biosample_name"]]
+if (!is.null(spec_bio)) {
+  spec_bio <- spec_bio[, c("variant_id", "specificity", "top_level")]
+  names(spec_bio) <- c("variant_id", "specificity", "top_tissue")
+  summary_tbl <- merge(summary_tbl, spec_bio, by = "variant_id", all.x = TRUE)
+}
 cat("\nVariant evidence summary (key columns):\n")
 key_cols <- c("variant_id", "target_gene", "evidence_tier", "distance_to_tss",
               "alphavar_index", "confidence_modifier",
-              "pleiotropy_index", "top_tissue",
+              "specificity", "top_tissue",
               "lead_category", "max_abs_score",
               "n_sig_tracks", "n_tracks", "n_tissues",
               "direction_sign", "direction_consistency")
@@ -101,12 +109,12 @@ p_ranking <- tryCatch(
 )
 if (!is.null(p_ranking)) save_fig(p_ranking, "panel_c_k562_tf_ranking")
 
-# Panel D: pleiotropy / tissue specificity.
+# Panel D: tissue specificity (Tau).
 p_pleio <- tryCatch(
   av_plot_pleiotropy_impact(obj),
-  error = function(e) { cat("  pleiotropy plot skipped:", conditionMessage(e), "\n"); NULL }
+  error = function(e) { cat("  specificity plot skipped:", conditionMessage(e), "\n"); NULL }
 )
-if (!is.null(p_pleio)) save_fig(p_pleio, "panel_d_pleiotropy")
+if (!is.null(p_pleio)) save_fig(p_pleio, "panel_d_specificity")
 
 panels <- Filter(Negate(is.null), list(p_modality, p_biosample, p_ranking, p_pleio))
 if (length(panels) == 4) {
