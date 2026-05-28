@@ -21,8 +21,10 @@ av_score_evidence(
 \code{obj$stats$summary[["variant_id"]]} (from
 \code{av_summarize_regulatory_impact()}) and \code{dist_to_tss}
 in \code{obj$data} (from \code{av_annotate_genes()}). When
-\code{method = "weighted"}, also requires \code{top_tissue} and
-\code{lead_category} from \code{av_calc_pleiotropy()}.}
+\code{method = "weighted"}, also requires \code{lead_category} in that
+summary and tissue specificity in
+\code{obj$stats$specificity[["biosample_name"]]} (from
+\code{av_calc_specificity(across = "biosample_name")}).}
 
 \item{method}{Character. Either \code{"data_driven"} (default) or
 \code{"weighted"}.}
@@ -87,7 +89,7 @@ distance decay; no heuristic weights are applied.
 
 \strong{weighted:} A heuristic-weighted model designed for interactive
 exploration (Shiny UI). Applies user-tunable weights for genomic region,
-modality, and biosample type. Requires \code{av_calc_pleiotropy()} to have
+modality, and biosample type. Requires \code{av_calc_specificity()} to have
 been run.
 
 \strong{Tier 1 (Direct Link):} Tracks whose \code{quantile_score} satisfies
@@ -106,11 +108,24 @@ with an exponential distance decay penalty.
 \dontrun{
 obj <- av_import_csv("variant_scores.csv")
 obj <- av_summarize_regulatory_impact(obj)
-obj <- av_calc_pleiotropy(obj)
+obj <- av_calc_specificity(obj)
 obj <- av_annotate_genes(obj)
 
 obj <- av_score_evidence(obj, method = "data_driven")
 obj <- av_score_evidence(obj, method = "weighted")
 obj$stats$summary[["variant_id"]]
 }
+}
+\references{
+Region weights follow the regulatory-potential ordering of the ENCODE
+candidate cis-regulatory element registry (promoters and proximal
+elements highest, intergenic background lowest): The ENCODE Project
+Consortium, Moore, J.E. et al. (2020). Expanded encyclopaedias of DNA
+elements in the human and mouse genomes. \emph{Nature} 583, 699-710.
+Modality weights reflect the assay-specific predictive structure of
+AlphaGenome, with transcription-initiation assays (CAGE, PROCAP) tying a
+regulatory change most directly to expression: Avsec, Z. et al. (2026),
+\emph{Nature}. Biosample weights encode a physiological-relevance prior
+(primary tissue > primary cell > differentiated cells > organoid > cell
+line) and remain user-tunable via the Shiny interface.
 }

@@ -6,6 +6,7 @@
 \usage{
 av_plot_pleiotropy_impact(
   obj,
+  across = "biosample_name",
   show_labels = TRUE,
   label_top_n = 5L,
   point_alpha = 0.75,
@@ -14,9 +15,13 @@ av_plot_pleiotropy_impact(
 }
 \arguments{
 \item{obj}{An \code{AlphaVarSet} object with
-\code{obj$stats$summary[["variant_id"]]} populated, including the
-columns \code{pleiotropy_index}, \code{max_abs_score},
-\code{evidence_tier}, \code{target_gene}, and \code{alphavar_index}.}
+\code{obj$stats$summary[["variant_id"]]} populated (columns
+\code{max_abs_score}, \code{evidence_tier}, \code{target_gene},
+\code{alphavar_index}) and \code{obj$stats$specificity[[across]]} populated.}
+
+\item{across}{Name of the specificity dimension to plot. Default
+\code{"biosample_name"} (tissue specificity); must match an \code{across}
+passed to \code{\link{av_calc_specificity}}.}
 
 \item{show_labels}{Logical. Label the top variants by \code{alphavar_index}
 (default: \code{TRUE}).}
@@ -32,25 +37,27 @@ columns \code{pleiotropy_index}, \code{max_abs_score},
 A \code{ggplot2} object.
 }
 \description{
-Scatter plot comparing the maximum absolute regulatory impact score
-against the pleiotropy index (Coefficient of Variation across tissues)
-for each variant. Points are coloured by evidence tier.
+Scatter plot comparing each variant's maximum absolute regulatory impact
+score against its specificity (Tau, Yanai et al. 2005) along a chosen
+dimension. Points are coloured by evidence tier. High Tau marks a
+dimension-selective effect; low Tau a broad, dispersed one.
 }
 \details{
-Requires that \code{\link{av_summarize_regulatory_impact}},
-\code{\link{av_calc_pleiotropy}}, and \code{\link{av_score_evidence}}
-have already been run on \code{obj}.
+Requires that \code{\link{av_summarize_regulatory_impact}} and
+\code{\link{av_score_evidence}} have populated the variant summary, and that
+\code{\link{av_calc_specificity}} has been run for the chosen \code{across}
+dimension.
 }
 \section{Interpretation}{
 
-Variants in the upper-left quadrant (high impact, low pleiotropy) have strong, tissue-specific regulatory effects, prime candidates for context-specific causal variants. Variants in the upper-right quadrant (high impact, high pleiotropy) show broad systemic effects across many tissues. Green points (Tier 1) have direct gene-score evidence; red points (Tier 2) rely on proximity-based target gene assignment.
+Variants in the upper-right quadrant (high impact, high specificity) have strong, level-selective regulatory effects, prime candidates for context-specific causal variants. Variants in the upper-left quadrant (high impact, low specificity) show broad effects spread across many levels of the dimension. Green points (Tier 1) have direct gene-score evidence; red points (Tier 2) rely on proximity-based target gene assignment.
 }
 
 \examples{
 \dontrun{
 obj <- av_import_csv("variant_scores.csv")
 obj <- av_summarize_regulatory_impact(obj)
-obj <- av_calc_pleiotropy(obj)
+obj <- av_calc_specificity(obj)
 obj <- av_annotate_genes(obj)
 obj <- av_score_evidence(obj)
 av_plot_pleiotropy_impact(obj)
@@ -58,5 +65,5 @@ av_plot_pleiotropy_impact(obj)
 }
 \seealso{
 \code{\link{av_summarize_regulatory_impact}},
-\code{\link{av_calc_pleiotropy}}, \code{\link{av_score_evidence}}
+\code{\link{av_calc_specificity}}, \code{\link{av_score_evidence}}
 }

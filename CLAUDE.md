@@ -60,7 +60,8 @@ Canonical write locations for every analysis function. Downstream plots and repo
 | `$stats$comparisons[["shift"]]` | `av_calc_shift()` (Wilcoxon one-vs-rest, optional Kruskal-Wallis omnibus) |
 | `$stats$comparisons[[<name>]]` | `av_compare_groups()`, `av_compare_against_reference()` |
 | `$stats$target_comparisons[[<key>]]` | `av_compare_target()` and its wrapper `av_compare_regions()` — `<key>` is `target_col` for logical columns, `paste0(target_col, "=", target_value)` otherwise |
-| `$stats$summary[[<group_by>]]` | `av_summarize()`, `av_summarize_regulatory_impact()`, extended by `av_calc_pleiotropy()` and `av_score_evidence()` |
+| `$stats$summary[[<group_by>]]` | `av_summarize()`, `av_summarize_regulatory_impact()`, extended by `av_score_evidence()` |
+| `$stats$specificity[[<across>]]` | `av_calc_specificity(per, across)` (Tau per Yanai 2005 + n_active; parametrized over two axes — `per` = anchor unit (default `variant_id`) and `across` = target dimension, e.g. `biosample_name`, `output_type`). Output table is keyed by `per`. Self-contained: never merged into `$stats$summary` |
 | `$stats$params` | `av_calc_enrichment()` (global parameters, including active `score_col`) |
 
 The retired path `$stats$enrichment` (Fisher, pre-March-2026) is no longer populated. Any code that still reads it is a defect.
@@ -116,7 +117,7 @@ Not every summary column is balanced:
 
 Bypass-class answers *what is the strongest single signal?* — smoothing would attenuate it. Balanced-class answers *what is the typical signal?* — here imbalance must be corrected, otherwise the dominant modality drives the value irrespective of biological strength.
 
-Pleiotropy and evidence columns appended to `$stats$summary[["variant_id"]]` by `av_calc_pleiotropy()` and `av_score_evidence()` are documented in those function references.
+Evidence columns appended to `$stats$summary[["variant_id"]]` by `av_score_evidence()` are documented in that function reference. Specificity (Tau, `top_level`, `n_active`, `n_levels`) lives separately in `$stats$specificity[[<across>]]` and is never merged into the summary; `av_score_evidence(method = "weighted")` reads `top_level` from `$stats$specificity[["biosample_name"]]`.
 
 ### File Layout (`R/`)
 
@@ -139,7 +140,7 @@ Pleiotropy and evidence columns appended to `$stats$summary[["variant_id"]]` by 
 | `11_shiny_report_builder.R` | Report Builder tab server logic |
 | `13_exploration.R` | `av_subset()`, `av_get_top()`, filter history/breadcrumbs |
 | `15_prioritization.R` | `av_summarize()`, `av_summarize_regulatory_impact()` |
-| `16_pleiotropy.R` | `av_calc_pleiotropy()` |
+| `16_specificity.R` | `av_calc_specificity()` (Tau tissue/dimension specificity) |
 | `17_evidence.R` | `av_score_evidence()`, `av_get_weight_categories()` |
 | `99_utils.R` | `get_sc()`, `av_theme_alpha()`, `render_av_plot()`, `render_av_plotly()` |
 | `utils_stats.R` | `.safe_wilcox()`, `.calc_rank_biserial()`, `.p_to_stars()` |
@@ -156,7 +157,7 @@ Stats are recomputed after every filter via the enrichment cache (`enrichment_ca
 ### Causal Prioritization Pipeline (Shiny Tab 2b)
 
 Two-stage reactive design:
-- **Stage 1** (button-triggered, slow): `av_summarize_regulatory_impact()` → `av_calc_pleiotropy()` → `av_annotate_genes()` → tissue enrichment on a **temporary copy** (never written to `obj$stats`). Cached in `prioritization_base` reactiveVal.
+- **Stage 1** (button-triggered, slow): `av_summarize_regulatory_impact()` → `av_calc_specificity()` → `av_annotate_genes()` → tissue enrichment on a **temporary copy** (never written to `obj$stats`). Cached in `prioritization_base` reactiveVal.
 - **Stage 2** (reactive on slider, fast): `av_score_evidence()` on cached base. Debounced 300 ms.
 
 Both reactiveVals reset to `NULL` on any filter change (`priority = -1`).
