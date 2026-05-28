@@ -1,12 +1,5 @@
-# =============================================================================
-# Centralized Statistical Helpers (Single Source of Truth)
-#
-# These internal functions are shared across:
-#   - R/03_core_stats.R  (av_calc_enrichment)
-#   - R/10_comparison.R  (av_compare_groups, av_compare_against_reference)
-#
-# Extracted from 10_comparison.R during Clean-Sweep Refactoring.
-# =============================================================================
+# Internal statistical helpers shared by the enrichment, comparison, and
+# specificity engines.
 
 
 #' Safe Wilcoxon test wrapper
@@ -102,4 +95,30 @@
     epsilon_sq = numeric(),
     kw_p = numeric()
   )
+}
+
+
+#' Specificity index Tau (Yanai et al. 2005)
+#'
+#' \eqn{\tau = \sum_{i=1}^{n} (1 - x_i / \max_j x_j) / (n - 1)}. Bounded
+#' \code{[0, 1]}: 0 = uniform signal across all levels (broad / non-specific),
+#' 1 = signal concentrated in a single level (level-specific). Requires
+#' non-negative inputs, so callers pass per-level magnitudes (e.g. the maximum
+#' absolute score per level of a dimension such as tissue or modality).
+#'
+#' @param x Numeric vector of non-negative per-level scores.
+#' @return Numeric scalar in \code{[0, 1]}, or \code{NA_real_} when fewer than
+#'   two levels are present or the profile is all-zero (specificity undefined).
+#' @references Yanai, I. et al. (2005). Genome-wide midrange transcription
+#'   profiles reveal expression level relationships in human tissue
+#'   specification. \emph{Bioinformatics} 21(5), 650-659.
+#' @keywords internal
+#' @noRd
+.calc_tau <- function(x) {
+  x <- x[!is.na(x)]
+  n <- length(x)
+  if (n < 2L) return(NA_real_)
+  mx <- max(x)
+  if (mx == 0) return(NA_real_)
+  sum(1 - x / mx) / (n - 1)
 }

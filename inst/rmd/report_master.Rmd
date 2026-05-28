@@ -363,19 +363,20 @@ if (!is.null(cr$results_tidy)) {
 
 # 7. Causal Prioritization {.tabset}
 
-*Integrated evidence from regulatory impact, tissue pleiotropy, and target gene mapping.*
+*Integrated evidence from regulatory impact, tissue specificity, and target gene mapping.*
 
 ```{r check-prio, include=FALSE}
 vs        <- obj$stats$summary[["variant_id"]]
 has_prio  <- !is.null(vs) && "alphavar_index" %in% names(vs)
-has_plei  <- has_prio && "pleiotropy_index" %in% names(vs)
+spec_bio  <- obj$stats$specificity[["biosample_name"]]
+has_spec  <- has_prio && !is.null(spec_bio) && "specificity" %in% names(spec_bio)
 has_biosn <- "biosample_name" %in% names(obj$data)
 ```
 
 ```{r no-prio, results='asis', eval=!has_prio}
 cat("*Causal prioritization not computed. Run:*\n\n")
 cat("```r\nobj <- av_summarize_regulatory_impact(obj)\n")
-cat("obj <- av_calc_pleiotropy(obj)\n")
+cat("obj <- av_calc_specificity(obj)\n")
 cat("obj <- av_annotate_genes(obj)\n")
 cat("obj <- av_score_evidence(obj)\n```\n")
 ```
@@ -387,7 +388,10 @@ top      <- vs[which.max(vs[["alphavar_index"]]), ]
 n_t1     <- if ("evidence_tier" %in% names(vs)) sum(grepl("Tier 1", vs[["evidence_tier"]]), na.rm = TRUE) else "N/A"
 n_t2     <- if ("evidence_tier" %in% names(vs)) sum(grepl("Tier 2", vs[["evidence_tier"]]), na.rm = TRUE) else "N/A"
 t_gene   <- if ("target_gene"   %in% names(top)) as.character(top[["target_gene"]]) else "N/A"
-t_tissue <- if ("top_tissue"    %in% names(top)) as.character(top[["top_tissue"]])  else "N/A"
+t_tissue <- if (!is.null(spec_bio)) {
+  tt <- spec_bio[["top_level"]][spec_bio[["variant_id"]] == top[["variant_id"]]]
+  if (length(tt) > 0) as.character(tt[1]) else "N/A"
+} else "N/A"
 t_tier   <- if ("evidence_tier" %in% names(top)) as.character(top[["evidence_tier"]]) else "N/A"
 cat(paste0(
   "| Metric | Value |\n|---|---|\n",
@@ -400,15 +404,15 @@ cat(paste0(
 ))
 ```
 
-## Impact vs Pleiotropy
+## Impact vs Specificity
 
-```{r prio-scatter, eval=has_plei, fig.height=6}
+```{r prio-scatter, eval=has_spec, fig.height=6}
 .trymsg(print(av_plot_pleiotropy_impact(obj, label_top_n = 5)),
-        fallback = "Pleiotropy impact scatter unavailable")
+        fallback = "Specificity impact scatter unavailable")
 ```
 
-```{r prio-scatter-na, results='asis', eval=has_prio && !has_plei}
-cat("*Run `av_calc_pleiotropy()` to add the pleiotropy index.*\n")
+```{r prio-scatter-na, results='asis', eval=has_prio && !has_spec}
+cat("*Run `av_calc_specificity()` to add the specificity index.*\n")
 ```
 
 ## Tissue Enrichment
@@ -426,9 +430,15 @@ cat("*Tissue enrichment requires a `biosample_name` column.*\n")
 
 ```{r prio-table, eval=has_prio}
 dcols   <- c("variant_id", "target_gene", "evidence_tier", "alphavar_index",
-             "max_abs_score", "n_sig_tracks", "pleiotropy_index",
+             "max_abs_score", "n_sig_tracks", "specificity",
              "top_tissue", "distance_to_tss")
-disp_df <- vs[, intersect(dcols, names(vs)), drop = FALSE]
+vs_tab  <- vs
+if (!is.null(spec_bio)) {
+  sb <- spec_bio[, c("variant_id", "specificity", "top_level")]
+  names(sb)[3] <- "top_tissue"
+  vs_tab <- dplyr::left_join(vs, sb, by = "variant_id")
+}
+disp_df <- vs_tab[, intersect(dcols, names(vs_tab)), drop = FALSE]
 disp_df <- utils::head(disp_df[order(disp_df[["alphavar_index"]], decreasing = TRUE), ], 25)
 for (nc in names(disp_df)[vapply(disp_df, is.numeric, logical(1))])
   disp_df[[nc]] <- round(disp_df[[nc]], 4)

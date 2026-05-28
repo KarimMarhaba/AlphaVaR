@@ -12,7 +12,7 @@
 #'
 #' \strong{weighted:} A heuristic-weighted model designed for interactive
 #' exploration (Shiny UI). Applies user-tunable weights for genomic region,
-#' modality, and biosample type. Requires \code{av_calc_pleiotropy()} to have
+#' modality, and biosample type. Requires \code{av_calc_specificity()} to have
 #' been run.
 #'
 #' \strong{Tier 1 (Direct Link):} Tracks whose \code{quantile_score} satisfies
@@ -31,8 +31,10 @@
 #'   \code{obj$stats$summary[["variant_id"]]} (from
 #'   \code{av_summarize_regulatory_impact()}) and \code{dist_to_tss}
 #'   in \code{obj$data} (from \code{av_annotate_genes()}). When
-#'   \code{method = "weighted"}, also requires \code{top_tissue} and
-#'   \code{lead_category} from \code{av_calc_pleiotropy()}.
+#'   \code{method = "weighted"}, also requires \code{lead_category} in that
+#'   summary and tissue specificity in
+#'   \code{obj$stats$specificity[["biosample_name"]]} (from
+#'   \code{av_calc_specificity(across = "biosample_name")}).
 #' @param method Character. Either \code{"data_driven"} (default) or
 #'   \code{"weighted"}.
 #' @param q_threshold Numeric. Minimum \code{abs(quantile_score)} for a track
@@ -76,6 +78,19 @@
 #'   Calling \code{av_score_evidence()} twice is safe: previously-written
 #'   evidence columns are stripped before the merge.
 #'
+#' @references
+#'   Region weights follow the regulatory-potential ordering of the ENCODE
+#'   candidate cis-regulatory element registry (promoters and proximal
+#'   elements highest, intergenic background lowest): The ENCODE Project
+#'   Consortium, Moore, J.E. et al. (2020). Expanded encyclopaedias of DNA
+#'   elements in the human and mouse genomes. \emph{Nature} 583, 699-710.
+#'   Modality weights reflect the assay-specific predictive structure of
+#'   AlphaGenome, with transcription-initiation assays (CAGE, PROCAP) tying a
+#'   regulatory change most directly to expression: Avsec, Z. et al. (2026),
+#'   \emph{Nature}. Biosample weights encode a physiological-relevance prior
+#'   (primary tissue > primary cell > differentiated cells > organoid > cell
+#'   line) and remain user-tunable via the Shiny interface.
+#'
 #' @importFrom dplyr group_by summarize arrange desc mutate left_join bind_rows if_else
 #' @importFrom rlang .data
 #' @export
@@ -83,7 +98,7 @@
 #' \dontrun{
 #' obj <- av_import_csv("variant_scores.csv")
 #' obj <- av_summarize_regulatory_impact(obj)
-#' obj <- av_calc_pleiotropy(obj)
+#' obj <- av_calc_specificity(obj)
 #' obj <- av_annotate_genes(obj)
 #'
 #' obj <- av_score_evidence(obj, method = "data_driven")
@@ -122,16 +137,28 @@ av_score_evidence <- function(obj,
 
   summary_tbl <- obj$stats$summary[["variant_id"]]
 
+  top_tissue_tbl <- NULL
   if (method == "weighted") {
-    missing_cols <- setdiff(c("top_tissue", "lead_category"), names(summary_tbl))
-    if (length(missing_cols) > 0) {
+    if (!"lead_category" %in% names(summary_tbl)) {
       stop(
-        "method = 'weighted' requires column(s) '",
-        paste(missing_cols, collapse = "', '"),
-        "' in the variant summary. Run av_calc_pleiotropy(obj) first.",
+        "method = 'weighted' requires 'lead_category' in the variant summary. ",
+        "Run av_summarize_regulatory_impact(obj) first.",
         call. = FALSE
       )
     }
+    spec_bio <- obj$stats$specificity[["biosample_name"]]
+    if (is.null(spec_bio) || !"top_level" %in% names(spec_bio)) {
+      stop(
+        "method = 'weighted' requires tissue specificity. ",
+        "Run av_calc_specificity(obj, across = 'biosample_name') first.",
+        call. = FALSE
+      )
+    }
+    top_tissue_tbl <- data.frame(
+      variant_id = spec_bio[["variant_id"]],
+      top_tissue = spec_bio[["top_level"]],
+      stringsAsFactors = FALSE
+    )
   }
 
   active_score <- get_sc(obj)
@@ -178,12 +205,16 @@ av_score_evidence <- function(obj,
 
   join_cols <- c("variant_id", "max_abs_score",
                  if (method == "data_driven") c("n_sig_tracks", "n_tracks"),
-                 if (method == "weighted")    c("lead_category", "top_tissue"))
+                 if (method == "weighted")    "lead_category")
   evidence_tbl <- dplyr::left_join(
     evidence_tbl,
     summary_tbl[, intersect(join_cols, names(summary_tbl)), drop = FALSE],
     by = "variant_id"
   )
+  if (method == "weighted") {
+    evidence_tbl <- dplyr::left_join(evidence_tbl, top_tissue_tbl,
+                                     by = "variant_id")
+  }
 
   if (method == "data_driven") {
     evidence_tbl <- .compute_index_data_driven(evidence_tbl)
@@ -499,12 +530,13 @@ av_score_evidence <- function(obj,
 
 #' Default weights for the weighted evidence-scoring method.
 #'
-#' Modality keys match the canonical AlphaGenome \code{output_type} values
-#' (no aggregated \code{"SPLICE"} key — splicing is reported by AlphaGenome
-#' as \code{SPLICE_JUNCTIONS}, \code{SPLICE_SITES}, and
-#' \code{SPLICE_SITE_USAGE}). The weights encode an interpretation prior
-#' rather than a measured calibration; they are starting points that the
-#' Shiny UI exposes for user adjustment.
+#' Modality keys match the canonical AlphaGenome \code{output_type} values.
+#' There is no aggregated \code{"SPLICE"} key: splicing is reported by
+#' AlphaGenome as \code{SPLICE_JUNCTIONS}, \code{SPLICE_SITES}, and
+#' \code{SPLICE_SITE_USAGE}. The weights encode an interpretation prior rather
+#' than a measured calibration and are exposed for user adjustment in the
+#' Shiny UI. The region, modality, and biosample orderings follow the
+#' references documented on \code{av_score_evidence()}.
 #'
 #' @noRd
 .default_evidence_weights <- list(

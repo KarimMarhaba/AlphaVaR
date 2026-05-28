@@ -370,7 +370,7 @@ ui <- page_sidebar(
                      " in the sidebar to compute causal evidence scores."),
               tags$p(class = "text-muted small",
                      "This runs: av_summarize_regulatory_impact \u2192 ",
-                     "av_calc_pleiotropy \u2192 av_annotate_genes \u2192 ",
+                     "av_calc_specificity \u2192 av_annotate_genes \u2192 ",
                      "av_score_evidence.")
             )
           )
@@ -1495,9 +1495,9 @@ server <- function(input, output, session) {
         shiny::incProgress(0.1, detail = "Regulatory impact...")
         obj <- av_summarize_regulatory_impact(obj)
         
-        # Step 2: Pleiotropy index
-        shiny::incProgress(0.2, detail = "Pleiotropy analysis...")
-        obj <- av_calc_pleiotropy(obj)
+        # Step 2: Tissue specificity
+        shiny::incProgress(0.2, detail = "Specificity analysis...")
+        obj <- av_calc_specificity(obj)
         
         # Step 3: Gene annotation (only if missing)
         if (!"dist_to_tss" %in% names(obj$data)) {
@@ -1605,6 +1605,22 @@ server <- function(input, output, session) {
     req(vs, "alphavar_index" %in% names(vs))
     vs
   })
+
+  # Variant summary joined with tissue specificity for display
+  # (specificity lives in obj$stats$specificity[["biosample_name"]]).
+  .prio_summary_full <- reactive({
+    obj <- current_obj()
+    req(obj)
+    vs <- .prio_summary()
+    spec_bio <- obj$stats$specificity[["biosample_name"]]
+    if (!is.null(spec_bio)) {
+      sb <- spec_bio[, intersect(c("variant_id", "specificity", "top_level"),
+                                 names(spec_bio)), drop = FALSE]
+      names(sb)[names(sb) == "top_level"] <- "top_tissue"
+      vs <- dplyr::left_join(vs, sb, by = "variant_id")
+    }
+    vs
+  })
   
   output$vb_top_variant <- renderText({
     vs <- .prio_summary()
@@ -1622,7 +1638,7 @@ server <- function(input, output, session) {
   })
   
   output$vb_top_tissue <- renderText({
-    vs <- .prio_summary()
+    vs <- .prio_summary_full()
     top <- vs[which.max(vs[["alphavar_index"]]), ]
     if ("top_tissue" %in% names(top)) as.character(top[["top_tissue"]]) else "N/A"
   })
@@ -1641,16 +1657,16 @@ server <- function(input, output, session) {
   output$prio_pleiotropy_scatter <- render_av_plotly(
     "prio_pleiotropy_scatter", {
     req(input$main_tabs == "prioritization")
-    vs <- .prio_summary()
-    req("pleiotropy_index" %in% names(vs), "max_abs_score" %in% names(vs))
-    
-    plot_df <- vs[!is.na(vs[["pleiotropy_index"]]), ]
+    vs <- .prio_summary_full()
+    req("specificity" %in% names(vs), "max_abs_score" %in% names(vs))
+
+    plot_df <- vs[!is.na(vs[["specificity"]]), ]
     req(nrow(plot_df) > 0)
-    
+
     p <- ggplot2::ggplot(
       plot_df,
       ggplot2::aes(
-        x     = .data[["pleiotropy_index"]],
+        x     = .data[["specificity"]],
         y     = .data[["max_abs_score"]],
         text  = paste0(
           "Variant: ", .data[["variant_id"]],
@@ -1668,7 +1684,7 @@ server <- function(input, output, session) {
         values = AlphaVaR:::.av_tier_colors
       ) +
       ggplot2::labs(
-        x     = "Pleiotropy Index (CV)",
+        x     = "Tissue Specificity (Tau)",
         y     = "Max Absolute Score",
         color = "Evidence Tier"
       ) +
@@ -1736,13 +1752,13 @@ server <- function(input, output, session) {
   # --- Variant Summary Data Table ---
   output$prio_summary_table <- DT::renderDT({
     req(input$main_tabs == "prioritization")
-    vs <- .prio_summary()
+    vs <- .prio_summary_full()
     req(nrow(vs) > 0)
-    
+
     # Select display columns
     display_cols <- c("variant_id", "target_gene", "evidence_tier",
                       "alphavar_index", "max_abs_score", "n_sig_tracks",
-                      "n_tracks", "pleiotropy_index", "top_tissue",
+                      "n_tracks", "specificity", "top_tissue",
                       "distance_to_tss")
     available <- display_cols[display_cols %in% names(vs)]
     display_df <- vs[, available, drop = FALSE]

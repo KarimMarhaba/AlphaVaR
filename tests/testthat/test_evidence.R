@@ -85,9 +85,17 @@
     n_tracks = c(8L, 4L),
     n_sig_tracks = c(4L, 2L),
     direction_consistency = c(0.7, 0.8),
-    lead_category = c("ATAC", "CHIP_HISTONE"),
-    pleiotropy_index = c(0.02, 0.05),
-    top_tissue = c("Brain", "Kidney")
+    lead_category = c("ATAC", "CHIP_HISTONE")
+  )
+
+  # Tissue specificity now lives in its own slot; weighted scoring reads
+  # top_level from here (per av_calc_specificity(across = "biosample_name")).
+  obj$stats$specificity <- list()
+  obj$stats$specificity[["biosample_name"]] <- tibble::tibble(
+    variant_id = c("var_TIER1", "var_TIER2"),
+    specificity = c(0.02, 0.05),
+    n_levels = c(3L, 2L),
+    top_level = c("Brain", "Kidney")
   )
 
   obj
@@ -177,14 +185,12 @@ test_that("av_score_evidence errors on non-AlphaVarSet input", {
   expect_error(av_score_evidence(list()), "AlphaVarSet")
 })
 
-test_that("weighted method errors when av_calc_pleiotropy has not run", {
+test_that("weighted method errors when av_calc_specificity has not run", {
   obj <- .create_evidence_mock()
-  obj$stats$summary[["variant_id"]] <- obj$stats$summary[["variant_id"]][,
-    setdiff(names(obj$stats$summary[["variant_id"]]),
-            c("top_tissue", "lead_category"))]
+  obj$stats$specificity <- list()  # tissue specificity not computed
 
   expect_error(av_score_evidence(obj, method = "weighted"),
-               "av_calc_pleiotropy")
+               "av_calc_specificity")
 })
 
 test_that("av_score_evidence warns when quantile_score column is absent", {
@@ -398,7 +404,7 @@ test_that("weighted mode correctly extracts biosample_type from top_tissue", {
 
 test_that("weighted mode falls back to default when biosample_type is NA", {
   obj <- .create_evidence_mock()
-  obj$stats$summary[["variant_id"]]$top_tissue[2] <- "UnknownTissue"
+  obj$stats$specificity[["biosample_name"]]$top_level[2] <- "UnknownTissue"
 
   res <- av_score_evidence(obj, method = "weighted")
   tbl <- res$stats$summary[["variant_id"]]
@@ -527,7 +533,7 @@ test_that("new columns are merged into existing summary", {
   res <- av_score_evidence(obj, method = "data_driven")
   tbl <- res$stats$summary[["variant_id"]]
 
-  expect_true(all(c("max_abs_score", "n_tracks", "pleiotropy_index") %in% names(tbl)))
+  expect_true(all(c("max_abs_score", "n_tracks", "lead_category") %in% names(tbl)))
   expect_true(all(c("target_gene", "all_target_genes",
                      "supporting_tfs", "supporting_marks",
                      "n_target_genes", "evidence_tier",

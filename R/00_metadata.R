@@ -5,9 +5,7 @@
 #   - Roxygen:   @eval AlphaVaR:::av_doc_plot_info("id") / av_doc_help_info("id")
 #   - pkgdown:   Same Roxygen-generated .Rd content
 
-# ===========================================================================
 # Registry: av_plot_info
-# ===========================================================================
 
 #' Plot Metadata Registry
 #'
@@ -336,20 +334,21 @@ av_plot_info <- list(
   # --- Causal Prioritization Plots (06_viz_causal_prioritization.R) ---
 
   pleiotropy_impact = list(
-    title = "Variant Impact vs. Tissue Pleiotropy",
+    title = "Variant Impact vs. Specificity",
     desc = paste(
       "Scatter plot comparing the maximum absolute regulatory impact score",
-      "(y-axis) against the pleiotropy index (Coefficient of Variation of",
-      "tissue-level scores, x-axis) for each variant, coloured by evidence",
-      "tier. Top variants by AlphaVaR Index are labelled."
+      "(y-axis) against the specificity index (Tau, Yanai et al. 2005, x-axis)",
+      "of each variant along a chosen dimension (default: tissue), coloured by",
+      "evidence tier. Top variants by AlphaVaR Index are labelled."
     ),
     interpretation = paste(
-      "Variants in the upper-left quadrant (high impact, low pleiotropy) have",
-      "strong, tissue-specific regulatory effects, prime candidates for",
-      "context-specific causal variants. Variants in the upper-right quadrant",
-      "(high impact, high pleiotropy) show broad systemic effects across many",
-      "tissues. Green points (Tier 1) have direct gene-score evidence;",
-      "red points (Tier 2) rely on proximity-based target gene assignment."
+      "Variants in the upper-right quadrant (high impact, high specificity)",
+      "have strong, level-selective regulatory effects, prime candidates for",
+      "context-specific causal variants. Variants in the upper-left quadrant",
+      "(high impact, low specificity) show broad effects spread across many",
+      "levels of the dimension. Green points (Tier 1) have direct gene-score",
+      "evidence; red points (Tier 2) rely on proximity-based target gene",
+      "assignment."
     )
   ),
 
@@ -373,9 +372,7 @@ av_plot_info <- list(
 )
 
 
-# ===========================================================================
 # Getter: av_get_plot_info
-# ===========================================================================
 
 #' Get Plot Metadata from Registry
 #'
@@ -410,9 +407,7 @@ av_get_plot_info <- function(plot_id) {
 }
 
 
-# ===========================================================================
 # Roxygen Generator: av_doc_plot_info()
-# ===========================================================================
 
 #' Generate Roxygen @section from Plot Registry
 #'
@@ -437,9 +432,7 @@ av_doc_plot_info <- function(plot_id) {
 }
 
 
-# ===========================================================================
 # UI Helper: av_ui_plot_header()
-# ===========================================================================
 
 #' Create a Card Header with Help Popover
 #'
@@ -483,9 +476,7 @@ av_ui_plot_header <- function(plot_id) {
 }
 
 
-# ===========================================================================
 # UI Wrapper: av_ui_plot_card()
-# ===========================================================================
 
 #' Create a Plot Card with Help Popover for Shiny
 #'
@@ -561,9 +552,7 @@ av_ui_plot_card <- function(output_id,
 }
 
 
-# ===========================================================================
 # Registry: av_help_info (Non-Plot Elements)
-# ===========================================================================
 
 #' Help Metadata Registry for Tabs and UI Elements
 #'
@@ -729,9 +718,7 @@ av_help_info <- list(
 )
 
 
-# ===========================================================================
 # Getter: av_get_help_info
-# ===========================================================================
 
 #' Get Help Metadata from Registry
 #'
@@ -762,9 +749,7 @@ av_get_help_info <- function(help_id) {
 }
 
 
-# ===========================================================================
 # Roxygen Generator: av_doc_help_info()
-# ===========================================================================
 
 #' Generate Roxygen @@section from Help Registry
 #'
@@ -789,9 +774,7 @@ av_doc_help_info <- function(help_id) {
 }
 
 
-# ===========================================================================
 # UI Helper: av_ui_help_popover()
-# ===========================================================================
 
 #' Create a Standalone Help Popover Icon
 #'
@@ -826,9 +809,7 @@ av_ui_help_popover <- function(help_id) {
 }
 
 
-# ===========================================================================
 # UI Helper: av_ui_tab_intro()
-# ===========================================================================
 
 #' Create a Tab Introduction Text Block
 #'
