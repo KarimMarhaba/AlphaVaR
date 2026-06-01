@@ -1,7 +1,6 @@
-# Tests for the generic target-vs-background pipeline
+# Tests for the one-vs-rest target pipeline
 # Covers av_compare_target() and av_plot_target_vs_background(), plus the
-# backwards-compatible wrappers av_plot_prioritization() and
-# av_plot_gene_vs_background().
+# wrappers av_plot_prioritization() and av_plot_gene_vs_background().
 
 .tvbg_mock_obj <- function() {
   positions <- c(60, 75, 90, 100, 110, 125, 140, 145,
@@ -25,55 +24,66 @@
 
 # --- av_compare_target ---
 
-test_that("av_compare_target writes to the target_comparisons slot (logical)", {
-  obj <- .tvbg_mock_obj()
-  obj <- av_compare_target(obj, target_col = "is_ROI")
-  rc <- obj$stats$target_comparisons[["is_ROI"]]
+test_that("av_compare_target writes a one-row tidy to comparisons (logical)", {
+  obj <- av_compare_target(.tvbg_mock_obj(), target_col = "is_ROI")
+  rc <- obj$stats$comparisons[["is_ROI_vs_rest"]]
 
   expect_false(is.null(rc))
-  expect_equal(rc$method, "Wilcoxon-Mann-Whitney")
-  expect_equal(rc$n_inside, 8L)
-  expect_equal(rc$n_outside, 12L)
-  expect_true(rc$median_inside > rc$median_outside)
-  expect_identical(rc$target_col, "is_ROI")
-  expect_identical(rc$target_value, TRUE)
+  expect_true(is.na(rc$global_p))            # single hypothesis: no omnibus
+  row <- rc$results_tidy
+  expect_equal(nrow(row), 1L)
+  expect_equal(row$group, "is_ROI")
+  expect_equal(row$n_group, 8L)
+  expect_equal(row$n_rest, 12L)
+  expect_true(row$median_group > row$median_rest)
+  expect_equal(row$method, "Wilcoxon-Mann-Whitney")
+  expect_identical(rc$params$target_col, "is_ROI")
+  expect_identical(rc$params$target_value, TRUE)
 })
 
-test_that("av_compare_target writes to target_comparisons slot (character)", {
-  obj <- .tvbg_mock_obj()
-  obj <- av_compare_target(obj, target_col = "gene_name",
+test_that("av_compare_target writes to comparisons slot (character)", {
+  obj <- av_compare_target(.tvbg_mock_obj(), target_col = "gene_name",
                            target_value = "GENE_A")
-  rc <- obj$stats$target_comparisons[["gene_name=GENE_A"]]
+  rc <- obj$stats$comparisons[["gene_name=GENE_A"]]
 
   expect_false(is.null(rc))
-  expect_equal(rc$n_inside, 10L)
-  expect_equal(rc$n_outside, 10L)
-  expect_identical(rc$target_value, "GENE_A")
+  row <- rc$results_tidy
+  expect_equal(row$group, "GENE_A")
+  expect_equal(row$n_group, 10L)
+  expect_equal(row$n_rest, 10L)
+  expect_identical(rc$params$target_value, "GENE_A")
 })
 
 test_that("av_compare_target stops on unknown target_value", {
-  obj <- .tvbg_mock_obj()
   expect_error(
-    av_compare_target(obj, target_col = "gene_name", target_value = "GHOST"),
+    av_compare_target(.tvbg_mock_obj(), target_col = "gene_name",
+                      target_value = "GHOST"),
     "not found"
   )
 })
 
-# --- av_compare_regions wrapper ---
+test_that("av_compare_target rejects balance_by equal to target_col", {
+  expect_error(
+    av_compare_target(.tvbg_mock_obj(), target_col = "gene_name",
+                      target_value = "GENE_A", balance_by = "gene_name"),
+    "must differ"
+  )
+})
 
-test_that("av_compare_regions delegates to target_comparisons", {
-  obj <- .tvbg_mock_obj()
-  obj <- av_compare_regions(obj, region_col = "is_ROI")
-
-  expect_false(is.null(obj$stats$target_comparisons[["is_ROI"]]))
-  expect_null(obj$stats$region_comparisons)
+test_that("av_compare_target drops a level below min_n (empty tidy)", {
+  # is_ROI has 8 TRUE; min_n = 9 forces a drop of the only level.
+  obj <- suppressWarnings(
+    av_compare_target(.tvbg_mock_obj(), target_col = "is_ROI", min_n = 9L)
+  )
+  rc <- obj$stats$comparisons[["is_ROI_vs_rest"]]
+  expect_equal(nrow(rc$results_tidy), 0L)
+  expect_true("is_ROI" %in% rc$dropped_groups)
 })
 
 # --- av_plot_target_vs_background ---
 
 test_that("av_plot_target_vs_background supports all three plot types (logical)", {
-  obj <- .tvbg_mock_obj()
-  obj <- av_compare_target(obj, target_col = "is_ROI")
+  obj <- av_compare_target(.tvbg_mock_obj(), target_col = "is_ROI")
 
   for (pt in c("violin", "ecdf", "density")) {
     p <- av_plot_target_vs_background(obj, target_col = "is_ROI", plot_type = pt)
@@ -82,8 +92,7 @@ test_that("av_plot_target_vs_background supports all three plot types (logical)"
 })
 
 test_that("av_plot_target_vs_background supports all three plot types (character)", {
-  obj <- .tvbg_mock_obj()
-  obj <- av_compare_target(obj, target_col = "gene_name",
+  obj <- av_compare_target(.tvbg_mock_obj(), target_col = "gene_name",
                            target_value = "GENE_A")
 
   for (pt in c("violin", "ecdf", "density")) {
@@ -95,41 +104,37 @@ test_that("av_plot_target_vs_background supports all three plot types (character
 })
 
 test_that("av_plot_target_vs_background hard-stops on missing stats", {
-  obj <- .tvbg_mock_obj()
   expect_error(
-    av_plot_target_vs_background(obj, target_col = "is_ROI"),
+    av_plot_target_vs_background(.tvbg_mock_obj(), target_col = "is_ROI"),
     "av_compare_target"
   )
 })
 
 test_that("av_plot_target_vs_background validates target_col existence", {
-  obj <- .tvbg_mock_obj()
   expect_error(
-    av_plot_target_vs_background(obj, target_col = "nonexistent"),
+    av_plot_target_vs_background(.tvbg_mock_obj(), target_col = "nonexistent"),
     "not found"
   )
 })
 
-# --- Wrapper compatibility ---
+# --- Wrappers ---
 
 test_that("av_plot_prioritization wrapper returns a ggplot", {
-  obj <- .tvbg_mock_obj()
-  obj <- av_compare_regions(obj, region_col = "is_ROI")
+  obj <- av_compare_target(.tvbg_mock_obj(), target_col = "is_ROI")
   p <- av_plot_prioritization(obj, region_col = "is_ROI")
   expect_s3_class(p, "ggplot")
 })
 
 test_that("av_plot_gene_vs_background wrapper auto-computes the comparison", {
   obj <- .tvbg_mock_obj()
-  expect_null(obj$stats$target_comparisons)
+  expect_null(obj$stats$comparisons)
   p <- av_plot_gene_vs_background(obj, gene_name = "GENE_A")
   expect_s3_class(p, "ggplot")
 })
 
 test_that("av_plot_gene_vs_background errors on unknown gene", {
-  obj <- .tvbg_mock_obj()
   expect_error(
-    av_plot_gene_vs_background(obj, gene_name = "GHOST"),
+    av_plot_gene_vs_background(.tvbg_mock_obj(), gene_name = "GHOST"),
     "No variants found for gene"
   )
 })

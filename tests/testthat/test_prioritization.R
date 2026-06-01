@@ -1,6 +1,6 @@
 # Tests for Region Annotation & Prioritization Visualization
-# Region comparison is computed by av_compare_regions() in R/10_comparison.R
-# and cached in $stats$target_comparisons[[region_col]].
+# Region comparison is computed by av_compare_target() in R/10_comparison.R
+# and cached in $stats$comparisons[[paste0(region_col, "_vs_rest")]].
 # av_plot_prioritization requires a precomputed comparison and does not
 # auto-compute.
 
@@ -66,7 +66,7 @@ test_that("av_plot_prioritization creates a valid ggplot object", {
   obj <- .create_mock_obj_with_regions()
   regions <- .create_mock_regions()
   obj <- av_annotate_regions(obj, regions = regions, label = "is_HAR")
-  obj <- av_compare_regions(obj, region_col = "is_HAR")
+  obj <- av_compare_target(obj, target_col = "is_HAR")
 
   p <- av_plot_prioritization(obj, region_col = "is_HAR")
 
@@ -78,7 +78,7 @@ test_that("av_plot_prioritization supports violin plot type", {
   obj <- .create_mock_obj_with_regions()
   regions <- .create_mock_regions()
   obj <- av_annotate_regions(obj, regions = regions, label = "is_HAR")
-  obj <- av_compare_regions(obj, region_col = "is_HAR")
+  obj <- av_compare_target(obj, target_col = "is_HAR")
 
   p <- av_plot_prioritization(obj, region_col = "is_HAR", plot_type = "violin")
 
@@ -91,7 +91,7 @@ test_that("av_plot_prioritization supports ECDF plot type", {
   obj <- .create_mock_obj_with_regions()
   regions <- .create_mock_regions()
   obj <- av_annotate_regions(obj, regions = regions, label = "is_HAR")
-  obj <- av_compare_regions(obj, region_col = "is_HAR")
+  obj <- av_compare_target(obj, target_col = "is_HAR")
 
   p <- av_plot_prioritization(obj, region_col = "is_HAR", plot_type = "ecdf")
 
@@ -102,7 +102,7 @@ test_that("av_plot_prioritization displays p-value on plot", {
   obj <- .create_mock_obj_with_regions()
   regions <- .create_mock_regions()
   obj <- av_annotate_regions(obj, regions = regions, label = "is_HAR")
-  obj <- av_compare_regions(obj, region_col = "is_HAR")
+  obj <- av_compare_target(obj, target_col = "is_HAR")
 
   p <- av_plot_prioritization(obj, region_col = "is_HAR", show_pvalue = TRUE)
 
@@ -134,7 +134,7 @@ test_that("av_plot_prioritization uses custom colors", {
   obj <- .create_mock_obj_with_regions()
   regions <- .create_mock_regions()
   obj <- av_annotate_regions(obj, regions = regions, label = "is_HAR")
-  obj <- av_compare_regions(obj, region_col = "is_HAR")
+  obj <- av_compare_target(obj, target_col = "is_HAR")
 
   p <- av_plot_prioritization(obj, region_col = "is_HAR",
                                inside_color = "#FF0000", outside_color = "#0000FF")
@@ -146,7 +146,7 @@ test_that("av_plot_prioritization handles abs_score parameter", {
   obj <- .create_mock_obj_with_regions()
   regions <- .create_mock_regions()
   obj <- av_annotate_regions(obj, regions = regions, label = "is_HAR")
-  obj <- av_compare_regions(obj, region_col = "is_HAR")
+  obj <- av_compare_target(obj, target_col = "is_HAR")
 
   p_abs <- av_plot_prioritization(obj, region_col = "is_HAR", abs_score = TRUE)
   p_raw <- av_plot_prioritization(obj, region_col = "is_HAR", abs_score = FALSE)
@@ -166,7 +166,7 @@ test_that("Full prioritization workflow works end-to-end", {
   obj <- av_annotate_regions(obj, regions = regions, label = "is_HAR")
   expect_true("is_HAR" %in% names(obj$data))
 
-  obj <- av_compare_regions(obj, region_col = "is_HAR")
+  obj <- av_compare_target(obj, target_col = "is_HAR")
 
   p <- av_plot_prioritization(obj, region_col = "is_HAR", plot_type = "violin")
   expect_s3_class(p, "ggplot")
@@ -175,23 +175,24 @@ test_that("Full prioritization workflow works end-to-end", {
   expect_true(grepl("Wilcoxon|p\\s*[<=]", p$labels$subtitle))
 })
 
-test_that("av_compare_regions caches stats in $stats$target_comparisons", {
+test_that("av_compare_target caches region stats in $stats$comparisons", {
   obj <- .create_mock_obj_with_regions()
   regions <- .create_mock_regions()
   obj <- av_annotate_regions(obj, regions = regions, label = "is_HAR")
 
-  expect_null(obj$stats$target_comparisons)
+  expect_null(obj$stats$comparisons)
 
-  obj <- av_compare_regions(obj, region_col = "is_HAR")
-  rc <- obj$stats$target_comparisons[["is_HAR"]]
+  obj <- av_compare_target(obj, target_col = "is_HAR")
+  rc <- obj$stats$comparisons[["is_HAR_vs_rest"]]
 
   expect_false(is.null(rc))
-  expect_equal(rc$method, "Wilcoxon-Mann-Whitney")
-  expect_true(is.numeric(rc$p_value))
-  expect_true(rc$p_value < 0.05)  # High-inside vs low-outside should be significant
-  expect_equal(rc$n_inside, 8)
-  expect_equal(rc$n_outside, 12)
-  expect_true(rc$median_inside > rc$median_outside)
-  expect_equal(rc$effect_type, "rank_biserial_r")
-  expect_true(is.numeric(rc$effect_size))
+  row <- rc$results_tidy
+  expect_equal(row$method, "Wilcoxon-Mann-Whitney")
+  expect_true(is.numeric(row$p_val))
+  expect_true(row$p_val < 0.05)  # High-inside vs low-outside should be significant
+  expect_equal(row$n_group, 8)
+  expect_equal(row$n_rest, 12)
+  expect_true(row$median_group > row$median_rest)
+  expect_equal(row$effect_type, "rank_biserial_r")
+  expect_true(is.numeric(row$effect_size))
 })

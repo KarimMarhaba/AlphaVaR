@@ -36,8 +36,9 @@ A ggplot object.
 \description{
 Backwards-compatible wrapper around \code{av_plot_target_vs_background()}
 for logical region columns produced by \code{av_annotate_regions()}.
-Reads cached statistics from \code{$stats$target_comparisons[[region_col]]}.
-Run \code{av_compare_regions()} first.
+Reads cached statistics from
+\code{$stats$comparisons[[paste0(region_col, "_vs_rest")]]}.
+Run \code{av_compare_target()} first.
 }
 \section{Interpretation}{
 
@@ -47,7 +48,7 @@ A significant p-value (< 0.05) with higher median inside the region suggests tha
 \examples{
 \dontrun{
 obj <- av_annotate_regions(obj, "ROIs.bed", label = "is_ROI")
-obj <- av_compare_regions(obj, region_col = "is_ROI")
+obj <- av_compare_target(obj, target_col = "is_ROI")
 av_plot_prioritization(obj, region_col = "is_ROI")
 }
 

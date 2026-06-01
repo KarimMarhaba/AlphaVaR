@@ -43,6 +43,117 @@
 }
 
 
+#' One-vs-rest Wilcoxon for a single level
+#'
+#' Tests one level (\code{membership == TRUE}) against the pooled rest
+#' (\code{membership == FALSE}) on a prepared score vector. Shared engine for
+#' the single-level \code{av_compare_target()} and the per-level sweep in
+#' \code{av_calc_shift()}: both pass an already abs/raw-transformed,
+#' NA-stripped \code{values} vector so the test logic lives in one place.
+#'
+#' Multiplicity correction (\code{p_adj}, \code{significance_stars}) is left to
+#' the caller because the BH family differs: a single comparison versus the
+#' full set of swept levels.
+#'
+#' @param values Numeric vector, already transformed and NA-stripped.
+#' @param membership Logical vector, same length as \code{values}. TRUE marks
+#'   the level under test, FALSE the pooled rest.
+#' @param level_label Character scalar naming the level (the \code{group} cell).
+#' @param min_n Minimum n required in each arm; below it the level is dropped.
+#' @return A one-row tibble (group, n_group, n_rest, median_group, median_rest,
+#'   median_diff, p_val, effect_size, effect_type, method) or \code{NULL} when
+#'   either arm has fewer than \code{min_n} observations.
+#' @keywords internal
+#' @noRd
+.one_vs_rest_wilcox <- function(values, membership, level_label, min_n = 5L) {
+  inside  <- values[membership]
+  outside <- values[!membership]
+  n_group <- length(inside)
+  n_rest  <- length(outside)
+  if (n_group < min_n || n_rest < min_n) return(NULL)
+
+  wt <- .safe_wilcox(inside, outside)
+  med_in  <- stats::median(inside,  na.rm = TRUE)
+  med_out <- stats::median(outside, na.rm = TRUE)
+
+  tibble::tibble(
+    group        = level_label,
+    n_group      = n_group,
+    n_rest       = n_rest,
+    median_group = med_in,
+    median_rest  = med_out,
+    median_diff  = med_in - med_out,
+    p_val        = wt$p.value,
+    # group passed first to .safe_wilcox, so positive r means group > rest
+    effect_size  = .calc_rank_biserial(wt$statistic, n_group, n_rest),
+    effect_type  = "rank_biserial_r",
+    method       = "Wilcoxon-Mann-Whitney"
+  )
+}
+
+
+#' Empty one-vs-rest tidy tibble template
+#'
+#' Canonical schema for \code{results_tidy} in the one-vs-rest family
+#' (\code{av_compare_target}, \code{av_calc_shift}). Distinct from
+#' \code{.empty_comparison_tidy()}, which uses the pairwise group_1/group_2
+#' framing. Column order here is the canonical order callers reorder to.
+#'
+#' @return A zero-row tibble with the one-vs-rest schema.
+#' @keywords internal
+#' @noRd
+.empty_ovr_tidy <- function() {
+  tibble::tibble(
+    group              = character(),
+    n_group            = integer(),
+    n_rest             = integer(),
+    median_group       = numeric(),
+    median_rest        = numeric(),
+    median_diff        = numeric(),
+    p_val              = numeric(),
+    p_adj              = numeric(),
+    effect_size        = numeric(),
+    effect_type        = character(),
+    method             = character(),
+    significance_stars = character()
+  )
+}
+
+
+#' Two-step weighted mean over a balance dimension
+#'
+#' Corrects track imbalance (e.g. CHIP_HISTONE contributing ~30x more tracks
+#' than CAGE) by averaging within each \code{balance_col} level first, then
+#' across levels, so each level contributes equally regardless of track count.
+#' Shared by \code{av_summarize()} (unit = group_by) and the one-vs-rest
+#' comparison family (unit = variant_id, optionally split by membership arm).
+#'
+#' @param df A data frame.
+#' @param unit_col Character vector of one or more column names defining the
+#'   aggregation unit (the level at which one balanced value is produced).
+#' @param balance_col Character. The dimension to balance over.
+#' @param value_col Character. The score column to aggregate.
+#' @return A tibble with the \code{unit_col} columns plus \code{mean_score} and
+#'   \code{median_score} (both balanced).
+#' @keywords internal
+#' @noRd
+.balanced_unit_means <- function(df, unit_col, balance_col, value_col) {
+  df |>
+    dplyr::group_by(dplyr::across(dplyr::all_of(c(unit_col, balance_col)))) |>
+    dplyr::summarize(
+      inner_mean   = mean(.data[[value_col]], na.rm = TRUE),
+      inner_median = stats::median(.data[[value_col]], na.rm = TRUE),
+      .groups = "drop"
+    ) |>
+    dplyr::group_by(dplyr::across(dplyr::all_of(unit_col))) |>
+    dplyr::summarize(
+      mean_score   = mean(.data[["inner_mean"]], na.rm = TRUE),
+      median_score = stats::median(.data[["inner_median"]], na.rm = TRUE),
+      .groups = "drop"
+    )
+}
+
+
 #' Convert p-values to significance stars
 #'
 #' @param p Numeric vector of p-values.

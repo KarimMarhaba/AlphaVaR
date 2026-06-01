@@ -584,7 +584,7 @@ av_plot_comparison <- function(obj, label_top_n = 10,
 #' Underlies \code{av_plot_prioritization()} (logical region columns) and
 #' \code{av_plot_gene_vs_background()} (gene match). Use directly for any
 #' other target partition. Reads the cached comparison from
-#' \code{obj$stats$target_comparisons[[<key>]]}; hard-errors if missing.
+#' \code{obj$stats$comparisons[[<key>]]}; hard-errors if missing.
 #'
 #' @param obj An \code{AlphaVarSet} with cached target comparison stats.
 #' @param target_col Character. Column name defining target membership.
@@ -629,7 +629,7 @@ av_plot_target_vs_background <- function(obj, target_col, target_value = TRUE,
   col_vec <- obj$data[[target_col]]
   is_logical <- is.logical(col_vec)
   if (is_logical) {
-    key <- target_col
+    key <- paste0(target_col, "_vs_rest")
     target_label <- target_col
     bg_label <- paste0("Not ", target_col)
   } else {
@@ -638,7 +638,7 @@ av_plot_target_vs_background <- function(obj, target_col, target_value = TRUE,
     bg_label <- "Background"
   }
 
-  rc <- obj$stats$target_comparisons[[key]]
+  rc <- obj$stats$comparisons[[key]]
   if (is.null(rc)) {
     hint <- if (is_logical) {
       paste0("av_compare_target(obj, target_col = \"", target_col, "\")")
@@ -675,11 +675,22 @@ av_plot_target_vs_background <- function(obj, target_col, target_value = TRUE,
   )
   dat$val <- if (abs_score) abs(dat[[score_col]]) else dat[[score_col]]
 
-  p_val   <- rc$p_value
-  med_in  <- rc$median_inside
-  med_out <- rc$median_outside
-  n_in    <- rc$n_inside
-  n_out   <- rc$n_outside
+  rc_row <- rc$results_tidy
+  if (nrow(rc_row) > 0L) {
+    p_val   <- rc_row$p_val[1]
+    med_in  <- round(rc_row$median_group[1], 3)
+    med_out <- round(rc_row$median_rest[1], 3)
+    n_in    <- rc_row$n_group[1]
+    n_out   <- rc_row$n_rest[1]
+  } else {
+    # Comparison ran but the level was dropped (n < min_n): plot the
+    # distributions without an inferential annotation.
+    p_val   <- NA_real_
+    med_in  <- NA_real_
+    med_out <- NA_real_
+    n_in    <- sum(inside, na.rm = TRUE)
+    n_out   <- sum(!inside, na.rm = TRUE)
+  }
 
   p_formatted <- if (!is.na(p_val)) {
     if (p_val < 0.001) "p < 0.001" else paste0("p = ", format(p_val, digits = 3))
@@ -775,8 +786,9 @@ av_plot_target_vs_background <- function(obj, target_col, target_value = TRUE,
 #'
 #' Backwards-compatible wrapper around \code{av_plot_target_vs_background()}
 #' for logical region columns produced by \code{av_annotate_regions()}.
-#' Reads cached statistics from \code{$stats$target_comparisons[[region_col]]}.
-#' Run \code{av_compare_regions()} first.
+#' Reads cached statistics from
+#' \code{$stats$comparisons[[paste0(region_col, "_vs_rest")]]}.
+#' Run \code{av_compare_target()} first.
 #'
 #' @param obj An \code{AlphaVarSet} object with a logical region column.
 #' @param region_col Character. Name of the logical column indicating region
@@ -792,7 +804,7 @@ av_plot_target_vs_background <- function(obj, target_col, target_value = TRUE,
 #' @examples
 #' \dontrun{
 #' obj <- av_annotate_regions(obj, "ROIs.bed", label = "is_ROI")
-#' obj <- av_compare_regions(obj, region_col = "is_ROI")
+#' obj <- av_compare_target(obj, target_col = "is_ROI")
 #' av_plot_prioritization(obj, region_col = "is_ROI")
 #' }
 #'
@@ -814,10 +826,10 @@ av_plot_prioritization <- function(obj, region_col,
     stop("Column '", region_col, "' must be a logical (boolean) column.")
   }
 
-  if (is.null(obj$stats$target_comparisons[[region_col]])) {
+  if (is.null(obj$stats$comparisons[[paste0(region_col, "_vs_rest")]])) {
     stop(
       "No region comparison found for '", region_col,
-      "'. Run av_compare_regions(obj, region_col = \"", region_col, "\") first."
+      "'. Run av_compare_target(obj, target_col = \"", region_col, "\") first."
     )
   }
 
@@ -839,7 +851,7 @@ av_plot_prioritization <- function(obj, region_col,
 #' The annotation overlaid on the plot is a two-sided Wilcoxon-Mann-Whitney
 #' score-shift test comparing the gene's variant scores to the background. The
 #' p-value is read from
-#' \code{obj$stats$target_comparisons[["gene_name=<gene_name>"]]} and computed
+#' \code{obj$stats$comparisons[["gene_name=<gene_name>"]]} and computed
 #' via \code{av_compare_target()} if not cached.
 #'
 #' Wilcoxon was chosen over the previous Fisher threshold-based annotation
@@ -881,7 +893,7 @@ av_plot_gene_vs_background <- function(obj, gene_name, abs_score = TRUE,
   }
 
   key <- paste0("gene_name=", gene_name)
-  if (is.null(obj$stats$target_comparisons[[key]])) {
+  if (is.null(obj$stats$comparisons[[key]])) {
     obj <- av_compare_target(obj, target_col = "gene_name",
                              target_value = gene_name, abs_score = abs_score)
   }

@@ -768,140 +768,271 @@ av_recode_groups <- function(obj, source_col, new_col, mapping) {
 }
 
 
-#' Compare Target vs Background Scores (Generic Two-Group Wilcoxon)
+#' One-vs-rest worker shared by av_compare_target and av_calc_shift
 #'
-#' Performs a global Wilcoxon rank-sum test comparing variant scores inside vs
-#' outside an arbitrary target group. Target membership is defined by either a
-#' logical column (e.g., \code{is_HAR}) or a value match on a categorical
-#' column (e.g., \code{gene_name == "FOXP2"}). Results are cached at
-#' \code{obj$stats$target_comparisons[[<key>]]} and consumed by
-#' \code{av_plot_target_vs_background()}.
+#' Tests each level in \code{levels} against the pooled rest via the shared
+#' \code{.one_vs_rest_wilcox} engine, applies BH across the kept levels, and
+#' optionally runs a Kruskal-Wallis omnibus. When \code{balance_by} is set,
+#' each level's two arms are first collapsed to one balanced value per
+#' \code{variant_id} (two-step weighted mean over \code{balance_by}), so an
+#' over-represented track dimension cannot dominate and pseudo-replication is
+#' removed before the rank test.
+#'
+#' @keywords internal
+#' @noRd
+.run_one_vs_rest <- function(obj, col, levels, abs_score, balance_by, min_n, omnibus) {
+  score_col <- get_sc(obj)
+  v <- if (abs_score) abs(obj$data[[score_col]]) else obj$data[[score_col]]
+
+  base <- tibble::tibble(.level = obj$data[[col]], .val = v)
+  if (!is.null(balance_by)) {
+    if (!"variant_id" %in% names(obj$data)) {
+      stop("balance_by requires a 'variant_id' column to define independent units.")
+    }
+    base$.variant <- obj$data[["variant_id"]]
+    base$.balance <- obj$data[[balance_by]]
+  }
+
+  n_before <- nrow(base)
+  base <- base[stats::complete.cases(base), , drop = FALSE]
+  n_dropped <- n_before - nrow(base)
+  if (n_dropped > 0L) {
+    rlang::warn(sprintf(
+      "Dropped %d of %d rows with NA in '%s', '%s'%s.",
+      n_dropped, n_before, col, score_col,
+      if (!is.null(balance_by)) paste0(", '", balance_by, "', or 'variant_id'") else ""
+    ))
+  }
+
+  rows <- lapply(levels, function(lv) {
+    inside <- base$.level == lv
+    if (is.null(balance_by)) {
+      .one_vs_rest_wilcox(base$.val, inside, as.character(lv), min_n)
+    } else {
+      agg <- .balanced_unit_means(
+        tibble::tibble(
+          .variant = base$.variant,
+          .arm     = ifelse(inside, "in", "out"),
+          .balance = base$.balance,
+          .val     = base$.val
+        ),
+        unit_col = c(".variant", ".arm"), balance_col = ".balance",
+        value_col = ".val"
+      )
+      .one_vs_rest_wilcox(agg$mean_score, agg$.arm == "in", as.character(lv), min_n)
+    }
+  })
+  names(rows) <- as.character(levels)
+  dropped <- names(rows)[vapply(rows, is.null, logical(1))]
+  tidy <- dplyr::bind_rows(rows)
+
+  if (nrow(tidy) > 0L) {
+    tidy <- tidy |>
+      dplyr::mutate(
+        p_adj = stats::p.adjust(p_val, method = "BH"),
+        significance_stars = .p_to_stars(p_adj),
+        method = if (is.null(balance_by)) method else
+          paste0(method, " (balanced by ", balance_by, ")")
+      ) |>
+      dplyr::select(dplyr::all_of(names(.empty_ovr_tidy()))) |>
+      dplyr::arrange(p_adj, dplyr::desc(abs(median_diff)))
+  } else {
+    tidy <- .empty_ovr_tidy()
+  }
+
+  global_p <- NA_real_
+  method <- "Wilcoxon One-vs-Rest (BH)"
+  if (omnibus && length(unique(base$.level)) >= 3L) {
+    kt <- tryCatch(
+      stats::kruskal.test(base$.val, factor(base$.level)),
+      error = function(e) list(p.value = NA_real_)
+    )
+    global_p <- kt$p.value
+    method <- "Kruskal-Wallis Omnibus + Wilcoxon One-vs-Rest (BH)"
+    if (!is.na(global_p) && global_p >= 0.05) {
+      rlang::warn(sprintf(paste0(
+        "Kruskal-Wallis omnibus is not significant (p = %.3g). ",
+        "Per-level results follow but should be interpreted with caution."
+      ), global_p))
+    }
+  }
+  if (length(dropped) > 0L) {
+    rlang::warn(sprintf(
+      "%d level(s) dropped (n < %d in one arm): %s", length(dropped), min_n,
+      paste(utils::head(dropped, 5), collapse = ", ")
+    ))
+  }
+
+  list(method = method, global_p = global_p, results_tidy = tidy,
+       dropped_groups = dropped)
+}
+
+
+#' Compare One Level vs Rest (Distributional One-vs-Rest Wilcoxon)
+#'
+#' Tests whether the score distribution of a single target level differs from
+#' the pooled background (everything else) via a two-sided Wilcoxon rank-sum
+#' test. Target membership is a logical column (e.g. \code{is_HAR}, the whole
+#' column is the target) or a value on a categorical column (e.g.
+#' \code{gene_name == "FOXP2"}, that value vs every other). This is the
+#' single-level case of \code{\link{av_calc_shift}}, which sweeps every level
+#' of a column; both share one engine, so a single \code{av_calc_shift} row
+#' equals the matching \code{av_compare_target} call.
 #'
 #' @param obj An \code{AlphaVarSet} object.
-#' @param target_col Character. Column name that defines the target group.
-#' @param target_value Value to match against \code{target_col}. Default
-#'   \code{TRUE} for logical columns. For character/factor columns, supply the
-#'   specific level to treat as target (e.g., a gene symbol).
+#' @param target_col Character. Column that defines the target level.
+#' @param target_value Value to treat as the target. Default \code{TRUE}
+#'   (logical columns); for categorical columns supply the specific level.
 #' @param abs_score Logical. If TRUE (default), uses absolute scores.
+#' @param balance_by Character or NULL. When set, collapses each arm to one
+#'   balanced value per \code{variant_id} (two-step weighted mean over
+#'   \code{balance_by}) before testing, so an over-represented track dimension
+#'   (e.g. \code{output_type}) cannot dominate. Must differ from
+#'   \code{target_col}.
+#' @param min_n Minimum n per arm (default 5). Levels below it are dropped.
 #'
-#' @return The updated \code{AlphaVarSet} object with results stored at
-#'   \code{obj$stats$target_comparisons[[<key>]]}, where \code{<key>} is
-#'   \code{target_col} for logical columns or
-#'   \code{paste0(target_col, "=", target_value)} otherwise. The list contains
-#'   \code{method}, \code{p_value}, \code{effect_size} (rank-biserial r),
-#'   \code{median_inside}, \code{median_outside}, \code{n_inside},
-#'   \code{n_outside}, \code{target_col}, \code{target_value},
-#'   and \code{abs_score}.
+#' @return The updated \code{AlphaVarSet} with results at
+#'   \code{obj$stats$comparisons[[<key>]]}: \code{<key>} is
+#'   \code{paste0(target_col, "_vs_rest")} for logical columns or
+#'   \code{paste0(target_col, "=", target_value)} otherwise. The entry is a list
+#'   (\code{method}, \code{global_p}, \code{results_tidy}, \code{params},
+#'   \code{dropped_groups}); \code{results_tidy} carries \code{group},
+#'   \code{n_group}, \code{n_rest}, \code{median_group}, \code{median_rest},
+#'   \code{median_diff}, \code{p_val}, \code{p_adj}, \code{effect_size}
+#'   (rank-biserial r), \code{significance_stars}.
 #'
+#' @seealso \code{\link{av_calc_shift}} for the all-level sweep.
 #' @export
 #' @examples
 #' \dontrun{
 #' obj <- av_annotate_regions(obj, "ROIs.bed", label = "is_ROI")
 #' obj <- av_compare_target(obj, target_col = "is_ROI")
-#'
 #' obj <- av_compare_target(obj, target_col = "gene_name", target_value = "FOXP2")
 #' }
-av_compare_target <- function(obj, target_col, target_value = TRUE,
-                              abs_score = TRUE) {
+av_compare_target <- function(obj, target_col, target_value = TRUE, abs_score = TRUE, balance_by = NULL, min_n = 5L) {
   validate_AlphaVarSet(obj)
   if (missing(target_col) || !target_col %in% names(obj$data)) {
     stop("Column '", target_col, "' not found in data.")
   }
+  if (!is.null(balance_by)) {
+    if (!balance_by %in% names(obj$data)) {
+      stop("Column '", balance_by, "' not found in data.")
+    }
+    if (balance_by == target_col) {
+      stop("balance_by must differ from target_col.")
+    }
+  }
 
   col_vec <- obj$data[[target_col]]
-  is_logical <- is.logical(col_vec)
-  if (is_logical) {
-    inside <- col_vec
-    key <- target_col
+  if (is.logical(col_vec)) {
+    level <- TRUE
+    key <- paste0(target_col, "_vs_rest")
   } else {
-    available <- unique(col_vec)
-    if (!target_value %in% available) {
+    if (!target_value %in% unique(col_vec)) {
       stop("target_value '", target_value, "' not found in column '",
            target_col, "'.")
     }
-    inside <- col_vec == target_value
-    inside[is.na(inside)] <- FALSE
+    level <- target_value
     key <- paste0(target_col, "=", target_value)
   }
 
-  score_col <- get_sc(obj)
-  scores <- if (abs_score) abs(obj$data[[score_col]]) else obj$data[[score_col]]
-
-  n_in  <- sum(inside, na.rm = TRUE)
-  n_out <- sum(!inside, na.rm = TRUE)
-  scores_inside  <- scores[inside]
-  scores_outside <- scores[!inside]
-
-  if (n_in >= 2L && n_out >= 2L) {
-    wt <- stats::wilcox.test(scores_inside, scores_outside,
-                             alternative = "two.sided", exact = FALSE)
-    U <- unname(wt$statistic)
-    r_effect <- .calc_rank_biserial(U, n_in, n_out)
-
-    p_val   <- wt$p.value
-    med_in  <- round(stats::median(scores_inside,  na.rm = TRUE), 3)
-    med_out <- round(stats::median(scores_outside, na.rm = TRUE), 3)
-  } else {
-    p_val    <- NA_real_
-    r_effect <- NA_real_
-    med_in   <- if (n_in  > 0L) round(stats::median(scores_inside,  na.rm = TRUE), 3) else NA_real_
-    med_out  <- if (n_out > 0L) round(stats::median(scores_outside, na.rm = TRUE), 3) else NA_real_
+  res <- .run_one_vs_rest(obj, target_col, levels = level, abs_score = abs_score,
+                          balance_by = balance_by, min_n = min_n, omnibus = FALSE)
+  # Label the logical level by the column, not the literal "TRUE".
+  if (is.logical(col_vec)) {
+    if (nrow(res$results_tidy) > 0L) res$results_tidy$group <- target_col
+    res$dropped_groups[res$dropped_groups == "TRUE"] <- target_col
   }
 
-  result <- list(
-    method         = "Wilcoxon-Mann-Whitney",
-    p_value        = p_val,
-    effect_size    = r_effect,
-    effect_type    = "rank_biserial_r",
-    median_inside  = med_in,
-    median_outside = med_out,
-    n_inside       = n_in,
-    n_outside      = n_out,
-    target_col     = target_col,
-    target_value   = target_value,
-    abs_score      = abs_score
+  if (is.null(obj$stats$comparisons)) obj$stats$comparisons <- list()
+  obj$stats$comparisons[[key]] <- list(
+    method = res$method,
+    global_p = res$global_p,
+    results_tidy = res$results_tidy,
+    params = list(
+      target_col = target_col, target_value = target_value, abs_score = abs_score,
+      min_n = min_n, balance_by = balance_by, score_col = get_sc(obj)
+    ),
+    dropped_groups = res$dropped_groups
   )
-
-  if (is.null(obj$stats$target_comparisons)) {
-    obj$stats$target_comparisons <- list()
-  }
-  obj$stats$target_comparisons[[key]] <- result
 
   obj
 }
 
 
-#' Compare Scores Inside vs Outside an Annotated Region
+#' Score Shift Sweep: Every Level vs Rest (One-vs-Rest Wilcoxon)
 #'
-#' Thin wrapper around \code{av_compare_target()} that enforces a logical
-#' \code{region_col} (the convention used by \code{av_annotate_regions()}).
+#' Sweeps every level of \code{group_by}, testing each level's score
+#' distribution against the pooled rest (the all-level generalization of
+#' \code{\link{av_compare_target}}). Reports a tidy table ranked by shift, with
+#' BH correction across levels and, for >= 3 levels, a Kruskal-Wallis omnibus.
+#' One-vs-rest is a marginal screen ("which level stands out vs the baseline?");
+#' for a specific pairwise contrast use \code{\link{av_compare_groups}}.
 #'
 #' @param obj An \code{AlphaVarSet} object.
-#' @param region_col Character. Name of the logical column (e.g., "is_HAR").
+#' @param group_by Character. Column whose levels are swept (default
+#'   \code{"output_type"}).
 #' @param abs_score Logical. If TRUE (default), uses absolute scores.
+#' @param omnibus Logical. If TRUE (default), adds a Kruskal-Wallis omnibus
+#'   across all levels when there are >= 3 of them.
+#' @param min_n Minimum n per arm (default 5). Levels below it are dropped.
+#' @param balance_by Character or NULL. When set, collapses each arm to one
+#'   balanced value per \code{variant_id} (two-step weighted mean over
+#'   \code{balance_by}) before each level's test. Must differ from
+#'   \code{group_by}.
 #'
-#' @return The updated \code{AlphaVarSet} object with the comparison cached at
-#'   \code{obj$stats$target_comparisons[[region_col]]}.
+#' @return The updated \code{AlphaVarSet} with results at
+#'   \code{obj$stats$comparisons[[paste0(group_by, "_vs_rest")]]}: a list with
+#'   \code{method}, \code{global_p} (Kruskal-Wallis p, or \code{NA_real_} when
+#'   no omnibus), \code{results_tidy} (one row per kept level, schema as in
+#'   \code{\link{av_compare_target}}), \code{params}, \code{dropped_groups}.
 #'
+#' @seealso \code{\link{av_compare_target}} for a single level.
 #' @export
 #' @examples
 #' \dontrun{
-#' obj <- av_annotate_regions(obj, "ROIs.bed", label = "is_ROI")
-#' obj <- av_compare_regions(obj, region_col = "is_ROI")
-#' av_plot_prioritization(obj, region_col = "is_ROI")
+#' obj <- av_calc_shift(obj, group_by = "output_type")
+#' obj <- av_calc_shift(obj, group_by = "output_type", balance_by = "biosample_name")
+#' obj$stats$comparisons[["output_type_vs_rest"]]$results_tidy
 #' }
-av_compare_regions <- function(obj, region_col, abs_score = TRUE) {
+av_calc_shift <- function(obj, group_by = "output_type", abs_score = TRUE,
+                          omnibus = TRUE, min_n = 5L, balance_by = NULL) {
   validate_AlphaVarSet(obj)
-  if (missing(region_col) || !region_col %in% names(obj$data)) {
-    stop("Column '", region_col,
-         "' not found in data. Run av_annotate_regions() first.")
+  if (!group_by %in% names(obj$data)) {
+    stop("Column '", group_by, "' not found in data.")
   }
-  if (!is.logical(obj$data[[region_col]])) {
-    stop("Column '", region_col, "' must be a logical (boolean) column.")
+  if (!is.null(balance_by)) {
+    if (!balance_by %in% names(obj$data)) {
+      stop("Column '", balance_by, "' not found in data.")
+    }
+    if (balance_by == group_by) {
+      stop("balance_by must differ from group_by.")
+    }
   }
 
-  av_compare_target(obj, target_col = region_col,
-                    target_value = TRUE, abs_score = abs_score)
+  levels <- as.character(sort(unique(obj$data[[group_by]])))
+  if (nrow(obj$data) > 0L && length(levels) < 2L) {
+    stop("Column '", group_by, "' must contain at least 2 levels for a sweep. Found: ",
+         length(levels), ".")
+  }
+
+  res <- .run_one_vs_rest(obj, group_by, levels = levels, abs_score = abs_score,
+                          balance_by = balance_by, min_n = min_n, omnibus = omnibus)
+
+  key <- paste0(group_by, "_vs_rest")
+  if (is.null(obj$stats$comparisons)) obj$stats$comparisons <- list()
+  obj$stats$comparisons[[key]] <- list(
+    method = res$method,
+    global_p = res$global_p,
+    results_tidy = res$results_tidy,
+    params = list(
+      group_by = group_by, abs_score = abs_score, omnibus = omnibus,
+      min_n = min_n, balance_by = balance_by, score_col = get_sc(obj)
+    ),
+    dropped_groups = res$dropped_groups
+  )
+
+  obj
 }
 
 

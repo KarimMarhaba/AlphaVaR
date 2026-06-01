@@ -48,7 +48,7 @@ column (e.g., \code{gene_name == "FOXP2"}) — the same logic as
 Underlies \code{av_plot_prioritization()} (logical region columns) and
 \code{av_plot_gene_vs_background()} (gene match). Use directly for any
 other target partition. Reads the cached comparison from
-\code{obj$stats$target_comparisons[[<key>]]}; hard-errors if missing.
+\code{obj$stats$comparisons[[<key>]]}; hard-errors if missing.
 }
 \examples{
 \dontrun{

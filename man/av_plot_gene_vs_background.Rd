@@ -41,7 +41,7 @@ the dataset.
 The annotation overlaid on the plot is a two-sided Wilcoxon-Mann-Whitney
 score-shift test comparing the gene's variant scores to the background. The
 p-value is read from
-\code{obj$stats$target_comparisons[["gene_name=<gene_name>"]]} and computed
+\code{obj$stats$comparisons[["gene_name=<gene_name>"]]} and computed
 via \code{av_compare_target()} if not cached.
 
 Wilcoxon was chosen over the previous Fisher threshold-based annotation

@@ -239,9 +239,9 @@ av_annotate_regions <- function(obj, regions, label = "in_region") {
   lookup_tbl <- tibble::tibble(variant_id = unique_vids)
   lookup_tbl[[label]] <- res_vec
 
-  # Invalidate any cached target comparison keyed on this label, since the
+  # Invalidate any cached one-vs-rest comparison keyed on this label, since the
   # boolean assignment may have changed.
-  obj$stats$target_comparisons[[label]] <- NULL
+  obj$stats$comparisons[[paste0(label, "_vs_rest")]] <- NULL
 
   obj$data <- obj$data |>
     dplyr::select(-dplyr::any_of(label)) |>

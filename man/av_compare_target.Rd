@@ -2,44 +2,63 @@
 % Please edit documentation in R/10_comparison.R
 \name{av_compare_target}
 \alias{av_compare_target}
-\title{Compare Target vs Background Scores (Generic Two-Group Wilcoxon)}
+\title{Compare One Level vs Rest (Distributional One-vs-Rest Wilcoxon)}
 \usage{
-av_compare_target(obj, target_col, target_value = TRUE, abs_score = TRUE)
+av_compare_target(
+  obj,
+  target_col,
+  target_value = TRUE,
+  abs_score = TRUE,
+  balance_by = NULL,
+  min_n = 5L
+)
 }
 \arguments{
 \item{obj}{An \code{AlphaVarSet} object.}
 
-\item{target_col}{Character. Column name that defines the target group.}
+\item{target_col}{Character. Column that defines the target level.}
 
-\item{target_value}{Value to match against \code{target_col}. Default
-\code{TRUE} for logical columns. For character/factor columns, supply the
-specific level to treat as target (e.g., a gene symbol).}
+\item{target_value}{Value to treat as the target. Default \code{TRUE}
+(logical columns); for categorical columns supply the specific level.}
 
 \item{abs_score}{Logical. If TRUE (default), uses absolute scores.}
+
+\item{balance_by}{Character or NULL. When set, collapses each arm to one
+balanced value per \code{variant_id} (two-step weighted mean over
+\code{balance_by}) before testing, so an over-represented track dimension
+(e.g. \code{output_type}) cannot dominate. Must differ from
+\code{target_col}.}
+
+\item{min_n}{Minimum n per arm (default 5). Levels below it are dropped.}
 }
 \value{
-The updated \code{AlphaVarSet} object with results stored at
-\code{obj$stats$target_comparisons[[<key>]]}, where \code{<key>} is
-\code{target_col} for logical columns or
-\code{paste0(target_col, "=", target_value)} otherwise. The list contains
-\code{method}, \code{p_value}, \code{effect_size} (rank-biserial r),
-\code{median_inside}, \code{median_outside}, \code{n_inside},
-\code{n_outside}, \code{target_col}, \code{target_value},
-and \code{abs_score}.
+The updated \code{AlphaVarSet} with results at
+\code{obj$stats$comparisons[[<key>]]}: \code{<key>} is
+\code{paste0(target_col, "_vs_rest")} for logical columns or
+\code{paste0(target_col, "=", target_value)} otherwise. The entry is a list
+(\code{method}, \code{global_p}, \code{results_tidy}, \code{params},
+\code{dropped_groups}); \code{results_tidy} carries \code{group},
+\code{n_group}, \code{n_rest}, \code{median_group}, \code{median_rest},
+\code{median_diff}, \code{p_val}, \code{p_adj}, \code{effect_size}
+(rank-biserial r), \code{significance_stars}.
 }
 \description{
-Performs a global Wilcoxon rank-sum test comparing variant scores inside vs
-outside an arbitrary target group. Target membership is defined by either a
-logical column (e.g., \code{is_HAR}) or a value match on a categorical
-column (e.g., \code{gene_name == "FOXP2"}). Results are cached at
-\code{obj$stats$target_comparisons[[<key>]]} and consumed by
-\code{av_plot_target_vs_background()}.
+Tests whether the score distribution of a single target level differs from
+the pooled background (everything else) via a two-sided Wilcoxon rank-sum
+test. Target membership is a logical column (e.g. \code{is_HAR}, the whole
+column is the target) or a value on a categorical column (e.g.
+\code{gene_name == "FOXP2"}, that value vs every other). This is the
+single-level case of \code{\link{av_calc_shift}}, which sweeps every level
+of a column; both share one engine, so a single \code{av_calc_shift} row
+equals the matching \code{av_compare_target} call.
 }
 \examples{
 \dontrun{
 obj <- av_annotate_regions(obj, "ROIs.bed", label = "is_ROI")
 obj <- av_compare_target(obj, target_col = "is_ROI")
-
 obj <- av_compare_target(obj, target_col = "gene_name", target_value = "FOXP2")
 }
+}
+\seealso{
+\code{\link{av_calc_shift}} for the all-level sweep.
 }

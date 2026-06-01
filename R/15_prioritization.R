@@ -149,21 +149,7 @@ av_summarize <- function(obj, group_by, balance_by = NULL, lead_by = NULL, q_thr
   }
 
   if (!is.null(balance_by)) {
-    inner <- dat |>
-      dplyr::group_by(!!rlang::sym(group_by), !!rlang::sym(balance_by)) |>
-      dplyr::summarize(
-        inner_mean   = mean(.data[[score_col]], na.rm = TRUE),
-        inner_median = stats::median(.data[[score_col]], na.rm = TRUE),
-        .groups = "drop"
-      )
-
-    balanced <- inner |>
-      dplyr::group_by(!!rlang::sym(group_by)) |>
-      dplyr::summarize(
-        mean_score   = mean(.data[["inner_mean"]], na.rm = TRUE),
-        median_score = stats::median(.data[["inner_median"]], na.rm = TRUE),
-        .groups = "drop"
-      )
+    balanced <- .balanced_unit_means(dat, group_by, balance_by, score_col)
   } else {
     balanced <- dat |>
       dplyr::group_by(!!rlang::sym(group_by)) |>

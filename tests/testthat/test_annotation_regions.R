@@ -39,15 +39,15 @@ test_that("av_annotate_regions invalidates cached region comparison on re-run", 
   region1 <- GenomicRanges::GRanges("chr1", IRanges::IRanges(50, 150))
   obj <- av_annotate_regions(obj, regions = region1, label = "is_HAR")
 
-  # Plant a stale stats cache as a stand-in for what av_compare_regions would write.
-  obj$stats$target_comparisons <- list(is_HAR = list(p_value = 0.123, stale = TRUE))
+  # Plant a stale stats cache as a stand-in for what av_compare_target would write.
+  obj$stats$comparisons <- list(is_HAR_vs_rest = list(p_value = 0.123, stale = TRUE))
 
   region2 <- GenomicRanges::GRanges("chr1", IRanges::IRanges(400, 600))
   res <- suppressWarnings(
     av_annotate_regions(obj, regions = region2, label = "is_HAR")
   )
 
-  expect_null(res$stats$target_comparisons[["is_HAR"]])
+  expect_null(res$stats$comparisons[["is_HAR_vs_rest"]])
   expect_true(res$data$is_HAR[2])
   expect_false(res$data$is_HAR[1])
 })
