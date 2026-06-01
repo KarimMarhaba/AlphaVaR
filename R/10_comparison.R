@@ -98,7 +98,8 @@
 #' @importFrom stats wilcox.test kruskal.test p.adjust median
 #' @importFrom rlang warn .data
 #' @export
-av_compare_groups <- function(obj, group_by, compare_by, abs_score = TRUE, min_n = 5, max_items = NULL, parallel = FALSE) {
+av_compare_groups <- function(obj, group_by, compare_by, abs_score = TRUE,
+                              min_n = 5, max_items = NULL, parallel = FALSE) {
   validate_AlphaVarSet(obj)
 
   if (!group_by %in% names(obj$data)) {
@@ -840,16 +841,21 @@ av_recode_groups <- function(obj, source_col, new_col, mapping) {
     tidy <- .empty_ovr_tidy()
   }
 
+  # A Kruskal-Wallis omnibus only adds information with three or more groups;
+  # with a single pair it reduces to the per-level Wilcoxon already computed.
+  min_omnibus_levels <- 3L
+  omnibus_alpha <- 0.05
+
   global_p <- NA_real_
   method <- "Wilcoxon One-vs-Rest (BH)"
-  if (omnibus && length(unique(base$.level)) >= 3L) {
+  if (omnibus && length(unique(base$.level)) >= min_omnibus_levels) {
     kt <- tryCatch(
       stats::kruskal.test(base$.val, factor(base$.level)),
       error = function(e) list(p.value = NA_real_)
     )
     global_p <- kt$p.value
     method <- "Kruskal-Wallis Omnibus + Wilcoxon One-vs-Rest (BH)"
-    if (!is.na(global_p) && global_p >= 0.05) {
+    if (!is.na(global_p) && global_p >= omnibus_alpha) {
       rlang::warn(sprintf(paste0(
         "Kruskal-Wallis omnibus is not significant (p = %.3g). ",
         "Per-level results follow but should be interpreted with caution."
@@ -1075,7 +1081,8 @@ av_calc_shift <- function(obj, group_by = "output_type", abs_score = TRUE,
 #'
 #' @importFrom dplyr filter group_by summarise arrange desc slice_head pull mutate
 #' @export
-av_get_intersection <- function(obj, group_by, compare_by, n = 50, abs_score = TRUE, aggregation_method = c("max", "median", "mean")) {
+av_get_intersection <- function(obj, group_by, compare_by, n = 50, abs_score = TRUE,
+                                aggregation_method = c("max", "median", "mean")) {
   validate_AlphaVarSet(obj)
   aggregation_method <- match.arg(aggregation_method)
 
@@ -1195,7 +1202,8 @@ av_get_intersection <- function(obj, group_by, compare_by, n = 50, abs_score = T
 #'
 #' @importFrom dplyr semi_join mutate
 #' @export
-av_tag_cohort <- function(obj, filtered_obj, cohort_name, col_name  = "custom_cohort", bg_label  = "Unassigned", scope     = c("rows", "variants")) {
+av_tag_cohort <- function(obj, filtered_obj, cohort_name, col_name = "custom_cohort",
+                          bg_label = "Unassigned", scope = c("rows", "variants")) {
   validate_AlphaVarSet(obj)
   validate_AlphaVarSet(filtered_obj)
   scope <- match.arg(scope)

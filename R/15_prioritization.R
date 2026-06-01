@@ -84,10 +84,10 @@ av_summarize <- function(obj, group_by, balance_by = NULL, lead_by = NULL, q_thr
 
   n_na_variant <- sum(is.na(dat[["variant_id"]]))
   if (n_na_variant > 0L) {
-    rlang::warn(sprintf(
-      "av_summarize: %d of %d rows have NA variant_id; excluded from n_variants count and contribute NA-arm scores to other metrics.",
-      n_na_variant, nrow(dat)
-    ))
+    rlang::warn(sprintf(paste0(
+      "av_summarize: %d of %d rows have NA variant_id; excluded from ",
+      "n_variants count and contribute NA-arm scores to other metrics."
+    ), n_na_variant, nrow(dat)))
   }
 
   # These must NOT be affected by balance_by.
