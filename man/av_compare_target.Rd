@@ -10,6 +10,7 @@ av_compare_target(
   target_value = TRUE,
   abs_score = TRUE,
   balance_by = NULL,
+  per = "variant_id",
   min_n = 5L
 )
 }
@@ -24,10 +25,16 @@ av_compare_target(
 \item{abs_score}{Logical. If TRUE (default), uses absolute scores.}
 
 \item{balance_by}{Character or NULL. When set, collapses each arm to one
-balanced value per \code{variant_id} (two-step weighted mean over
+balanced value per anchor unit \code{per} (two-step weighted mean over
 \code{balance_by}) before testing, so an over-represented track dimension
-(e.g. \code{output_type}) cannot dominate. Must differ from
+(e.g. \code{output_type}) cannot dominate. Must differ from \code{per} and
 \code{target_col}.}
+
+\item{per}{Character. Anchor (replication) unit for \code{balance_by};
+default \code{"variant_id"}. The \code{(per, across)} anchor dimension of
+the framework. When a \code{per} unit straddles several levels of
+\code{target_col} (a per-track column), the test becomes a paired Wilcoxon
+signed-rank blocked by \code{per}. Ignored when \code{balance_by} is NULL.}
 
 \item{min_n}{Minimum n per arm (default 5). Levels below it are dropped.}
 }
@@ -40,7 +47,9 @@ The updated \code{AlphaVarSet} with results at
 \code{dropped_groups}); \code{results_tidy} carries \code{group},
 \code{n_group}, \code{n_rest}, \code{median_group}, \code{median_rest},
 \code{median_diff}, \code{p_val}, \code{p_adj}, \code{effect_size}
-(rank-biserial r), \code{significance_stars}.
+(rank-biserial r, or matched rank-biserial r when paired),
+\code{significance_stars}. The list also carries \code{global_effect} /
+\code{global_effect_type} for the omnibus.
 }
 \description{
 Tests whether the score distribution of a single target level differs from

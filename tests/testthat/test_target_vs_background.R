@@ -66,7 +66,7 @@ test_that("av_compare_target rejects balance_by equal to target_col", {
   expect_error(
     av_compare_target(.tvbg_mock_obj(), target_col = "gene_name",
                       target_value = "GENE_A", balance_by = "gene_name"),
-    "must differ"
+    "different columns"
   )
 })
 

@@ -43,6 +43,29 @@
 }
 
 
+#' Matched-pairs rank-biserial correlation (Kerby 2014)
+#'
+#' Effect size for the paired (repeated-measures) one-vs-rest test:
+#' \eqn{r = (W_+ - W_-) / (W_+ + W_-)} from the signed ranks of the within-unit
+#' differences. Bounded \code{[-1, 1]}; positive means the "in" arm exceeds the
+#' "out" arm. Zero differences are dropped (Wilcoxon convention).
+#'
+#' @param d Numeric vector of within-unit differences (in - out).
+#' @return Numeric scalar in \code{[-1, 1]}, or \code{NA_real_} when every
+#'   difference is zero or missing.
+#' @keywords internal
+#' @noRd
+.matched_rank_biserial <- function(d) {
+  d <- d[!is.na(d)]
+  d <- d[d != 0]
+  if (length(d) == 0L) return(NA_real_)
+  r_abs <- rank(abs(d))
+  w_pos <- sum(r_abs[d > 0])
+  w_neg <- sum(r_abs[d < 0])
+  (w_pos - w_neg) / (w_pos + w_neg)
+}
+
+
 #' One-vs-rest Wilcoxon for a single level
 #'
 #' Tests one level (\code{membership == TRUE}) against the pooled rest
@@ -88,6 +111,58 @@
     effect_size  = .calc_rank_biserial(wt$statistic, n_group, n_rest),
     effect_type  = "rank_biserial_r",
     method       = "Wilcoxon-Mann-Whitney"
+  )
+}
+
+
+#' Paired one-vs-rest Wilcoxon signed-rank for a single level
+#'
+#' Repeated-measures counterpart to \code{.one_vs_rest_wilcox}: when the same
+#' anchor unit (\code{per}) contributes both an "in" and an "out" balanced
+#' value (a per-track membership column straddles the unit), the two arms are
+#' matched, not independent. Tests the within-unit differences with a paired
+#' Wilcoxon signed-rank test over units present in both arms.
+#'
+#' @param agg Tibble with \code{.unit}, \code{.arm} ("in"/"out") and
+#'   \code{mean_score} for one level of the tested dimension.
+#' @param level_label Character scalar naming the level (the \code{group} cell).
+#' @param min_n Minimum number of matched units; below it the level is dropped.
+#' @param balance_by,per Names used to build the \code{method} string.
+#' @return A one-row tibble in the \code{.empty_ovr_tidy()} layout (minus
+#'   p_adj/significance_stars, added by the caller), or \code{NULL} when fewer
+#'   than \code{min_n} units appear in both arms.
+#' @keywords internal
+#' @noRd
+.one_vs_rest_signed_rank <- function(agg, level_label, min_n, balance_by, per) {
+  agg$.arm <- ifelse(agg$.arm == "in", "arm_in", "arm_out")
+  wide <- tidyr::pivot_wider(agg, id_cols = ".unit", names_from = ".arm",
+                             values_from = "mean_score")
+  wide <- wide[!is.na(wide$arm_in) & !is.na(wide$arm_out), , drop = FALSE]
+  n_pairs <- nrow(wide)
+  if (n_pairs < min_n) return(NULL)
+
+  x <- wide$arm_in
+  y <- wide$arm_out
+  d <- x - y
+  wt <- tryCatch(
+    stats::wilcox.test(x, y, paired = TRUE, exact = FALSE),
+    error = function(e) list(p.value = NA_real_)
+  )
+  p_val <- wt$p.value
+  if (is.nan(p_val)) p_val <- NA_real_
+
+  tibble::tibble(
+    group        = level_label,
+    n_group      = n_pairs,
+    n_rest       = n_pairs,
+    median_group = stats::median(x),
+    median_rest  = stats::median(y),
+    median_diff  = stats::median(d),
+    p_val        = p_val,
+    effect_size  = .matched_rank_biserial(d),
+    effect_type  = "matched_rank_biserial_r",
+    method       = paste0("Wilcoxon signed-rank (paired by ", per,
+                          ", balanced by ", balance_by, ")")
   )
 }
 

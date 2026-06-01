@@ -10,7 +10,8 @@ av_calc_shift(
   abs_score = TRUE,
   omnibus = TRUE,
   min_n = 5L,
-  balance_by = NULL
+  balance_by = NULL,
+  per = "variant_id"
 )
 }
 \arguments{
@@ -27,15 +28,24 @@ across all levels when there are >= 3 of them.}
 \item{min_n}{Minimum n per arm (default 5). Levels below it are dropped.}
 
 \item{balance_by}{Character or NULL. When set, collapses each arm to one
-balanced value per \code{variant_id} (two-step weighted mean over
-\code{balance_by}) before each level's test. Must differ from
-\code{group_by}.}
+balanced value per anchor unit \code{per} (two-step weighted mean over
+\code{balance_by}) before each level's test. Must differ from \code{per}
+and \code{group_by}.}
+
+\item{per}{Character. Anchor (replication) unit for \code{balance_by};
+default \code{"variant_id"}. When a \code{per} unit straddles several
+levels of \code{group_by} (a per-track column), the sweep uses paired
+Wilcoxon signed-rank tests plus a Friedman omnibus blocked by \code{per};
+otherwise Mann-Whitney plus a balanced Kruskal-Wallis omnibus. Ignored when
+\code{balance_by} is NULL.}
 }
 \value{
 The updated \code{AlphaVarSet} with results at
 \code{obj$stats$comparisons[[paste0(group_by, "_vs_rest")]]}: a list with
-\code{method}, \code{global_p} (Kruskal-Wallis p, or \code{NA_real_} when
-no omnibus), \code{results_tidy} (one row per kept level, schema as in
+\code{method}, \code{global_p} (Kruskal-Wallis or Friedman p, or
+\code{NA_real_} when no omnibus), \code{global_effect} /
+\code{global_effect_type} (epsilon-squared or Kendall's W),
+\code{results_tidy} (one row per kept level, schema as in
 \code{\link{av_compare_target}}), \code{params}, \code{dropped_groups}.
 }
 \description{
