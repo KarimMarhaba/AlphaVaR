@@ -71,10 +71,6 @@ av_create_report <- function(obj, output_file = "AlphaVariant_Report.html", open
       message("Enrichment statistics not found. Computing now (defaults)...")
       obj <- av_calc_enrichment(obj)
     }
-    if (is.null(obj$stats$comparisons[["shift"]])) {
-      message("Distribution-shift statistics not found. Computing now (defaults)...")
-      obj <- av_calc_shift(obj)
-    }
 
     template_path <- .locate_legacy_template(custom_template)
 

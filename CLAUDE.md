@@ -57,7 +57,6 @@ Canonical write locations for every analysis function. Downstream plots and repo
 | Path | Writer |
 |---|---|
 | `$stats$comparisons[["enrichment"]]` | `av_calc_enrichment()` (Fisher one-vs-rest) |
-| `$stats$comparisons[["shift"]]` | `av_calc_shift()` (Wilcoxon one-vs-rest, optional Kruskal-Wallis omnibus) |
 | `$stats$comparisons[[<name>]]` | `av_compare_groups()`, `av_compare_against_reference()` |
 | `$stats$target_comparisons[[<key>]]` | `av_compare_target()` and its wrapper `av_compare_regions()` — `<key>` is `target_col` for logical columns, `paste0(target_col, "=", target_value)` otherwise |
 | `$stats$summary[[<group_by>]]` | `av_summarize()`, `av_summarize_regulatory_impact()`, extended by `av_score_evidence()` |
@@ -127,7 +126,7 @@ Evidence columns appended to `$stats$summary[["variant_id"]]` by `av_score_evide
 | `00_metadata.R` | `av_plot_info`, `av_help_info` registries; UI widget factories |
 | `01_import.R` | `av_import_csv()` — preserves AlphaGenome canonical column names, factor compression |
 | `02_qc.R` | `av_qc_summary()` → `AlphaVarQC` class; `av_plot_qc_dist()` |
-| `03_core_stats.R` | `av_calc_enrichment()` — Fisher + Wilcoxon; stores at `$stats$comparisons[["enrichment"]]` |
+| `03_core_stats.R` | `av_calc_enrichment()` — Fisher's Exact Test (one-vs-rest); stores at `$stats$comparisons[["enrichment"]]` |
 | `04_gene_analysis.R` | `av_aggregate_genes()`, `av_gene_impact_summary()` |
 | `05_annotation.R` | `av_annotate_genes()` (TxDb), `av_annotate_regions()` (BED/GRanges) |
 | `06_viz_*.R` | All `av_plot_*` functions (distribution, enrichment, causal prioritization) |

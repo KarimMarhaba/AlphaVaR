@@ -60,28 +60,13 @@
 }
 
 
-#' Factor-order group_var by shift median or by score median
+#' Factor-order group_var by score median
 #'
-#' If a tidy shift result is supplied and overlaps the data, levels are ordered
-#' by `median_diff` ascending. Otherwise, `forcats::fct_reorder()` is used with
-#' the median of `val_col`.
+#' Orders levels with `forcats::fct_reorder()` by the median of `val_col`.
 #'
 #' @keywords internal
 #' @noRd
-.av_sort_groups <- function(plot_dat, val_col = "val", shift_tidy = NULL) {
-  available <- unique(plot_dat$group_var)
-
-  if (!is.null(shift_tidy) && nrow(shift_tidy) > 0L) {
-    order_levels <- shift_tidy |>
-      dplyr::arrange(median_diff) |>
-      dplyr::pull(group)
-    order_levels <- order_levels[order_levels %in% available]
-    if (length(order_levels) > 0L) {
-      plot_dat$group_var <- factor(plot_dat$group_var, levels = order_levels)
-      return(plot_dat)
-    }
-  }
-
+.av_sort_groups <- function(plot_dat, val_col = "val") {
   plot_dat$group_var <- forcats::fct_reorder(
     plot_dat$group_var, plot_dat[[val_col]], .fun = stats::median
   )
@@ -91,9 +76,8 @@
 
 #' Plot Score Distributions (Ridge Plot)
 #'
-#' Creates a ridge plot (joyplot) of variant scores per group.
-#' Automatically sorts groups by median shift if \code{av_calc_shift} was run
-#' on the same \code{group_by} column.
+#' Creates a ridge plot (joyplot) of variant scores per group, with groups
+#' sorted by their score median.
 #' Uses the active score column (quantile or raw) set via av_set_active_score().
 #'
 #' @param obj An \code{AlphaVarSet} object.
@@ -123,14 +107,7 @@ av_plot_ridges <- function(obj, abs_score = TRUE, group_by = "output_type", filt
     filter_groups = filter_groups, drop_na = drop_na
   )
 
-  shift_entry <- obj$stats$comparisons[["shift"]]
-  shift_matches <- !is.null(shift_entry) &&
-    identical(shift_entry$params$group_by, group_by) &&
-    nrow(shift_entry$results_tidy) > 0L
-  plot_dat <- .av_sort_groups(
-    plot_dat, val_col = "val",
-    shift_tidy = if (shift_matches) shift_entry$results_tidy else NULL
-  )
+  plot_dat <- .av_sort_groups(plot_dat, val_col = "val")
 
   group_counts <- dplyr::count(plot_dat, group_var, name = "n_grp")
   count_lookup <- stats::setNames(group_counts$n_grp, group_counts$group_var)
@@ -139,10 +116,7 @@ av_plot_ridges <- function(obj, abs_score = TRUE, group_by = "output_type", filt
     " (n=", format(count_lookup[levels(plot_dat$group_var)], big.mark = ","), ")"
   )
 
-  subtitle_text <- paste0(
-    "Grouped by: ", group_by,
-    if (shift_matches) " (sorted by median shift)" else " (sorted by median)"
-  )
+  subtitle_text <- paste0("Grouped by: ", group_by, " (sorted by median)")
 
   score_col <- get_sc(obj)
   score_mode <- if (score_col == "raw_score") "Raw Score" else "Quantile Score"
@@ -167,9 +141,7 @@ av_plot_ridges <- function(obj, abs_score = TRUE, group_by = "output_type", filt
 
 #' Plot Ranked Boxplots
 #'
-#' Displays boxplots of scores, sorted by median value or by the per-group
-#' Wilcoxon shift from \code{av_calc_shift} when run on the same
-#' \code{group_by} column.
+#' Displays boxplots of scores, sorted by group score median.
 #' Uses the active score column (quantile or raw) set via av_set_active_score().
 #' Supports customizable orientation and optional jitter overlay.
 #'
@@ -210,14 +182,7 @@ av_plot_ranking <- function(obj, abs_score = TRUE, group_by = "output_type",
     filter_groups = filter_groups, drop_na = drop_na
   )
 
-  shift_entry <- obj$stats$comparisons[["shift"]]
-  shift_matches <- !is.null(shift_entry) &&
-    identical(shift_entry$params$group_by, group_by) &&
-    nrow(shift_entry$results_tidy) > 0L
-  plot_dat <- .av_sort_groups(
-    plot_dat, val_col = "val",
-    shift_tidy = if (shift_matches) shift_entry$results_tidy else NULL
-  )
+  plot_dat <- .av_sort_groups(plot_dat, val_col = "val")
 
   group_counts <- dplyr::count(plot_dat, group_var, name = "n_grp")
   count_lookup <- stats::setNames(group_counts$n_grp, group_counts$group_var)

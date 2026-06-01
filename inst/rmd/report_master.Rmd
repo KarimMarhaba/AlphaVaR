@@ -260,10 +260,7 @@ cat("*Requires custom annotation columns.*\n")
 ```{r ensure-enrichment, include=FALSE}
 if (is.null(obj$stats$comparisons[["enrichment"]]))
   obj <- tryCatch(av_calc_enrichment(obj), error = function(e) obj)
-if (is.null(obj$stats$comparisons[["shift"]]))
-  obj <- tryCatch(av_calc_shift(obj), error = function(e) obj)
 has_enr <- !is.null(obj$stats$comparisons[["enrichment"]])
-has_shift <- !is.null(obj$stats$comparisons[["shift"]])
 ```
 
 ## Enrichment Significance
@@ -288,23 +285,7 @@ cat("*Run `av_calc_enrichment()` to compute statistics.*\n")
 
 ## Top Results
 
-```{r enr-table, eval=(has_enr && has_shift)}
-res <- av_table_enrichment_summary(obj) |>
-  utils::head(20) |>
-  dplyr::mutate(
-    fisher_p_adj      = signif(fisher_p_adj, 3),
-    wilcox_p_adj      = signif(wilcox_p_adj, 3),
-    log2OR            = round(log2OR, 3),
-    median_diff       = round(median_diff, 3),
-    wilcox_effect_size = round(wilcox_effect_size, 3)
-  )
-DT::datatable(res, rownames = FALSE,
-  caption = "Top 20 enrichment + shift results (Fisher and Wilcoxon, BH-adjusted)",
-  options = list(dom = "t", pageLength = 20, scrollX = TRUE),
-  class   = "cell-border stripe compact")
-```
-
-```{r enr-table-fisher-only, eval=(has_enr && !has_shift)}
+```{r enr-table-fisher-only, eval=has_enr}
 res <- obj$stats$comparisons[["enrichment"]][["fisher_tidy"]] |>
   dplyr::arrange(p_adj) |> utils::head(20) |>
   dplyr::mutate(
@@ -325,7 +306,7 @@ DT::datatable(res, rownames = FALSE,
 # 6. Group Comparison {.tabset}
 
 ```{r check-comp, include=FALSE}
-comp_keys <- setdiff(names(obj$stats$comparisons), c("enrichment", "shift"))
+comp_keys <- setdiff(names(obj$stats$comparisons), "enrichment")
 has_comp  <- length(comp_keys) > 0
 comp_key  <- if (has_comp) comp_keys[1] else NULL
 ```

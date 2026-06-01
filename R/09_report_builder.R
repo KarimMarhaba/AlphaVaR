@@ -767,17 +767,11 @@ av_report_load_template <- function(file) {
 #' @noRd
 .build_enrichment_table_code <- function() {
   paste0(
-    'if (!is.null(params$obj$stats$comparisons[["shift"]])) {\n',
-    '  res <- av_table_enrichment_summary(params$obj)\n',
-    '  cap <- "Enrichment + Shift (Fisher and Wilcoxon, BH-adjusted)"\n',
-    '} else {\n',
-    '  res <- params$obj$stats$comparisons[["enrichment"]]$fisher_tidy\n',
-    '  cap <- "Enrichment Statistics (Fisher\'s Exact Test, BH-adjusted)"\n',
-    '}\n',
+    'res <- params$obj$stats$comparisons[["enrichment"]]$fisher_tidy\n',
     'DT::datatable(\n',
     '  res,\n',
     '  filter = "top",\n',
-    '  caption = cap,\n',
+    '  caption = "Enrichment Statistics (Fisher\'s Exact Test, BH-adjusted)",\n',
     '  options = list(pageLength = 15, scrollX = TRUE)\n',
     ')\n'
   )

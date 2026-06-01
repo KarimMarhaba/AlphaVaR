@@ -40,9 +40,7 @@ sample of 2000 is drawn so the renderer doesn't stall.}
 A ggplot object.
 }
 \description{
-Displays boxplots of scores, sorted by median value or by the per-group
-Wilcoxon shift from \code{av_calc_shift} when run on the same
-\code{group_by} column.
+Displays boxplots of scores, sorted by group score median.
 Uses the active score column (quantile or raw) set via av_set_active_score().
 Supports customizable orientation and optional jitter overlay.
 }

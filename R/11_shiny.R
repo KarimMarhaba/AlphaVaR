@@ -24,7 +24,6 @@ av_explore <- function(file, max_upload_mb = 500) {
 
   message("Computing enrichment statistics...")
   obj <- av_calc_enrichment(obj)
-  obj <- av_calc_shift(obj)
 
   message("Launching explorer...")
   av_run_shiny(obj, max_upload_mb = max_upload_mb)

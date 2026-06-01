@@ -46,9 +46,8 @@ dataset. A "hit" is a variant whose absolute active score meets or exceeds
 \code{obj$stats$comparisons[["enrichment"]]}.
 }
 \details{
-Distribution-shift analysis (Wilcoxon rank-sum one-vs-rest) lives in
-\code{\link{av_calc_shift}}. Use \code{\link{av_table_enrichment_summary}}
-to join Fisher and shift results into one table.
+Distribution-based group comparisons (Wilcoxon, Kruskal-Wallis) live in
+\code{\link{av_compare_groups}}.
 }
 \examples{
 example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")

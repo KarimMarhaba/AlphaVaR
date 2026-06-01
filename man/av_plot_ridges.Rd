@@ -32,9 +32,8 @@ and are ignored.}
 A ggplot object.
 }
 \description{
-Creates a ridge plot (joyplot) of variant scores per group.
-Automatically sorts groups by median shift if \code{av_calc_shift} was run
-on the same \code{group_by} column.
+Creates a ridge plot (joyplot) of variant scores per group, with groups
+sorted by their score median.
 Uses the active score column (quantile or raw) set via av_set_active_score().
 }
 \section{Interpretation}{
