@@ -282,17 +282,17 @@ test_that("add block appends via av_report_add_block", {
 test_that("parameter update writes to correct block", {
   spec <- av_report_template_default()
 
-  # Find a block with params (e.g., plot_qc_dist has type param)
-  qc_idx <- which(vapply(
-    spec$blocks, function(b) b$block_id == "plot_qc_dist", logical(1)
+  # plot_ridges carries a group_by character param in the default template
+  ridges_idx <- which(vapply(
+    spec$blocks, function(b) b$block_id == "plot_ridges", logical(1)
   ))
-  expect_true(length(qc_idx) > 0L)
-  idx <- qc_idx[1]
+  expect_true(length(ridges_idx) > 0L)
+  idx <- ridges_idx[1]
 
   # Simulate what the parameter observer does
-  spec$blocks[[idx]]$params$type <- "density"
+  spec$blocks[[idx]]$params$group_by <- "biosample_type"
 
-  expect_equal(spec$blocks[[idx]]$params$type, "density")
+  expect_equal(spec$blocks[[idx]]$params$group_by, "biosample_type")
 })
 
 test_that("parameter update: empty string coerced to NULL", {

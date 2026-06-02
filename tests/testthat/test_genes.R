@@ -33,19 +33,3 @@ test_that("av_get_top with group_by gene_name ranks by max", {
   top <- av_get_top(obj, n = 1, group_by = "gene_name", method = "max")
   expect_true(all(top$data$gene_name == "GeneA"))
 })
-
-test_that("Drill down returns correct variants", {
-  dat <- dplyr::tibble(
-    variant_id = c("v1", "v2"),
-    quantile_score = c(0.5, 0.6),
-    output_type = "ATAC",
-    gene_name = c("Target", "Other")
-  )
-  obj <- AlphaVarSet(dat)
-
-  res <- av_get_variants_in_gene(obj, "Target")
-  expect_equal(nrow(res), 1)
-  expect_equal(res$variant_id, "v1")
-
-  expect_warning(av_get_variants_in_gene(obj, "MissingGene"), "No variants found")
-})

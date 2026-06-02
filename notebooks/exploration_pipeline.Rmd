@@ -1,0 +1,44 @@
+---
+title: "AlphaVaR Explorationspipeline"
+output:
+  html_notebook:
+    toc: true
+    toc_float: true
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", message = FALSE, warning = FALSE)
+
+suppressPackageStartupMessages({
+  if (requireNamespace("pkgload", quietly = TRUE)) {
+    pkgload::load_all(".", quiet = TRUE)
+  } else if (requireNamespace("devtools", quietly = TRUE)) {
+    devtools::load_all(".", quiet = TRUE)
+  } else {
+    library(AlphaVaR)
+  }
+})
+```
+
+## Konfiguration
+
+```{r config}
+CSV <- "/home/karim/Documents/AlphaVaR/inst/extdata/bcl11a_rs1427407_scores.csv"
+```
+
+## Import
+
+```{r import}
+obj <- av_import_csv(CSV)
+obj
+```
+
+## QC
+
+```{r qc}
+av_qc_summary(obj)
+
+qc_cols <- c("variant_id", "gene_name", "output_type",
+             "transcription_factor", "histone_mark", "biosample_name")
+sapply(qc_cols, av_qc_breakdown, obj = obj, extended = TRUE, simplify = FALSE)
+```

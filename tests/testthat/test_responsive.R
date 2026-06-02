@@ -103,15 +103,15 @@ test_that(".av_scaled_size with default factor 1", {
   })
 })
 
-# --- av_plot_ecdf no longer takes scale_factor ---
+# --- av_plot_distribution no longer takes scale_factor ---
 
-test_that("av_plot_ecdf works without scale_factor param", {
+test_that("av_plot_distribution works without scale_factor param", {
   test_file <- system.file("extdata", "example_scores_adjusted.csv",
                            package = "AlphaVaR")
   skip_if(!nzchar(test_file) || !file.exists(test_file),
           "Example CSV not available in inst/extdata")
   obj <- av_import_csv(test_file, verbose = FALSE)
-  p <- av_plot_ecdf(obj)
+  p <- av_plot_distribution(obj, style = "ecdf")
   expect_s3_class(p, "gg")
 })
 

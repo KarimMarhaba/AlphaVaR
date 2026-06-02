@@ -75,9 +75,12 @@ if (!is.null(history) && length(history) > 0) {
 
 ```{r qc-overview}
 qc_all <- av_qc_summary(obj)
+qc_bal  <- if (is.null(qc_all$balance_by)) "unbalanced" else paste0("balanced by ", qc_all$balance_by)
 DT::datatable(qc_all$summary,
   caption = paste0("Dataset overview | Score: ", qc_all$score_col,
-                   " | Mean: ", round(qc_all$mean_score, 4)),
+                   " | Mean: ", round(qc_all$mean_score, 4),
+                   " | Median: ", round(qc_all$median_score, 4),
+                   " (", qc_bal, ")"),
   rownames = FALSE,
   options = list(dom = "t", pageLength = 20),
   class = "cell-border stripe")
@@ -86,17 +89,25 @@ DT::datatable(qc_all$summary,
 ## Score Distribution
 
 ```{r qc-dist, fig.height=5}
-av_plot_qc_dist(obj)
+av_plot_distribution(obj, style = "density")
 ```
 
 ## Metadata Breakdown
 
 ```{r qc-breakdown, results='asis'}
+bd_cols <- c("level", "count", "percent",
+             "mean_raw", "median_raw", "sd_raw",
+             "mean_quantile", "median_quantile", "sd_quantile")
 for (col in intersect(c("output_type", "biosample_type", "tissue"), names(obj$data))) {
-  bd <- tryCatch(av_qc_breakdown(obj, col = col), error = function(e) NULL)
+  bd <- tryCatch(
+    suppressWarnings(av_qc_breakdown(obj, col = col, extended = TRUE, scores = "both")),
+    error = function(e) NULL
+  )
   if (!is.null(bd) && nrow(bd) > 0) {
     cat(paste0("\n\n**", col, "**\n\n"))
-    print(knitr::kable(bd |> arrange(desc(count)) |> head(15), digits = 2))
+    print(knitr::kable(
+      bd |> arrange(desc(count)) |> head(15) |> dplyr::select(dplyr::any_of(bd_cols)),
+      digits = 2))
   }
 }
 ```
@@ -198,7 +209,7 @@ cat("*No logical `is_*` / `in_*` columns found. Run `av_annotate_regions()`.*\n"
   if (is.null(obj$stats$comparisons[[paste0(custom_cols[1], "_vs_rest")]])) {
     obj <- av_compare_target(obj, target_col = custom_cols[1])
   }
-  print(av_plot_prioritization(obj, region_col = custom_cols[1], plot_type = "violin"))
+  print(av_plot_target(obj, target_col = custom_cols[1], style = "violin"))
   cat(paste0("\n*Region column used: `", custom_cols[1], "`*\n"))
 }, fallback = "Region prioritization unavailable")
 ```
@@ -218,7 +229,7 @@ cat("*Requires custom annotation columns.*\n")
 ```{r score-hybrid, fig.height=6}
 .trymsg({
   if ("raw_score" %in% names(obj$data)) {
-    print(av_plot_score_hybrid(obj, highlight_extreme = TRUE))
+    print(av_plot_distribution(obj, style = "calibration"))
   } else {
     cat("*Requires a `raw_score` column.*\n")
   }
@@ -235,7 +246,7 @@ cat("*Requires custom annotation columns.*\n")
     cat_c <- names(obj$data)[vapply(obj$data, function(x) is.character(x) || is.factor(x), logical(1))]
     gcol  <- cat_c[1]
   }
-  print(av_plot_ranking(obj, group_by = gcol, abs_score = TRUE, orientation = "horizontal"))
+  print(av_plot_distribution(obj, style = "boxplots", group_by = gcol, abs_score = TRUE, orientation = "horizontal"))
 }, fallback = "Ranking plot unavailable")
 ```
 
@@ -244,7 +255,7 @@ cat("*Requires custom annotation columns.*\n")
 ```{r directionality, fig.height=6}
 .trymsg({
   if ("raw_score" %in% names(obj$data)) {
-    print(av_plot_directionality(obj, group_by = "output_type"))
+    print(av_plot_distribution(obj, style = "directionality", group_by = "output_type"))
   } else {
     cat("*Requires a `raw_score` column.*\n")
   }
@@ -266,7 +277,7 @@ has_enr <- !is.null(obj$stats$comparisons[["enrichment"]])
 ## Enrichment Significance
 
 ```{r enr-bar, eval=has_enr, fig.height=7}
-print(av_plot_enrichment_bar(obj))
+print(av_plot_enrichment(obj, style = "bar"))
 ```
 
 ```{r enr-bar-na, results='asis', eval=!has_enr}
@@ -276,7 +287,7 @@ cat("*Run `av_calc_enrichment()` to compute statistics.*\n")
 ## Volcano Plot
 
 ```{r volcano, eval=has_enr, fig.height=6}
-plotly::ggplotly(av_plot_volcano(obj), tooltip = c("label", "x", "y"))
+plotly::ggplotly(av_plot_enrichment(obj, style = "volcano"), tooltip = c("label", "x", "y"))
 ```
 
 ```{r volcano-na, results='asis', eval=!has_enr}
@@ -388,7 +399,7 @@ cat(paste0(
 ## Impact vs Specificity
 
 ```{r prio-scatter, eval=has_spec, fig.height=6}
-.trymsg(print(av_plot_pleiotropy_impact(obj, label_top_n = 5)),
+.trymsg(print(av_plot_specificity(obj, label_top_n = 5)),
         fallback = "Specificity impact scatter unavailable")
 ```
 
@@ -399,8 +410,10 @@ cat("*Run `av_calc_specificity()` to add the specificity index.*\n")
 ## Tissue Enrichment
 
 ```{r tissue-enr, eval=has_prio && has_biosn, fig.height=7}
-.trymsg(print(av_plot_tissue_enrichment(obj, top_n = 20)),
-        fallback = "Tissue enrichment plot unavailable")
+.trymsg({
+  obj <- av_calc_enrichment(obj, group_by = "biosample_name")
+  print(av_plot_enrichment(obj, style = "bar", top_n = 20))
+}, fallback = "Tissue enrichment plot unavailable")
 ```
 
 ```{r tissue-enr-na, results='asis', eval=has_prio && !has_biosn}

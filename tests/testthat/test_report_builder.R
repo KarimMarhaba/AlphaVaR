@@ -324,7 +324,8 @@ test_that(".render_block_rmd generates plot chunk", {
 
   rmd <- AlphaVaR:::.render_block_rmd(block, 1, reg)
 
-  expect_true(grepl("av_plot_ecdf", rmd))
+  expect_true(grepl("av_plot_distribution", rmd))
+  expect_true(grepl('style = "ecdf"', rmd, fixed = TRUE))
   expect_true(grepl("fig.height", rmd))
   expect_true(grepl("echo=FALSE", rmd))
 })

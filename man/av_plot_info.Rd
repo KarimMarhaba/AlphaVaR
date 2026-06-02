@@ -5,7 +5,7 @@
 \alias{av_plot_info}
 \title{Plot Metadata Registry}
 \format{
-An object of class \code{list} of length 20.
+An object of class \code{list} of length 11.
 }
 \usage{
 av_plot_info

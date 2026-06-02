@@ -7,7 +7,7 @@
 av_plot_comparison(
   obj,
   label_top_n = 10,
-  plot_type = c("boxplot", "ridges"),
+  style = c("effect_size", "boxplots", "ridges"),
   sig_threshold = 0.05,
   comparison_name = NULL
 )
@@ -17,7 +17,8 @@ av_plot_comparison(
 
 \item{label_top_n}{Integer. Number of top significant items to label (default 10).}
 
-\item{plot_type}{Character. One of "boxplot" (default) or "ridges".}
+\item{style}{Character. One of "effect_size" (default, a lollipop forest of
+per-item median differences), "boxplots", or "ridges".}
 
 \item{sig_threshold}{Numeric. P-adjusted threshold for significance (default 0.05).}
 

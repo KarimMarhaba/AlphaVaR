@@ -4,7 +4,7 @@
 \alias{av_qc_breakdown}
 \title{Per-Level Breakdown for a Column}
 \usage{
-av_qc_breakdown(obj, col, extended = FALSE)
+av_qc_breakdown(obj, col, extended = FALSE, scores = c("active", "both"))
 }
 \arguments{
 \item{obj}{An object of class \code{AlphaVarSet}.}
@@ -13,6 +13,12 @@ av_qc_breakdown(obj, col, extended = FALSE)
 
 \item{extended}{Logical. If \code{TRUE}, appends per-level score statistics
 and emits a warning about their limited interpretability.}
+
+\item{scores}{Character. \code{"active"} (default) reports statistics for the
+active score column. \code{"both"} reports them for \code{raw_score} and
+\code{quantile_score}, with columns suffixed \code{_raw} / \code{_quantile}.
+Only relevant when \code{extended = TRUE}. A missing score column is skipped
+with a warning.}
 }
 \value{
 A tibble with columns \code{level}, \code{count}, \code{percent}
@@ -26,13 +32,17 @@ zero-length / whitespace-only strings are labelled \code{"(empty)"}.
 }
 \details{
 When \code{extended = TRUE}, score statistics (mean, median, mode, IQR,
-min, max, range, sd) for the active score column are appended per level.
-A warning is issued because these statistics are aggregated across all
-grouping variables and have limited biological interpretability.
+min, max, range, sd) are appended per level. A warning is issued because
+these statistics are aggregated across all other grouping variables and
+have limited biological interpretability. \code{scores} selects which score
+column(s) the statistics describe: the active score (default) or both
+\code{raw_score} and \code{quantile_score} side by side, the latter being
+useful to spot quantile saturation against raw magnitude.
 }
 \examples{
 example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 obj <- av_import_csv(example_file)
 av_qc_breakdown(obj, "output_type")
 av_qc_breakdown(obj, "output_type", extended = TRUE)
+av_qc_breakdown(obj, "output_type", extended = TRUE, scores = "both")
 }

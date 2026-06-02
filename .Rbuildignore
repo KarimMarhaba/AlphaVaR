@@ -10,7 +10,9 @@
 ^paper$
 ^\.venv$
 ^inst/extdata/archive$
+^inst/extdata/bcl11a_rs1427407_scores\.csv$
 ^\.claude$
 ^CLAUDE\.md$
 ^doc$
 ^Meta$
+^notebooks$

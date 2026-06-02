@@ -1,6 +1,6 @@
 # Tests for the one-vs-rest target pipeline
-# Covers av_compare_target() and av_plot_target_vs_background(), plus the
-# wrappers av_plot_prioritization() and av_plot_gene_vs_background().
+# Covers av_compare_target() (the stats function) and av_plot_target()
+# (the plotting dispatcher).
 
 .tvbg_mock_obj <- function() {
   positions <- c(60, 75, 90, 100, 110, 125, 140, 145,
@@ -80,61 +80,66 @@ test_that("av_compare_target drops a level below min_n (empty tidy)", {
   expect_true("is_ROI" %in% rc$dropped_groups)
 })
 
-# --- av_plot_target_vs_background ---
+# --- av_plot_target ---
 
-test_that("av_plot_target_vs_background supports all three plot types (logical)", {
+test_that("av_plot_target supports all three plot types (logical)", {
   obj <- av_compare_target(.tvbg_mock_obj(), target_col = "is_ROI")
 
   for (pt in c("violin", "ecdf", "density")) {
-    p <- av_plot_target_vs_background(obj, target_col = "is_ROI", plot_type = pt)
+    p <- av_plot_target(obj, target_col = "is_ROI", style = pt)
     expect_s3_class(p, "ggplot")
   }
 })
 
-test_that("av_plot_target_vs_background supports all three plot types (character)", {
+test_that("av_plot_target supports all three plot types (character)", {
   obj <- av_compare_target(.tvbg_mock_obj(), target_col = "gene_name",
                            target_value = "GENE_A")
 
   for (pt in c("violin", "ecdf", "density")) {
-    p <- av_plot_target_vs_background(
-      obj, target_col = "gene_name", target_value = "GENE_A", plot_type = pt
+    p <- av_plot_target(
+      obj, target_col = "gene_name", target_value = "GENE_A", style = pt
     )
     expect_s3_class(p, "ggplot")
   }
 })
 
-test_that("av_plot_target_vs_background hard-stops on missing stats", {
+test_that("av_plot_target hard-stops on missing stats", {
   expect_error(
-    av_plot_target_vs_background(.tvbg_mock_obj(), target_col = "is_ROI"),
-    "av_compare_target"
+    av_plot_target(.tvbg_mock_obj(), target_col = "is_ROI"),
+    "No target comparison"
   )
 })
 
-test_that("av_plot_target_vs_background validates target_col existence", {
+test_that("av_plot_target validates target_col existence", {
   expect_error(
-    av_plot_target_vs_background(.tvbg_mock_obj(), target_col = "nonexistent"),
+    av_plot_target(.tvbg_mock_obj(), target_col = "nonexistent"),
     "not found"
   )
 })
 
-# --- Wrappers ---
+# --- Gene-vs-background pattern (av_compare_target then av_plot_target) ---
 
-test_that("av_plot_prioritization wrapper returns a ggplot", {
-  obj <- av_compare_target(.tvbg_mock_obj(), target_col = "is_ROI")
-  p <- av_plot_prioritization(obj, region_col = "is_ROI")
+test_that("av_plot_target on gene_name returns a ggplot after av_compare_target", {
+  obj <- av_compare_target(.tvbg_mock_obj(), target_col = "gene_name",
+                           target_value = "GENE_A")
+  p <- av_plot_target(obj, target_col = "gene_name", target_value = "GENE_A",
+                      style = "density")
   expect_s3_class(p, "ggplot")
 })
 
-test_that("av_plot_gene_vs_background wrapper auto-computes the comparison", {
+test_that("av_plot_target hard-errors on gene_name without a cached comparison", {
   obj <- .tvbg_mock_obj()
   expect_null(obj$stats$comparisons)
-  p <- av_plot_gene_vs_background(obj, gene_name = "GENE_A")
-  expect_s3_class(p, "ggplot")
+  expect_error(
+    av_plot_target(obj, target_col = "gene_name", target_value = "GENE_A"),
+    "No target comparison"
+  )
 })
 
-test_that("av_plot_gene_vs_background errors on unknown gene", {
+test_that("av_compare_target errors on unknown gene", {
   expect_error(
-    av_plot_gene_vs_background(.tvbg_mock_obj(), gene_name = "GHOST"),
-    "No variants found for gene"
+    av_compare_target(.tvbg_mock_obj(), target_col = "gene_name",
+                      target_value = "GHOST"),
+    "not found"
   )
 })

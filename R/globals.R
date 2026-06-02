@@ -2,7 +2,7 @@
 #
 # Silences "no visible binding" notes from dplyr and ggplot2 NSE.
 utils::globalVariables(c(
-  ".score_val",
+  ".score_val", ".elem",
   "active_score", "agg_score", "all_target_genes", "alphavar_index", "alt",
   "best_diff", "best_p_adj", "best_stars",
   "category", "chrom", "class", "classification",
@@ -11,7 +11,8 @@ utils::globalVariables(c(
   "direction", "direction_consistency", "direction_sign",
   "dist_to_tss", "distance_to_tss",
   "effect", "effect_size", "effect_type", "end", "epsilon_sq",
-  "fisher_neg_log10_fdr", "fisher_p_adj",
+  "fisher_log2OR", "fisher_n_hits", "fisher_neg_log10_fdr", "fisher_or",
+  "fisher_p_adj", "fisher_p_raw", "fisher_q", "fisher_sig",
   "evidence_tier", "exon_end", "exon_start",
   "gene_evidence_score", "gene_id", "gene_name", "gene_score", "gene_symbol",
   "histone_mark",
@@ -28,7 +29,7 @@ utils::globalVariables(c(
   "median_score",
   "n_1", "n_2",
   "n_entries", "n_group", "n_grp", "n_hits", "n_obs", "n_overlap", "n_rest",
-  "n_levels", "n_neg", "n_pos", "n_sig_tracks", "n_target_genes", "n_tissues",
+  "n_active", "n_levels", "n_neg", "n_pos", "n_sig_tracks", "n_target_genes", "n_tissues",
   "n_total", "n_tracks", "n_variants",
   "nearest_gene", "neg_log10_fdr",
   "or", "output_type",
@@ -37,13 +38,13 @@ utils::globalVariables(c(
   "range_part", "raw_score", "ref", "reference_level",
   "region", "region_status", "region_type",
   "score", "scored_interval",
-  "sig_label", "significance_stars", "specificity",
+  "sig_label", "significance_stars", "spec_n_active", "spec_tau", "spec_top_level", "specificity",
   "start", "strand", "supporting_marks", "supporting_tfs",
   "target_gene", "target_status", "threshold",
   "top_level", "top_tissue", "transcription_factor",
   "tx_end", "tx_name", "tx_start", "tx_width",
   "val", "var_chrom", "var_pos", "variant_id",
   "weight_biosample", "weight_modality", "weight_region",
-  "wilcox_effect_size", "wilcox_p_adj",
+  "wilcox_effect_size", "wilcox_median_diff", "wilcox_p_adj", "wilcox_q", "wilcox_r", "wilcox_sig",
   "x", "y", "y_pos"
 ))

@@ -31,15 +31,13 @@ test_that("av_plot_info entries have required structure", {
   }
 })
 
-test_that("all core plot functions have registry entries", {
-  # IDs must match the plot function names (without av_plot_ prefix)
+test_that("all consolidated plot functions have registry entries", {
+  # IDs match the consolidated av_plot_* function names (without the prefix),
+  # plus the three annotation sub-types keyed by av_plot_annotation(type=).
   expected_ids <- c(
-    "ridges", "ranking", "ecdf", "directionality",
-    "comparison", "prioritization",
-    "volcano", "enrichment_bar", "score_hybrid",
-    "locus", "interval",
-    "annotation_region", "annotation_tss", "annotation_custom",
-    "qc_dist"
+    "enrichment", "comparison", "distribution", "target",
+    "specificity", "index", "locus", "interval",
+    "annotation_region", "annotation_tss", "annotation_custom"
   )
 
   for (id in expected_ids) {
@@ -47,6 +45,17 @@ test_that("all core plot functions have registry entries", {
       id %in% names(av_plot_info),
       info = paste("Missing registry entry for plot:", id)
     )
+  }
+})
+
+test_that("multi-style registry entries carry a valid styles vector", {
+  multi_style <- c("enrichment", "comparison", "distribution", "target")
+  for (id in multi_style) {
+    styles <- av_plot_info[[id]]$styles
+    expect_true(is.character(styles) && length(styles) > 0,
+                info = paste("Entry", id, "missing a styles vector"))
+    expect_true(!is.null(names(styles)) && all(nzchar(names(styles))),
+                info = paste("Entry", id, "styles must be a named vector"))
   }
 })
 

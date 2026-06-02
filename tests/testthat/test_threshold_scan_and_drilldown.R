@@ -1,4 +1,4 @@
-# Tests for av_plot_threshold_scan() and av_plot_drilldown().
+# Tests for av_plot_enrichment(style = "threshold_scan") and the drilldown pattern.
 
 .ts_mock_obj <- function() {
   # 30 variants: 10 per output_type. CAGE is enriched at high quantile scores,
@@ -20,12 +20,12 @@
                               filter_history = list()))
 }
 
-# --- av_plot_threshold_scan ---
+# --- threshold_scan ---
 
-test_that("av_plot_threshold_scan returns a ggplot with one trajectory per group", {
+test_that("av_plot_enrichment (threshold_scan) returns a ggplot with one trajectory per group", {
   obj <- .ts_mock_obj()
   ths <- seq(0.5, 0.9, 0.1)
-  p <- av_plot_threshold_scan(obj, thresholds = ths)
+  p <- av_plot_enrichment(obj, style = "threshold_scan", thresholds = ths)
 
   expect_s3_class(p, "ggplot")
   expect_equal(unique(p$data$threshold), ths)
@@ -33,78 +33,32 @@ test_that("av_plot_threshold_scan returns a ggplot with one trajectory per group
                   c("CAGE", "DNASE", "CHIP_HISTONE"))
 })
 
-test_that("av_plot_threshold_scan respects top_n", {
+test_that("av_plot_enrichment (threshold_scan) respects top_n", {
   obj <- .ts_mock_obj()
-  p <- av_plot_threshold_scan(obj, thresholds = c(0.5, 0.7, 0.9), top_n = 1)
+  p <- av_plot_enrichment(obj, style = "threshold_scan",
+                          thresholds = c(0.5, 0.7, 0.9), scan_top_n = 1)
   expect_equal(length(unique(p$data$group)), 1L)
 })
 
-test_that("av_plot_threshold_scan errors on missing group_by column", {
+test_that("av_plot_enrichment (threshold_scan) errors on missing group_by column", {
   obj <- .ts_mock_obj()
   expect_error(
-    av_plot_threshold_scan(obj, group_by = "nonexistent"),
+    av_plot_enrichment(obj, style = "threshold_scan", group_by = "nonexistent"),
     "not found"
   )
 })
 
-test_that("av_plot_threshold_scan errors on empty thresholds", {
+test_that("av_plot_enrichment (threshold_scan) errors on empty thresholds", {
   obj <- .ts_mock_obj()
-  expect_error(av_plot_threshold_scan(obj, thresholds = numeric(0)),
+  expect_error(av_plot_enrichment(obj, style = "threshold_scan", thresholds = numeric(0)),
                "non-empty numeric")
 })
 
-# --- av_plot_drilldown ---
+# --- drilldown pattern ---
 
-test_that("av_plot_drilldown returns a ggplot for each drilldown type", {
+test_that("drilldown pattern (av_subset |> av_plot_distribution) returns a ggplot", {
   obj <- .ts_mock_obj()
-  for (kind in c("directionality", "ridges", "ranking", "ecdf")) {
-    p <- av_plot_drilldown(obj,
-                           outer_group_by = "output_type",
-                           outer_value = "CAGE",
-                           inner_group_by = "biosample_name",
-                           drilldown = kind)
-    expect_s3_class(p, "ggplot")
-  }
-})
-
-test_that("av_plot_drilldown caption records the outer filter and sample size", {
-  obj <- .ts_mock_obj()
-  p <- av_plot_drilldown(obj,
-                         outer_group_by = "output_type",
-                         outer_value = "CAGE",
-                         inner_group_by = "biosample_name",
-                         drilldown = "ridges")
-  expect_true(grepl("output_type == CAGE", p$labels$caption))
-  expect_true(grepl("n = 10", p$labels$caption))
-})
-
-test_that("av_plot_drilldown errors on unknown outer_value", {
-  obj <- .ts_mock_obj()
-  expect_error(
-    av_plot_drilldown(obj,
-                      outer_group_by = "output_type",
-                      outer_value = "GHOST"),
-    "GHOST"
-  )
-})
-
-test_that("av_plot_drilldown errors on unknown outer_group_by column", {
-  obj <- .ts_mock_obj()
-  expect_error(
-    av_plot_drilldown(obj,
-                      outer_group_by = "nonexistent",
-                      outer_value = "x"),
-    "not found"
-  )
-})
-
-test_that("av_plot_drilldown errors on unknown drilldown choice", {
-  obj <- .ts_mock_obj()
-  expect_error(
-    av_plot_drilldown(obj,
-                      outer_group_by = "output_type",
-                      outer_value = "CAGE",
-                      drilldown = "scatter"),
-    "must be one of"
-  )
+  p <- av_subset(obj, .data[["output_type"]] == "CAGE") |>
+    av_plot_distribution(style = "boxplots", group_by = "biosample_name")
+  expect_s3_class(p, "ggplot")
 })

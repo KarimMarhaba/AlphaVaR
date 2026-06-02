@@ -18,78 +18,47 @@ av_plot_info <- list(
 
   # --- Distribution Plots (06_viz_distribution.R) ---
 
-  ridges = list(
+  distribution = list(
     title = "Score Distributions",
+    styles = c(
+      density        = "Density",
+      ecdf           = "Cumulative (ECDF)",
+      directionality = "Directionality",
+      ridges         = "Ridges",
+      boxplots       = "Ranked Boxplots",
+      calibration    = "Raw vs Quantile"
+    ),
     desc = paste(
-      "Ridge plot showing the probability density of variant effect scores",
-      "for each group (e.g., tissue or modality) as stacked ridgelines.",
-      "Groups are sorted by median score to reveal systematic shifts."
+      "Single-score distribution views over the raw data, stratified by a",
+      "grouping column. Density and ridges show distribution shape; the ECDF",
+      "shows cumulative behaviour; ranked boxplots order groups by median with a",
+      "global-median reference; directionality shows the signed loss/gain",
+      "balance; calibration plots raw against quantile score to expose",
+      "saturation."
     ),
     interpretation = paste(
-      "Groups shifted to the right have systematically higher impact scores.",
-      "A broad distribution indicates heterogeneous effects within a group,",
-      "while a narrow peak suggests consistent behavior. If the fill gradient",
-      "intensifies towards the right, there is an enrichment of high-impact",
-      "variants in that group."
-    )
-  ),
-
-  ranking = list(
-    title = "Effect Size Ranking",
-    desc = paste(
-      "Boxplot displaying variant effect scores per group, sorted by",
-      "median value. A global median reference line (red dashed) allows",
-      "comparison of each group against the overall dataset."
-    ),
-    interpretation = paste(
-      "Groups above the red reference line have above-average impact scores.",
-      "The box spans the interquartile range (IQR, 25th-75th percentile).",
-      "Whiskers extend to 1.5x IQR. Outliers beyond whiskers represent",
-      "individual extreme variants. A compressed box with many outliers",
-      "suggests a skewed distribution with a few high-impact variants."
-    )
-  ),
-
-  ecdf = list(
-    title = "Cumulative Score Distribution",
-    desc = paste(
-      "Empirical Cumulative Distribution Function (ECDF) showing the",
-      "proportion of variants at or below each score value. Each curve",
-      "represents one group (e.g., tissue, modality)."
-    ),
-    interpretation = paste(
-      "A curve shifted to the right indicates that group has systematically",
-      "higher scores. The vertical separation between curves at any score",
-      "threshold shows the difference in proportion of variants exceeding",
-      "that threshold. Crossing curves suggest non-uniform effects across",
-      "the score range."
-    )
-  ),
-
-  directionality = list(
-    title = "Effect Directionality Distribution",
-    desc = paste(
-      "Histogram of raw scores (not absolute) showing the balance between",
-      "loss-of-function (negative, red) and gain-of-function (positive, green)",
-      "effects. Faceted by group to compare directional patterns."
-    ),
-    interpretation = paste(
-      "A symmetric distribution centered around zero suggests balanced",
-      "regulatory effects. A skew towards negative values indicates",
-      "predominantly repressive effects (loss of chromatin accessibility,",
-      "reduced expression). A skew towards positive values indicates",
-      "predominantly activating effects. Tissue-specific asymmetry may",
-      "reveal lineage-specific regulatory logic."
+      "Groups shifted to the right (or above the global-median line) carry",
+      "systematically higher impact scores; broad shapes mean heterogeneous",
+      "effects. In directionality, a skew towards negative values is repressive",
+      "and positive is activating. In calibration, points stacked at the",
+      "saturation band (|quantile| > 0.99) but spread horizontally mark variants",
+      "where the raw score, not the quantile, carries the magnitude."
     )
   ),
 
   comparison = list(
     title = "Differential Score Comparison",
+    styles = c(
+      effect_size = "Effect-size forest",
+      boxplots    = "Boxplots",
+      ridges      = "Ridges"
+    ),
     desc = paste(
-      "Side-by-side boxplots comparing variant effect scores between two",
-      "or more groups for the top differentially affected items (genes,",
-      "regions). Significance stars indicate Benjamini-Hochberg adjusted",
-      "p-values from Wilcoxon or Kruskal-Wallis tests."
+      "Differential effects across groups for the top affected items (genes,",
+      "regions). The default effect_size style is a lollipop forest of per-item",
+      "median differences; boxplots and ridges show the underlying score",
+      "distributions side by side. Significance stars indicate Benjamini-Hochberg",
+      "adjusted p-values from Wilcoxon or Kruskal-Wallis tests."
     ),
     interpretation = paste(
       "Items labeled with *** (p < 0.001) show the strongest differential",
@@ -100,112 +69,51 @@ av_plot_info <- list(
     )
   ),
 
-  prioritization = list(
-    title = "Region Prioritization Analysis",
+  target = list(
+    title = "Target vs Background",
+    styles = c(
+      violin  = "Violin",
+      ecdf    = "Cumulative (ECDF)",
+      density = "Density"
+    ),
     desc = paste(
-      "Compares the distribution of variant scores inside vs. outside an",
-      "annotated genomic region (e.g., HARs, enhancers). Displays either",
-      "a violin plot or ECDF with a Wilcoxon p-value annotation."
+      "Compares the score distribution of a target group (a logical region",
+      "column, a gene, or any single categorical level) against the background",
+      "of all other variants. The violin shows medians and spread, the ECDF",
+      "shows cumulative ranking, and the density shows distributional overlap.",
+      "A cached Wilcoxon one-vs-rest p-value is annotated."
     ),
     interpretation = paste(
-      "A significant p-value (< 0.05) with higher median inside the region",
-      "suggests that variants in the annotated region have stronger predicted",
-      "effects than background. This supports functional relevance of the",
-      "region. The violin width shows the density of variants at each score",
-      "level, revealing whether the signal comes from many moderate variants",
-      "or a few extreme ones."
+      "A significant p-value with a higher target median indicates the target",
+      "group carries stronger predicted effects than background, supporting its",
+      "functional relevance. The violin width and density shape reveal whether",
+      "the signal comes from many moderate variants or a few extreme ones."
     )
   ),
 
-  threshold_scan = list(
-    title = "Enrichment Threshold Sensitivity",
+  enrichment = list(
+    title = "Enrichment Analysis",
+    styles = c(
+      bar            = "Significance Bars",
+      volcano        = "Volcano (effect vs. significance)",
+      threshold_scan = "Threshold Sensitivity"
+    ),
     desc = paste(
-      "Iterates Fisher enrichment over a sequence of quantile-score thresholds",
-      "and plots the log2(OR) trajectory per group. Each line shows how a",
-      "group's enrichment signal moves as the hit/non-hit cutoff shifts."
+      "Fisher's-Exact-Test enrichment across groups, shown three ways.",
+      "Bars rank groups by -log10(adj. P), coloured by enrichment direction.",
+      "The volcano plots Log2 Odds Ratio against -log10(adj. P) with point",
+      "size for group size. The threshold scan sweeps the hit/non-hit quantile",
+      "cutoff and traces each group's log2(OR)."
     ),
     interpretation = paste(
-      "Flat trajectories indicate threshold-robust enrichment: the group is",
-      "consistently over- or under-represented across stringency levels.",
-      "Steeply rising or falling curves indicate that the enrichment depends",
-      "on where the cutoff is placed, and any single-threshold result for that",
-      "group should be reported with the sensitivity caveat. Lines crossing",
-      "y = 0 flip from enrichment to depletion (or vice versa) as the cutoff",
-      "changes."
+      "Bars/points beyond the significance line are enriched or depleted",
+      "(red = more high-scoring variants than expected, blue = fewer). In the",
+      "volcano, large points have more statistical power; labelled points are",
+      "the top hits. In the threshold scan, flat trajectories indicate",
+      "threshold-robust enrichment, while steeply rising or falling curves mean",
+      "the signal depends on where the cutoff is placed."
     )
   ),
-
-  drilldown = list(
-    title = "Drill-Down Plot",
-    desc = paste(
-      "Filters the dataset to one level of an outer grouping (e.g., one",
-      "output_type) and re-runs a distribution plot with a finer inner",
-      "grouping (e.g., biosample_name)."
-    ),
-    interpretation = paste(
-      "Use to inspect the composition of a single category seen in a",
-      "top-level plot. A loss/gain imbalance, score-distribution shift, or",
-      "outlier sub-group visible at the inner grouping localises the signal",
-      "that the outer plot only shows in aggregate."
-    )
-  ),
-
-  # --- Enrichment Plots (06_viz_enrichment.R) ---
-
-  volcano = list(
-    title = "Enrichment Volcano Plot",
-    desc = paste(
-      "Visualizes Fisher's Exact Test results for each group. X-axis shows",
-      "the Log2 Odds Ratio (effect size), Y-axis shows -log10(adj. P-value)",
-      "(statistical significance). Point size reflects the number of",
-      "variants per group. Color encodes direction (Enriched/Depleted)",
-      "gated by significance threshold."
-    ),
-    interpretation = paste(
-      "Points above the dashed horizontal line are statistically significant",
-      "(adj. P < threshold). Red points (Enriched) have more high-scoring",
-      "variants than expected; blue points (Depleted) have fewer. Grey points",
-      "are not significant. Large points represent groups with many variants,",
-      "increasing statistical power. Labeled points are the top hits."
-    )
-  ),
-
-  enrichment_bar = list(
-    title = "Enrichment Significance",
-    desc = paste(
-      "Horizontal bar chart ranking all groups (e.g., tissues, modalities)",
-      "by their enrichment significance from Fisher's Exact Test.",
-      "Bar length shows -log10(adj. P-value). Color encodes direction:",
-      "red = enriched for high-scoring variants, blue = depleted."
-    ),
-    interpretation = paste(
-      "Bars extending beyond the dashed vertical line are statistically",
-      "significant (adj. P < threshold). Longer bars indicate stronger",
-      "statistical evidence. Red bars represent groups with more high-impact",
-      "variants than expected by chance; blue bars have fewer. This plot is",
-      "the primary tool for identifying which tissues or assays show the",
-      "strongest enrichment signal."
-    )
-  ),
-
-  score_hybrid = list(
-    title = "Hybrid Score Comparison",
-    desc = paste(
-      "Scatterplot comparing quantile scores (Y-axis, bounded) against raw",
-      "scores (X-axis, unbounded). Reveals saturation artifacts where the",
-      "quantile score plateaus but raw scores continue to diverge."
-    ),
-    interpretation = paste(
-      "Points clustered at the top (quantile ~ 1.0) but spread horizontally",
-      "indicate saturation: the quantile score cannot distinguish between",
-      "strong and extremely strong effects. Red-highlighted points are in",
-      "the saturation zone (|quantile| > 0.99). For these variants, the raw",
-      "score is more informative. A tight diagonal relationship suggests",
-      "that quantile scores are sufficient for ranking."
-    )
-  ),
-
-  # --- Genome Plots (07_viz_genome.R) ---
 
   locus = list(
     title = "Genomic Locus View",
@@ -289,51 +197,14 @@ av_plot_info <- list(
       "falls within each custom region. A high overlap rate with a specific",
       "region class (e.g., HARs) suggests that the scored interval may be",
       "functionally relevant in the context of that annotation. Use",
-      "av_plot_prioritization() to test whether scores differ inside vs.",
+      "av_plot_target() to test whether scores differ inside vs.",
       "outside these regions."
     )
   ),
 
   # --- QC Plots (02_qc.R) ---
 
-  qc_dist = list(
-    title = "Score Distribution",
-    desc = paste(
-      "QC histogram or density plot of the active score distribution across",
-      "all entries. The plot reflects the currently active score mode",
-      "(quantile or raw). Used for quality control to identify artifacts,",
-      "batch effects, or unexpected distributional patterns."
-    ),
-    interpretation = paste(
-      "A roughly symmetric distribution centered near zero is expected for",
-      "most genomic assays. Heavy tails indicate the presence of extreme",
-      "variants. A bimodal distribution may suggest batch effects or mixed",
-      "data sources. Peaks at the boundaries (0 or 1 for quantile scores)",
-      "indicate saturation and warrant investigation with the hybrid score",
-      "plot."
-    )
-  ),
-
-  gene_vs_background = list(
-    title = "Gene vs Locus Background",
-    desc = paste(
-      "Density overlay comparing the score distribution of a selected gene",
-      "against all other variants in the dataset (locus background).",
-      "The Fisher enrichment p-value is annotated in the plot area."
-    ),
-    interpretation = paste(
-      "If the gene's distribution (colored) is shifted to the right of the",
-      "background (gray), this gene harbors variants with systematically",
-      "higher impact scores than the locus average. A significant p-value",
-      "(adj. P < 0.05) confirms that this enrichment is unlikely due to",
-      "chance. A broad gene distribution with a long right tail suggests",
-      "a few extreme variants driving the signal."
-    )
-  ),
-
-  # --- Causal Prioritization Plots (06_viz_causal_prioritization.R) ---
-
-  pleiotropy_impact = list(
+  specificity = list(
     title = "Variant Impact vs. Specificity",
     desc = paste(
       "Scatter plot comparing the maximum absolute regulatory impact score",
@@ -352,21 +223,20 @@ av_plot_info <- list(
     )
   ),
 
-  tissue_enrichment = list(
-    title = "Tissue Enrichment by Biosample",
+  index = list(
+    title = "AlphaVaR Index Ranking",
     desc = paste(
-      "Horizontal bar chart ranking the top 20 tissues/biosamples by their",
-      "enrichment significance from Fisher's Exact Test (BH-adjusted p-value).",
-      "Bars extending beyond the dashed line are statistically significant.",
-      "Red bars = enriched for high-scoring variants; grey bars = not significant."
+      "Horizontal bar chart ranking the top variants by their composite",
+      "AlphaVaR Index, the final prioritization score that combines regulatory",
+      "impact, tissue specificity, and gene-evidence tier. Bars are coloured by",
+      "evidence tier."
     ),
     interpretation = paste(
-      "Significantly enriched tissues are those in which variants show",
-      "systematically higher regulatory impact than expected by chance.",
-      "A strong signal in a specific tissue type (e.g., brain cortex) can",
-      "help narrow down the causal tissue context for the variant. Short,",
-      "grey bars indicate tissues with no detectable enrichment at the",
-      "given sample size."
+      "The longest bars are the highest-priority candidate variants for",
+      "follow-up. Tier 1 (Direct) variants carry direct gene-score evidence;",
+      "Tier 2 (Distal) variants rely on proximity-based target-gene assignment",
+      "and warrant more caution at the same index value. The subtitle reports",
+      "how many of the total variants are shown."
     )
   )
 )

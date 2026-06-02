@@ -27,6 +27,17 @@ paper/*.pdf
 
 # Large data files and generated R objects (not tracked in git)
 inst/extdata/archive/
+inst/extdata/bcl11a_rs1427407_scores.csv
 paper/figures/*.rds
 /doc/
 /Meta/
+paper/style_analysis/corpus/
+paper/style_analysis/.appnotes_cache.json
+paper/style_analysis/build_corpus.log
+paper/style_analysis/download_corpus.log
+# Generated style-analysis pipeline outputs (regenerable from the corpus + .py scripts)
+paper/style_analysis/corpus.tsv
+paper/style_analysis/all_extractions.json
+paper/style_analysis/download_errors.tsv
+paper/style_analysis/extractions/
+paper/style_analysis/shards/

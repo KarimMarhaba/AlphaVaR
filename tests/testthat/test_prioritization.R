@@ -1,8 +1,7 @@
 # Tests for Region Annotation & Prioritization Visualization
 # Region comparison is computed by av_compare_target() in R/10_comparison.R
 # and cached in $stats$comparisons[[paste0(region_col, "_vs_rest")]].
-# av_plot_prioritization requires a precomputed comparison and does not
-# auto-compute.
+# av_plot_target requires a precomputed comparison and does not auto-compute.
 
 # --- Test Fixtures ---
 .create_mock_obj_with_regions <- function() {
@@ -60,51 +59,51 @@ test_that("av_annotate_regions handles edge cases correctly", {
   expect_equal(sum(res$data$in_empty), 0)
 })
 
-# --- av_plot_prioritization Tests (refactored: region_col parameter) ---
+# --- av_plot_target Tests (refactored from av_plot_prioritization) ---
 
-test_that("av_plot_prioritization creates a valid ggplot object", {
+test_that("av_plot_target creates a valid ggplot object", {
   obj <- .create_mock_obj_with_regions()
   regions <- .create_mock_regions()
   obj <- av_annotate_regions(obj, regions = regions, label = "is_HAR")
   obj <- av_compare_target(obj, target_col = "is_HAR")
 
-  p <- av_plot_prioritization(obj, region_col = "is_HAR")
+  p <- av_plot_target(obj, target_col = "is_HAR", style = "violin")
 
   expect_s3_class(p, "gg")
   expect_s3_class(p, "ggplot")
 })
 
-test_that("av_plot_prioritization supports violin plot type", {
+test_that("av_plot_target supports violin plot type", {
   obj <- .create_mock_obj_with_regions()
   regions <- .create_mock_regions()
   obj <- av_annotate_regions(obj, regions = regions, label = "is_HAR")
   obj <- av_compare_target(obj, target_col = "is_HAR")
 
-  p <- av_plot_prioritization(obj, region_col = "is_HAR", plot_type = "violin")
+  p <- av_plot_target(obj, target_col = "is_HAR", style = "violin")
 
   expect_s3_class(p, "ggplot")
   layers <- sapply(p$layers, function(l) class(l$geom)[1])
   expect_true("GeomViolin" %in% layers)
 })
 
-test_that("av_plot_prioritization supports ECDF plot type", {
+test_that("av_plot_target supports ECDF plot type", {
   obj <- .create_mock_obj_with_regions()
   regions <- .create_mock_regions()
   obj <- av_annotate_regions(obj, regions = regions, label = "is_HAR")
   obj <- av_compare_target(obj, target_col = "is_HAR")
 
-  p <- av_plot_prioritization(obj, region_col = "is_HAR", plot_type = "ecdf")
+  p <- av_plot_target(obj, target_col = "is_HAR", style = "ecdf")
 
   expect_s3_class(p, "ggplot")
 })
 
-test_that("av_plot_prioritization displays p-value on plot", {
+test_that("av_plot_target displays p-value on plot", {
   obj <- .create_mock_obj_with_regions()
   regions <- .create_mock_regions()
   obj <- av_annotate_regions(obj, regions = regions, label = "is_HAR")
   obj <- av_compare_target(obj, target_col = "is_HAR")
 
-  p <- av_plot_prioritization(obj, region_col = "is_HAR", show_pvalue = TRUE)
+  p <- av_plot_target(obj, target_col = "is_HAR", style = "violin", show_pvalue = TRUE)
 
   expect_true(
     grepl("p", p$labels$subtitle, ignore.case = TRUE) ||
@@ -112,49 +111,48 @@ test_that("av_plot_prioritization displays p-value on plot", {
   )
 })
 
-test_that("av_plot_prioritization errors on missing region_col", {
+test_that("av_plot_target errors on missing target_col", {
   obj <- .create_mock_obj_with_regions()
 
   expect_error(
-    av_plot_prioritization(obj, region_col = "nonexistent"),
+    av_plot_target(obj, target_col = "nonexistent"),
     "not found"
   )
 })
 
-test_that("av_plot_prioritization errors on non-logical region_col", {
+test_that("av_plot_target errors on non-logical target_col without stats", {
   obj <- .create_mock_obj_with_regions()
 
   expect_error(
-    av_plot_prioritization(obj, region_col = "output_type"),
-    "logical|boolean"
+    av_plot_target(obj, target_col = "output_type")
   )
 })
 
-test_that("av_plot_prioritization uses custom colors", {
+test_that("av_plot_target uses custom colors", {
   obj <- .create_mock_obj_with_regions()
   regions <- .create_mock_regions()
   obj <- av_annotate_regions(obj, regions = regions, label = "is_HAR")
   obj <- av_compare_target(obj, target_col = "is_HAR")
 
-  p <- av_plot_prioritization(obj, region_col = "is_HAR",
-                               inside_color = "#FF0000", outside_color = "#0000FF")
+  p <- av_plot_target(obj, target_col = "is_HAR", style = "violin",
+                      target_color = "#FF0000", bg_color = "#0000FF")
 
   expect_s3_class(p, "ggplot")
 })
 
-test_that("av_plot_prioritization handles abs_score parameter", {
+test_that("av_plot_target handles abs_score parameter", {
   obj <- .create_mock_obj_with_regions()
   regions <- .create_mock_regions()
   obj <- av_annotate_regions(obj, regions = regions, label = "is_HAR")
   obj <- av_compare_target(obj, target_col = "is_HAR")
 
-  p_abs <- av_plot_prioritization(obj, region_col = "is_HAR", abs_score = TRUE)
-  p_raw <- av_plot_prioritization(obj, region_col = "is_HAR", abs_score = FALSE)
+  p_abs <- av_plot_target(obj, target_col = "is_HAR", style = "violin", abs_score = TRUE)
+  p_raw <- av_plot_target(obj, target_col = "is_HAR", style = "violin", abs_score = FALSE)
 
   expect_s3_class(p_abs, "ggplot")
   expect_s3_class(p_raw, "ggplot")
   expect_true(p_abs$labels$y != p_raw$labels$y ||
-                grepl("Absolute", p_abs$labels$y, ignore.case = TRUE))
+                grepl("absolute", p_abs$labels$y, ignore.case = TRUE))
 })
 
 # --- Integration Test ---
@@ -168,7 +166,7 @@ test_that("Full prioritization workflow works end-to-end", {
 
   obj <- av_compare_target(obj, target_col = "is_HAR")
 
-  p <- av_plot_prioritization(obj, region_col = "is_HAR", plot_type = "violin")
+  p <- av_plot_target(obj, target_col = "is_HAR", style = "violin")
   expect_s3_class(p, "ggplot")
 
   # Verify subtitle contains statistical info

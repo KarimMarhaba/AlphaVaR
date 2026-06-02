@@ -74,34 +74,14 @@
 }
 
 
-#' Plot Score Distributions (Ridge Plot)
+#' Ridge distribution (av_plot_distribution style "ridges")
 #'
-#' Creates a ridge plot (joyplot) of variant scores per group, with groups
-#' sorted by their score median.
-#' Uses the active score column (quantile or raw) set via av_set_active_score().
-#'
-#' @param obj An \code{AlphaVarSet} object.
-#' @param abs_score Logical. If TRUE (default), uses absolute scores.
-#' @param group_by Character. Column name to group by (default "output_type").
-#'   Can be any categorical column in the data (e.g., "gene_name",
-#'   "biosample_name").
-#' @param filter_groups Character vector. Optional subset of groups to display.
-#'   If NULL (default), all groups are shown. Unknown values trigger a warning
-#'   and are ignored.
-#' @param drop_na Logical. If TRUE (default), drops rows with NA in
-#'   \code{group_by} or the active score column.
-#' @return A ggplot object.
-#' @eval AlphaVaR:::av_doc_plot_info("ridges")
+#' @keywords internal
+#' @noRd
 #' @importFrom ggplot2 ggplot aes labs scale_fill_viridis_c scale_y_discrete
 #' @importFrom ggridges geom_density_ridges_gradient
 #' @importFrom dplyr count
-#' @export
-#' @examples
-#' example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
-#' obj <- av_import_csv(example_file)
-#' av_plot_ridges(obj)
-#' av_plot_ridges(obj, group_by = "gene_name", filter_groups = c("NPAS3", "FOXP2", "SHANK3"))
-av_plot_ridges <- function(obj, abs_score = TRUE, group_by = "output_type", filter_groups = NULL, drop_na = TRUE) {
+.av_dist_ridges <- function(obj, abs_score = TRUE, group_by = "output_type", filter_groups = NULL, drop_na = TRUE) {
   plot_dat <- .av_prep_distribution_data(
     obj, group_by = group_by, abs_score = abs_score,
     filter_groups = filter_groups, drop_na = drop_na
@@ -139,42 +119,18 @@ av_plot_ridges <- function(obj, abs_score = TRUE, group_by = "output_type", filt
     av_theme_alpha()
 }
 
-#' Plot Ranked Boxplots
+#' Ranked boxplots (av_plot_distribution style "boxplots")
 #'
-#' Displays boxplots of scores, sorted by group score median.
-#' Uses the active score column (quantile or raw) set via av_set_active_score().
-#' Supports customizable orientation and optional jitter overlay.
-#'
-#' @param obj An \code{AlphaVarSet} object.
-#' @param abs_score Logical. Use absolute scores (default TRUE).
-#' @param group_by Character. Column name to group by (default "output_type").
-#'   Can be any categorical column in the data (e.g., "gene_name",
-#'   "biosample_name").
-#' @param filter_groups Character vector. Optional subset of groups to display.
-#'   Unknown values trigger a warning and are ignored.
-#' @param orientation Character. One of "horizontal" (default, coord_flip) or
-#'   "vertical".
-#' @param add_jitter Logical. If TRUE, overlay jittered points on boxplots
-#'   (default FALSE). When more than 2000 rows are plotted, a reproducible
-#'   sample of 2000 is drawn so the renderer doesn't stall.
-#' @param drop_na Logical. If TRUE (default), drops rows with NA in
-#'   \code{group_by} or the active score column.
-#' @return A ggplot object.
-#' @eval AlphaVaR:::av_doc_plot_info("ranking")
+#' @keywords internal
+#' @noRd
 #' @importFrom ggplot2 ggplot aes geom_boxplot geom_jitter geom_hline coord_flip
 #'   scale_fill_viridis_d scale_x_discrete labs theme element_text
 #' @importFrom dplyr count slice_sample
 #' @importFrom rlang arg_match
-#' @export
-#' @examples
-#' example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
-#' obj <- av_import_csv(example_file)
-#' av_plot_ranking(obj)
-#' av_plot_ranking(obj, orientation = "vertical", add_jitter = TRUE)
-av_plot_ranking <- function(obj, abs_score = TRUE, group_by = "output_type",
-                            filter_groups = NULL,
-                            orientation = c("horizontal", "vertical"),
-                            add_jitter = FALSE, drop_na = TRUE) {
+.av_dist_ranking <- function(obj, abs_score = TRUE, group_by = "output_type",
+                             filter_groups = NULL,
+                             orientation = c("horizontal", "vertical"),
+                             add_jitter = FALSE, drop_na = TRUE) {
   orientation <- rlang::arg_match(orientation)
 
   plot_dat <- .av_prep_distribution_data(
@@ -234,36 +190,14 @@ av_plot_ranking <- function(obj, abs_score = TRUE, group_by = "output_type",
   p
 }
 
-#' Plot Cumulative Distribution (ECDF)
+#' Cumulative distribution (av_plot_distribution style "ecdf")
 #'
-#' Creates an empirical cumulative distribution function (ECDF) plot to compare
-#' score distributions across groups. Useful for detecting shifts in score saturation.
-#' Uses the active score column (quantile or raw) set via av_set_active_score().
-#'
-#' When wrapped with \code{plotly::ggplotly()}, hovering over a line shows the
-#' modality name, score value, and cumulative probability.
-#'
-#' @param obj An \code{AlphaVarSet} object.
-#' @param abs_score Logical. If TRUE (default), uses absolute scores.
-#' @param group_by Character. Column name to group/color by (default
-#'   "output_type"). Can be any categorical column in the data (e.g.,
-#'   "gene_name", "biosample_name").
-#' @param filter_groups Character vector. Optional subset of groups to display.
-#'   Unknown values trigger a warning and are ignored.
-#' @param drop_na Logical. If TRUE (default), drops rows with NA in
-#'   \code{group_by} or the active score column.
-#' @return A ggplot object.
-#' @eval AlphaVaR:::av_doc_plot_info("ecdf")
+#' @keywords internal
+#' @noRd
 #' @importFrom ggplot2 ggplot aes stat_ecdf scale_color_viridis_d
 #'   labs guide_legend
-#' @export
-#' @examples
-#' example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
-#' obj <- av_import_csv(example_file)
-#' av_plot_ecdf(obj)
-#' av_plot_ecdf(obj, group_by = "gene_name", filter_groups = c("NPAS3", "FOXP2"))
-av_plot_ecdf <- function(obj, abs_score = TRUE, group_by = "output_type",
-                         filter_groups = NULL, drop_na = TRUE) {
+.av_dist_ecdf <- function(obj, abs_score = TRUE, group_by = "output_type",
+                          filter_groups = NULL, drop_na = TRUE) {
   plot_dat <- .av_prep_distribution_data(
     obj, group_by = group_by, abs_score = abs_score,
     filter_groups = filter_groups, drop_na = drop_na
@@ -291,42 +225,18 @@ av_plot_ecdf <- function(obj, abs_score = TRUE, group_by = "output_type",
 }
 
 
-#' Plot Score Directionality
+#' Directionality histogram (av_plot_distribution style "directionality")
 #'
-#' Creates a visualization of signed scores to show the direction of variant
-#' effects (Loss vs Gain). Uses a diverging color scale. Reads the active score
-#' column (quantile or raw) set via av_set_active_score() — both can carry sign
-#' under AlphaGenome's two-tailed quantile convention.
+#' Signed scores (abs_score forced FALSE) so loss/gain balance is preserved.
 #'
-#' @param obj An \code{AlphaVarSet} object.
-#' @param group_by Character. Column to facet by (default "output_type"). Can
-#'   be any categorical column in the data.
-#' @param filter_groups Character vector. Optional subset of groups to display.
-#'   Unknown values trigger a warning and are ignored.
-#' @param loss_color Color for loss-of-function effects (default "#B22222" red).
-#' @param gain_color Color for gain-of-function effects (default "#2E8B57" green).
-#'
-#' @return A ggplot object.
-#'
-#' @details
-#' This plot is useful for understanding the balance of activating vs repressing
-#' effects in your dataset. Negative scores indicate loss/repression, positive
-#' scores indicate gain/activation. When the facet contains more than one
-#' panel, the subtitle is prefixed with "Global:" because the loss/gain counts
-#' aggregate across all panels.
-#'
-#' @eval AlphaVaR:::av_doc_plot_info("directionality")
+#' @keywords internal
+#' @noRd
 #' @importFrom ggplot2 ggplot aes geom_histogram scale_fill_gradient2 facet_wrap
 #'   labs theme geom_vline scale_y_continuous label_wrap_gen element_text
-#' @export
-#' @examples
-#' example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
-#' obj <- av_import_csv(example_file)
-#' av_plot_directionality(obj)
-av_plot_directionality <- function(obj, group_by = "output_type",
-                                   filter_groups = NULL,
-                                   loss_color = "#B22222",
-                                   gain_color = "#2E8B57") {
+.av_dist_directionality <- function(obj, group_by = "output_type",
+                                    filter_groups = NULL,
+                                    loss_color = "#B22222",
+                                    gain_color = "#2E8B57") {
   plot_dat <- .av_prep_distribution_data(
     obj, group_by = group_by, abs_score = FALSE,
     filter_groups = filter_groups, drop_na = TRUE
@@ -385,7 +295,8 @@ av_plot_directionality <- function(obj, group_by = "output_type",
 #'
 #' @param obj An \code{AlphaVarSet} object with \code{$stats$comparisons} populated.
 #' @param label_top_n Integer. Number of top significant items to label (default 10).
-#' @param plot_type Character. One of "boxplot" (default) or "ridges".
+#' @param style Character. One of "effect_size" (default, a lollipop forest of
+#'   per-item median differences), "boxplots", or "ridges".
 #' @param sig_threshold Numeric. P-adjusted threshold for significance (default 0.05).
 #' @param comparison_name Character. Name of the comparison to plot. If NULL
 #'   (default), uses the first available comparison.
@@ -410,16 +321,17 @@ av_plot_directionality <- function(obj, group_by = "output_type",
 #' }
 #'
 #' @importFrom ggplot2 ggplot aes geom_boxplot geom_text facet_wrap labs
-#'   theme_minimal theme scale_fill_viridis_d element_text coord_flip
+#'   theme_minimal theme scale_fill_viridis_d scale_color_viridis_d element_text
+#'   coord_flip geom_point geom_segment geom_vline
 #' @importFrom dplyr filter mutate arrange desc slice_head left_join case_when
 #'   distinct pull select
 #' @eval AlphaVaR:::av_doc_plot_info("comparison")
 #' @export
 av_plot_comparison <- function(obj, label_top_n = 10,
-                               plot_type = c("boxplot", "ridges"),
+                               style = c("effect_size", "boxplots", "ridges"),
                                sig_threshold = 0.05, comparison_name = NULL) {
   validate_AlphaVarSet(obj)
-  plot_type <- rlang::arg_match(plot_type)
+  style <- rlang::arg_match(style)
 
   if (is.null(obj$stats$comparisons) || length(obj$stats$comparisons) == 0) {
     stop("No comparison statistics found. Run av_compare_groups() first.")
@@ -447,6 +359,47 @@ av_plot_comparison <- function(obj, label_top_n = 10,
          "' is missing the 'significance_stars' column. ",
          "Recompute with av_compare_groups().")
   }
+
+  # One-vs-rest comparisons (av_calc_shift sweep / av_compare_target) carry a
+  # per-group tidy keyed by `group` with no `item` stratification, so the
+  # item-faceted boxplot/ridge paths do not apply. Render the effect_size
+  # forest directly from the cached tidy; other styles point elsewhere.
+  if (!"item" %in% names(tidy)) {
+    if (style != "effect_size") {
+      stop(
+        "Comparison '", comparison_name, "' is one-vs-rest (no item ",
+        "stratification). Only style = \"effect_size\" applies here; use ",
+        "av_plot_distribution() for per-group distributions.",
+        call. = FALSE
+      )
+    }
+    forest_dat <- dplyr::arrange(tidy, median_diff)
+    forest_dat$group <- factor(forest_dat$group, levels = forest_dat$group)
+
+    return(
+      ggplot2::ggplot(forest_dat,
+                      ggplot2::aes(x = .data$median_diff, y = .data$group)) +
+        ggplot2::geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
+        ggplot2::geom_segment(
+          ggplot2::aes(x = 0, xend = .data$median_diff,
+                       y = .data$group, yend = .data$group),
+          color = "grey70"
+        ) +
+        ggplot2::geom_point(ggplot2::aes(color = .data$significance_stars), size = 3) +
+        ggplot2::geom_text(ggplot2::aes(label = .data$significance_stars),
+                           hjust = -0.4, size = .av_scaled_size(3)) +
+        ggplot2::scale_color_viridis_d(option = "plasma", begin = 0.2, end = 0.8) +
+        ggplot2::labs(
+          title    = "One-vs-Rest Effect Sizes",
+          subtitle = comp_result$method,
+          x        = "Median difference (group - rest)",
+          y        = NULL,
+          color    = "Significance"
+        ) +
+        av_theme_alpha()
+    )
+  }
+
   group_by_col <- params$group_by
   compare_by_col <- params$compare_by
   abs_score <- params$abs_score
@@ -535,7 +488,34 @@ av_plot_comparison <- function(obj, label_top_n = 10,
     )
   }
 
-  if (plot_type == "boxplot") {
+  if (style == "effect_size") {
+    # Lollipop forest of the per-item effect (max |median difference|) read
+    # from the cached tidy; item order and significance stars are reused.
+    forest_dat <- item_sig |>
+      dplyr::filter(item %in% items_to_plot) |>
+      dplyr::mutate(item = factor(item, levels = item_order))
+
+    p <- ggplot2::ggplot(forest_dat,
+                         ggplot2::aes(x = best_diff, y = item)) +
+      ggplot2::geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
+      ggplot2::geom_segment(
+        ggplot2::aes(x = 0, xend = best_diff, y = item, yend = item),
+        color = "grey70"
+      ) +
+      ggplot2::geom_point(ggplot2::aes(color = best_stars), size = 3) +
+      ggplot2::geom_text(ggplot2::aes(label = best_stars), hjust = -0.4,
+                         size = .av_scaled_size(3)) +
+      ggplot2::scale_color_viridis_d(option = "plasma", begin = 0.2, end = 0.8) +
+      ggplot2::labs(
+        title = "Differential Effect Sizes",
+        subtitle = subtitle_text,
+        x = "Max |median difference|",
+        y = NULL,
+        color = "Significance",
+        caption = caption_text
+      ) +
+      av_theme_alpha()
+  } else if (style == "boxplots") {
     p <- ggplot2::ggplot(plot_dat,
                          ggplot2::aes(x = item_label, y = val, fill = group)) +
       ggplot2::geom_boxplot(alpha = 0.8, outlier.size = 0.5) +
@@ -575,27 +555,28 @@ av_plot_comparison <- function(obj, label_top_n = 10,
 
 #' Plot Target vs Background Score Distribution
 #'
-#' Generic plot showing variant scores from a target group versus the
-#' background (all other variants). Target membership is defined by either a
-#' logical column (e.g., \code{is_HAR}) or a value match on a categorical
-#' column (e.g., \code{gene_name == "FOXP2"}) — the same logic as
-#' \code{av_compare_target()}.
-#'
-#' Underlies \code{av_plot_prioritization()} (logical region columns) and
-#' \code{av_plot_gene_vs_background()} (gene match). Use directly for any
-#' other target partition. Reads the cached comparison from
-#' \code{obj$stats$comparisons[[<key>]]}; hard-errors if missing.
+#' Plot showing variant scores from a target group versus the background (all
+#' other variants). Target membership is defined by either a logical column
+#' (e.g., \code{is_HAR}) or a value match on a categorical column (e.g.,
+#' \code{gene_name == "FOXP2"}), the same logic as \code{av_compare_target()}.
+#' Reads the cached comparison from \code{obj$stats$comparisons[[<key>]]} and
+#' hard-errors if it is missing. Run \code{av_compare_target()} first.
 #'
 #' @param obj An \code{AlphaVarSet} with cached target comparison stats.
 #' @param target_col Character. Column name defining target membership.
 #' @param target_value Value to match against \code{target_col}. Default
 #'   \code{TRUE} for logical columns; for character/factor columns supply the
 #'   specific level (e.g., a gene symbol).
-#' @param plot_type Character. One of "violin" (default), "ecdf", or "density".
+#' @param style Character. One of "violin" (default), "ecdf", or "density".
 #' @param abs_score Logical. If TRUE (default), uses absolute scores.
 #' @param show_pvalue Logical. If TRUE (default), displays the cached p-value.
 #' @param target_color Color for the target group (default "#E41A1C").
 #' @param bg_color Color for the background (default "#377EB8").
+#' @param labels Optional named character vector to override the auto-derived
+#'   group labels, e.g. \code{c(target = "Inside ROI", background = "Outside")}.
+#'   When \code{NULL} (default), labels come from the column: logical columns
+#'   give \code{target_col} / "Not \code{target_col}", categorical columns give
+#'   \code{target_value} / "Background".
 #'
 #' @return A ggplot object.
 #'
@@ -603,24 +584,26 @@ av_plot_comparison <- function(obj, label_top_n = 10,
 #'   geom_density scale_fill_manual scale_color_manual labs theme annotate
 #'   element_text
 #' @importFrom rlang arg_match
+#' @eval AlphaVaR:::av_doc_plot_info("target")
 #' @export
 #' @examples
 #' \dontrun{
 #' obj <- av_compare_target(obj, target_col = "is_ROI")
-#' av_plot_target_vs_background(obj, target_col = "is_ROI")
+#' av_plot_target(obj, target_col = "is_ROI")
 #'
 #' obj <- av_compare_target(obj, target_col = "gene_name",
 #'                          target_value = "FOXP2")
-#' av_plot_target_vs_background(obj, target_col = "gene_name",
-#'                              target_value = "FOXP2", plot_type = "density")
+#' av_plot_target(obj, target_col = "gene_name",
+#'                target_value = "FOXP2", style = "density")
 #' }
-av_plot_target_vs_background <- function(obj, target_col, target_value = TRUE,
-                                         plot_type = c("violin", "ecdf", "density"),
-                                         abs_score = TRUE, show_pvalue = TRUE,
-                                         target_color = "#E41A1C",
-                                         bg_color = "#377EB8") {
+av_plot_target <- function(obj, target_col, target_value = TRUE,
+                           style = c("violin", "ecdf", "density"),
+                           abs_score = TRUE, show_pvalue = TRUE,
+                           target_color = "#E41A1C",
+                           bg_color = "#377EB8",
+                           labels = NULL) {
   validate_AlphaVarSet(obj)
-  plot_type <- rlang::arg_match(plot_type)
+  style <- rlang::arg_match(style)
 
   if (missing(target_col) || !target_col %in% names(obj$data)) {
     stop("Column '", target_col, "' not found in data.")
@@ -636,6 +619,11 @@ av_plot_target_vs_background <- function(obj, target_col, target_value = TRUE,
     key <- paste0(target_col, "=", target_value)
     target_label <- as.character(target_value)
     bg_label <- "Background"
+  }
+
+  if (!is.null(labels)) {
+    if (!is.null(labels[["target"]]))     target_label <- labels[["target"]]
+    if (!is.null(labels[["background"]])) bg_label     <- labels[["background"]]
   }
 
   rc <- obj$stats$comparisons[[key]]
@@ -659,7 +647,7 @@ av_plot_target_vs_background <- function(obj, target_col, target_value = TRUE,
   n_dropped <- n_before - nrow(dat)
   if (n_dropped > 0L) {
     rlang::warn(sprintf(
-      "av_plot_target_vs_background: dropped %d of %d rows with NA in '%s' or '%s'.",
+      "av_plot_target: dropped %d of %d rows with NA in '%s' or '%s'.",
       n_dropped, n_before, target_col, score_col
     ))
   }
@@ -710,7 +698,7 @@ av_plot_target_vs_background <- function(obj, target_col, target_value = TRUE,
   colors <- stats::setNames(c(bg_color, target_color),
                             c(bg_label, target_label))
 
-  if (plot_type == "violin") {
+  if (style == "violin") {
     p <- ggplot2::ggplot(dat,
                          ggplot2::aes(x = target_status, y = val,
                                       fill = target_status)) +
@@ -741,7 +729,7 @@ av_plot_target_vs_background <- function(obj, target_col, target_value = TRUE,
     return(p)
   }
 
-  if (plot_type == "ecdf") {
+  if (style == "ecdf") {
     return(
       ggplot2::ggplot(dat,
                       ggplot2::aes(x = val, color = target_status)) +
@@ -757,7 +745,7 @@ av_plot_target_vs_background <- function(obj, target_col, target_value = TRUE,
     )
   }
 
-  # density branch (default plot_type)
+  # density branch (default style)
   p <- ggplot2::ggplot(dat,
                        ggplot2::aes(x = val, fill = target_status)) +
     ggplot2::geom_density(alpha = 0.5, color = NA) +
@@ -782,168 +770,18 @@ av_plot_target_vs_background <- function(obj, target_col, target_value = TRUE,
 }
 
 
-#' Plot Region Prioritization Analysis
+#' Enrichment threshold sweep (av_plot_enrichment style "threshold_scan")
 #'
-#' Backwards-compatible wrapper around \code{av_plot_target_vs_background()}
-#' for logical region columns produced by \code{av_annotate_regions()}.
-#' Reads cached statistics from
-#' \code{$stats$comparisons[[paste0(region_col, "_vs_rest")]]}.
-#' Run \code{av_compare_target()} first.
+#' Sweeps the hit/non-hit quantile cutoff and traces each group's log2(OR).
+#' Uses av_calc_enrichment(return_only = TRUE) so obj$stats is never mutated.
 #'
-#' @param obj An \code{AlphaVarSet} object with a logical region column.
-#' @param region_col Character. Name of the logical column indicating region
-#'   membership (e.g., "is_ROI"). Required.
-#' @param plot_type Character. One of "violin" (default) or "ecdf".
-#' @param abs_score Logical. If TRUE (default), uses absolute scores.
-#' @param show_pvalue Logical. If TRUE (default), displays p-value on plot.
-#' @param inside_color Color for variants inside the region (default "#E41A1C").
-#' @param outside_color Color for variants outside the region (default "#377EB8").
-#'
-#' @return A ggplot object.
-#'
-#' @examples
-#' \dontrun{
-#' obj <- av_annotate_regions(obj, "ROIs.bed", label = "is_ROI")
-#' obj <- av_compare_target(obj, target_col = "is_ROI")
-#' av_plot_prioritization(obj, region_col = "is_ROI")
-#' }
-#'
-#' @eval AlphaVaR:::av_doc_plot_info("prioritization")
-#' @export
-av_plot_prioritization <- function(obj, region_col,
-                                   plot_type = c("violin", "ecdf"),
-                                   abs_score = TRUE, show_pvalue = TRUE,
-                                   inside_color = "#E41A1C",
-                                   outside_color = "#377EB8") {
-  validate_AlphaVarSet(obj)
-  plot_type <- rlang::arg_match(plot_type)
-
-  if (missing(region_col) || !region_col %in% names(obj$data)) {
-    stop("Column '", region_col,
-         "' not found in data. Run av_annotate_regions() first.")
-  }
-  if (!is.logical(obj$data[[region_col]])) {
-    stop("Column '", region_col, "' must be a logical (boolean) column.")
-  }
-
-  if (is.null(obj$stats$comparisons[[paste0(region_col, "_vs_rest")]])) {
-    stop(
-      "No region comparison found for '", region_col,
-      "'. Run av_compare_target(obj, target_col = \"", region_col, "\") first."
-    )
-  }
-
-  av_plot_target_vs_background(
-    obj, target_col = region_col, target_value = TRUE,
-    plot_type = plot_type, abs_score = abs_score, show_pvalue = show_pvalue,
-    target_color = inside_color, bg_color = outside_color
-  )
-}
-
-
-#' Plot Gene Score Distribution vs Locus Background
-#'
-#' Backwards-compatible wrapper around \code{av_plot_target_vs_background()}
-#' that highlights variants assigned to a specific gene against the rest of
-#' the dataset.
-#'
-#' @details
-#' The annotation overlaid on the plot is a two-sided Wilcoxon-Mann-Whitney
-#' score-shift test comparing the gene's variant scores to the background. The
-#' p-value is read from
-#' \code{obj$stats$comparisons[["gene_name=<gene_name>"]]} and computed
-#' via \code{av_compare_target()} if not cached.
-#'
-#' Wilcoxon was chosen over the previous Fisher threshold-based annotation
-#' from \code{av_gene_impact_summary()} for two reasons: (1) it operates on
-#' the continuous score distribution and has higher power than dichotomising
-#' the scores at any fixed threshold, and (2) it does not introduce a
-#' threshold parameter into the visualisation. For a threshold-based
-#' enrichment view of all genes, use \code{av_gene_impact_summary()} directly;
-#' that table reports Fisher p_adj and OR per gene.
-#'
-#' @param obj An \code{AlphaVarSet} object with a \code{gene_name} column.
-#' @param gene_name Character. The gene to highlight.
-#' @param abs_score Logical. If TRUE (default), uses absolute scores.
-#' @param threshold Deprecated. Ignored. Kept in the signature so existing
-#'   call sites do not break; the Wilcoxon annotation does not use a
-#'   threshold. Call \code{av_gene_impact_summary(obj, threshold = ...)} for
-#'   the threshold-based Fisher view.
-#' @param gene_color Color for the gene distribution (default "#E74C3C" red).
-#' @param bg_color Color for the background distribution (default "#95A5A6" gray).
-#'
-#' @return A ggplot object.
-#' @eval AlphaVaR:::av_doc_plot_info("gene_vs_background")
-#' @export
-#' @examples
-#' example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
-#' obj <- av_import_csv(example_file)
-#' av_plot_gene_vs_background(obj, gene_name = "NPAS3")
-av_plot_gene_vs_background <- function(obj, gene_name, abs_score = TRUE,
-                                       threshold = 0.5,
-                                       gene_color = "#E74C3C",
-                                       bg_color = "#95A5A6") {
-  validate_AlphaVarSet(obj)
-
-  if (!"gene_name" %in% names(obj$data)) {
-    stop("No 'gene_name' column found in data.")
-  }
-  if (!gene_name %in% obj$data$gene_name) {
-    stop(paste("No variants found for gene:", gene_name))
-  }
-
-  key <- paste0("gene_name=", gene_name)
-  if (is.null(obj$stats$comparisons[[key]])) {
-    obj <- av_compare_target(obj, target_col = "gene_name",
-                             target_value = gene_name, abs_score = abs_score)
-  }
-
-  av_plot_target_vs_background(
-    obj, target_col = "gene_name", target_value = gene_name,
-    plot_type = "density", abs_score = abs_score, show_pvalue = TRUE,
-    target_color = gene_color, bg_color = bg_color
-  )
-}
-
-
-#' Plot Enrichment Threshold Sensitivity
-#'
-#' Re-runs Fisher enrichment at a sequence of quantile-score thresholds and
-#' plots the resulting \code{log2(OR)} trajectories per group. Flat trajectories
-#' indicate threshold-robust enrichment; steeply rising or falling curves
-#' indicate that the enrichment signal depends on where the hit/non-hit cutoff
-#' is placed.
-#'
-#' @param obj An \code{AlphaVarSet} object.
-#' @param thresholds Numeric vector of quantile-score thresholds to scan
-#'   (default \code{seq(0.5, 0.95, 0.05)}).
-#' @param group_by Character. Column name to group by (default "output_type").
-#' @param top_n Integer or NULL. If supplied, keep only the \code{top_n}
-#'   groups with the largest \code{max(abs(log2OR))} across all thresholds.
-#'   Default \code{NULL} shows every group.
-#'
-#' @return A ggplot object.
-#'
-#' @details
-#' Each point is a Fisher's exact test on a 2x2 contingency table (group hits
-#' / group non-hits / rest hits / rest non-hits) computed by
-#' \code{av_calc_enrichment()} with \code{return_only = TRUE} — calling it in a
-#' loop does not mutate \code{obj$stats}. Non-finite \code{log2OR} values
-#' (caused by all-zero hit counts at very high thresholds) are dropped from
-#' the plot with a warning reporting the row delta.
-#'
-#' @eval AlphaVaR:::av_doc_plot_info("threshold_scan")
+#' @keywords internal
+#' @noRd
 #' @importFrom ggplot2 ggplot aes geom_line geom_point geom_hline
 #'   scale_color_viridis_d labs
 #' @importFrom dplyr bind_rows group_by summarise arrange desc slice_head pull filter
-#' @export
-#' @examples
-#' example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
-#' obj <- av_import_csv(example_file)
-#' av_plot_threshold_scan(obj)
-#' av_plot_threshold_scan(obj, thresholds = seq(0.6, 0.9, 0.05), top_n = 3)
-av_plot_threshold_scan <- function(obj, thresholds = seq(0.5, 0.95, 0.05),
-                                   group_by = "output_type", top_n = NULL) {
+.av_enrich_scan <- function(obj, thresholds = seq(0.5, 0.95, 0.05),
+                            group_by = "output_type", top_n = NULL) {
   # thresholds = seq(0.5, 0.95, 0.05): same minimum as av_calc_enrichment's
   # default (0.5), extended to the rarity end; 10 evenly spaced points cover
   # the percentile band that AlphaGenome quantile_score resolves cleanly.
@@ -1015,95 +853,223 @@ av_plot_threshold_scan <- function(obj, thresholds = seq(0.5, 0.95, 0.05),
 }
 
 
-#' Drill-Down Plot
+#' Grouped score density (distribution style "density")
 #'
-#' Restricts an \code{AlphaVarSet} to one level of an outer grouping (e.g.,
-#' a single \code{output_type}) and re-plots the data with a finer inner
-#' grouping (e.g., \code{biosample_name}). Useful for inspecting the
-#' composition of a single high-level category seen in a top-level
-#' distribution plot.
+#' @keywords internal
+#' @noRd
+.av_dist_density <- function(obj, group_by, abs_score, filter_groups, drop_na) {
+  plot_dat <- .av_prep_distribution_data(obj, group_by, abs_score, filter_groups, drop_na)
+
+  ggplot2::ggplot(
+    plot_dat,
+    ggplot2::aes(x = .data$val, fill = .data$group_var, color = .data$group_var)
+  ) +
+    ggplot2::geom_density(alpha = 0.4) +
+    ggplot2::scale_fill_viridis_d() +
+    ggplot2::scale_color_viridis_d() +
+    ggplot2::labs(
+      title    = "Score Density",
+      subtitle = sprintf("Grouped by: %s", group_by),
+      x        = if (abs_score) "Absolute Score" else "Score",
+      y        = "Density",
+      fill     = group_by,
+      color    = group_by
+    ) +
+    av_theme_alpha()
+}
+
+
+#' Raw-vs-quantile calibration scatter (distribution style "calibration")
+#'
+#' The quantile score saturates near +/-1, so a variant with a catastrophic raw
+#' effect can be indistinguishable from a merely strong one on the quantile axis.
+#' This joint view exposes that. The quantile axis is bounded; only the raw axis
+#' needs outlier handling: "clip" zooms to the central percentile band and pins
+#' beyond-range points to the margin with an "x", "pseudolog" keeps every point
+#' on a signed pseudo-log10 axis.
+#'
+#' @keywords internal
+#' @noRd
+.av_dist_calibration <- function(obj, group_by = "output_type",
+                                 outlier_handling = "clip",
+                                 clip_probs = c(0.005, 0.995),
+                                 max_points = 10000L) {
+  validate_AlphaVarSet(obj)
+  dat <- obj$data
+
+  if (!all(c("raw_score", "quantile_score") %in% names(dat))) {
+    stop(
+      "Calibration plot requires both 'raw_score' and 'quantile_score' columns.",
+      call. = FALSE
+    )
+  }
+
+  n_before <- nrow(dat)
+  plot_dat <- dat |>
+    dplyr::filter(!is.na(.data$raw_score), !is.na(.data$quantile_score))
+  if (nrow(plot_dat) == 0L) {
+    stop("No rows with both raw_score and quantile_score.", call. = FALSE)
+  }
+  n_dropped <- n_before - nrow(plot_dat)
+  if (n_dropped > 0L) {
+    rlang::warn(sprintf(
+      "Dropped %d of %d rows with NA in raw_score or quantile_score.",
+      n_dropped, n_before
+    ))
+  }
+
+  n_total <- nrow(plot_dat)
+  sampled <- FALSE
+  if (n_total > max_points) {
+    plot_dat <- withr::with_seed(42, plot_dat[sample(seq_len(n_total), max_points), ])
+    sampled <- TRUE
+  }
+
+  has_group <- group_by %in% names(plot_dat)
+  if (has_group) {
+    p <- ggplot2::ggplot(
+      plot_dat, ggplot2::aes(x = .data$raw_score, y = .data$quantile_score)
+    ) +
+      ggplot2::geom_point(ggplot2::aes(color = .data[[group_by]]), alpha = 0.6, size = 1) +
+      ggplot2::scale_color_viridis_d(name = group_by)
+  } else if (nrow(plot_dat) > 1000L) {  # >1000 points: hexbin to avoid overplotting
+    p <- ggplot2::ggplot(
+      plot_dat, ggplot2::aes(x = .data$raw_score, y = .data$quantile_score)
+    ) +
+      ggplot2::geom_hex(bins = 50) +
+      ggplot2::scale_fill_viridis_c(name = "Count", option = "plasma")
+  } else {
+    p <- ggplot2::ggplot(
+      plot_dat, ggplot2::aes(x = .data$raw_score, y = .data$quantile_score)
+    ) +
+      ggplot2::geom_point(alpha = 0.5, size = 1.5, color = "steelblue")
+  }
+
+  # +/-0.99 marks the quantile saturation band; x = 0 marks the no-effect line.
+  p <- p +
+    ggplot2::geom_hline(yintercept = c(-0.99, 0.99), linetype = "dashed",
+                        color = "#E41A1C", alpha = 0.5) +
+    ggplot2::geom_vline(xintercept = 0, linetype = "dotted", alpha = 0.3)
+
+  caption <- NULL
+  if (outlier_handling == "pseudolog") {
+    p <- p + ggplot2::scale_x_continuous(
+      transform = scales::pseudo_log_trans(base = 10)
+    )
+    caption <- "Raw-score axis on signed pseudo-log10 scale"
+  } else {
+    bounds <- stats::quantile(plot_dat$raw_score, probs = clip_probs, na.rm = TRUE)
+    lo <- bounds[[1]]
+    hi <- bounds[[2]]
+    off <- plot_dat[plot_dat$raw_score < lo | plot_dat$raw_score > hi, , drop = FALSE]
+    if (nrow(off) > 0L) {
+      off$raw_clamped <- pmin(pmax(off$raw_score, lo), hi)
+      p <- p + ggplot2::geom_point(
+        data = off,
+        ggplot2::aes(x = .data$raw_clamped, y = .data$quantile_score),
+        shape = 4, size = 1.4, color = "grey25", alpha = 0.8, inherit.aes = FALSE
+      )
+      caption <- sprintf(
+        "%d variant(s) beyond axis (raw range [%.2g, %.2g]) shown as x at the margin",
+        nrow(off), min(plot_dat$raw_score), max(plot_dat$raw_score)
+      )
+    }
+    p <- p + ggplot2::coord_cartesian(xlim = c(lo, hi))
+  }
+
+  if (sampled) {
+    note <- sprintf("Showing %s of %s rows",
+                    scales::comma(nrow(plot_dat)), scales::comma(n_total))
+    caption <- if (is.null(caption)) note else paste(caption, note, sep = " | ")
+  }
+
+  p +
+    ggplot2::labs(
+      title   = "Score Calibration: Raw vs Quantile",
+      x       = "Raw Score (Effect Magnitude)",
+      y       = "Quantile Score (Rank-based)",
+      caption = caption
+    ) +
+    av_theme_alpha()
+}
+
+
+#' Plot Score Distributions
+#'
+#' Unified entry point for single-score distribution views over raw
+#' \code{obj$data}, stratified by \code{group_by}. \code{style = "density"}
+#' overlays per-group densities; \code{"ecdf"} draws cumulative curves;
+#' \code{"directionality"} shows the signed loss/gain balance; \code{"ridges"}
+#' stacks per-group densities; \code{"boxplots"} ranks groups by median;
+#' \code{"calibration"} plots raw against quantile score to expose saturation.
 #'
 #' @param obj An \code{AlphaVarSet} object.
-#' @param outer_group_by Character. Column that defines the outer level to
-#'   filter on (e.g., "output_type").
-#' @param outer_value Value to keep in \code{outer_group_by}. All other rows
-#'   are dropped before plotting.
-#' @param inner_group_by Character. Column to group by in the drill-down plot
-#'   (default "biosample_name").
-#' @param drilldown Character. Which plot function to dispatch to. One of
-#'   "directionality" (default), "ridges", "ranking", "ecdf".
-#' @param ... Additional arguments forwarded to the chosen plot function
-#'   (e.g., \code{abs_score}, \code{filter_groups}, \code{drop_na}).
+#' @param style One of \code{"density"}, \code{"ecdf"}, \code{"directionality"},
+#'   \code{"ridges"}, \code{"boxplots"}, \code{"calibration"}.
+#' @param group_by Character. Column to stratify by (default \code{"output_type"}).
+#' @param abs_score Logical. Use absolute scores (default \code{TRUE}). Ignored
+#'   by \code{"directionality"} (which needs signed scores) and
+#'   \code{"calibration"} (which plots both score columns directly).
+#' @param filter_groups Optional character vector of groups to keep.
+#' @param drop_na Logical. Drop rows with NA group or score (default \code{TRUE}).
+#' @param orientation \code{"horizontal"} (default) or \code{"vertical"}, used by
+#'   the \code{"boxplots"} style.
+#' @param add_jitter Logical. Overlay jittered points on \code{"boxplots"}
+#'   (default \code{FALSE}).
+#' @param loss_color,gain_color Colours for the \code{"directionality"} diverging
+#'   fill.
+#' @param outlier_handling For \code{"calibration"}: \code{"clip"} (default,
+#'   zoom to the \code{clip_probs} percentile band and pin outliers to the
+#'   margin) or \code{"pseudolog"} (signed pseudo-log10 raw axis).
+#' @param clip_probs Numeric length-2. Percentile bounds for \code{"clip"}
+#'   (default \code{c(0.005, 0.995)}).
+#' @param max_points Integer. For \code{"calibration"}, the maximum number of
+#'   points to draw; larger inputs are down-sampled reproducibly (default
+#'   \code{10000}).
 #'
-#' @return A ggplot object produced by the chosen drill-down plot, with a
-#'   caption recording the outer filter and the resulting sample size.
+#' @return A \code{ggplot2} object.
 #'
-#' @details
-#' Only the four distribution plots that share the
-#' \code{group_by = "output_type"} signature are accepted as drill-down
-#' targets. \code{av_plot_comparison}, \code{av_plot_prioritization}, and
-#' \code{av_plot_gene_vs_background} use different targeting columns
-#' (comparison results / region_col / gene_name) and are not in the
-#' \code{drilldown} switch.
-#'
-#' @eval AlphaVaR:::av_doc_plot_info("drilldown")
-#' @importFrom rlang arg_match
-#' @importFrom ggplot2 labs
+#' @eval AlphaVaR:::av_doc_plot_info("distribution")
 #' @export
 #' @examples
 #' example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
 #' obj <- av_import_csv(example_file)
-#' av_plot_drilldown(obj, outer_group_by = "output_type",
-#'                   outer_value = unique(obj$data$output_type)[1],
-#'                   drilldown = "directionality")
-av_plot_drilldown <- function(obj, outer_group_by, outer_value,
-                              inner_group_by = "biosample_name",
-                              drilldown = c("directionality", "ridges",
-                                            "ranking", "ecdf"),
-                              ...) {
+#' av_plot_distribution(obj, style = "density")
+#' av_plot_distribution(obj, style = "boxplots", group_by = "output_type")
+av_plot_distribution <- function(obj,
+                                 style = c("density", "ecdf", "directionality",
+                                           "ridges", "boxplots", "calibration"),
+                                 group_by = "output_type",
+                                 abs_score = TRUE,
+                                 filter_groups = NULL,
+                                 drop_na = TRUE,
+                                 orientation = c("horizontal", "vertical"),
+                                 add_jitter = FALSE,
+                                 loss_color = "#B22222",
+                                 gain_color = "#2E8B57",
+                                 outlier_handling = c("clip", "pseudolog"),
+                                 clip_probs = c(0.005, 0.995),
+                                 max_points = 10000L) {
   validate_AlphaVarSet(obj)
-  drilldown <- rlang::arg_match(drilldown)
+  style <- match.arg(style)
+  orientation <- match.arg(orientation)
+  outlier_handling <- match.arg(outlier_handling)
 
-  if (missing(outer_group_by) || !outer_group_by %in% names(obj$data)) {
-    stop(sprintf(
-      "Column '%s' not found in data. Available columns: %s",
-      outer_group_by, paste(names(obj$data), collapse = ", ")
-    ))
-  }
-  available <- unique(obj$data[[outer_group_by]])
-  if (missing(outer_value) || !outer_value %in% available) {
-    stop(sprintf(
-      "outer_value '%s' not found in column '%s'. Available: %s",
-      outer_value, outer_group_by, paste(available, collapse = ", ")
-    ))
-  }
-
-  # Inline filter rather than av_subset(): the drilled-down object is
-  # transient (only fed into the plot dispatch below), so filter_history
-  # bookkeeping is not needed and avoids rlang quasi-quotation gymnastics.
-  obj_sub <- obj
-  keep_mask <- !is.na(obj$data[[outer_group_by]]) &
-    obj$data[[outer_group_by]] == outer_value
-  obj_sub$data <- obj$data[keep_mask, , drop = FALSE]
-  obj_sub$stats <- list()
-
-  if (nrow(obj_sub$data) == 0L) {
-    stop(sprintf(
-      "No rows remain after filtering %s == %s.", outer_group_by, outer_value
-    ))
-  }
-
-  plot_fun <- switch(
-    drilldown,
-    directionality = av_plot_directionality,
-    ridges         = av_plot_ridges,
-    ranking        = av_plot_ranking,
-    ecdf           = av_plot_ecdf
-  )
-
-  p <- plot_fun(obj_sub, group_by = inner_group_by, ...)
-  p + ggplot2::labs(
-    caption = sprintf("Drill-down: %s == %s (n = %d)",
-                      outer_group_by, outer_value, nrow(obj_sub$data))
+  switch(style,
+    density = .av_dist_density(obj, group_by, abs_score, filter_groups, drop_na),
+    ecdf = .av_dist_ecdf(obj, abs_score = abs_score, group_by = group_by,
+                         filter_groups = filter_groups, drop_na = drop_na),
+    directionality = .av_dist_directionality(obj, group_by = group_by,
+                                             filter_groups = filter_groups,
+                                             loss_color = loss_color, gain_color = gain_color),
+    ridges = .av_dist_ridges(obj, abs_score = abs_score, group_by = group_by,
+                             filter_groups = filter_groups, drop_na = drop_na),
+    boxplots = .av_dist_ranking(obj, abs_score = abs_score, group_by = group_by,
+                                filter_groups = filter_groups, orientation = orientation,
+                                add_jitter = add_jitter, drop_na = drop_na),
+    calibration = .av_dist_calibration(obj, group_by = group_by,
+                                       outlier_handling = outlier_handling,
+                                       clip_probs = clip_probs,
+                                       max_points = max_points)
   )
 }

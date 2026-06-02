@@ -9,7 +9,8 @@ test_that("av_qc_summary returns AlphaVarQC with correct structure", {
   qc  <- av_qc_summary(obj)
 
   expect_s3_class(qc, "AlphaVarQC")
-  expect_named(qc, c("summary", "score_col", "mean_score", "breakdowns"))
+  expect_named(qc, c("summary", "score_col", "mean_score", "median_score",
+                     "balance_by", "breakdowns"))
 
   # $summary: tibble with correct columns (absolute + relative)
   expect_true(is.data.frame(qc$summary))
@@ -163,6 +164,67 @@ test_that("av_qc_breakdown errors on unknown column", {
   dat <- dplyr::tibble(variant_id = 1:3, quantile_score = runif(3))
   obj <- AlphaVarSet(dat)
   expect_error(av_qc_breakdown(obj, "nonexistent"), "not found")
+})
+
+test_that("av_qc_summary reports median_score and balanced label", {
+  dat <- dplyr::tibble(
+    variant_id    = 1:6,
+    quantile_score = c(0.1, 0.2, 0.3, 0.4, 0.5, 0.9),
+    output_type    = c("A", "A", "A", "A", "B", "B")
+  )
+  obj <- AlphaVarSet(dat)
+
+  qc_raw <- av_qc_summary(obj)
+  expect_null(qc_raw$balance_by)
+  expect_equal(qc_raw$mean_score,   mean(dat$quantile_score))
+  expect_equal(qc_raw$median_score, stats::median(dat$quantile_score))
+
+  # Balanced: level A mean = 0.25, level B mean = 0.7 -> across-level mean = 0.475,
+  # which differs from the row-weighted unbalanced mean (A dominates with 4 rows).
+  qc_bal <- av_qc_summary(obj, balance_by = "output_type")
+  expect_equal(qc_bal$balance_by, "output_type")
+  expect_equal(qc_bal$mean_score, mean(c(0.25, 0.7)))
+  expect_false(isTRUE(all.equal(qc_bal$mean_score, qc_raw$mean_score)))
+})
+
+test_that("av_qc_summary validates balance_by", {
+  dat <- dplyr::tibble(variant_id = 1:4, quantile_score = runif(4), output_type = "A")
+  obj <- AlphaVarSet(dat)
+  expect_error(av_qc_summary(obj, balance_by = "nonexistent"), "Available columns")
+  expect_error(av_qc_summary(obj, balance_by = "quantile_score"), "must differ")
+})
+
+test_that("av_qc_breakdown scores='both' returns raw and quantile columns", {
+  dat <- dplyr::tibble(
+    variant_id    = 1:6,
+    quantile_score = c(0.1, 0.2, 0.8, 0.9, 0.5, 0.6),
+    raw_score      = c(1, 2, 8, 9, 5, 6),
+    output_type    = c("A", "A", "B", "B", "A", "B")
+  )
+  obj <- AlphaVarSet(dat)
+  bd  <- suppressWarnings(av_qc_breakdown(obj, "output_type", extended = TRUE, scores = "both"))
+
+  expect_true(all(c("mean_raw", "median_raw", "sd_raw",
+                    "mean_quantile", "median_quantile", "sd_quantile") %in% names(bd)))
+  a_row <- bd[bd$level == "A", ]
+  expect_equal(a_row$mean_raw[[1L]],      mean(c(1, 2, 5)),     tolerance = 1e-9)
+  expect_equal(a_row$mean_quantile[[1L]], mean(c(0.1, 0.2, 0.5)), tolerance = 1e-9)
+})
+
+test_that("av_qc_breakdown scores='both' warns and falls back when a score column is missing", {
+  dat <- dplyr::tibble(
+    variant_id    = 1:4,
+    quantile_score = c(0.1, 0.2, 0.8, 0.9),
+    output_type    = c("A", "A", "B", "B")
+  )
+  obj <- AlphaVarSet(dat)
+  ws  <- testthat::capture_warnings(
+    bd <- av_qc_breakdown(obj, "output_type", extended = TRUE, scores = "both")
+  )
+  expect_match(ws, "raw_score", all = FALSE)
+  # Keeps the one present score, suffixed; no raw_* columns.
+  expect_true(all(c("mean_quantile", "median_quantile", "sd_quantile") %in% names(bd)))
+  expect_false(any(grepl("_raw$", names(bd))))
 })
 
 test_that("av_calc_enrichment computes Fisher-only results", {

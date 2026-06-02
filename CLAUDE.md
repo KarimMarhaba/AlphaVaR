@@ -57,13 +57,13 @@ Canonical write locations for every analysis function. Downstream plots and repo
 | Path | Writer |
 |---|---|
 | `$stats$comparisons[["enrichment"]]` | `av_calc_enrichment()` (Fisher one-vs-rest) |
-| `$stats$comparisons[[<name>]]` | `av_compare_groups()`, `av_compare_against_reference()` |
-| `$stats$target_comparisons[[<key>]]` | `av_compare_target()` and its wrapper `av_compare_regions()` — `<key>` is `target_col` for logical columns, `paste0(target_col, "=", target_value)` otherwise |
+| `$stats$comparisons[[<name>]]` | `av_compare_groups()`, `av_compare_against_reference()` (item-stratified pairwise/reference) |
+| `$stats$comparisons[[<key>]]` | `av_compare_target()` (single level vs rest) and `av_calc_shift()` (sweep all levels vs rest) — shared one-vs-rest engine. `<key>` is `paste0(target_col, "_vs_rest")` (logical), `paste0(target_col, "=", target_value)` (single categorical level), or `paste0(group_by, "_vs_rest")` (sweep) |
 | `$stats$summary[[<group_by>]]` | `av_summarize()`, `av_summarize_regulatory_impact()`, extended by `av_score_evidence()` |
 | `$stats$specificity[[<across>]]` | `av_calc_specificity(per, across)` (Tau per Yanai 2005 + n_active; parametrized over two axes — `per` = anchor unit (default `variant_id`) and `across` = target dimension, e.g. `biosample_name`, `output_type`). Output table is keyed by `per`. Self-contained: never merged into `$stats$summary` |
 | `$stats$params` | `av_calc_enrichment()` (global parameters, including active `score_col`) |
 
-The retired path `$stats$enrichment` (Fisher, pre-March-2026) is no longer populated. Any code that still reads it is a defect.
+The retired path `$stats$enrichment` (Fisher, pre-March-2026) is no longer populated. Any code that still reads it is a defect. Likewise `$stats$target_comparisons` (pre-June-2026): `av_compare_target()` now writes to `$stats$comparisons`, and `av_compare_regions()` was removed (`av_compare_target()` on a logical column is the direct replacement).
 
 ### `$stats` Invalidation
 
@@ -86,6 +86,12 @@ Keys in `$stats$comparisons`:
 - All-vs-all pairwise: `<group_by>_by_<compare_by>` (e.g. `biosample_type_by_gene`)
 - Many-to-one reference: `<group_by>_vs_<reference_level>_by_<compare_by>`
 - Fisher enrichment: fixed key `enrichment`
+- One-vs-rest single level (`av_compare_target`): `<col>_vs_rest` (logical) or `<col>=<value>` (categorical)
+- One-vs-rest sweep (`av_calc_shift`): `<group_by>_vs_rest`
+
+The one-vs-rest entries (`av_compare_target`, `av_calc_shift`) carry a distinct `results_tidy` schema (one row per tested level): `group`, `n_group`, `n_rest`, `median_group`, `median_rest`, `median_diff`, `p_val`, `p_adj`, `effect_size`, `effect_type` (`rank_biserial_r`, or `matched_rank_biserial_r` when paired), `method`, `significance_stars`. The wrapper also carries `global_p` (omnibus) and `global_effect` / `global_effect_type` (`epsilon_sq` for Kruskal-Wallis, `kendall_w` for Friedman, else `NA`).
+
+Optional `balance_by` collapses each arm to one value per anchor unit `per` (default `"variant_id"`, the dimension-free `(per, across)` anchor from `paper/package_concept.md`; never hardcode `variant_id`) via a two-step weighted mean, removing track imbalance and pseudo-replication. The test model is then dispatched by whether a `per` unit straddles several levels of the tested column: **no straddle** (e.g. `is_HAR`, `gene_name`) → independent-samples Mann-Whitney per level + Kruskal-Wallis omnibus on the balanced units; **straddle** (e.g. `output_type`, `biosample_name`) → paired Wilcoxon signed-rank per level + Friedman omnibus blocked by `per`. `per`, `balance_by` and the tested column must be three different columns. When `balance_by` is NULL the raw track-level Mann-Whitney/KW path runs unchanged.
 
 Each entry is a named list:
 
@@ -127,20 +133,20 @@ Evidence columns appended to `$stats$summary[["variant_id"]]` by `av_score_evide
 | `01_import.R` | `av_import_csv()` — preserves AlphaGenome canonical column names, factor compression |
 | `02_qc.R` | `av_qc_summary()` → `AlphaVarQC` class; `av_plot_qc_dist()` |
 | `03_core_stats.R` | `av_calc_enrichment()` — Fisher's Exact Test (one-vs-rest); stores at `$stats$comparisons[["enrichment"]]` |
-| `04_gene_analysis.R` | `av_aggregate_genes()`, `av_gene_impact_summary()` |
 | `05_annotation.R` | `av_annotate_genes()` (TxDb), `av_annotate_regions()` (BED/GRanges) |
 | `06_viz_*.R` | All `av_plot_*` functions (distribution, enrichment, causal prioritization) |
 | `07_viz_genome.R` | `av_plot_locus()`, `av_plot_interval()` |
 | `09_report.R` | `av_create_report()` dispatch layer (legacy vs. modular) |
 | `09_report_builder.R` | `AlphaVarReportSpec` class, block registry, console API |
 | `09_plots_annotation.R` | `av_plot_annotation()` (region/tss/custom) |
-| `10_comparison.R` | `av_compare_groups()`, `av_compare_against_reference()`, `av_compare_target()`, `av_compare_regions()`, cohort tools |
+| `10_comparison.R` | `av_compare_groups()`, `av_compare_against_reference()` (item-stratified); `av_compare_target()`, `av_calc_shift()` (one-vs-rest, shared engine); cohort tools |
 | `11_shiny.R` | `av_run_shiny()`, `av_explore()`, full Shiny server |
 | `11_shiny_report_builder.R` | Report Builder tab server logic |
 | `13_exploration.R` | `av_subset()`, `av_get_top()`, filter history/breadcrumbs |
 | `15_prioritization.R` | `av_summarize()`, `av_summarize_regulatory_impact()` |
 | `16_specificity.R` | `av_calc_specificity()` (Tau tissue/dimension specificity) |
 | `17_evidence.R` | `av_score_evidence()`, `av_get_weight_categories()` |
+| `18_dimension_summary.R` | `av_dimension_summary()` — per-element assembler (descriptive + Fisher/Wilcoxon one-vs-rest + Tau), read-only |
 | `99_utils.R` | `get_sc()`, `av_theme_alpha()`, `render_av_plot()`, `render_av_plotly()` |
 | `utils_stats.R` | `.safe_wilcox()`, `.calc_rank_biserial()`, `.p_to_stars()` |
 | `globals.R` | NSE variable declarations for R CMD Check |

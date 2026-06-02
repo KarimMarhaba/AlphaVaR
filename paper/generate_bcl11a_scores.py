@@ -26,9 +26,14 @@ Setup
 Variant identity
 ----------------
 rs1427407 is the lead GWAS variant of the BCL11A erythroid enhancer
-(Bauer et al. 2013, Science; Canver et al. 2015, Nature). dbSNP records
-the reference / alternate alleles in hg38 as G > T. Verify against the
-strand convention of your study and override below if needed.
+(Bauer et al. 2013, Science; Canver et al. 2015, Nature). On GRCh38/hg38
+it sits at chr2:60,490,908 with reference base T and two alternate alleles
+(C and G); dbSNP and Ensembl agree (allele string T/C/G). The "G>T" often
+quoted in the literature is ancestral->derived, not the hg38 reference
+base, so both alternates are scored against the hg38 reference T.
+
+AlphaGenome predicts on GRCh38/hg38 only. The earlier hg19 coordinate
+(60,718,043) scored a locus ~227 kb away from the enhancer.
 """
 
 from __future__ import annotations
@@ -37,14 +42,16 @@ import os
 import sys
 from pathlib import Path
 
+import pandas as pd
+
 # ---------------------------------------------------------------------------
 # Variant configuration
 # ---------------------------------------------------------------------------
 VARIANT_RSID       = "rs1427407"
 VARIANT_CHROM      = "chr2"
-VARIANT_POSITION   = 60_718_043          # hg38
-VARIANT_REF        = "G"
-VARIANT_ALT        = "T"
+VARIANT_POSITION   = 60_490_908          # GRCh38/hg38 (dbSNP + Ensembl); hg19 was 60_718_043
+VARIANT_REF        = "T"                  # hg38 reference base (Ensembl allele string T/C/G)
+VARIANT_ALTS       = ("C", "G")           # both dbSNP alternates: T>C and T>G
 
 # AlphaGenome accepts only specific sequence lengths exposed as constants on
 # dna_client (SEQUENCE_LENGTH_16KB / _100KB / _500KB / _1MB). We use the max
@@ -54,7 +61,7 @@ VARIANT_ALT        = "T"
 # Output
 # ---------------------------------------------------------------------------
 REPO_ROOT   = Path(__file__).resolve().parents[1]
-OUTPUT_PATH = REPO_ROOT / "inst" / "extdata" / "archive" / "bcl11a_rs1427407_scores.csv"
+OUTPUT_PATH = REPO_ROOT / "inst" / "extdata" / "bcl11a_rs1427407_scores.csv"
 
 
 def _load_env_file(env_path: Path) -> None:
@@ -90,15 +97,15 @@ def main() -> int:
         )
         return 1
 
-    print(f"Scoring {VARIANT_RSID} ({VARIANT_CHROM}:{VARIANT_POSITION} "
-          f"{VARIANT_REF}>{VARIANT_ALT})")
+    print(f"Scoring {VARIANT_RSID} ({VARIANT_CHROM}:{VARIANT_POSITION}; "
+          f"REF {VARIANT_REF} -> ALT {'/'.join(VARIANT_ALTS)}) on GRCh38/hg38")
 
-    variant = genome.Variant(
-        chromosome       = VARIANT_CHROM,
-        position         = VARIANT_POSITION,
-        reference_bases  = VARIANT_REF,
-        alternate_bases  = VARIANT_ALT,
-    )
+    # AlphaGenome's organism defaults to HUMAN, whose only assembly is GRCh38.
+    print("  Connecting to AlphaGenome API...")
+    model = dna_client.create(api_key)
+
+    scorers = list(variant_scorers.RECOMMENDED_VARIANT_SCORERS.values())
+    print(f"  Loaded {len(scorers)} recommended scorers across all modalities.")
 
     interval = genome.Interval(
         chromosome = VARIANT_CHROM,
@@ -106,22 +113,27 @@ def main() -> int:
         end        = VARIANT_POSITION + 1,
     ).resize(dna_client.SEQUENCE_LENGTH_1MB)
 
-    print("  Connecting to AlphaGenome API...")
-    model = dna_client.create(api_key)
+    frames = []
+    for alt in VARIANT_ALTS:
+        variant = genome.Variant(
+            chromosome       = VARIANT_CHROM,
+            position         = VARIANT_POSITION,
+            reference_bases  = VARIANT_REF,
+            alternate_bases  = alt,
+        )
+        print(f"  Submitting {VARIANT_REF}>{alt} (this can take a minute)...")
+        scores = model.score_variant(
+            interval         = interval,
+            variant          = variant,
+            variant_scorers  = scorers,
+        )
+        frame = variant_scorers.tidy_scores(scores)
+        print(f"    {len(frame):,} rows for {VARIANT_REF}>{alt}.")
+        frames.append(frame)
 
-    scorers = list(variant_scorers.RECOMMENDED_VARIANT_SCORERS.values())
-    print(f"  Loaded {len(scorers)} recommended scorers across all modalities.")
-
-    print("  Submitting prediction request (this can take a minute)...")
-    scores = model.score_variant(
-        interval         = interval,
-        variant          = variant,
-        variant_scorers  = scorers,
-    )
-
-    print("  Tidying scores to long-format DataFrame...")
-    df = variant_scorers.tidy_scores(scores)
-    print(f"  Got {len(df):,} rows across {df['output_type'].nunique()} modalities.")
+    df = pd.concat(frames, ignore_index=True)
+    print(f"  Got {len(df):,} rows across {df['output_type'].nunique()} modalities "
+          f"for {len(VARIANT_ALTS)} alleles.")
 
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(OUTPUT_PATH, index=False)

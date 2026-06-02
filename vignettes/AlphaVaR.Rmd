@@ -110,7 +110,7 @@ av_qc_summary(obj)
 Before statistical analysis, verify that the score distribution appears reasonable:
 
 ```{r qc-plot, fig.cap="Score distribution should be approximately symmetric for unbiased predictions."}
-av_plot_qc_dist(obj, type = "density")
+av_plot_distribution(obj, style = "density")
 ```
 
 The distribution should not show extreme skew or multimodality (unless biologically expected).
@@ -143,7 +143,7 @@ The enrichment analysis includes:
 Ridge plots provide an intuitive view of score distributions across modalities:
 
 ```{r ridges, fig.cap="Ridge plot showing score distributions. Modalities are sorted by median absolute score."}
-av_plot_ridges(obj)
+av_plot_distribution(obj, style = "ridges")
 ```
 
 #### Enrichment Results
@@ -151,7 +151,7 @@ av_plot_ridges(obj)
 The volcano plot displays statistical significance against effect size:
 
 ```{r volcano, fig.cap="Volcano plot: Log2 Odds Ratio vs. -Log10 FDR. Points are sized by variant count."}
-av_plot_volcano(obj, label_top_n = 5)
+av_plot_enrichment(obj, style = "volcano", label_top_n = 5)
 ```
 
 #### Score Directionality
@@ -160,21 +160,21 @@ Understand the balance between loss-of-function (negative) and gain-of-function
 (positive) effects:
 
 ```{r directionality, fig.cap="Histogram showing the balance between negative (LOF) and positive (GOF) scores."}
-av_plot_directionality(obj)
+av_plot_distribution(obj, style = "directionality")
 ```
 
 ### Step 5: Gene Impact Analysis
 
 Aggregate variant scores at the gene level to identify high-impact genes:
 ```{r gene-impact}
-gene_impact <- av_gene_impact_summary(obj)
+gene_impact <- av_dimension_summary(obj, element = "gene_name", tests = "enrichment")
 head(gene_impact, 10)
 ```
 
 Visualize the top genes:
 
 ```{r ranking, fig.cap="Top genes ranked by maximum absolute variant effect score."}
-av_plot_ranking(obj)
+av_plot_distribution(obj, style = "boxplots")
 ```
 
 ### Step 6: Genomic Context
@@ -299,13 +299,13 @@ AlphaVaR provides a complete workflow for variant effect score analysis:
 ```
 Import (av_import_csv)
    ↓
-Quality Control (av_qc_summary, av_plot_qc_dist)
+Quality Control (av_qc_summary)
    ↓
 Statistical Analysis (av_calc_enrichment)
    ↓
-Visualization (av_plot_volcano, av_plot_ridges, av_plot_locus)
+Visualization (av_plot_enrichment, av_plot_distribution, av_plot_locus)
    ↓
-Gene Prioritization (av_aggregate_genes, av_get_top)
+Gene Prioritization (av_dimension_summary, av_get_top)
    ↓
 Reporting (av_create_report) or Interactive (av_run_shiny)
 ```

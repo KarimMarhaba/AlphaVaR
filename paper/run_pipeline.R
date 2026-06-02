@@ -16,7 +16,7 @@ suppressPackageStartupMessages({
   library(patchwork)
 })
 
-CSV <- "inst/extdata/archive/bcl11a_rs1427407_scores.csv"
+CSV <- "inst/extdata/bcl11a_rs1427407_scores.csv"
 FIG <- "paper/figures"
 dir.create(FIG, showWarnings = FALSE, recursive = TRUE)
 
@@ -68,6 +68,14 @@ key_cols <- c("variant_id", "target_gene", "evidence_tier", "distance_to_tss",
               "direction_sign", "direction_consistency")
 print(as.data.frame(summary_tbl[, intersect(key_cols, names(summary_tbl)), drop = FALSE]))
 
+cat("\n== Tier-1 sensitivity to agg_method (aggregation-method-sensitivity diagnostic)\n")
+for (am in c("mean", "median", "max")) {
+  o_am <- av_score_evidence(obj, method = "data_driven", agg_method = am)
+  row <- o_am$stats$summary[["variant_id"]]
+  cat(sprintf("  agg_method = %-6s  target_gene = %-15s  tier = %s\n",
+              am, row$target_gene[1], row$evidence_tier[1]))
+}
+
 cat("\n== Saving figures to paper/figures/\n")
 
 save_fig <- function(p, name, w = 7, h = 5) {
@@ -77,11 +85,11 @@ save_fig <- function(p, name, w = 7, h = 5) {
 }
 
 # Panel A: modality-level Fisher enrichment.
-# av_plot_enrichment_bar reads the most recently computed enrichment, so we
-# recompute by output_type immediately before plotting.
+# The bar style reads the most recently computed enrichment, so recompute by
+# output_type immediately before plotting.
 obj <- av_calc_enrichment(obj, group_by = "output_type")
 p_modality <- tryCatch(
-  av_plot_enrichment_bar(obj, top_n = 8),
+  av_plot_enrichment(obj, style = "bar", top_n = 8),
   error = function(e) { cat("  modality plot skipped:", conditionMessage(e), "\n"); NULL }
 )
 if (!is.null(p_modality)) save_fig(p_modality, "panel_a_modality_enrichment")
@@ -89,7 +97,7 @@ if (!is.null(p_modality)) save_fig(p_modality, "panel_a_modality_enrichment")
 # Panel B: biosample-level Fisher enrichment.
 obj <- av_calc_enrichment(obj, group_by = "biosample_name")
 p_biosample <- tryCatch(
-  av_plot_enrichment_bar(obj, top_n = 10),
+  av_plot_enrichment(obj, style = "bar", top_n = 10),
   error = function(e) { cat("  biosample plot skipped:", conditionMessage(e), "\n"); NULL }
 )
 if (!is.null(p_biosample)) save_fig(p_biosample, "panel_b_biosample_enrichment", w = 7, h = 6)
@@ -101,17 +109,18 @@ obj_k562_tf <- av_subset(
   .description = "K562 TF ChIP-seq only"
 )
 p_ranking <- tryCatch(
-  av_plot_ranking(obj_k562_tf,
-                  group_by    = "transcription_factor",
-                  abs_score   = TRUE,
-                  orientation = "horizontal"),
+  av_plot_distribution(obj_k562_tf,
+                       style       = "boxplots",
+                       group_by    = "transcription_factor",
+                       abs_score   = TRUE,
+                       orientation = "horizontal"),
   error = function(e) { cat("  ranking plot skipped:", conditionMessage(e), "\n"); NULL }
 )
 if (!is.null(p_ranking)) save_fig(p_ranking, "panel_c_k562_tf_ranking")
 
 # Panel D: tissue specificity (Tau).
 p_pleio <- tryCatch(
-  av_plot_pleiotropy_impact(obj),
+  av_plot_specificity(obj),
   error = function(e) { cat("  specificity plot skipped:", conditionMessage(e), "\n"); NULL }
 )
 if (!is.null(p_pleio)) save_fig(p_pleio, "panel_d_specificity")
@@ -127,5 +136,54 @@ if (length(panels) == 4) {
 # Persist the processed AlphaVarSet so the Rmd can render without recomputing
 saveRDS(obj, file.path(FIG, "bcl11a_processed.rds"))
 cat("  wrote", file.path(FIG, "bcl11a_processed.rds"), "\n")
+
+cat("\n== Supplementary Note S2: per-modality Tau on both score domains\n")
+SUP <- "paper/supplementary"
+dir.create(SUP, showWarnings = FALSE, recursive = TRUE)
+
+# Work on a copy: av_set_active_score wipes $stats on a score switch, and we
+# do not want the figure-rendering object to lose its evidence/specificity slots.
+obj_spec <- obj
+modalities <- sort(unique(obj_spec$data$output_type))
+score_domains <- c("quantile", "raw")
+
+s2_rows <- list()
+for (sd in score_domains) {
+  obj_sd <- av_set_active_score(obj_spec, sd)
+  full_score_col <- if (sd == "quantile") "quantile_score" else "raw_score"
+  for (mod in modalities) {
+    obj_sub <- av_subset(
+      obj_sd,
+      output_type == mod,
+      .description = paste0(mod, "_", sd)
+    )
+    obj_sub <- av_calc_specificity(
+      obj_sub,
+      per    = "variant_id",
+      across = "biosample_name",
+      metric = "both"
+    )
+    spec_row <- obj_sub$stats$specificity[["biosample_name"]]
+    if (is.null(spec_row) || nrow(spec_row) == 0) next
+    spec_row$output_type  <- mod
+    spec_row$score_domain <- full_score_col
+    s2_rows[[length(s2_rows) + 1]] <- spec_row
+  }
+}
+
+s2 <- dplyr::bind_rows(s2_rows)
+names(s2)[names(s2) == "specificity"] <- "tau"
+s2 <- s2[, c("output_type", "score_domain", "tau",
+             "top_level", "n_active", "n_levels")]
+s2 <- s2[order(s2$output_type,
+               factor(s2$score_domain,
+                      levels = c("quantile_score", "raw_score"))), ]
+
+s2_path <- file.path(SUP, "S2_per_modality_tau.csv")
+utils::write.csv(s2, s2_path, row.names = FALSE)
+cat("  wrote", s2_path, "\n")
+
+cat("\n  Per-modality Tau (both score domains):\n")
+print(as.data.frame(s2), row.names = FALSE)
 
 cat("\nDONE\n")

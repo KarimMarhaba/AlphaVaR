@@ -43,22 +43,13 @@ av_report_registry <- function() {
       requires_stats = character(0)
     ),
 
-    plot_qc_dist = list(
-      type = "plot",
-      function_name = "av_plot_qc_dist",
-      label = "QC Score Distribution",
-      params = list(
-        type = list(type = "character", default = "histogram")
-      ),
-      requires_stats = character(0)
-    ),
-
     # score distributions
     plot_ridges = list(
       type = "plot",
-      function_name = "av_plot_ridges",
+      function_name = "av_plot_distribution",
       label = "Ridge Plot",
       params = list(
+        style      = list(type = "character", default = "ridges"),
         abs_score  = list(type = "logical", default = TRUE),
         group_by   = list(type = "character", default = "output_type"),
         filter_groups = list(type = "character", default = NULL)
@@ -68,9 +59,10 @@ av_report_registry <- function() {
 
     plot_ranking = list(
       type = "plot",
-      function_name = "av_plot_ranking",
+      function_name = "av_plot_distribution",
       label = "Ranking Boxplot",
       params = list(
+        style       = list(type = "character", default = "boxplots"),
         abs_score   = list(type = "logical", default = TRUE),
         group_by    = list(type = "character", default = "output_type"),
         filter_groups = list(type = "character", default = NULL),
@@ -82,9 +74,10 @@ av_report_registry <- function() {
 
     plot_ecdf = list(
       type = "plot",
-      function_name = "av_plot_ecdf",
+      function_name = "av_plot_distribution",
       label = "Cumulative Distribution (ECDF)",
       params = list(
+        style         = list(type = "character", default = "ecdf"),
         abs_score     = list(type = "logical", default = TRUE),
         group_by      = list(type = "character", default = "output_type"),
         filter_groups = list(type = "character", default = NULL)
@@ -94,9 +87,10 @@ av_report_registry <- function() {
 
     plot_directionality = list(
       type = "plot",
-      function_name = "av_plot_directionality",
+      function_name = "av_plot_distribution",
       label = "Effect Directionality",
       params = list(
+        style         = list(type = "character", default = "directionality"),
         group_by      = list(type = "character", default = "output_type"),
         filter_groups = list(type = "character", default = NULL)
       ),
@@ -105,12 +99,10 @@ av_report_registry <- function() {
 
     plot_score_hybrid = list(
       type = "plot",
-      function_name = "av_plot_score_hybrid",
+      function_name = "av_plot_distribution",
       label = "Score Hybrid (Saturation) Plot",
       params = list(
-        color_by          = list(type = "character", default = NULL),
-        highlight_extreme  = list(type = "logical", default = TRUE),
-        sat_threshold      = list(type = "numeric", default = 0.99)
+        style = list(type = "character", default = "calibration")
       ),
       requires_stats = character(0)
     ),
@@ -118,9 +110,10 @@ av_report_registry <- function() {
     # enrichment
     plot_volcano = list(
       type = "plot",
-      function_name = "av_plot_volcano",
+      function_name = "av_plot_enrichment",
       label = "Enrichment Volcano Plot",
       params = list(
+        style          = list(type = "character", default = "volcano"),
         label_top_n    = list(type = "integer", default = 15L),
         highlight      = list(type = "character", default = NULL),
         fdr_threshold  = list(type = "numeric", default = 0.05)
@@ -130,9 +123,10 @@ av_report_registry <- function() {
 
     plot_enrichment_bar = list(
       type = "plot",
-      function_name = "av_plot_enrichment_bar",
+      function_name = "av_plot_enrichment",
       label = "Enrichment Bar Chart",
       params = list(
+        style         = list(type = "character", default = "bar"),
         fdr_threshold = list(type = "numeric", default = 0.05),
         top_n         = list(type = "integer", default = 20L)
       ),
@@ -204,9 +198,11 @@ av_report_registry <- function() {
     # gene-level
     table_gene_impact = list(
       type = "table",
-      function_name = "av_gene_impact_summary",
+      function_name = "av_dimension_summary",
       label = "Gene Impact Table",
       params = list(
+        element    = list(type = "character", default = "gene_name"),
+        tests      = list(type = "character", default = "enrichment"),
         threshold  = list(type = "numeric", default = 0.5),
         fdr_cutoff = list(type = "numeric", default = 0.05)
       ),
@@ -215,14 +211,14 @@ av_report_registry <- function() {
 
     plot_gene_vs_background = list(
       type = "plot",
-      function_name = "av_plot_gene_vs_background",
+      function_name = "av_plot_target",
       label = "Gene vs Background Density",
       params = list(
-        gene_name = list(type = "character", default = NULL),
-        abs_score = list(type = "logical", default = TRUE),
-        threshold = list(type = "numeric", default = 0.5)
+        target_col   = list(type = "character", default = "gene_name"),
+        target_value = list(type = "character", default = NULL),
+        style        = list(type = "character", default = "density")
       ),
-      requires_stats = character(0)
+      requires_stats = "comparisons"
     ),
 
     # group comparison
@@ -242,11 +238,11 @@ av_report_registry <- function() {
     # prioritization / target tests
     plot_prioritization = list(
       type = "plot",
-      function_name = "av_plot_prioritization",
+      function_name = "av_plot_target",
       label = "Region Prioritization (Violin/ECDF)",
       params = list(
-        region_col  = list(type = "character", default = NULL),
-        plot_type   = list(type = "character", default = "violin"),
+        target_col  = list(type = "character", default = NULL),
+        style       = list(type = "character", default = "violin"),
         abs_score   = list(type = "logical", default = TRUE),
         show_pvalue = list(type = "logical", default = TRUE)
       ),
@@ -255,12 +251,12 @@ av_report_registry <- function() {
 
     plot_target_vs_background = list(
       type = "plot",
-      function_name = "av_plot_target_vs_background",
+      function_name = "av_plot_target",
       label = "Target vs Background (Generic)",
       params = list(
         target_col   = list(type = "character", default = NULL),
         target_value = list(type = "character", default = "TRUE"),
-        plot_type    = list(type = "character", default = "violin"),
+        style        = list(type = "character", default = "violin"),
         abs_score    = list(type = "logical", default = TRUE),
         show_pvalue  = list(type = "logical", default = TRUE)
       ),
@@ -269,25 +265,13 @@ av_report_registry <- function() {
 
     plot_threshold_scan = list(
       type = "plot",
-      function_name = "av_plot_threshold_scan",
+      function_name = "av_plot_enrichment",
       label = "Threshold-Scan Sensitivity",
       params = list(
+        style      = list(type = "character", default = "threshold_scan"),
         thresholds = list(type = "numeric", default = NULL),
         group_by   = list(type = "character", default = "output_type"),
-        top_n      = list(type = "integer", default = NULL)
-      ),
-      requires_stats = character(0)
-    ),
-
-    plot_drilldown = list(
-      type = "plot",
-      function_name = "av_plot_drilldown",
-      label = "Drill-Down (Inner Group within Outer Group)",
-      params = list(
-        outer_group_by = list(type = "character", default = "output_type"),
-        outer_value    = list(type = "character", default = NULL),
-        inner_group_by = list(type = "character", default = "biosample_name"),
-        drilldown      = list(type = "character", default = "directionality")
+        scan_top_n = list(type = "integer", default = NULL)
       ),
       requires_stats = character(0)
     ),
@@ -444,8 +428,7 @@ av_report_template_default <- function() {
              'not unique genomic variants.'
            ))),
       list(block_id = "summary_qc"),
-      list(block_id = "plot_qc_dist",
-           params = list(type = "histogram")),
+      list(block_id = "plot_ridges"),
 
       # 2. genomic interval
       list(block_id = "section_header",
@@ -754,7 +737,8 @@ av_report_load_template <- function(file) {
            "} else if (inherits(result, 'AlphaVarQC')) {\n",
            "  DT::datatable(result$summary, options = list(pageLength = 15, scrollX = TRUE))\n",
            "} else {\n",
-           "  warning(\"Table block '", fn_name, "' returned unexpected class: \", paste(class(result), collapse = '/'), \". Rendering raw.\")\n",
+           "  warning(\"Table block '", fn_name,
+           "' returned unexpected class: \", paste(class(result), collapse = '/'), \". Rendering raw.\")\n",
            "  result\n",
            "}\n")
   } else {
@@ -831,7 +815,8 @@ av_report_load_template <- function(file) {
 
   setup_chunk <- paste0(
     '```{r gene_dd_setup_', block_index, ', echo=FALSE, warning=FALSE, message=FALSE}\n',
-    'top_genes_df <- av_summarize(params$obj, group_by = "gene_name", balance_by = "output_type")$stats$summary[["gene_name"]] |>\n',
+    'top_genes_df <- av_summarize(params$obj, group_by = "gene_name", ',
+    'balance_by = "output_type")$stats$summary[["gene_name"]] |>\n',
     '  dplyr::arrange(dplyr::desc(abs(.data[["', rank_col, '"]]))) |>\n',
     '  head(', top_n, ')\n',
     'top_gene_names <- top_genes_df$gene_name\n',
@@ -840,7 +825,8 @@ av_report_load_template <- function(file) {
   )
 
   loop_chunk <- paste0(
-    '```{r gene_dd_loop_', block_index, ', results="asis", echo=FALSE, warning=FALSE, message=FALSE, fig.width=10, fig.height=5}\n',
+    '```{r gene_dd_loop_', block_index,
+    ', results="asis", echo=FALSE, warning=FALSE, message=FALSE, fig.width=10, fig.height=5}\n',
     'for (i in seq_along(top_gene_names)) {\n',
     '  current_gene <- top_gene_names[i]\n',
     '  gene_stats <- top_genes_df |> dplyr::filter(.data$gene_name == .env$current_gene)\n',
@@ -856,7 +842,7 @@ av_report_load_template <- function(file) {
     '    cat("*No data available for this gene.*\\n\\n")\n',
     '    next\n',
     '  }\n',
-    '  p_box <- av_plot_ranking(gene_subset,\n',
+    '  p_box <- av_plot_distribution(gene_subset, style = "boxplots",\n',
     '    group_by = "output_type", orientation = "horizontal", add_jitter = TRUE)\n',
     '  print(p_box)\n',
     '  cat("\\n\\n")\n',

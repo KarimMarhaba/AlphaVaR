@@ -74,7 +74,7 @@
 #'   profiles reveal expression level relationships in human tissue
 #'   specification. \emph{Bioinformatics} 21(5), 650-659.
 #'
-#' @seealso \code{\link{av_plot_pleiotropy_impact}}, \code{\link{av_score_evidence}}
+#' @seealso \code{\link{av_plot_specificity}}, \code{\link{av_score_evidence}}
 #'
 #' @importFrom dplyr filter group_by summarize n
 #' @importFrom rlang .data warn

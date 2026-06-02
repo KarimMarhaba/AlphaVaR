@@ -22,39 +22,19 @@
 }
 
 
-#' Plot Enrichment Volcano
+#' Enrichment volcano (av_plot_enrichment style "volcano")
 #'
-#' Visualizes Fisher's Exact Test results (Log2 Odds Ratio vs -Log10 adjusted
-#' P-value). Color encodes direction (Enriched/Depleted via Log2 OR sign) and
-#' significance gating (adj. P < threshold = colored, otherwise grey).
-#' Highlighted groups receive an additional outline ring without overriding the
-#' significance color. Requires \code{av_calc_enrichment()} to be run first.
-#'
-#' @param obj An \code{AlphaVarSet} object with computed stats.
-#' @param label_top_n Number of top hits to label (default 15).
-#' @param highlight Character vector of group names to highlight (optional).
-#'   Highlighted groups are wrapped in a ring of \code{highlight_color} and
-#'   labeled. Entries not present in the enrichment results trigger a warning.
-#' @param highlight_color Color for the highlight ring (default "#FF6600").
-#' @param fdr_threshold Adjusted P-value cutoff for significance coloring
-#'   (default 0.05).
-#'
-#' @return A ggplot object.
-#' @eval AlphaVaR:::av_doc_plot_info("volcano")
+#' @keywords internal
+#' @noRd
 #' @importFrom ggrepel geom_text_repel
-#' @export
-#' @examples
-#' example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
-#' obj <- av_import_csv(example_file)
-#' obj <- av_calc_enrichment(obj)
-#' av_plot_volcano(obj, label_top_n = 5)
-av_plot_volcano <- function(obj, label_top_n = 15, highlight = NULL, highlight_color = "#FF6600", fdr_threshold = 0.05) {
+.av_enrich_volcano <- function(obj, label_top_n = 15, highlight = NULL,
+                               highlight_color = "#FF6600", fdr_threshold = 0.05) {
   ctx <- .av_enrich_preamble(obj)
   res <- ctx$res
 
   if (nrow(res) < 15) {
     rlang::inform(
-      "Fewer than 15 enrichment groups. Consider av_plot_enrichment_bar() for small group counts."
+      "Fewer than 15 enrichment groups. Consider style = \"bar\" for small group counts."
     )
   }
 
@@ -157,28 +137,11 @@ av_plot_volcano <- function(obj, label_top_n = 15, highlight = NULL, highlight_c
 }
 
 
-#' Plot Enrichment Bar Chart
+#' Enrichment significance bars (av_plot_enrichment style "bar")
 #'
-#' Horizontal bar chart summarizing Fisher's Exact Test significance across
-#' groups (tissues, modalities, etc.). Bars show \eqn{-\log_{10}(p_{adj})}
-#' sorted by significance. Color encodes enrichment direction (Log2 OR sign).
-#' Requires \code{av_calc_enrichment()} to be run first.
-#'
-#' @param obj An \code{AlphaVarSet} object with computed stats.
-#' @param fdr_threshold Adjusted P-value cutoff for the significance reference
-#'   line (default 0.05).
-#' @param top_n Maximum number of groups to display (default 20). Groups are
-#'   ranked by significance; least-significant groups are dropped.
-#'
-#' @return A ggplot object.
-#' @eval AlphaVaR:::av_doc_plot_info("enrichment_bar")
-#' @export
-#' @examples
-#' example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
-#' obj <- av_import_csv(example_file)
-#' obj <- av_calc_enrichment(obj)
-#' av_plot_enrichment_bar(obj)
-av_plot_enrichment_bar <- function(obj, fdr_threshold = 0.05, top_n = 20) {
+#' @keywords internal
+#' @noRd
+.av_enrich_bar <- function(obj, fdr_threshold = 0.05, top_n = 20) {
   ctx <- .av_enrich_preamble(obj)
 
   plot_dat <- ctx$res |>
@@ -239,4 +202,70 @@ av_plot_enrichment_bar <- function(obj, fdr_threshold = 0.05, top_n = 20) {
     )
 
   p
+}
+
+
+#' Plot Enrichment Results
+#'
+#' Unified entry point for Fisher's-Exact-Test enrichment visualisations.
+#' \code{style = "bar"} ranks groups by significance, \code{"volcano"} plots
+#' effect size (Log2 OR) against significance, and \code{"threshold_scan"}
+#' sweeps the hit/non-hit quantile cutoff and plots the log2(OR) trajectory per
+#' group. The \code{"bar"} and \code{"volcano"} styles read the stored
+#' enrichment and require \code{\link{av_calc_enrichment}} to have been run;
+#' \code{"threshold_scan"} runs its own enrichment sweep with
+#' \code{return_only = TRUE} and does not mutate \code{obj$stats}.
+#'
+#' @param obj An \code{AlphaVarSet} object.
+#' @param style One of \code{"bar"}, \code{"volcano"}, \code{"threshold_scan"}.
+#' @param group_by Grouping column for the \code{"threshold_scan"} sweep
+#'   (default \code{"output_type"}).
+#' @param fdr_threshold Adjusted-P cutoff for \code{"bar"}/\code{"volcano"}
+#'   significance (default \code{0.05}).
+#' @param top_n Maximum number of groups for the \code{"bar"} style
+#'   (default \code{20}).
+#' @param label_top_n Number of points to label in the \code{"volcano"}
+#'   (default \code{15}).
+#' @param highlight Character vector of group names to ring and label in the
+#'   \code{"volcano"} (optional).
+#' @param highlight_color Colour of the volcano highlight ring
+#'   (default \code{"#FF6600"}).
+#' @param thresholds Numeric vector of quantile thresholds for the
+#'   \code{"threshold_scan"} sweep (default \code{seq(0.5, 0.95, 0.05)}).
+#' @param scan_top_n Integer or \code{NULL}. For \code{"threshold_scan"}, keep
+#'   only the \code{scan_top_n} groups with the largest \code{max(abs(log2OR))}.
+#'
+#' @return A \code{ggplot2} object.
+#'
+#' @seealso \code{\link{av_calc_enrichment}}
+#'
+#' @eval AlphaVaR:::av_doc_plot_info("enrichment")
+#' @export
+#' @examples
+#' example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
+#' obj <- av_calc_enrichment(obj)
+#' av_plot_enrichment(obj, style = "bar")
+#' av_plot_enrichment(obj, style = "volcano", label_top_n = 5)
+av_plot_enrichment <- function(obj,
+                               style           = c("bar", "volcano", "threshold_scan"),
+                               group_by        = "output_type",
+                               fdr_threshold   = 0.05,
+                               top_n           = 20L,
+                               label_top_n     = 15L,
+                               highlight       = NULL,
+                               highlight_color = "#FF6600",
+                               thresholds      = seq(0.5, 0.95, 0.05),
+                               scan_top_n      = NULL) {
+  validate_AlphaVarSet(obj)
+  style <- match.arg(style)
+
+  switch(style,
+    bar = .av_enrich_bar(obj, fdr_threshold = fdr_threshold, top_n = top_n),
+    volcano = .av_enrich_volcano(obj, label_top_n = label_top_n, highlight = highlight,
+                                 highlight_color = highlight_color,
+                                 fdr_threshold = fdr_threshold),
+    threshold_scan = .av_enrich_scan(obj, thresholds = thresholds,
+                                     group_by = group_by, top_n = scan_top_n)
+  )
 }

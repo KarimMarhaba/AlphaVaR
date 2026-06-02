@@ -1181,7 +1181,7 @@ server <- function(input, output, session) {
     }
     
     tryCatch(
-      av_plot_score_hybrid(obj),
+      av_plot_distribution(obj, style = "calibration"),
       error = function(e) {
         plot.new()
         text(0.5, 0.5, paste("Error:", e$message), col = "red")
@@ -1256,8 +1256,8 @@ server <- function(input, output, session) {
     }
     
     tryCatch({
-      p <- av_plot_ecdf(obj, abs_score = TRUE, group_by = group_by,
-                        filter_groups = filter_groups)
+      p <- av_plot_distribution(obj, style = "ecdf", abs_score = TRUE,
+                                group_by = group_by, filter_groups = filter_groups)
       plotly::ggplotly(p, tooltip = "all") |>
         plotly::layout(
           margin = list(b = 80),
@@ -1319,7 +1319,7 @@ server <- function(input, output, session) {
     }
     
     tryCatch({
-      p <- av_plot_directionality(obj, group_by = facet_by, filter_groups = filter_groups)
+      p <- av_plot_distribution(obj, style = "directionality", group_by = facet_by, filter_groups = filter_groups)
       av_finalize_plotly(p)
     },
       error = function(e) {
@@ -1844,7 +1844,7 @@ server <- function(input, output, session) {
     }
     
     tryCatch({
-      p <- suppressMessages(av_plot_ridges(obj, abs_score = TRUE, group_by = group_by, filter_groups = filter_groups))
+      p <- suppressMessages(av_plot_distribution(obj, style = "ridges", abs_score = TRUE, group_by = group_by, filter_groups = filter_groups))
       av_finalize_plotly(p)
     },
       error = function(e) {
@@ -1932,7 +1932,7 @@ server <- function(input, output, session) {
     }
 
     tryCatch(
-      av_finalize_plotly(av_plot_volcano(obj, fdr_threshold = fdr_cutoff)),
+      av_finalize_plotly(av_plot_enrichment(obj, style = "volcano", fdr_threshold = fdr_cutoff)),
       error = function(e) plotly::plotly_empty()
     )
   })
@@ -1950,7 +1950,7 @@ server <- function(input, output, session) {
     }
 
     tryCatch(
-      av_finalize_plotly(av_plot_enrichment_bar(obj)),
+      av_finalize_plotly(av_plot_enrichment(obj, style = "bar")),
       error = function(e) plotly::plotly_empty()
     )
   })
@@ -1998,7 +1998,8 @@ server <- function(input, output, session) {
     abs_score <- isTRUE(input$bp_abs_score)
 
     tryCatch({
-      p <- av_plot_ranking(obj,
+      p <- av_plot_distribution(obj,
+                      style = "boxplots",
                       abs_score = abs_score,
                       group_by = group_by,
                       filter_groups = filter_groups,
@@ -2373,12 +2374,16 @@ server <- function(input, output, session) {
     obj <- current_obj()
     req(obj, "gene_name" %in% names(obj$data))
     tryCatch(
-      av_gene_impact_summary(obj),
+      av_dimension_summary(
+        obj, element = "gene_name",
+        balance_by = if ("output_type" %in% names(obj$data)) "output_type" else NULL,
+        tests = "enrichment"
+      ),
       error = function(e) NULL
     )
   })
   
-  # Update gene selector from impact data (sorted by max_quantile)
+  # Update gene selector from impact data (sorted by max_abs_score)
   observe({
     impact <- gene_impact_data()
     req(impact, nrow(impact) > 0)
@@ -2392,10 +2397,10 @@ server <- function(input, output, session) {
     req(impact, nrow(impact) > 0)
     
     display_df <- utils::head(impact, 20)
-    display_df <- display_df[, c("gene_name", "max_quantile", "n_variants", "p_adj")]
-    display_df$max_quantile <- round(display_df$max_quantile, 3)
-    display_df$p_adj <- ifelse(is.na(display_df$p_adj), "N/A",
-                               formatC(display_df$p_adj, format = "e", digits = 1))
+    display_df <- display_df[, c("gene_name", "max_abs_score", "n_variants", "fisher_q")]
+    display_df$max_abs_score <- round(display_df$max_abs_score, 3)
+    display_df$fisher_q <- ifelse(is.na(display_df$fisher_q), "N/A",
+                                  formatC(display_df$fisher_q, format = "e", digits = 1))
     
     DT::datatable(
       display_df,
@@ -2458,7 +2463,9 @@ server <- function(input, output, session) {
     req(obj, gene, "gene_name" %in% names(obj$data))
     
     tryCatch({
-      p <- av_plot_gene_vs_background(obj, gene_name = gene)
+      obj <- av_compare_target(obj, target_col = "gene_name", target_value = gene)
+      p <- av_plot_target(obj, target_col = "gene_name", target_value = gene,
+                          style = "density")
       av_finalize_plotly(p)
     },
       error = function(e) {

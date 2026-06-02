@@ -213,7 +213,7 @@ test_that("av_get_top by gene_name uses active score column", {
   expect_false(identical(sum_q$max_abs_score, sum_r$max_abs_score))
 })
 
-test_that("av_plot_score_hybrid requires both quantile_score columns", {
+test_that("av_plot_distribution calibration requires both score columns", {
   test_data <- tibble::tibble(
     variant_id = c("chr1:100:A>G", "chr1:200:C>T"),
     quantile_score = c(-0.5, 0.8)
@@ -222,12 +222,12 @@ test_that("av_plot_score_hybrid requires both quantile_score columns", {
   obj <- AlphaVarSet(test_data, meta = list(filename = "test.csv"))
 
   expect_error(
-    av_plot_score_hybrid(obj),
-    "raw_score.*not found"
+    av_plot_distribution(obj, style = "calibration"),
+    "requires both"
   )
 })
 
-test_that("av_plot_score_hybrid creates plot with both scores", {
+test_that("av_plot_distribution calibration creates plot with both scores", {
   test_data <- tibble::tibble(
     variant_id = paste0("chr1:", 1:100, ":A>G"),
     quantile_score = runif(100, -1, 1),
@@ -237,14 +237,14 @@ test_that("av_plot_score_hybrid creates plot with both scores", {
 
   obj <- AlphaVarSet(test_data, meta = list(filename = "test.csv"))
 
-  p <- av_plot_score_hybrid(obj)
+  p <- av_plot_distribution(obj, style = "calibration")
 
   expect_s3_class(p, "gg")
   expect_equal(p$labels$x, "Raw Score (Effect Magnitude)")
   expect_equal(p$labels$y, "Quantile Score (Rank-based)")
 })
 
-test_that("av_plot_score_hybrid respects color_by parameter", {
+test_that("av_plot_distribution calibration plots by group", {
   test_data <- tibble::tibble(
     variant_id = paste0("chr1:", 1:100, ":A>G"),
     quantile_score = runif(100, -1, 1),
@@ -254,12 +254,12 @@ test_that("av_plot_score_hybrid respects color_by parameter", {
 
   obj <- AlphaVarSet(test_data, meta = list(filename = "test.csv"))
 
-  p <- av_plot_score_hybrid(obj, color_by = "output_type")
+  p <- av_plot_distribution(obj, style = "calibration")
 
   expect_s3_class(p, "gg")
 })
 
-test_that("av_plot_ridges uses active quantile_score column", {
+test_that("av_plot_distribution (ridges) uses active quantile_score column", {
   test_data <- tibble::tibble(
     variant_id = paste0("chr1:", 1:100, ":A>G"),
     quantile_score = runif(100, -1, 1),
@@ -269,10 +269,10 @@ test_that("av_plot_ridges uses active quantile_score column", {
 
   obj <- AlphaVarSet(test_data, meta = list(filename = "test.csv"))
 
-  p1 <- av_plot_ridges(obj, group_by = "output_type")
+  p1 <- av_plot_distribution(obj, style = "ridges", group_by = "output_type")
   expect_s3_class(p1, "gg")
 
   obj <- av_set_active_score(obj, "raw")
-  p2 <- av_plot_ridges(obj, group_by = "output_type")
+  p2 <- av_plot_distribution(obj, style = "ridges", group_by = "output_type")
   expect_s3_class(p2, "gg")
 })

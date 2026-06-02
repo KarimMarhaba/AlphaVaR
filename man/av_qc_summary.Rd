@@ -4,13 +4,21 @@
 \alias{av_qc_summary}
 \title{Generate QC Summary}
 \usage{
-av_qc_summary(obj, extra_cols = NULL)
+av_qc_summary(obj, extra_cols = NULL, balance_by = NULL)
 }
 \arguments{
 \item{obj}{An object of class \code{AlphaVarSet}.}
 
 \item{extra_cols}{Character vector of additional column names (internal
 names as they exist in \code{obj$data}) to include in the summary.}
+
+\item{balance_by}{Character or \code{NULL}. Dimension to balance the score
+statistics over (e.g. \code{"output_type"}). When \code{NULL} (default),
+\code{mean_score} and \code{median_score} are computed over all rows, which
+weights each modality by its track count (\code{CHIP_HISTONE} contributes
+far more rows than \code{CAGE}). When set, a two-step aggregation (within
+each level, then across levels) gives every level equal weight. Must differ
+from the active score column.}
 }
 \value{
 An object of class \code{AlphaVarQC}, a named list with:
@@ -18,7 +26,12 @@ An object of class \code{AlphaVarQC}, a named list with:
 \item{\code{$summary}}{Tibble with columns \code{field}, \code{n_unique},
 \code{n_missing}, \code{n_empty}.}
 \item{\code{$score_col}}{Name of the currently active score column.}
-\item{\code{$mean_score}}{Mean of the active score column.}
+\item{\code{$mean_score}}{Mean of the active score column (balanced if
+\code{balance_by} is set).}
+\item{\code{$median_score}}{Median of the active score column (balanced if
+\code{balance_by} is set).}
+\item{\code{$balance_by}}{The balancing dimension, or \code{NULL} when the
+statistics are unbalanced.}
 \item{\code{$breakdowns}}{Named list, initially empty. Populate with
 \code{av_qc_breakdown()} results for reuse in reports or Shiny.}
 }
@@ -33,7 +46,7 @@ reports the total row count.
 \details{
 The default tracked fields are \code{variant_id}, \code{coords},
 \code{gene}, \code{modality}, \code{transcription_factor},
-\code{histone_mark}, and \code{gtex_tissue}. Fields not present in the
+\code{histone_mark}, and \code{biosample_name}. Fields not present in the
 data are silently skipped. Fields in \code{extra_cols} that are not found
 in the data produce a warning and are skipped.
 }
@@ -42,4 +55,5 @@ example_file <- system.file("extdata", "example_scores_adjusted.csv", package = 
 obj <- av_import_csv(example_file)
 av_qc_summary(obj)
 av_qc_summary(obj, extra_cols = c("biosample_type", "data_source"))
+av_qc_summary(obj, balance_by = "output_type")
 }

@@ -1,4 +1,4 @@
-#' Plot Variant Impact vs Pleiotropy
+#' Plot Variant Impact vs Specificity
 #'
 #' Scatter plot comparing each variant's maximum absolute regulatory impact
 #' score against its specificity (Tau, Yanai et al. 2005) along a chosen
@@ -29,7 +29,7 @@
 #' @seealso \code{\link{av_summarize_regulatory_impact}},
 #'   \code{\link{av_calc_specificity}}, \code{\link{av_score_evidence}}
 #'
-#' @eval AlphaVaR:::av_doc_plot_info("pleiotropy_impact")
+#' @eval AlphaVaR:::av_doc_plot_info("specificity")
 #'
 #' @importFrom ggplot2 ggplot aes geom_point scale_color_manual labs
 #'   geom_text theme
@@ -42,14 +42,14 @@
 #' obj <- av_calc_specificity(obj)
 #' obj <- av_annotate_genes(obj)
 #' obj <- av_score_evidence(obj)
-#' av_plot_pleiotropy_impact(obj)
+#' av_plot_specificity(obj)
 #' }
-av_plot_pleiotropy_impact <- function(obj,
-                                      across       = "biosample_name",
-                                      show_labels  = TRUE,
-                                      label_top_n  = 5L,
-                                      point_alpha  = 0.75,
-                                      point_size   = 3) {
+av_plot_specificity <- function(obj,
+                                across       = "biosample_name",
+                                show_labels  = TRUE,
+                                label_top_n  = 5L,
+                                point_alpha  = 0.75,
+                                point_size   = 3) {
   validate_AlphaVarSet(obj)
 
   vs <- obj$stats$summary[["variant_id"]]
@@ -155,95 +155,108 @@ av_plot_pleiotropy_impact <- function(obj,
   p
 }
 
-
-#' Plot Tissue-Level Enrichment for Causal Prioritization
+#' Plot Top Variants by AlphaVaR Index
 #'
-#' Horizontal bar chart showing enrichment significance (\eqn{-\log_{10}(p_{adj})})
-#' for each biosample/tissue, computed from a Fisher's Exact Test using
-#' \code{biosample_name} as the grouping variable. Highlights significantly
-#' enriched tissues in relation to the causal prioritization context.
+#' Ranked bar chart of the top variants by their composite \code{alphavar_index},
+#' the final prioritization score from \code{\link{av_score_evidence}} that
+#' integrates regulatory impact, specificity, and gene-evidence tier. Bars are
+#' coloured by evidence tier. This is the package's variant-level (Type C)
+#' summary view, intended for multi-variant cohorts.
 #'
-#' Unlike the global \code{\link{av_plot_enrichment_bar}} (which uses the
-#' pre-stored enrichment at whatever \code{group_by} was last set), this
-#' function always groups by \code{biosample_name} and returns a static
-#' top-20 tissue view.
+#' Requires that \code{\link{av_summarize_regulatory_impact}},
+#' \code{\link{av_annotate_genes}} and \code{\link{av_score_evidence}} have
+#' populated \code{obj$stats$summary[["variant_id"]]}.
 #'
-#' @param obj An \code{AlphaVarSet} object. Must have a
-#'   \code{biosample_name} column.
-#' @param top_n Integer. Maximum number of tissues to display, sorted by
-#'   significance (default: \code{20}).
-#' @param sig_threshold Numeric. Significance threshold for the dashed
-#'   reference line (default: \code{0.05}).
+#' @param obj An \code{AlphaVarSet} object with an \code{alphavar_index} column
+#'   in \code{obj$stats$summary[["variant_id"]]}.
+#' @param top_n Integer. Number of top-ranked variants to display
+#'   (default: \code{20}).
+#' @param show_tier Logical. Colour bars by evidence tier (default: \code{TRUE}).
+#' @param orientation Either \code{"horizontal"} (default, variants on the
+#'   y-axis) or \code{"vertical"} (variants on the x-axis).
 #'
 #' @return A \code{ggplot2} object.
 #'
-#' @seealso \code{\link{av_calc_enrichment}}, \code{\link{av_plot_enrichment_bar}}
+#' @seealso \code{\link{av_score_evidence}}, \code{\link{av_plot_specificity}}
 #'
-#' @eval AlphaVaR:::av_doc_plot_info("tissue_enrichment")
+#' @eval AlphaVaR:::av_doc_plot_info("index")
 #'
-#' @importFrom ggplot2 ggplot aes geom_col geom_vline scale_fill_manual labs
+#' @importFrom ggplot2 ggplot aes geom_col scale_fill_manual labs coord_flip
 #' @importFrom rlang .data
-#' @importFrom stats setNames
 #' @export
 #' @examples
 #' \dontrun{
 #' obj <- av_import_csv("variant_scores.csv")
-#' av_plot_tissue_enrichment(obj)
+#' obj <- av_summarize_regulatory_impact(obj)
+#' obj <- av_annotate_genes(obj)
+#' obj <- av_score_evidence(obj)
+#' av_plot_index(obj)
 #' }
-av_plot_tissue_enrichment <- function(obj,
-                                      top_n         = 20L,
-                                      sig_threshold = 0.05) {
+av_plot_index <- function(obj,
+                          top_n       = 20L,
+                          show_tier   = TRUE,
+                          orientation = c("horizontal", "vertical")) {
   validate_AlphaVarSet(obj)
+  orientation <- match.arg(orientation)
 
-  if (!"biosample_name" %in% names(obj$data)) {
+  vs <- obj$stats$summary[["variant_id"]]
+  if (is.null(vs) || !"alphavar_index" %in% names(vs)) {
     stop(
-      "Column 'biosample_name' not found. Tissue enrichment requires tissue information.",
+      "AlphaVaR Index not found. Run av_summarize_regulatory_impact(), ",
+      "av_annotate_genes() and av_score_evidence() first.",
       call. = FALSE
     )
   }
 
-  # Run enrichment on a temporary copy so the stored result is not overwritten
-  tmp <- av_calc_enrichment(obj, group_by = "biosample_name")
-  fisher_df <- tmp$stats$comparisons[["enrichment"]][["fisher_tidy"]]
+  n_total <- nrow(vs)
+  # with_ties = FALSE keeps the bar count at exactly top_n when indices tie.
+  plot_df <- dplyr::slice_max(
+    vs, order_by = .data[["alphavar_index"]], n = top_n, with_ties = FALSE
+  )
+  # Ascending factor order places the highest index at the top of a horizontal bar.
+  plot_df[["variant_id"]] <- factor(
+    plot_df[["variant_id"]],
+    levels = plot_df[["variant_id"]][order(plot_df[["alphavar_index"]])]
+  )
 
-  if (is.null(fisher_df) || nrow(fisher_df) == 0) {
-    stop("Tissue enrichment calculation returned no results.", call. = FALSE)
+  use_tier <- show_tier && "evidence_tier" %in% names(plot_df)
+
+  if (use_tier) {
+    tier_vals <- unique(as.character(plot_df[["evidence_tier"]]))
+    p <- ggplot2::ggplot(
+      plot_df,
+      ggplot2::aes(
+        x    = .data[["alphavar_index"]],
+        y    = .data[["variant_id"]],
+        fill = .data[["evidence_tier"]]
+      )
+    ) +
+      ggplot2::geom_col(width = 0.7) +
+      ggplot2::scale_fill_manual(
+        values   = .av_tier_colors[names(.av_tier_colors) %in% tier_vals],
+        na.value = "#95A5A6",
+        name     = "Evidence Tier"
+      )
+  } else {
+    p <- ggplot2::ggplot(
+      plot_df,
+      ggplot2::aes(x = .data[["alphavar_index"]], y = .data[["variant_id"]])
+    ) +
+      ggplot2::geom_col(width = 0.7, fill = "#34495E")
   }
 
-  # 1e-300 floor prevents -log10(0) = Inf from numerically underflowed p_adj
-  fisher_df[["neg_log10_padj"]] <- -log10(pmax(fisher_df[["p_adj"]], 1e-300))
-  fisher_df <- fisher_df[order(fisher_df[["neg_log10_padj"]], decreasing = TRUE), ]
-  fisher_df <- utils::head(fisher_df, top_n)
-  fisher_df[["group"]] <- factor(fisher_df[["group"]],
-                                  levels = rev(fisher_df[["group"]]))
-
-  sig_line <- -log10(sig_threshold)
-  fisher_df[["significant"]] <- fisher_df[["neg_log10_padj"]] > sig_line
-
-  p <- ggplot2::ggplot(
-    fisher_df,
-    ggplot2::aes(
-      x    = .data[["neg_log10_padj"]],
-      y    = .data[["group"]],
-      fill = .data[["significant"]]
-    )
-  ) +
-    ggplot2::geom_col(show.legend = FALSE) +
-    ggplot2::scale_fill_manual(
-      values = c("TRUE" = "#E74C3C", "FALSE" = "#95A5A6")
-    ) +
-    ggplot2::geom_vline(
-      xintercept = sig_line,
-      linetype   = "dashed",
-      color      = "grey40"
-    ) +
+  p <- p +
     ggplot2::labs(
-      x     = expression(-log[10](p[adj])),
-      y     = NULL,
-      title = "Tissue Enrichment (Top Biosample Significance)"
+      x        = "AlphaVaR Index",
+      y        = NULL,
+      title    = "Top Variants by AlphaVaR Index",
+      subtitle = sprintf("Showing top %d of %d variants", nrow(plot_df), n_total)
     ) +
-    av_theme_alpha() +
-    ggplot2::theme(axis.text.y = ggplot2::element_text(size = 8))
+    av_theme_alpha()
+
+  if (orientation == "vertical") {
+    p <- p + ggplot2::coord_flip()
+  }
 
   p
 }

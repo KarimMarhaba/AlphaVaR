@@ -15,7 +15,7 @@ suppressPackageStartupMessages({
   library(dplyr)
 })
 
-CSV <- "inst/extdata/archive/bcl11a_rs1427407_scores.csv"
+CSV <- "inst/extdata/bcl11a_rs1427407_scores.csv"
 obj <- av_import_csv(CSV)
 
 cat("=== Modality composition of full dataset ===\n")
@@ -62,7 +62,8 @@ saveRDS(obj_chr, "paper/figures/bcl11a_processed_chromatin.rds")
 cat("\nSaved chromatin-focused object to paper/figures/bcl11a_processed_chromatin.rds\n")
 
 # Re-render Figure 2 panel B with the focused enrichment for comparison
-p_tissue_focused <- av_plot_tissue_enrichment(obj_chr)
+obj_chr <- av_calc_enrichment(obj_chr, group_by = "biosample_name")
+p_tissue_focused <- av_plot_enrichment(obj_chr, style = "bar")
 ggsave("paper/figures/panel_b_tissue_focused.pdf",
        plot = p_tissue_focused, width = 7, height = 6, device = cairo_pdf)
 cat("Saved focused tissue plot to paper/figures/panel_b_tissue_focused.pdf\n")
