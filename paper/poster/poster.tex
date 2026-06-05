@@ -1,0 +1,112 @@
+% AlphaVaR conference poster - portrait 90 x 150 cm, single page.
+% Philipps-University Marburg corporate design (colour #004899, official logo).
+% Standard font (Helvetica via helvet; the CD font Noto is not installed here).
+% No special characters. Figures are real, from paper/poster/make_plots.R.
+\documentclass{article}
+\usepackage[paperwidth=90cm,paperheight=150cm,margin=0pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\pagestyle{empty}
+
+\definecolor{brandBlue}{HTML}{004899}
+\definecolor{brandLt}{HTML}{EAF1F8}
+\definecolor{ink}{HTML}{1A1A1A}
+\definecolor{grey}{HTML}{5A6672}
+
+\setlength{\parindent}{0pt}
+\setlength{\fboxsep}{0pt}
+
+\begin{document}
+\setlength{\unitlength}{1mm}%
+\noindent\begin{picture}(0,0)
+\linethickness{0.6mm}
+
+% ===================== HEADER (y 30..205) =====================
+\put(640,-151){\includegraphics[width=220mm]{umr_logo.pdf}}
+\put(40,-58){\fontsize{24}{28}\selectfont\color{grey}Center for Human Genetics, Philipps-University of Marburg, Germany}
+\put(40,-104){\fontsize{48}{54}\selectfont\bfseries\color{ink}Standardized Prioritization of Non-Coding Variants:}
+\put(40,-150){\fontsize{48}{54}\selectfont\bfseries\color{ink}Bridging Deep Learning and Clinical Genomics with AlphaVaR}
+\put(40,-184){\fontsize{26}{30}\selectfont\color{ink}Karim Marhaba, Carlo Maj, Johannes Schumacher, Pouria Dasmeh}
+\put(640,-176){\fontsize{24}{28}\selectfont\bfseries\color{brandBlue}Control No. 3442}
+\put(640,-197){\fontsize{22}{26}\selectfont\color{grey}ESHG 2026}
+\put(40,-205){\color{brandBlue}\rule{820mm}{4mm}}
+
+% ===================== 1 INTRODUCTION (T 222) =====================
+\put(45,-246){\fontsize{46}{50}\selectfont\bfseries\color{brandBlue}1}
+\put(100,-246){\fontsize{40}{44}\selectfont\bfseries\color{ink}INTRODUCTION}
+\put(40,-260){\color{brandBlue}\rule{820mm}{2.5mm}}
+\put(40,-282){\parbox[t]{530mm}{\fontsize{32}{42}\selectfont\color{ink}AlphaGenome [1] predicts how DNA variants change gene regulation across thousands of genomic tracks, at single-base resolution and across many tissues: chromatin accessibility, histone marks, transcription-factor binding, CAGE, splicing and 3D contact maps. Each variant yields thousands of numbers.}}
+\put(595,-408){\includegraphics[width=210mm,height=140mm]{plots/plot_intro_volume.pdf}}
+
+% ===================== 2 THE PROBLEM (T 412) =====================
+\put(45,-436){\fontsize{46}{50}\selectfont\bfseries\color{brandBlue}2}
+\put(100,-436){\fontsize{40}{44}\selectfont\bfseries\color{ink}THE PROBLEM}
+\put(40,-450){\color{brandBlue}\rule{820mm}{2.5mm}}
+\put(40,-470){\parbox[t]{500mm}{\fontsize{32}{42}\selectfont\color{ink}This high-dimensional output lacks statistical structure, so prioritizing non-coding Variants of Uncertain Significance is not reproducible. No standardized framework existed to turn these predictions into usable insight.}}
+\put(560,-468){\parbox[t]{300mm}{\fontsize{19}{25}\selectfont\color{ink}\input{plots/rawtable.tex}}}
+
+% ===================== 3 HOW ALPHAVAR WORKS (T 566) =====================
+\put(45,-590){\fontsize{46}{50}\selectfont\bfseries\color{brandBlue}3}
+\put(100,-590){\fontsize{40}{44}\selectfont\bfseries\color{ink}HOW ALPHAVAR WORKS}
+\put(40,-604){\color{brandBlue}\rule{820mm}{2.5mm}}
+% compact pipeline
+\put(40,-656){\framebox(120,40){\fontsize{24}{28}\selectfont\bfseries IMPORT}}
+\put(163,-636){\vector(1,0){32}}
+\put(198,-656){\framebox(90,40){\fontsize{24}{28}\selectfont\bfseries QC}}
+\put(291,-636){\vector(1,0){34}}
+\put(328,-656){\color{brandLt}\rule{160mm}{40mm}}
+\put(328,-656){{\color{brandBlue}\framebox(160,40){\fontsize{24}{28}\selectfont\bfseries\color{brandBlue}ENGINE}}}
+\put(491,-636){\vector(1,0){32}}
+\put(526,-656){\framebox(120,40){\fontsize{24}{28}\selectfont\bfseries PLOTS}}
+\put(649,-636){\vector(1,0){32}}
+\put(684,-656){\framebox(176,40){\fontsize{22}{26}\selectfont\bfseries SHINY / REPORT}}
+\put(408,-656){\vector(0,-1){18}}
+% engine detail: which statistics answer each question
+\put(40,-774){\color{brandLt}\rule{820mm}{96mm}}
+\put(40,-774){{\color{brandBlue}\framebox(820,96){}}}
+\put(450,-700){\makebox(0,0){\fontsize{27}{31}\selectfont\bfseries\color{brandBlue}ANALYSIS ENGINE: which statistics answer each question}}
+\put(56,-714){\parbox[t]{244mm}{\centering\fontsize{26}{30}\selectfont\bfseries\color{ink}Where does the effect stand out?\\[2mm]{\normalfont\itshape\fontsize{22}{27}\selectfont\color{grey}Fisher exact test and Wilcoxon rank-sum, one-vs-rest, FDR-controlled (Benjamini-Hochberg [2]), with odds ratios and effect sizes}}}
+\put(330,-714){\parbox[t]{244mm}{\centering\fontsize{26}{30}\selectfont\bfseries\color{ink}Which regulator drives it?\\[2mm]{\normalfont\itshape\fontsize{22}{27}\selectfont\color{grey}Per-factor effect-size ranking across transcription factors and histone marks}}}
+\put(606,-714){\parbox[t]{244mm}{\centering\fontsize{26}{30}\selectfont\bfseries\color{ink}Which gene is the target?\\[2mm]{\normalfont\itshape\fontsize{22}{27}\selectfont\color{grey}Evidence-integrating score: hybrid rank and magnitude, 1 Mb variant-to-gene mapping, TSS-distance weighting}}}
+
+% ===================== 4 APPLICATION (T 780) =====================
+\put(45,-804){\fontsize{46}{50}\selectfont\bfseries\color{brandBlue}4}
+\put(100,-804){\fontsize{38}{42}\selectfont\bfseries\color{ink}APPLICATION: rs1427407 in the BCL11A enhancer}
+\put(40,-818){\color{brandBlue}\rule{820mm}{2.5mm}}
+\put(40,-842){\parbox[t]{820mm}{\fontsize{30}{38}\selectfont\color{ink}rs1427407 sits in the erythroid BCL11A enhancer [3] that silences fetal haemoglobin, the element targeted by the approved CRISPR therapy Casgevy in sickle-cell disease and beta-thalassaemia [5]. AlphaVaR was run on its AlphaGenome scores; every panel below is generated by the package.}}
+% Row 1 left: modality
+\put(40,-900){\parbox[t]{400mm}{\fontsize{31}{37}\selectfont\bfseries\color{brandBlue}Which modalities are perturbed?}}
+\put(40,-1072){\includegraphics[height=140mm]{plots/plot_modality.pdf}}
+\put(265,-943){\parbox[t]{180mm}{\fontsize{26}{32}\selectfont\color{ink}Accessibility, histone marks and CAGE are enriched; splice junctions are depleted, a clean enhancer footprint.}}
+% Row 1 right: tissue
+\put(450,-900){\parbox[t]{400mm}{\fontsize{31}{37}\selectfont\bfseries\color{brandBlue}Which tissues and lineage?}}
+\put(450,-1072){\includegraphics[height=140mm]{plots/plot_tissue.pdf}}
+\put(675,-943){\parbox[t]{180mm}{\fontsize{26}{32}\selectfont\color{ink}Conditioned on DNase, the element-defining assay, haematopoietic and erythroid progenitors top all tissues.}}
+% Row 2 left: TF
+\put(40,-1078){\parbox[t]{400mm}{\fontsize{31}{37}\selectfont\bfseries\color{brandBlue}Which transcription factors?}}
+\put(40,-1250){\includegraphics[height=140mm]{plots/plot_tf.pdf}}
+\put(265,-1121){\parbox[t]{180mm}{\fontsize{26}{32}\selectfont\color{ink}In K562 the TAL1/GATA1 complex leads (TAL1 rank 2, GATA1 rank 6 of 269), the experimentally mapped regulators [4].}}
+% Row 2 right: gene
+\put(450,-1078){\parbox[t]{400mm}{\fontsize{31}{37}\selectfont\bfseries\color{brandBlue}Which gene is the target?}}
+\put(450,-1250){\includegraphics[height=140mm]{plots/plot_locus.pdf}}
+\put(675,-1121){\parbox[t]{180mm}{\fontsize{26}{32}\selectfont\color{ink}Evidence scoring assigns BCL11A as the Tier-1 target, about 51 kb from its TSS.}}
+
+% ===================== 5 CONCLUSION (T 1262) =====================
+\put(45,-1286){\fontsize{46}{50}\selectfont\bfseries\color{brandBlue}5}
+\put(100,-1286){\fontsize{40}{44}\selectfont\bfseries\color{ink}CONCLUSION}
+\put(40,-1300){\color{brandBlue}\rule{820mm}{2.5mm}}
+\put(40,-1322){\parbox[t]{820mm}{\fontsize{24}{31}\selectfont\color{ink}1.\quad A standardized, R / Bioconductor-native layer turning AlphaGenome output into reproducible, statistically grounded prioritization of non-coding VUS.\\[2mm]2.\quad Bidirectional enrichment, hybrid rank-and-magnitude scoring and 1 Mb variant-to-gene mapping resolve where the effect acts, which regulator drives it and which gene is the target.\\[2mm]3.\quad On rs1427407 it recovers the erythroid BCL11A-enhancer biology end to end, with an auditable filter history for full provenance.}}
+
+% ===================== 6 REFERENCES AND AVAILABILITY (T 1392) =====================
+\put(45,-1416){\fontsize{42}{46}\selectfont\bfseries\color{brandBlue}6}
+\put(100,-1416){\fontsize{36}{40}\selectfont\bfseries\color{ink}REFERENCES AND AVAILABILITY}
+\put(40,-1428){\color{brandBlue}\rule{820mm}{2.5mm}}
+\put(40,-1449){\fontsize{20}{24}\selectfont\color{ink}[1] Avsec et al., Nature 2026.\quad [2] Benjamini \& Hochberg, J R Stat Soc B 1995.\quad [3] Bauer et al., Science 2013.}
+\put(40,-1461){\fontsize{20}{24}\selectfont\color{ink}[4] Canver et al., Nature 2015.\quad [5] Frangoul et al., NEJM 2021.}
+\put(40,-1473){\fontsize{20}{24}\selectfont\color{grey}Open source: github.com/KarimMarhaba/AlphaVaR; MIT licence; R 4.2 or newer.}
+
+\end{picture}
+\end{document}
