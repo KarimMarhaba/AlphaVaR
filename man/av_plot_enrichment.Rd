@@ -65,7 +65,7 @@ Bars/points beyond the significance line are enriched or depleted (red = more hi
 }
 
 \examples{
-example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
+example_file <- system.file("extdata", "bcl11a_rs1427407_scores.csv", package = "AlphaVaR")
 obj <- av_import_csv(example_file)
 obj <- av_calc_enrichment(obj)
 av_plot_enrichment(obj, style = "bar")

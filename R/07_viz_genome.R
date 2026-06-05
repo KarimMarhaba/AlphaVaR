@@ -85,7 +85,8 @@ parse_variant_position <- function(variant_id_vec) {
 #' @return A ggplot object.
 #' @eval AlphaVaR:::av_doc_plot_info("locus")
 #' @importFrom dplyr filter bind_cols group_by summarize n
-#' @importFrom ggplot2 ggplot aes geom_segment geom_point facet_wrap labs theme_minimal theme element_blank scale_size_continuous scale_x_continuous
+#' @importFrom ggplot2 ggplot aes geom_segment geom_point facet_wrap labs
+#'   theme_minimal theme element_blank scale_size_continuous scale_x_continuous
 #' @importFrom stringr str_match
 #' @importFrom scales comma
 #' @export
@@ -112,6 +113,15 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "output_type"
   if (nrow(plot_dat) == 0) {
     stop(paste("Could not parse variant positions for gene:", gene_name,
                "\nExpected variant_id format: 'chr:position:ref>alt'"))
+  }
+
+  n_dropped <- nrow(sub_dat) - nrow(plot_dat)
+  if (n_dropped > 0L) {
+    rlang::warn(sprintf(
+      paste0("av_plot_locus: dropped %d of %d variants with unparseable ",
+             "variant_id (expected 'chr:position:ref>alt')."),
+      n_dropped, nrow(sub_dat)
+    ))
   }
 
   var_start <- min(plot_dat$var_pos)
@@ -355,7 +365,10 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "output_type"
 #' # View without gene models (just interval and variants)
 #' av_plot_interval(obj)
 #' }
-av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, variant_color = "#E74C3C", gene_colors = c(exon = "#2C3E50", intron = "#BDC3C7"), label_genes = TRUE, highlight_variant = NULL) {
+av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE,
+                             variant_color = "#E74C3C",
+                             gene_colors = c(exon = "#2C3E50", intron = "#BDC3C7"),
+                             label_genes = TRUE, highlight_variant = NULL) {
   validate_AlphaVarSet(obj)
   dat <- obj$data
 
@@ -373,7 +386,9 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE, var
   }
   if (length(unique_intervals) > 1) {
     warning(sprintf(
-      "av_plot_interval: found %d distinct scored_interval values; plotting the first only (%s). Subset the object to a single interval to silence this warning.",
+      paste0("av_plot_interval: found %d distinct scored_interval values; ",
+             "plotting the first only (%s). Subset the object to a single ",
+             "interval to silence this warning."),
       length(unique_intervals), unique_intervals[1]
     ), call. = FALSE)
   }

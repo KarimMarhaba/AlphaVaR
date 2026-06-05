@@ -80,7 +80,6 @@
 #' @noRd
 #' @importFrom ggplot2 ggplot aes labs scale_fill_viridis_c scale_y_discrete
 #' @importFrom ggridges geom_density_ridges_gradient
-#' @importFrom dplyr count
 .av_dist_ridges <- function(obj, abs_score = TRUE, group_by = "output_type", filter_groups = NULL, drop_na = TRUE) {
   plot_dat <- .av_prep_distribution_data(
     obj, group_by = group_by, abs_score = abs_score,
@@ -89,12 +88,7 @@
 
   plot_dat <- .av_sort_groups(plot_dat, val_col = "val")
 
-  group_counts <- dplyr::count(plot_dat, group_var, name = "n_grp")
-  count_lookup <- stats::setNames(group_counts$n_grp, group_counts$group_var)
-  axis_labels <- paste0(
-    levels(plot_dat$group_var),
-    " (n=", format(count_lookup[levels(plot_dat$group_var)], big.mark = ","), ")"
-  )
+  axis_labels <- .av_n_labels(levels(plot_dat$group_var), table(plot_dat$group_var))
 
   subtitle_text <- paste0("Grouped by: ", group_by, " (sorted by median)")
 
@@ -107,6 +101,8 @@
     ggplot2::aes(x = val, y = group_var, group = group_var,
                  fill = ggplot2::after_stat(x))
   ) +
+    # scale = 2.0: ridges overlap ~2 row heights, the ggridges convention that
+    # reads as a stacked density without losing per-group shape.
     ggridges::geom_density_ridges_gradient(scale = 2.0, rel_min_height = 0.01) +
     ggplot2::scale_fill_viridis_c(option = "magma", guide = "none") +
     ggplot2::scale_y_discrete(labels = axis_labels) +
@@ -125,7 +121,7 @@
 #' @noRd
 #' @importFrom ggplot2 ggplot aes geom_boxplot geom_jitter geom_hline coord_flip
 #'   scale_fill_viridis_d scale_x_discrete labs theme element_text
-#' @importFrom dplyr count slice_sample
+#' @importFrom dplyr slice_sample
 #' @importFrom rlang arg_match
 .av_dist_ranking <- function(obj, abs_score = TRUE, group_by = "output_type",
                              filter_groups = NULL,
@@ -140,12 +136,7 @@
 
   plot_dat <- .av_sort_groups(plot_dat, val_col = "val")
 
-  group_counts <- dplyr::count(plot_dat, group_var, name = "n_grp")
-  count_lookup <- stats::setNames(group_counts$n_grp, group_counts$group_var)
-  axis_labels <- paste0(
-    levels(plot_dat$group_var),
-    " (n=", format(count_lookup[levels(plot_dat$group_var)], big.mark = ","), ")"
-  )
+  axis_labels <- .av_n_labels(levels(plot_dat$group_var), table(plot_dat$group_var))
 
   global_med <- stats::median(plot_dat$val, na.rm = TRUE)
 
@@ -170,6 +161,8 @@
     av_theme_alpha()
 
   if (add_jitter) {
+    # 2000-point cap: beyond this the jitter cloud overplots into a solid mass,
+    # so down-sample reproducibly rather than render every point.
     jitter_dat <- if (nrow(plot_dat) > 2000L) {
       withr::with_seed(42L, dplyr::slice_sample(plot_dat, n = 2000L))
     } else {
@@ -207,11 +200,14 @@
   score_mode <- if (score_col == "raw_score") "Raw Score" else "Quantile Score"
   x_label <- paste0(score_mode, if (abs_score) " (absolute)" else "")
 
+  n_labels <- .av_n_labels(sort(unique(plot_dat$group_var)), table(plot_dat$group_var))
+
   # No text aesthetic: stat_ecdf computes y internally; a text aesthetic
   # would create ghost hover points in plotly.
   ggplot2::ggplot(plot_dat, ggplot2::aes(x = val, color = group_var)) +
     ggplot2::stat_ecdf(geom = "step", linewidth = 0.9, alpha = 0.85) +
     ggplot2::scale_color_viridis_d(
+      labels = n_labels,
       guide = ggplot2::guide_legend(override.aes = list(linewidth = 2))
     ) +
     ggplot2::labs(
@@ -260,7 +256,13 @@
   score_col <- get_sc(obj)
   score_mode <- if (score_col == "raw_score") "Raw Score" else "Quantile Score"
 
+  strip_labels <- .av_n_labels(
+    sort(unique(plot_dat$group_var)), table(plot_dat$group_var), sep = "\n"
+  )
+
   ggplot2::ggplot(plot_dat, ggplot2::aes(x = .score_val)) +
+    # bins = 50: enough resolution to read the loss/gain shoulders without the
+    # comb artefacts that finer binning produces on sparse per-facet counts.
     ggplot2::geom_histogram(
       ggplot2::aes(fill = ggplot2::after_stat(x)),
       bins = 50, color = "white", linewidth = 0.1
@@ -272,7 +274,7 @@
     ggplot2::geom_vline(xintercept = 0, linetype = "dashed",
                         color = "black", alpha = 0.5) +
     ggplot2::facet_wrap(~ group_var, scales = "free_y", ncol = 2,
-                        labeller = ggplot2::label_wrap_gen(width = 10)) +
+                        labeller = ggplot2::labeller(group_var = strip_labels)) +
     ggplot2::scale_y_continuous(n.breaks = 3) +
     ggplot2::labs(
       title = "Effect Directionality Distribution",
@@ -375,6 +377,7 @@ av_plot_comparison <- function(obj, label_top_n = 10,
     }
     forest_dat <- dplyr::arrange(tidy, median_diff)
     forest_dat$group <- factor(forest_dat$group, levels = forest_dat$group)
+    grp_n <- stats::setNames(forest_dat$n_group, as.character(forest_dat$group))
 
     return(
       ggplot2::ggplot(forest_dat,
@@ -389,6 +392,7 @@ av_plot_comparison <- function(obj, label_top_n = 10,
         ggplot2::geom_text(ggplot2::aes(label = .data$significance_stars),
                            hjust = -0.4, size = .av_scaled_size(3)) +
         ggplot2::scale_color_viridis_d(option = "plasma", begin = 0.2, end = 0.8) +
+        ggplot2::scale_y_discrete(labels = .av_n_labels(levels(forest_dat$group), grp_n)) +
         ggplot2::labs(
           title    = "One-vs-Rest Effect Sizes",
           subtitle = comp_result$method,
@@ -488,6 +492,11 @@ av_plot_comparison <- function(obj, label_top_n = 10,
     )
   }
 
+  # Counts behind each displayed arm/item: total tracks per group (fill legend)
+  # and total tracks per item (forest axis), over the plotted top items.
+  group_n <- table(as.character(plot_dat$group))
+  item_n  <- table(as.character(plot_dat$item))
+
   if (style == "effect_size") {
     # Lollipop forest of the per-item effect (max |median difference|) read
     # from the cached tidy; item order and significance stars are reused.
@@ -506,6 +515,7 @@ av_plot_comparison <- function(obj, label_top_n = 10,
       ggplot2::geom_text(ggplot2::aes(label = best_stars), hjust = -0.4,
                          size = .av_scaled_size(3)) +
       ggplot2::scale_color_viridis_d(option = "plasma", begin = 0.2, end = 0.8) +
+      ggplot2::scale_y_discrete(labels = .av_n_labels(levels(forest_dat$item), item_n)) +
       ggplot2::labs(
         title = "Differential Effect Sizes",
         subtitle = subtitle_text,
@@ -519,7 +529,10 @@ av_plot_comparison <- function(obj, label_top_n = 10,
     p <- ggplot2::ggplot(plot_dat,
                          ggplot2::aes(x = item_label, y = val, fill = group)) +
       ggplot2::geom_boxplot(alpha = 0.8, outlier.size = 0.5) +
-      ggplot2::scale_fill_viridis_d(option = "plasma", begin = 0.2, end = 0.8) +
+      ggplot2::scale_fill_viridis_d(
+        option = "plasma", begin = 0.2, end = 0.8,
+        labels = .av_n_labels(names(group_n), group_n)
+      ) +
       ggplot2::coord_flip() +
       ggplot2::labs(
         title = "Differential Score Comparison",
@@ -537,7 +550,10 @@ av_plot_comparison <- function(obj, label_top_n = 10,
     p <- ggplot2::ggplot(plot_dat,
                          ggplot2::aes(x = val, y = item_label, fill = group)) +
       ggridges::geom_density_ridges(alpha = 0.7, scale = 1.5) +
-      ggplot2::scale_fill_viridis_d(option = "plasma", begin = 0.2, end = 0.8) +
+      ggplot2::scale_fill_viridis_d(
+        option = "plasma", begin = 0.2, end = 0.8,
+        labels = .av_n_labels(names(group_n), group_n)
+      ) +
       ggplot2::labs(
         title = "Differential Score Distributions",
         subtitle = subtitle_text,
@@ -782,9 +798,9 @@ av_plot_target <- function(obj, target_col, target_value = TRUE,
 #' @importFrom dplyr bind_rows group_by summarise arrange desc slice_head pull filter
 .av_enrich_scan <- function(obj, thresholds = seq(0.5, 0.95, 0.05),
                             group_by = "output_type", top_n = NULL) {
-  # thresholds = seq(0.5, 0.95, 0.05): same minimum as av_calc_enrichment's
-  # default (0.5), extended to the rarity end; 10 evenly spaced points cover
-  # the percentile band that AlphaGenome quantile_score resolves cleanly.
+  # Even sweep from 0.5 up to 0.95, the score-aware quantile_score default of
+  # av_calc_enrichment; the band covers the percentile range that AlphaGenome
+  # quantile_score resolves cleanly.
   validate_AlphaVarSet(obj)
 
   if (!group_by %in% names(obj$data)) {
@@ -860,13 +876,15 @@ av_plot_target <- function(obj, target_col, target_value = TRUE,
 .av_dist_density <- function(obj, group_by, abs_score, filter_groups, drop_na) {
   plot_dat <- .av_prep_distribution_data(obj, group_by, abs_score, filter_groups, drop_na)
 
+  n_labels <- .av_n_labels(sort(unique(plot_dat$group_var)), table(plot_dat$group_var))
+
   ggplot2::ggplot(
     plot_dat,
     ggplot2::aes(x = .data$val, fill = .data$group_var, color = .data$group_var)
   ) +
     ggplot2::geom_density(alpha = 0.4) +
-    ggplot2::scale_fill_viridis_d() +
-    ggplot2::scale_color_viridis_d() +
+    ggplot2::scale_fill_viridis_d(labels = n_labels) +
+    ggplot2::scale_color_viridis_d(labels = n_labels) +
     ggplot2::labs(
       title    = "Score Density",
       subtitle = sprintf("Grouped by: %s", group_by),
@@ -927,11 +945,15 @@ av_plot_target <- function(obj, target_col, target_value = TRUE,
 
   has_group <- group_by %in% names(plot_dat)
   if (has_group) {
+    # Counts reflect the points actually drawn (post down-sampling); the caption
+    # reports the sampling fraction when it applies.
+    grp_vals <- as.character(plot_dat[[group_by]])
+    n_labels <- .av_n_labels(sort(unique(grp_vals)), table(grp_vals))
     p <- ggplot2::ggplot(
       plot_dat, ggplot2::aes(x = .data$raw_score, y = .data$quantile_score)
     ) +
       ggplot2::geom_point(ggplot2::aes(color = .data[[group_by]]), alpha = 0.6, size = 1) +
-      ggplot2::scale_color_viridis_d(name = group_by)
+      ggplot2::scale_color_viridis_d(name = group_by, labels = n_labels)
   } else if (nrow(plot_dat) > 1000L) {  # >1000 points: hexbin to avoid overplotting
     p <- ggplot2::ggplot(
       plot_dat, ggplot2::aes(x = .data$raw_score, y = .data$quantile_score)
@@ -1032,7 +1054,7 @@ av_plot_target <- function(obj, target_col, target_value = TRUE,
 #' @eval AlphaVaR:::av_doc_plot_info("distribution")
 #' @export
 #' @examples
-#' example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
+#' example_file <- system.file("extdata", "bcl11a_rs1427407_scores.csv", package = "AlphaVaR")
 #' obj <- av_import_csv(example_file)
 #' av_plot_distribution(obj, style = "density")
 #' av_plot_distribution(obj, style = "boxplots", group_by = "output_type")

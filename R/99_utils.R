@@ -18,6 +18,13 @@ NULL
 )
 
 
+# Package-wide default quantile-score hit threshold. 0.95 = top-5% rarity tail.
+# Single definition so the significance gate stays consistent across
+# av_summarize, av_calc_specificity, av_score_evidence, av_dimension_summary and
+# av_calc_enrichment; every consumer keeps a parameter to override it per call.
+.AV_Q_DEFAULT <- 0.95
+
+
 #' AlphaVaR Publication Theme
 #'
 #' Centralized ggplot2 theme for all \code{av_plot_*} functions.
@@ -79,6 +86,33 @@ av_theme_alpha <- function(base_size = 13, base_family = "sans", scale_factor = 
 #' @keywords internal
 .av_scaled_size <- function(base = 3) {
   base * getOption("av_scale_factor", default = 1)
+}
+
+
+#' Append "(n=N)" to discrete scale labels
+#'
+#' Builds the per-level "level (n=N)" labels used on grouping axes, colour /
+#' fill legends, and facet strips so every grouped plot reports the sample size
+#' behind each level. Returns a named vector so it matches by name in
+#' \code{ggplot2::scale_*_discrete(labels = ...)} regardless of break order.
+#'
+#' @param levels Character vector of level names, in the desired label order.
+#' @param counts Named numeric vector of per-level counts. Names must cover
+#'   \code{levels}; a level absent from \code{counts} is labelled \code{n=0}.
+#' @param sep Separator between the level name and the count. Default
+#'   \code{" "}; pass \code{"\n"} for facet strips where vertical space is tight.
+#' @return A named character vector keyed by \code{levels}.
+#' @keywords internal
+#' @noRd
+.av_n_labels <- function(levels, counts, sep = " ") {
+  n <- counts[as.character(levels)]
+  n[is.na(n)] <- 0
+  # trim = TRUE: format() otherwise pads every count to a common width, which
+  # leaves stray leading spaces inside the "(n=...)" label.
+  stats::setNames(
+    paste0(levels, sep, "(n=", format(as.integer(n), big.mark = ",", trim = TRUE), ")"),
+    levels
+  )
 }
 
 

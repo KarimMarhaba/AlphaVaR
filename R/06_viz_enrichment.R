@@ -56,6 +56,9 @@
         TRUE ~ "NS"
       ),
       is_highlighted = .data$group %in% highlight,
+      point_label = paste0(
+        .data$group, "\n(n=", format(.data$n_obs, big.mark = ","), ")"
+      ),
       hover_text = paste0(
         .data$group, "\n",
         "Log2 OR: ", round(.data$log2OR, 2), "\n",
@@ -99,7 +102,7 @@
   p <- p +
     ggrepel::geom_text_repel(
       data = label_dat,
-      ggplot2::aes(label = .data$group),
+      ggplot2::aes(label = .data$point_label),
       size = 3,
       max.overlaps = 20,
       force = 2,
@@ -164,11 +167,15 @@
     )
 
   dir_colors <- c(
-    "Enriched" = "#B22222",
-    "Depleted" = "#4682B4",
+    "Enriched" = "#4682B4",
+    "Depleted" = "#B22222",
     "Neutral"  = "grey60"
   )
   dir_colors <- dir_colors[names(dir_colors) %in% plot_dat$direction]
+
+  # n_obs is the per-group variant count from av_calc_enrichment, one row per
+  # group: surface it on the axis so a Fisher bar is read against its sample size.
+  group_n <- stats::setNames(plot_dat$n_obs, as.character(plot_dat$group))
 
   p <- ggplot2::ggplot(
     plot_dat,
@@ -183,6 +190,7 @@
       linetype = "dashed", color = "grey40", linewidth = 0.5
     ) +
     ggplot2::scale_fill_manual(values = dir_colors, name = "Direction") +
+    ggplot2::scale_y_discrete(labels = .av_n_labels(levels(plot_dat$group), group_n)) +
     ggplot2::labs(
       title = paste0(
         "Enrichment Significance (",
@@ -242,7 +250,7 @@
 #' @eval AlphaVaR:::av_doc_plot_info("enrichment")
 #' @export
 #' @examples
-#' example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
+#' example_file <- system.file("extdata", "bcl11a_rs1427407_scores.csv", package = "AlphaVaR")
 #' obj <- av_import_csv(example_file)
 #' obj <- av_calc_enrichment(obj)
 #' av_plot_enrichment(obj, style = "bar")

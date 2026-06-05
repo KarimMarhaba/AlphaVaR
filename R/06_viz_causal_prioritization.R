@@ -103,6 +103,7 @@ av_plot_specificity <- function(obj,
 
   tier_vals <- unique(as.character(plot_df[["evidence_tier"]]))
   tier_colors <- .av_tier_colors[names(.av_tier_colors) %in% tier_vals]
+  tier_n <- table(as.character(plot_df[["evidence_tier"]]))
 
   is_tissue <- identical(across, "biosample_name")
   x_lab <- if (is_tissue) {
@@ -127,6 +128,7 @@ av_plot_specificity <- function(obj,
     ggplot2::geom_point(alpha = point_alpha, size = point_size) +
     ggplot2::scale_color_manual(
       values = tier_colors,
+      labels = .av_n_labels(names(tier_colors), tier_n),
       na.value = "#95A5A6"
     ) +
     ggplot2::labs(
@@ -223,6 +225,8 @@ av_plot_index <- function(obj,
 
   if (use_tier) {
     tier_vals <- unique(as.character(plot_df[["evidence_tier"]]))
+    tier_colors <- .av_tier_colors[names(.av_tier_colors) %in% tier_vals]
+    tier_n <- table(as.character(plot_df[["evidence_tier"]]))
     p <- ggplot2::ggplot(
       plot_df,
       ggplot2::aes(
@@ -233,7 +237,8 @@ av_plot_index <- function(obj,
     ) +
       ggplot2::geom_col(width = 0.7) +
       ggplot2::scale_fill_manual(
-        values   = .av_tier_colors[names(.av_tier_colors) %in% tier_vals],
+        values   = tier_colors,
+        labels   = .av_n_labels(names(tier_colors), tier_n),
         na.value = "#95A5A6",
         name     = "Evidence Tier"
       )
