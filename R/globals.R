@@ -29,7 +29,7 @@ utils::globalVariables(c(
   "median_score",
   "n_1", "n_2",
   "n_entries", "n_group", "n_grp", "n_hits", "n_obs", "n_overlap", "n_rest",
-  "n_active", "n_levels", "n_neg", "n_pos", "n_sig_tracks", "n_target_genes", "n_tissues",
+  "n_active", "n_anchors", "n_levels", "n_neg", "n_pos", "n_sig_tracks", "n_target_genes", "n_tissues",
   "n_total", "n_tracks", "n_variants",
   "nearest_gene", "neg_log10_fdr",
   "or", "output_type",

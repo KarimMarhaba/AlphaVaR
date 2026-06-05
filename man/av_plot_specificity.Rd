@@ -2,68 +2,100 @@
 % Please edit documentation in R/06_viz_causal_prioritization.R
 \name{av_plot_specificity}
 \alias{av_plot_specificity}
-\title{Plot Variant Impact vs Specificity}
+\title{Plot Variant Specificity}
 \usage{
 av_plot_specificity(
   obj,
+  style = c("impact", "tau", "top_level"),
   across = "biosample_name",
   show_labels = TRUE,
   label_top_n = 5L,
   point_alpha = 0.75,
-  point_size = 3
+  point_size = 3,
+  top_n = 20L,
+  orientation = c("horizontal", "vertical")
 )
 }
 \arguments{
-\item{obj}{An \code{AlphaVarSet} object with
-\code{obj$stats$summary[["variant_id"]]} populated (columns
-\code{max_abs_score}, \code{evidence_tier}, \code{target_gene},
-\code{alphavar_index}) and \code{obj$stats$specificity[[across]]} populated.}
+\item{obj}{An \code{AlphaVarSet} with \code{obj$stats$specificity[[across]]}
+populated. \code{style = "impact"} additionally needs
+\code{obj$stats$summary[["variant_id"]]} (columns \code{max_abs_score},
+\code{evidence_tier}, \code{target_gene}, \code{alphavar_index}).}
+
+\item{style}{One of \code{"impact"} (default), \code{"tau"}, or
+\code{"top_level"}. See Description.}
 
 \item{across}{Name of the specificity dimension to plot. Default
-\code{"biosample_name"} (tissue specificity); must match an \code{across}
-passed to \code{\link{av_calc_specificity}}.}
+\code{"biosample_name"} (tissue); must match an \code{across} passed to
+\code{\link{av_calc_specificity}}.}
 
-\item{show_labels}{Logical. Label the top variants by \code{alphavar_index}
-(default: \code{TRUE}).}
+\item{show_labels}{Logical. \code{style = "impact"} only: label the top
+variants by \code{alphavar_index} (default: \code{TRUE}).}
 
-\item{label_top_n}{Integer. Number of top variants to label when
-\code{show_labels = TRUE} (default: \code{5}).}
+\item{label_top_n}{Integer. \code{style = "impact"} only: number of top
+variants to label when \code{show_labels = TRUE} (default: \code{5}).}
 
-\item{point_alpha}{Numeric (0–1). Transparency of points (default: \code{0.75}).}
+\item{point_alpha}{Numeric between 0 and 1. \code{style = "impact"} only:
+point transparency (default: \code{0.75}).}
 
-\item{point_size}{Numeric. Size of points (default: \code{3}).}
+\item{point_size}{Numeric. \code{style = "impact"} only: point size
+(default: \code{3}).}
+
+\item{top_n}{Integer. Bar styles only: number of bars to show, highest first.
+Truncation is reported, never silent (default: \code{20}).}
+
+\item{orientation}{Either \code{"horizontal"} (default, elements on the
+y-axis) or \code{"vertical"}. Bar styles only.}
 }
 \value{
 A \code{ggplot2} object.
 }
 \description{
-Scatter plot comparing each variant's maximum absolute regulatory impact
-score against its specificity (Tau, Yanai et al. 2005) along a chosen
-dimension. Points are coloured by evidence tier. High Tau marks a
-dimension-selective effect; low Tau a broad, dispersed one.
+Three views built from the specificity statistics in
+\code{obj$stats$specificity[[across]]} (see \code{\link{av_calc_specificity}}),
+selected with \code{style}:
+\describe{
+\item{\code{"impact"}}{(default) Scatter of each variant's maximum absolute
+regulatory impact against its specificity (Tau, Yanai et al. 2005),
+coloured by evidence tier. High Tau marks a level-selective effect, low
+Tau a broad one. Additionally needs the evidence summary
+(\code{\link{av_summarize_regulatory_impact}} +
+\code{\link{av_score_evidence}}).}
+\item{\code{"tau"}}{Bars of Tau per anchor element (the \code{per} unit of
+\code{\link{av_calc_specificity}}), sorted. Shows how concentrated each
+anchor is across the \code{across} dimension. Reads only the specificity
+slot, so it works for any \code{(per, across)} pair.}
+\item{\code{"top_level"}}{Frequency of the winning \code{across} level over
+all anchors (plurality / mode): in how many anchors is each level the
+strongest? A descriptive consensus summary that complements \code{"tau"}.}
 }
-\details{
-Requires that \code{\link{av_summarize_regulatory_impact}} and
-\code{\link{av_score_evidence}} have populated the variant summary, and that
-\code{\link{av_calc_specificity}} has been run for the chosen \code{across}
-dimension.
 }
 \section{Interpretation}{
 
-Variants in the upper-right quadrant (high impact, high specificity) have strong, level-selective regulatory effects, prime candidates for context-specific causal variants. Variants in the upper-left quadrant (high impact, low specificity) show broad effects spread across many levels of the dimension. Green points (Tier 1) have direct gene-score evidence; red points (Tier 2) rely on proximity-based target gene assignment.
+In the impact scatter, variants in the upper-right quadrant (high impact, high specificity) have strong, level-selective regulatory effects, prime candidates for context-specific causal variants; the upper-left (high impact, low specificity) shows broad effects spread across levels. Green points (Tier 1) have direct gene-score evidence, red points (Tier 2) rely on proximity-based target-gene assignment. In the tau bars, tall bars are anchors whose signal is restricted to few levels. In top_level, the longest bar is the level that dominates most anchors; a flat profile means no single level dominates.
 }
 
 \examples{
 \dontrun{
 obj <- av_import_csv("variant_scores.csv")
 obj <- av_summarize_regulatory_impact(obj)
-obj <- av_calc_specificity(obj)
+obj <- av_calc_specificity(obj, across = "biosample_name")
+
+# Tau per variant, and the most frequently dominant tissue:
+av_plot_specificity(obj, style = "tau")
+av_plot_specificity(obj, style = "top_level")
+
+# Generic over any (per, across):
+obj <- av_calc_specificity(obj, per = "output_type", across = "biosample_name")
+av_plot_specificity(obj, style = "tau", across = "biosample_name")
+
+# The default impact scatter needs the evidence chain:
 obj <- av_annotate_genes(obj)
 obj <- av_score_evidence(obj)
-av_plot_specificity(obj)
+av_plot_specificity(obj, style = "impact")
 }
 }
 \seealso{
-\code{\link{av_summarize_regulatory_impact}},
-\code{\link{av_calc_specificity}}, \code{\link{av_score_evidence}}
+\code{\link{av_calc_specificity}},
+\code{\link{av_summarize_regulatory_impact}}, \code{\link{av_score_evidence}}
 }

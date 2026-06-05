@@ -1,57 +1,100 @@
-#' Plot Variant Impact vs Specificity
+#' Plot Variant Specificity
 #'
-#' Scatter plot comparing each variant's maximum absolute regulatory impact
-#' score against its specificity (Tau, Yanai et al. 2005) along a chosen
-#' dimension. Points are coloured by evidence tier. High Tau marks a
-#' dimension-selective effect; low Tau a broad, dispersed one.
+#' Three views built from the specificity statistics in
+#' \code{obj$stats$specificity[[across]]} (see \code{\link{av_calc_specificity}}),
+#' selected with \code{style}:
+#' \describe{
+#'   \item{\code{"impact"}}{(default) Scatter of each variant's maximum absolute
+#'     regulatory impact against its specificity (Tau, Yanai et al. 2005),
+#'     coloured by evidence tier. High Tau marks a level-selective effect, low
+#'     Tau a broad one. Additionally needs the evidence summary
+#'     (\code{\link{av_summarize_regulatory_impact}} +
+#'     \code{\link{av_score_evidence}}).}
+#'   \item{\code{"tau"}}{Bars of Tau per anchor element (the \code{per} unit of
+#'     \code{\link{av_calc_specificity}}), sorted. Shows how concentrated each
+#'     anchor is across the \code{across} dimension. Reads only the specificity
+#'     slot, so it works for any \code{(per, across)} pair.}
+#'   \item{\code{"top_level"}}{Frequency of the winning \code{across} level over
+#'     all anchors (plurality / mode): in how many anchors is each level the
+#'     strongest? A descriptive consensus summary that complements \code{"tau"}.}
+#' }
 #'
-#' Requires that \code{\link{av_summarize_regulatory_impact}} and
-#' \code{\link{av_score_evidence}} have populated the variant summary, and that
-#' \code{\link{av_calc_specificity}} has been run for the chosen \code{across}
-#' dimension.
-#'
-#' @param obj An \code{AlphaVarSet} object with
-#'   \code{obj$stats$summary[["variant_id"]]} populated (columns
-#'   \code{max_abs_score}, \code{evidence_tier}, \code{target_gene},
-#'   \code{alphavar_index}) and \code{obj$stats$specificity[[across]]} populated.
+#' @param obj An \code{AlphaVarSet} with \code{obj$stats$specificity[[across]]}
+#'   populated. \code{style = "impact"} additionally needs
+#'   \code{obj$stats$summary[["variant_id"]]} (columns \code{max_abs_score},
+#'   \code{evidence_tier}, \code{target_gene}, \code{alphavar_index}).
+#' @param style One of \code{"impact"} (default), \code{"tau"}, or
+#'   \code{"top_level"}. See Description.
 #' @param across Name of the specificity dimension to plot. Default
-#'   \code{"biosample_name"} (tissue specificity); must match an \code{across}
-#'   passed to \code{\link{av_calc_specificity}}.
-#' @param show_labels Logical. Label the top variants by \code{alphavar_index}
-#'   (default: \code{TRUE}).
-#' @param label_top_n Integer. Number of top variants to label when
-#'   \code{show_labels = TRUE} (default: \code{5}).
-#' @param point_alpha Numeric (0–1). Transparency of points (default: \code{0.75}).
-#' @param point_size Numeric. Size of points (default: \code{3}).
+#'   \code{"biosample_name"} (tissue); must match an \code{across} passed to
+#'   \code{\link{av_calc_specificity}}.
+#' @param show_labels Logical. \code{style = "impact"} only: label the top
+#'   variants by \code{alphavar_index} (default: \code{TRUE}).
+#' @param label_top_n Integer. \code{style = "impact"} only: number of top
+#'   variants to label when \code{show_labels = TRUE} (default: \code{5}).
+#' @param point_alpha Numeric between 0 and 1. \code{style = "impact"} only:
+#'   point transparency (default: \code{0.75}).
+#' @param point_size Numeric. \code{style = "impact"} only: point size
+#'   (default: \code{3}).
+#' @param top_n Integer. Bar styles only: number of bars to show, highest first.
+#'   Truncation is reported, never silent (default: \code{20}).
+#' @param orientation Either \code{"horizontal"} (default, elements on the
+#'   y-axis) or \code{"vertical"}. Bar styles only.
 #'
 #' @return A \code{ggplot2} object.
 #'
-#' @seealso \code{\link{av_summarize_regulatory_impact}},
-#'   \code{\link{av_calc_specificity}}, \code{\link{av_score_evidence}}
+#' @seealso \code{\link{av_calc_specificity}},
+#'   \code{\link{av_summarize_regulatory_impact}}, \code{\link{av_score_evidence}}
 #'
 #' @eval AlphaVaR:::av_doc_plot_info("specificity")
 #'
-#' @importFrom ggplot2 ggplot aes geom_point scale_color_manual labs
-#'   geom_text theme
+#' @importFrom ggplot2 ggplot aes geom_point geom_col scale_color_manual
+#'   scale_y_discrete labs geom_text theme coord_flip
 #' @importFrom rlang .data warn
 #' @export
 #' @examples
 #' \dontrun{
 #' obj <- av_import_csv("variant_scores.csv")
 #' obj <- av_summarize_regulatory_impact(obj)
-#' obj <- av_calc_specificity(obj)
+#' obj <- av_calc_specificity(obj, across = "biosample_name")
+#'
+#' # Tau per variant, and the most frequently dominant tissue:
+#' av_plot_specificity(obj, style = "tau")
+#' av_plot_specificity(obj, style = "top_level")
+#'
+#' # Generic over any (per, across):
+#' obj <- av_calc_specificity(obj, per = "output_type", across = "biosample_name")
+#' av_plot_specificity(obj, style = "tau", across = "biosample_name")
+#'
+#' # The default impact scatter needs the evidence chain:
 #' obj <- av_annotate_genes(obj)
 #' obj <- av_score_evidence(obj)
-#' av_plot_specificity(obj)
+#' av_plot_specificity(obj, style = "impact")
 #' }
 av_plot_specificity <- function(obj,
+                                style        = c("impact", "tau", "top_level"),
                                 across       = "biosample_name",
                                 show_labels  = TRUE,
                                 label_top_n  = 5L,
                                 point_alpha  = 0.75,
-                                point_size   = 3) {
+                                point_size   = 3,
+                                top_n        = 20L,
+                                orientation  = c("horizontal", "vertical")) {
   validate_AlphaVarSet(obj)
+  style       <- match.arg(style)
+  orientation <- match.arg(orientation)
 
+  switch(style,
+    impact    = .av_spec_impact(obj, across, show_labels, label_top_n,
+                                point_alpha, point_size),
+    tau       = .av_spec_tau(obj, across, top_n, orientation),
+    top_level = .av_spec_top_level(obj, across, top_n, orientation)
+  )
+}
+
+#' @noRd
+.av_spec_impact <- function(obj, across, show_labels, label_top_n,
+                            point_alpha, point_size) {
   vs <- obj$stats$summary[["variant_id"]]
   if (is.null(vs)) {
     stop(
@@ -152,6 +195,146 @@ av_plot_specificity <- function(obj,
       vjust = -0.8,
       show.legend = FALSE
     )
+  }
+
+  p
+}
+
+#' @noRd
+.av_spec_tau <- function(obj, across, top_n, orientation) {
+  spec_tbl <- obj$stats$specificity[[across]]
+  if (is.null(spec_tbl) || !"specificity" %in% names(spec_tbl)) {
+    stop(
+      "Specificity (Tau) for '", across, "' not found. ",
+      "Run av_calc_specificity(obj, across = '", across, "') first.",
+      call. = FALSE
+    )
+  }
+
+  # The first column of the specificity table is literally the `per` anchor.
+  per <- names(spec_tbl)[1]
+
+  n_before <- nrow(spec_tbl)
+  plot_df <- spec_tbl[!is.na(spec_tbl[["specificity"]]), ]
+  n_after <- nrow(plot_df)
+
+  if (n_after == 0) {
+    stop("No ", per, " with non-NA specificity.", call. = FALSE)
+  }
+  if (n_after < n_before) {
+    rlang::warn(sprintf(
+      "Dropped %d of %d %s with NA specificity (single-level anchors).",
+      n_before - n_after, n_before, per
+    ))
+  }
+
+  n_eligible <- n_after
+  # with_ties = FALSE keeps the bar count at exactly top_n when Tau ties.
+  plot_df <- dplyr::slice_max(
+    plot_df, order_by = .data[["specificity"]], n = top_n, with_ties = FALSE
+  )
+  if (n_eligible > nrow(plot_df)) {
+    message(sprintf(
+      "Showing top %d of %d %s by Tau.", nrow(plot_df), n_eligible, per
+    ))
+  }
+
+  n_lab <- stats::setNames(plot_df[["n_levels"]], plot_df[[per]])
+  # Ascending factor order places the highest Tau at the top of a horizontal bar.
+  plot_df[[per]] <- factor(
+    plot_df[[per]], levels = plot_df[[per]][order(plot_df[["specificity"]])]
+  )
+
+  p <- ggplot2::ggplot(
+    plot_df,
+    ggplot2::aes(x = .data[["specificity"]], y = .data[[per]])
+  ) +
+    ggplot2::geom_col(width = 0.7, fill = "#34495E") +
+    ggplot2::scale_y_discrete(
+      labels = .av_n_labels(levels(plot_df[[per]]), n_lab)
+    ) +
+    ggplot2::labs(
+      x        = bquote("Specificity (" * tau * ") across" ~ .(across)),
+      y        = NULL,
+      title    = sprintf("Specificity (Tau) per %s", per),
+      subtitle = sprintf("Showing top %d of %d %s", nrow(plot_df), n_eligible, per)
+    ) +
+    av_theme_alpha()
+
+  if (orientation == "vertical") {
+    p <- p + ggplot2::coord_flip()
+  }
+
+  p
+}
+
+#' @noRd
+.av_spec_top_level <- function(obj, across, top_n, orientation) {
+  spec_tbl <- obj$stats$specificity[[across]]
+  if (is.null(spec_tbl) || !"top_level" %in% names(spec_tbl)) {
+    stop(
+      "Specificity table for '", across, "' not found. ",
+      "Run av_calc_specificity(obj, across = '", across, "') first.",
+      call. = FALSE
+    )
+  }
+
+  per <- names(spec_tbl)[1]
+
+  winners <- spec_tbl[["top_level"]]
+  winners <- winners[!is.na(winners)]
+  if (length(winners) == 0) {
+    stop("No ", per, " with a defined top_level.", call. = FALSE)
+  }
+
+  tab <- table(winners)
+  counts <- dplyr::tibble(
+    top_level = names(tab),
+    n_anchors = as.integer(tab)
+  )
+  n_total <- sum(counts[["n_anchors"]])
+
+  n_eligible <- nrow(counts)
+  counts <- dplyr::slice_max(
+    counts, order_by = .data[["n_anchors"]], n = top_n, with_ties = FALSE
+  )
+  if (n_eligible > nrow(counts)) {
+    message(sprintf(
+      "Showing top %d of %d %s levels by win frequency.",
+      nrow(counts), n_eligible, across
+    ))
+  }
+
+  counts[["pct"]] <- counts[["n_anchors"]] / n_total * 100
+  counts[["top_level"]] <- factor(
+    counts[["top_level"]],
+    levels = counts[["top_level"]][order(counts[["n_anchors"]])]
+  )
+
+  p <- ggplot2::ggplot(
+    counts,
+    ggplot2::aes(x = .data[["n_anchors"]], y = .data[["top_level"]])
+  ) +
+    ggplot2::geom_col(width = 0.7, fill = "#34495E") +
+    ggplot2::geom_text(
+      ggplot2::aes(label = paste0(
+        .data[["n_anchors"]], " (", round(.data[["pct"]], 1), "%)"
+      )),
+      hjust = -0.1, size = .av_scaled_size(3.5)
+    ) +
+    ggplot2::scale_x_continuous(
+      expand = ggplot2::expansion(mult = c(0, 0.15))
+    ) +
+    ggplot2::labs(
+      x        = sprintf("%s anchors won", per),
+      y        = NULL,
+      title    = sprintf("Dominant %s across %s", across, per),
+      subtitle = sprintf("Winner per anchor; N = %d %s", n_total, per)
+    ) +
+    av_theme_alpha()
+
+  if (orientation == "vertical") {
+    p <- p + ggplot2::coord_flip()
   }
 
   p

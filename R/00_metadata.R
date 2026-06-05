@@ -205,21 +205,31 @@ av_plot_info <- list(
   # --- QC Plots (02_qc.R) ---
 
   specificity = list(
-    title = "Variant Impact vs. Specificity",
+    title = "Variant Specificity",
+    styles = c(
+      impact    = "Impact vs. Specificity (scatter)",
+      tau       = "Tau bars per element",
+      top_level = "Dominant level frequency (consensus)"
+    ),
     desc = paste(
-      "Scatter plot comparing the maximum absolute regulatory impact score",
-      "(y-axis) against the specificity index (Tau, Yanai et al. 2005, x-axis)",
-      "of each variant along a chosen dimension (default: tissue), coloured by",
-      "evidence tier. Top variants by AlphaVaR Index are labelled."
+      "Specificity views built on Tau (Yanai et al. 2005). The impact style is a",
+      "scatter of maximum absolute impact (y) against specificity (x) per",
+      "variant, coloured by evidence tier, with the top variants labelled. The",
+      "tau style draws Tau as a bar per anchor element, showing how concentrated",
+      "each anchor is across the chosen dimension. The top_level style counts how",
+      "often each dimension level is the strongest (winner) across anchors, a",
+      "descriptive consensus summary."
     ),
     interpretation = paste(
-      "Variants in the upper-right quadrant (high impact, high specificity)",
-      "have strong, level-selective regulatory effects, prime candidates for",
-      "context-specific causal variants. Variants in the upper-left quadrant",
-      "(high impact, low specificity) show broad effects spread across many",
-      "levels of the dimension. Green points (Tier 1) have direct gene-score",
-      "evidence; red points (Tier 2) rely on proximity-based target gene",
-      "assignment."
+      "In the impact scatter, variants in the upper-right quadrant (high impact,",
+      "high specificity) have strong, level-selective regulatory effects, prime",
+      "candidates for context-specific causal variants; the upper-left (high",
+      "impact, low specificity) shows broad effects spread across levels. Green",
+      "points (Tier 1) have direct gene-score evidence, red points (Tier 2) rely",
+      "on proximity-based target-gene assignment. In the tau bars, tall bars are",
+      "anchors whose signal is restricted to few levels. In top_level, the",
+      "longest bar is the level that dominates most anchors; a flat profile means",
+      "no single level dominates."
     )
   ),
 

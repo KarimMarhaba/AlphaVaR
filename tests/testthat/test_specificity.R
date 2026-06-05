@@ -233,3 +233,123 @@ test_that("per = 'output_type' Tau values match a hand-computed reference", {
   expect_equal(d$specificity[d$output_type == "CHIP"], tau_chip,
                tolerance = 1e-6)
 })
+
+# av_plot_specificity: style = "tau" -------------------------------------
+
+test_that("style = 'tau' returns a ggplot with a bar layer", {
+  obj <- av_calc_specificity(.create_specificity_mock())
+  p <- av_plot_specificity(obj, style = "tau")
+  expect_s3_class(p, "ggplot")
+  expect_true(inherits(p$layers[[1]]$geom, "GeomCol"))
+})
+
+test_that("style = 'tau' errors when the specificity slot is missing", {
+  obj <- .create_specificity_mock()
+  expect_error(av_plot_specificity(obj, style = "tau"),
+               "av_calc_specificity")
+})
+
+test_that("style = 'tau' respects top_n", {
+  obj <- av_calc_specificity(.create_specificity_mock())
+  p <- av_plot_specificity(obj, style = "tau", top_n = 1L)
+  built <- ggplot2::ggplot_build(p)
+  expect_equal(nrow(built$data[[1]]), 1L)
+})
+
+test_that("style = 'tau' drops NA-Tau anchors with a warning", {
+  mixed <- tibble::tibble(
+    variant_id     = c("var_multi", "var_multi", "var_multi", "var_single"),
+    quantile_score = c(0.90, 0.30, 0.20, 0.80),
+    output_type    = factor(rep("ATAC", 4)),
+    biosample_name = factor(c("Brain", "Liver", "Heart", "Brain"))
+  )
+  obj <- new_AlphaVarSet(
+    data = mixed,
+    meta = list(filename = "m.csv", active_score = "quantile_score",
+                filter_history = list())
+  )
+  obj <- av_calc_specificity(obj)
+  expect_warning(p <- av_plot_specificity(obj, style = "tau"),
+                 "NA specificity")
+  expect_equal(nrow(ggplot2::ggplot_build(p)$data[[1]]), 1L)
+})
+
+test_that("style = 'tau' errors when every anchor has NA specificity", {
+  obj <- av_calc_specificity(.create_specificity_mock_single())
+  expect_error(av_plot_specificity(obj, style = "tau"),
+               "non-NA specificity")
+})
+
+test_that("style = 'tau' is generic over per (derives the anchor column)", {
+  obj <- av_calc_specificity(.create_specificity_mock(), per = "output_type")
+  p <- av_plot_specificity(obj, style = "tau")
+  expect_s3_class(p, "ggplot")
+  expect_true(inherits(p$layers[[1]]$geom, "GeomCol"))
+})
+
+# av_plot_specificity: style = "top_level" -------------------------------
+
+# v1, v2 peak in Brain; v3 peaks in Liver -> Brain wins twice, Liver once.
+.create_top_level_mock <- function() {
+  mock_data <- tibble::tibble(
+    variant_id     = c(rep("v1", 3), rep("v2", 3), rep("v3", 3)),
+    quantile_score = c(0.90, 0.30, 0.20,
+                       0.95, 0.20, 0.10,
+                       0.20, 0.90, 0.10),
+    output_type    = factor(rep("ATAC", 9)),
+    biosample_name = factor(rep(c("Brain", "Liver", "Heart"), 3))
+  )
+  new_AlphaVarSet(
+    data = mock_data,
+    meta = list(filename = "mock.csv", active_score = "quantile_score",
+                filter_history = list())
+  )
+}
+
+test_that("style = 'top_level' counts winner frequency across anchors", {
+  obj <- av_calc_specificity(.create_top_level_mock())
+  p <- av_plot_specificity(obj, style = "top_level")
+  expect_s3_class(p, "ggplot")
+  expect_true(inherits(p$layers[[1]]$geom, "GeomCol"))
+  vals <- ggplot2::ggplot_build(p)$data[[1]]
+  expect_setequal(vals$x, c(1, 2))
+})
+
+test_that("style = 'top_level' errors when the specificity slot is missing", {
+  obj <- .create_top_level_mock()
+  expect_error(av_plot_specificity(obj, style = "top_level"),
+               "av_calc_specificity")
+})
+
+test_that("style = 'top_level' respects top_n", {
+  obj <- av_calc_specificity(.create_top_level_mock())
+  p <- av_plot_specificity(obj, style = "top_level", top_n = 1L)
+  expect_equal(nrow(ggplot2::ggplot_build(p)$data[[1]]), 1L)
+})
+
+# av_plot_specificity: style = "impact" (default, unchanged) -------------
+
+test_that("style = 'impact' errors when the variant summary is missing", {
+  obj <- av_calc_specificity(.create_specificity_mock())
+  expect_error(av_plot_specificity(obj, style = "impact"),
+               "Variant summary not found")
+})
+
+test_that("style = 'impact' draws the tier scatter from injected stats", {
+  obj <- av_calc_specificity(.create_specificity_mock())
+  obj$stats$summary[["variant_id"]] <- tibble::tibble(
+    variant_id     = c("var_A", "var_B"),
+    max_abs_score  = c(0.90, 0.95),
+    evidence_tier  = c("Tier 1 (Direct)", "Tier 2 (Distal)"),
+    target_gene    = c("GENE1", "GENE2"),
+    alphavar_index = c(0.50, 0.80)
+  )
+  p <- av_plot_specificity(obj, style = "impact")
+  expect_s3_class(p, "ggplot")
+  expect_true(inherits(p$layers[[1]]$geom, "GeomPoint"))
+})
+
+test_that("av_plot_specificity rejects an unknown style", {
+  obj <- av_calc_specificity(.create_specificity_mock())
+  expect_error(av_plot_specificity(obj, style = "bogus"))
+})
