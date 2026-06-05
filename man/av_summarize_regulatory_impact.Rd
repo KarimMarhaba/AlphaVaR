@@ -29,7 +29,7 @@ have its \code{mean_score} pulled by that tissue. Use the \code{n_tissues}
 column as a diagnostic for tissue-balance.
 }
 \examples{
-example_file <- system.file("extdata", "bcl11a_rs1427407_scores.csv",
+example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
                             package = "AlphaVaR")
 obj <- av_import_csv(example_file)
 obj <- av_summarize_regulatory_impact(obj)

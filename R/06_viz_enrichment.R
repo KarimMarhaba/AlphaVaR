@@ -250,7 +250,7 @@
 #' @eval AlphaVaR:::av_doc_plot_info("enrichment")
 #' @export
 #' @examples
-#' example_file <- system.file("extdata", "bcl11a_rs1427407_scores.csv", package = "AlphaVaR")
+#' example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR")
 #' obj <- av_import_csv(example_file)
 #' obj <- av_calc_enrichment(obj)
 #' av_plot_enrichment(obj, style = "bar")

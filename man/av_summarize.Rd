@@ -68,7 +68,7 @@ produced the max absolute score track. Character.}
 }
 }
 \examples{
-example_file <- system.file("extdata", "bcl11a_rs1427407_scores.csv",
+example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
                             package = "AlphaVaR")
 obj <- av_import_csv(example_file)
 obj <- av_summarize(obj, group_by = "variant_id", balance_by = "output_type")

@@ -90,7 +90,7 @@ modalities on incomparable magnitude scales; \code{quantile_score} is the
 intended domain.
 }
 \examples{
-example_file <- system.file("extdata", "bcl11a_rs1427407_scores.csv",
+example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
                             package = "AlphaVaR")
 obj <- av_import_csv(example_file)
 

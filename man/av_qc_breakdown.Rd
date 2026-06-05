@@ -40,7 +40,7 @@ column(s) the statistics describe: the active score (default) or both
 useful to spot quantile saturation against raw magnitude.
 }
 \examples{
-example_file <- system.file("extdata", "bcl11a_rs1427407_scores.csv", package = "AlphaVaR")
+example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR")
 obj <- av_import_csv(example_file)
 av_qc_breakdown(obj, "output_type")
 av_qc_breakdown(obj, "output_type", extended = TRUE)

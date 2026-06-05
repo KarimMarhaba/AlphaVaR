@@ -73,7 +73,7 @@ Groups shifted to the right (or above the global-median line) carry systematical
 }
 
 \examples{
-example_file <- system.file("extdata", "bcl11a_rs1427407_scores.csv", package = "AlphaVaR")
+example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR")
 obj <- av_import_csv(example_file)
 av_plot_distribution(obj, style = "density")
 av_plot_distribution(obj, style = "boxplots", group_by = "output_type")

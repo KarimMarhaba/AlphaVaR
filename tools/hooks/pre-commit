@@ -79,7 +79,7 @@ fi
 # ---------- Step 4: package size ----------
 # Excludes mirror .Rbuildignore so the estimate reflects the built tarball,
 # not raw working-tree data (e.g. inst/extdata/archive ships nowhere).
-PKG_SIZE_KB=$(du -sk . --exclude='.git' --exclude='paper' --exclude='support' --exclude='.venv' --exclude='.vscode' --exclude='inst/extdata/archive' 2>/dev/null | awk '{print $1}')
+PKG_SIZE_KB=$(du -sk . --exclude='.git' --exclude='paper' --exclude='support' --exclude='.venv' --exclude='.vscode' --exclude='notebooks' --exclude='data-raw' --exclude='inst/extdata/archive' --exclude='inst/extdata/bcl11a_rs1427407_scores.csv' 2>/dev/null | awk '{print $1}')
 LIMIT_KB=$((10 * 1024))
 if [ "$PKG_SIZE_KB" -gt "$LIMIT_KB" ]; then
   fail "step 4: package size $((PKG_SIZE_KB / 1024)) MB exceeds 10 MB Bioconductor limit"

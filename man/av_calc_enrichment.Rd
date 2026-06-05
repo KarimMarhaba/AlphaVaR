@@ -53,7 +53,7 @@ Distribution-based group comparisons (Wilcoxon, Kruskal-Wallis) live in
 \code{\link{av_compare_groups}}.
 }
 \examples{
-example_file <- system.file("extdata", "bcl11a_rs1427407_scores.csv", package = "AlphaVaR")
+example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR")
 obj <- av_import_csv(example_file)
 obj <- av_calc_enrichment(obj, group_by = "output_type", threshold = 0.5)
 obj$stats$comparisons[["enrichment"]]$fisher_tidy

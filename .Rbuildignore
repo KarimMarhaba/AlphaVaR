@@ -17,3 +17,5 @@
 ^doc$
 ^Meta$
 ^notebooks$
+^\.lintr$
+^data-raw$

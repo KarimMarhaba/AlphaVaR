@@ -493,15 +493,15 @@ av_score_evidence <- function(obj,
 #' @noRd
 .build_biosample_lookup <- function(full_data) {
   if (!all(c("biosample_name", "biosample_type") %in% names(full_data))) {
-    return(setNames(character(0), character(0)))
+    return(stats::setNames(character(0), character(0)))
   }
   bn <- as.character(full_data[["biosample_name"]])
   bt <- as.character(full_data[["biosample_type"]])
   keep <- !is.na(bn) & !is.na(bt)
-  if (!any(keep)) return(setNames(character(0), character(0)))
+  if (!any(keep)) return(stats::setNames(character(0), character(0)))
   pairs <- unique(data.frame(bn = bn[keep], bt = bt[keep],
                              stringsAsFactors = FALSE))
-  setNames(pairs$bt, pairs$bn)
+  stats::setNames(pairs$bt, pairs$bn)
 }
 
 
@@ -592,10 +592,10 @@ av_get_weight_categories <- function(obj) {
 
   .collect <- function(col_name, defaults) {
     if (!col_name %in% names(data)) {
-      return(setNames(numeric(0), character(0)))
+      return(stats::setNames(numeric(0), character(0)))
     }
     vals <- sort(unique(stats::na.omit(as.character(data[[col_name]]))))
-    if (length(vals) == 0) return(setNames(numeric(0), character(0)))
+    if (length(vals) == 0) return(stats::setNames(numeric(0), character(0)))
     vapply(vals, function(k) {
       w <- defaults[[k]]
       if (is.null(w)) neutral else w

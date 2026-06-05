@@ -515,7 +515,7 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE,
     }
 
     unique_genes <- unique(gene_data$gene_id)
-    gene_y_map <- setNames(seq_along(unique_genes), unique_genes)
+    gene_y_map <- stats::setNames(seq_along(unique_genes), unique_genes)
 
     gene_data$y_pos <- gene_y_map[gene_data$gene_id]
 

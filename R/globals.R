@@ -26,7 +26,7 @@ utils::globalVariables(c(
   "max_abs", "max_abs_score", "max_quantile", "max_score",
   "mean_raw", "mean_score",
   "median_1", "median_2", "median_diff", "median_group", "median_rest",
-  "median_score",
+  "median_score", "method",
   "n_1", "n_2",
   "n_entries", "n_group", "n_grp", "n_hits", "n_obs", "n_overlap", "n_rest",
   "n_active", "n_anchors", "n_levels", "n_neg", "n_pos", "n_sig_tracks", "n_target_genes", "n_tissues",

@@ -40,7 +40,7 @@
 #' @importFrom rlang sym warn inform
 #' @export
 #' @examples
-#' example_file <- system.file("extdata", "bcl11a_rs1427407_scores.csv", package = "AlphaVaR")
+#' example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR")
 #' obj <- av_import_csv(example_file)
 #' obj <- av_calc_enrichment(obj, group_by = "output_type", threshold = 0.5)
 #' obj$stats$comparisons[["enrichment"]]$fisher_tidy
@@ -181,4 +181,3 @@ av_calc_enrichment <- function(obj, group_by = "output_type", threshold, return_
     p_raw = numeric(), p_adj = numeric(), neg_log10_fdr = numeric()
   )
 }
-

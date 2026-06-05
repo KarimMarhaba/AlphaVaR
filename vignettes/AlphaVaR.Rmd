@@ -66,7 +66,7 @@ For programmatic analysis:
 library(AlphaVaR)
 
 # Load example data included with the package
-example_file <- system.file("extdata", "bcl11a_rs1427407_scores.csv", package = "AlphaVaR")
+example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR")
 
 # Import and process
 obj <- av_import_csv(example_file)
@@ -98,7 +98,7 @@ downstream analysis.
 ```{r import}
 # Standard import
 obj <- av_import_csv(
-  file = system.file("extdata", "bcl11a_rs1427407_scores.csv", package = "AlphaVaR")
+  file = system.file("extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR")
 )
 
 # Check what we imported

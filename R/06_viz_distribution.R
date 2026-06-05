@@ -1054,7 +1054,7 @@ av_plot_target <- function(obj, target_col, target_value = TRUE,
 #' @eval AlphaVaR:::av_doc_plot_info("distribution")
 #' @export
 #' @examples
-#' example_file <- system.file("extdata", "bcl11a_rs1427407_scores.csv", package = "AlphaVaR")
+#' example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR")
 #' obj <- av_import_csv(example_file)
 #' av_plot_distribution(obj, style = "density")
 #' av_plot_distribution(obj, style = "boxplots", group_by = "output_type")
