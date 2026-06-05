@@ -159,6 +159,7 @@ av_plot_specificity <- function(obj,
   } else {
     paste0("Variant Impact vs. Specificity across ", across)
   }
+  score_mode <- if (identical(get_sc(obj), "raw_score")) "Raw Score" else "Quantile Score"
 
   p <- ggplot2::ggplot(
     plot_df,
@@ -175,10 +176,12 @@ av_plot_specificity <- function(obj,
       na.value = "#95A5A6"
     ) +
     ggplot2::labs(
-      x     = x_lab,
-      y     = "Max Absolute Score",
-      color = "Evidence Tier",
-      title = plot_title
+      x        = x_lab,
+      y        = "Max Absolute Score",
+      color    = "Evidence Tier",
+      title    = plot_title,
+      subtitle = sprintf("N = %s variants", scales::comma(n_after)),
+      caption  = paste0("Tau: Yanai et al. 2005 | Score: ", score_mode)
     ) +
     av_theme_alpha()
 
@@ -245,6 +248,7 @@ av_plot_specificity <- function(obj,
     plot_df[[per]], levels = plot_df[[per]][order(plot_df[["specificity"]])]
   )
 
+  score_mode <- if (identical(get_sc(obj), "raw_score")) "Raw Score" else "Quantile Score"
   p <- ggplot2::ggplot(
     plot_df,
     ggplot2::aes(x = .data[["specificity"]], y = .data[[per]])
@@ -257,9 +261,11 @@ av_plot_specificity <- function(obj,
       x        = bquote("Specificity (" * tau * ") across" ~ .(across)),
       y        = NULL,
       title    = sprintf("Specificity (Tau) per %s", per),
-      subtitle = sprintf("Showing top %d of %d %s", nrow(plot_df), n_eligible, per)
+      subtitle = sprintf("Showing top %d of %d %s", nrow(plot_df), n_eligible, per),
+      caption  = paste0("Tau: Yanai et al. 2005 | Score: ", score_mode)
     ) +
-    av_theme_alpha()
+    av_theme_alpha() +
+    ggplot2::theme(panel.grid.major.y = ggplot2::element_blank())
 
   if (orientation == "vertical") {
     p <- p + ggplot2::coord_flip()
@@ -311,6 +317,14 @@ av_plot_specificity <- function(obj,
     levels = counts[["top_level"]][order(counts[["n_anchors"]])]
   )
 
+  score_mode <- if (identical(get_sc(obj), "raw_score")) "Raw Score" else "Quantile Score"
+  subtitle_txt <- if (n_eligible > nrow(counts)) {
+    sprintf("Showing top %d of %d levels | N = %s %s",
+            nrow(counts), n_eligible, scales::comma(n_total), per)
+  } else {
+    sprintf("N = %s %s", scales::comma(n_total), per)
+  }
+
   p <- ggplot2::ggplot(
     counts,
     ggplot2::aes(x = .data[["n_anchors"]], y = .data[["top_level"]])
@@ -320,18 +334,20 @@ av_plot_specificity <- function(obj,
       ggplot2::aes(label = paste0(
         .data[["n_anchors"]], " (", round(.data[["pct"]], 1), "%)"
       )),
-      hjust = -0.1, size = .av_scaled_size(3.5)
+      hjust = -0.1, size = .av_scaled_size(3.5), fontface = "bold"
     ) +
     ggplot2::scale_x_continuous(
       expand = ggplot2::expansion(mult = c(0, 0.15))
     ) +
     ggplot2::labs(
-      x        = sprintf("%s anchors won", per),
+      x        = "Number of anchors won",
       y        = NULL,
-      title    = sprintf("Dominant %s across %s", across, per),
-      subtitle = sprintf("Winner per anchor; N = %d %s", n_total, per)
+      title    = sprintf("Dominant %s across anchors", across),
+      subtitle = subtitle_txt,
+      caption  = paste0("Winner = highest-scoring level per anchor | Score: ", score_mode)
     ) +
-    av_theme_alpha()
+    av_theme_alpha() +
+    ggplot2::theme(panel.grid.major.y = ggplot2::element_blank())
 
   if (orientation == "vertical") {
     p <- p + ggplot2::coord_flip()
