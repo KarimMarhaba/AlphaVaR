@@ -7,7 +7,7 @@
 av_score_evidence(
   obj,
   method = c("data_driven", "weighted"),
-  q_threshold = 0.95,
+  q_threshold = .AV_Q_DEFAULT,
   decay_half_life = 50000,
   gene_types = c("protein_coding", "lncRNA"),
   agg_method = c("mean", "median", "max"),
@@ -30,7 +30,7 @@ summary and tissue specificity in
 \code{"weighted"}.}
 
 \item{q_threshold}{Numeric. Minimum \code{abs(quantile_score)} for a track
-to qualify as Tier 1 evidence. Default 0.95 reflects the top 5\\% rarity
+to qualify as Tier 1 evidence. Default 0.95 reflects the top 5 percent rarity
 tail; raise for stricter calls.}
 
 \item{decay_half_life}{Numeric. Distance in base pairs at which the Tier 2

@@ -187,7 +187,7 @@ test_that("av_calc_enrichment uses active quantile_score column", {
 })
 
 test_that("av_import_csv imports raw_score when present", {
-  test_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
+  test_file <- system.file("extdata", "bcl11a_rs1427407_scores.csv", package = "AlphaVaR")
   skip_if(!file.exists(test_file), "Example file not found")
 
   obj <- av_import_csv(test_file, verbose = FALSE)

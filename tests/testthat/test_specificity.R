@@ -144,7 +144,8 @@ test_that("metric controls which statistics appear in the detail table", {
 })
 
 test_that("n_active counts levels reaching q_threshold", {
-  d <- av_calc_specificity(.create_specificity_mock(), metric = "n_active")$stats$specificity[["biosample_name"]]
+  # q_threshold pinned to 0.95 (fixture maxima straddle 0.95), independent of the default.
+  d <- av_calc_specificity(.create_specificity_mock(), metric = "n_active", q_threshold = 0.95)$stats$specificity[["biosample_name"]]
   # Var A tissue maxima (0.90, 0.89, 0.85): none >= 0.95
   expect_equal(d$n_active[d$variant_id == "var_A"], 0L)
   # Var B tissue maxima (0.95, 0.30, 0.20): only Brain (0.95) >= 0.95

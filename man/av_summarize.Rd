@@ -9,7 +9,7 @@ av_summarize(
   group_by,
   balance_by = NULL,
   lead_by = NULL,
-  q_threshold = 0.95
+  q_threshold = .AV_Q_DEFAULT
 )
 }
 \arguments{
@@ -30,8 +30,8 @@ category (from this column) that produced the single track with the
 highest absolute score. Returned as \code{lead_category} (character).}
 
 \item{q_threshold}{Numeric (0-1). Quantile score threshold for counting
-significant tracks (\code{n_sig_tracks}). Default \code{0.95}. Applied
-to the \code{quantile_score} column.}
+significant tracks (\code{n_sig_tracks}). Default \code{0.95} (top-5 percent
+rarity). Applied to the \code{quantile_score} column.}
 }
 \value{
 The updated \code{AlphaVarSet} object with results stored in
@@ -68,7 +68,7 @@ produced the max absolute score track. Character.}
 }
 }
 \examples{
-example_file <- system.file("extdata", "example_scores_adjusted.csv",
+example_file <- system.file("extdata", "bcl11a_rs1427407_scores.csv",
                             package = "AlphaVaR")
 obj <- av_import_csv(example_file)
 obj <- av_summarize(obj, group_by = "variant_id", balance_by = "output_type")

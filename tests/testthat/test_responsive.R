@@ -106,7 +106,7 @@ test_that(".av_scaled_size with default factor 1", {
 # --- av_plot_distribution no longer takes scale_factor ---
 
 test_that("av_plot_distribution works without scale_factor param", {
-  test_file <- system.file("extdata", "example_scores_adjusted.csv",
+  test_file <- system.file("extdata", "bcl11a_rs1427407_scores.csv",
                            package = "AlphaVaR")
   skip_if(!nzchar(test_file) || !file.exists(test_file),
           "Example CSV not available in inst/extdata")

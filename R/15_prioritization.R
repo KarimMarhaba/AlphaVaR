@@ -18,8 +18,8 @@
 #'   category (from this column) that produced the single track with the
 #'   highest absolute score. Returned as \code{lead_category} (character).
 #' @param q_threshold Numeric (0-1). Quantile score threshold for counting
-#'   significant tracks (\code{n_sig_tracks}). Default \code{0.95}. Applied
-#'   to the \code{quantile_score} column.
+#'   significant tracks (\code{n_sig_tracks}). Default \code{0.95} (top-5 percent
+#'   rarity). Applied to the \code{quantile_score} column.
 #'
 #' @return The updated \code{AlphaVarSet} object with results stored in
 #'   \code{obj$stats$summary[[group_by]]} as a tibble.
@@ -54,15 +54,15 @@
 #' @importFrom stats median
 #' @export
 #' @examples
-#' example_file <- system.file("extdata", "example_scores_adjusted.csv",
+#' example_file <- system.file("extdata", "bcl11a_rs1427407_scores.csv",
 #'                             package = "AlphaVaR")
 #' obj <- av_import_csv(example_file)
 #' obj <- av_summarize(obj, group_by = "variant_id", balance_by = "output_type")
 #' obj$stats$summary[["variant_id"]]
-av_summarize <- function(obj, group_by, balance_by = NULL, lead_by = NULL, q_threshold = 0.95) {
+av_summarize <- function(obj, group_by, balance_by = NULL, lead_by = NULL, q_threshold = .AV_Q_DEFAULT) {
   validate_AlphaVarSet(obj)
-  # q_threshold = 0.95 marks the top-5% quantile, matching the significance
-  # convention used by av_calc_enrichment.
+  # q_threshold defaults to .AV_Q_DEFAULT (top-5% quantile rarity), the
+  # package-wide hit convention shared with av_calc_enrichment.
 
   score_col <- get_sc(obj)
   dat <- obj$data
@@ -186,19 +186,19 @@ av_summarize <- function(obj, group_by, balance_by = NULL, lead_by = NULL, q_thr
 #'
 #' @param obj An object of class \code{AlphaVarSet}.
 #' @param q_threshold Numeric (0–1). Quantile score threshold for
-#'   counting significant tracks. Default \code{0.95}.
+#'   counting significant tracks. Default \code{0.95} (top-5 percent rarity).
 #'
 #' @return The updated \code{AlphaVarSet} object with results in
 #'   \code{obj$stats$summary[["variant_id"]]}.
 #'
 #' @export
 #' @examples
-#' example_file <- system.file("extdata", "example_scores_adjusted.csv",
+#' example_file <- system.file("extdata", "bcl11a_rs1427407_scores.csv",
 #'                             package = "AlphaVaR")
 #' obj <- av_import_csv(example_file)
 #' obj <- av_summarize_regulatory_impact(obj)
 #' obj$stats$summary[["variant_id"]]
-av_summarize_regulatory_impact <- function(obj, q_threshold = 0.95) {
+av_summarize_regulatory_impact <- function(obj, q_threshold = .AV_Q_DEFAULT) {
   av_summarize(obj,
                group_by    = "variant_id",
                balance_by  = "output_type",

@@ -7,7 +7,7 @@
 av_calc_enrichment(
   obj,
   group_by = "output_type",
-  threshold = 0.5,
+  threshold,
   return_only = FALSE
 )
 }
@@ -16,8 +16,11 @@ av_calc_enrichment(
 
 \item{group_by}{The column to group by (default \code{"output_type"}).}
 
-\item{threshold}{The score threshold for Fisher's test (default 0.5).
-Applied to absolute scores.}
+\item{threshold}{Score threshold for a hit (\code{abs(score) >= threshold}).
+If omitted, a score-aware default applies: \code{0.95} for
+\code{quantile_score} (top-5 percent rarity, the package-wide convention), or
+\code{0.5} with a warning for \code{raw_score} and other unbounded scores,
+where no fixed default is defensible. An explicit value is always honored.}
 
 \item{return_only}{Logical. If \code{TRUE}, returns the \code{fisher_tidy}
 tibble directly without mutating \code{obj$stats}. Use this when an
@@ -50,7 +53,7 @@ Distribution-based group comparisons (Wilcoxon, Kruskal-Wallis) live in
 \code{\link{av_compare_groups}}.
 }
 \examples{
-example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
+example_file <- system.file("extdata", "bcl11a_rs1427407_scores.csv", package = "AlphaVaR")
 obj <- av_import_csv(example_file)
 obj <- av_calc_enrichment(obj, group_by = "output_type", threshold = 0.5)
 obj$stats$comparisons[["enrichment"]]$fisher_tidy

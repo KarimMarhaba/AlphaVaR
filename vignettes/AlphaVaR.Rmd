@@ -66,7 +66,7 @@ For programmatic analysis:
 library(AlphaVaR)
 
 # Load example data included with the package
-example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
+example_file <- system.file("extdata", "bcl11a_rs1427407_scores.csv", package = "AlphaVaR")
 
 # Import and process
 obj <- av_import_csv(example_file)
@@ -98,7 +98,7 @@ downstream analysis.
 ```{r import}
 # Standard import
 obj <- av_import_csv(
-  file = system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
+  file = system.file("extdata", "bcl11a_rs1427407_scores.csv", package = "AlphaVaR")
 )
 
 # Check what we imported
@@ -183,8 +183,8 @@ Examine the spatial distribution of variants for a gene of interest.
 This requires variant_id in the format `chr:position:ref>alt`:
 
 ```{r locus, eval=FALSE}
-# Note: Requires variant_id format like "chr6:125749643:T>A"
-av_plot_locus(obj, gene_name = "HEY2", flank_bp = 100)
+# Note: Requires variant_id format like "chr2:60494940:C>A"
+av_plot_locus(obj, gene_name = "BCL11A", flank_bp = 100)
 ```
 
 ## Dynamic Exploration

@@ -51,7 +51,7 @@ data are silently skipped. Fields in \code{extra_cols} that are not found
 in the data produce a warning and are skipped.
 }
 \examples{
-example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
+example_file <- system.file("extdata", "bcl11a_rs1427407_scores.csv", package = "AlphaVaR")
 obj <- av_import_csv(example_file)
 av_qc_summary(obj)
 av_qc_summary(obj, extra_cols = c("biosample_type", "data_source"))

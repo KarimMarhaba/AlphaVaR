@@ -42,7 +42,7 @@
 #' @importFrom tibble tibble
 #' @export
 #' @examples
-#' example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
+#' example_file <- system.file("extdata", "bcl11a_rs1427407_scores.csv", package = "AlphaVaR")
 #' obj <- av_import_csv(example_file)
 #' av_qc_summary(obj)
 #' av_qc_summary(obj, extra_cols = c("biosample_type", "data_source"))
@@ -185,7 +185,7 @@ print.AlphaVarQC <- function(x, ...) {
 #' @importFrom dplyr case_when left_join bind_rows bind_cols
 #' @export
 #' @examples
-#' example_file <- system.file("extdata", "example_scores_adjusted.csv", package = "AlphaVaR")
+#' example_file <- system.file("extdata", "bcl11a_rs1427407_scores.csv", package = "AlphaVaR")
 #' obj <- av_import_csv(example_file)
 #' av_qc_breakdown(obj, "output_type")
 #' av_qc_breakdown(obj, "output_type", extended = TRUE)
@@ -266,8 +266,6 @@ av_qc_breakdown <- function(obj, col, extended = FALSE, scores = c("active", "bo
   result
 }
 
-# Internal helpers ------------------------------------------------------------
-
 # One-row tibble of the eight per-level score statistics, column names suffixed.
 # min/max/range are guarded for the all-NA level so range() does not warn.
 .qc_score_stats <- function(sv, suffix = "") {
@@ -289,6 +287,7 @@ av_qc_breakdown <- function(obj, col, extended = FALSE, scores = c("active", "bo
 qc_mode_approx <- function(x) {
   x <- x[!is.na(x)]
   if (length(x) == 0L) return(NA_real_)
+  # 4 dp bins near-identical continuous scores before the modal pick.
   as.numeric(names(sort(table(round(x, 4L)), decreasing = TRUE))[[1L]])
 }
 

@@ -11,6 +11,7 @@
 ^\.venv$
 ^inst/extdata/archive$
 ^inst/extdata/bcl11a_rs1427407_scores\.csv$
+^Rplots\.pdf$
 ^\.claude$
 ^CLAUDE\.md$
 ^doc$

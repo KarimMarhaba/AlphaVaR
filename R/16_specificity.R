@@ -58,7 +58,7 @@
 #' @param metric One of \code{"tau"} (default), \code{"n_active"}, or
 #'   \code{"both"}. Selects which statistic(s) appear in the result table.
 #' @param q_threshold Numeric between 0 and 1. Magnitude a level must reach to
-#'   count toward \code{n_active}. Default \code{0.95} matches the top-5\%
+#'   count toward \code{n_active}. Default \code{0.95} matches the top-5 percent
 #'   rarity tail of \code{quantile_score} used elsewhere in the package.
 #'
 #' @return The updated \code{AlphaVarSet}.
@@ -80,7 +80,7 @@
 #' @importFrom rlang .data warn
 #' @export
 #' @examples
-#' example_file <- system.file("extdata", "example_scores_adjusted.csv",
+#' example_file <- system.file("extdata", "bcl11a_rs1427407_scores.csv",
 #'                             package = "AlphaVaR")
 #' obj <- av_import_csv(example_file)
 #'
@@ -101,7 +101,7 @@ av_calc_specificity <- function(obj,
                                 across = "biosample_name",
                                 per    = "variant_id",
                                 metric = c("tau", "n_active", "both"),
-                                q_threshold = 0.95) {
+                                q_threshold = .AV_Q_DEFAULT) {
   validate_AlphaVarSet(obj)
   metric <- match.arg(metric)
 

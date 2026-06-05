@@ -11,12 +11,12 @@ av_dimension_summary(
   per = "variant_id",
   specificity_across = NULL,
   tests = c("enrichment", "shift"),
-  threshold = 0.5,
+  threshold = NULL,
   fdr_cutoff = 0.05,
   log2or_floor = 1,
   r_floor = 0.1,
   min_n = 5L,
-  q_threshold = 0.95
+  q_threshold = .AV_Q_DEFAULT
 )
 }
 \arguments{
@@ -41,8 +41,10 @@ Tau concentration across (e.g. \code{"output_type"} when
 \code{"specificity"}. Selects which stat blocks to compute. The descriptive
 block is always computed. Default \code{c("enrichment", "shift")}.}
 
-\item{threshold}{Numeric. Absolute-score hit threshold for Fisher's test
-(default 0.5).}
+\item{threshold}{Numeric or \code{NULL}. Absolute-score hit threshold for
+Fisher's test. \code{NULL} (default) inherits the score-aware default of
+\code{\link{av_calc_enrichment}} (0.95 for \code{quantile_score}, 0.5 with
+a warning for \code{raw_score}).}
 
 \item{fdr_cutoff}{Numeric. BH-adjusted p-value cutoff for the significance
 flags (default 0.05).}
@@ -57,7 +59,7 @@ is flagged only if \code{abs(fisher_log2OR) >= log2or_floor}. Default 1.0
 \item{min_n}{Integer. Minimum n per arm for the shift test (default 5).}
 
 \item{q_threshold}{Numeric (0-1). Quantile threshold for \code{n_sig_tracks}
-and for \code{n_active} (default 0.95).}
+and for \code{n_active} (default 0.95, top-5 percent rarity).}
 }
 \value{
 A tibble, one row per level of \code{element}, sorted by
@@ -108,7 +110,7 @@ via the effect-size columns (\code{fisher_log2OR}, \code{wilcox_r}), not the
 q-values.
 }
 \examples{
-example_file <- system.file("extdata", "example_scores_adjusted.csv",
+example_file <- system.file("extdata", "bcl11a_rs1427407_scores.csv",
                             package = "AlphaVaR")
 obj <- av_import_csv(example_file)
 av_dimension_summary(obj, element = "output_type",

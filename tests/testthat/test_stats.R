@@ -249,3 +249,33 @@ test_that("av_calc_enrichment computes Fisher-only results", {
   expect_gt(res[res$group == "ModB", ]$log2OR, 0)
   expect_lt(res[res$group == "ModA", ]$log2OR, 0)
 })
+
+test_that("av_calc_enrichment default threshold is score-aware", {
+  dat <- dplyr::tibble(
+    variant_id = 1:20,
+    quantile_score = c(rep(0.10, 10), rep(0.995, 10)),
+    raw_score = c(rep(-0.2, 10), rep(3.0, 10)),
+    output_type = c(rep("ModA", 10), rep("ModB", 10))
+  )
+  obj <- AlphaVarSet(dat)  # active score defaults to quantile_score
+
+  # quantile_score: top-5% default (.AV_Q_DEFAULT = 0.95)
+  obj_q <- av_calc_enrichment(obj, group_by = "output_type")
+  expect_equal(obj_q$stats$comparisons[["enrichment"]]$params$threshold, 0.95)
+
+  # raw_score: no defensible default -> 0.5 fallback + warning.
+  # rlib_warning_verbosity = "verbose" defeats the .frequency = "once" guard.
+  obj_raw <- av_set_active_score(obj, "raw")
+  withr::local_options(rlib_warning_verbosity = "verbose")
+  expect_warning(
+    obj_r <- av_calc_enrichment(obj_raw, group_by = "output_type"),
+    "no defensible default"
+  )
+  expect_equal(obj_r$stats$comparisons[["enrichment"]]$params$threshold, 0.5)
+
+  # An explicit threshold is always honored and emits no warning.
+  expect_no_warning(
+    obj_e <- av_calc_enrichment(obj_raw, group_by = "output_type", threshold = 1.5)
+  )
+  expect_equal(obj_e$stats$comparisons[["enrichment"]]$params$threshold, 1.5)
+})

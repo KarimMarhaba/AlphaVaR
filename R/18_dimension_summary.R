@@ -28,8 +28,10 @@
 #' @param tests Character vector, any of \code{"enrichment"}, \code{"shift"},
 #'   \code{"specificity"}. Selects which stat blocks to compute. The descriptive
 #'   block is always computed. Default \code{c("enrichment", "shift")}.
-#' @param threshold Numeric. Absolute-score hit threshold for Fisher's test
-#'   (default 0.5).
+#' @param threshold Numeric or \code{NULL}. Absolute-score hit threshold for
+#'   Fisher's test. \code{NULL} (default) inherits the score-aware default of
+#'   \code{\link{av_calc_enrichment}} (0.95 for \code{quantile_score}, 0.5 with
+#'   a warning for \code{raw_score}).
 #' @param fdr_cutoff Numeric. BH-adjusted p-value cutoff for the significance
 #'   flags (default 0.05).
 #' @param log2or_floor Numeric. Effect-size floor for \code{fisher_sig}: a level
@@ -39,7 +41,7 @@
 #'   \code{abs(wilcox_r) >= r_floor}. Default 0.1, Cohen's "small" boundary.
 #' @param min_n Integer. Minimum n per arm for the shift test (default 5).
 #' @param q_threshold Numeric (0-1). Quantile threshold for \code{n_sig_tracks}
-#'   and for \code{n_active} (default 0.95).
+#'   and for \code{n_active} (default 0.95, top-5 percent rarity).
 #'
 #' @return A tibble, one row per level of \code{element}, sorted by
 #'   \code{max_abs_score} descending. The first column is named after
@@ -78,7 +80,7 @@
 #' @importFrom rlang warn sym
 #' @export
 #' @examples
-#' example_file <- system.file("extdata", "example_scores_adjusted.csv",
+#' example_file <- system.file("extdata", "bcl11a_rs1427407_scores.csv",
 #'                             package = "AlphaVaR")
 #' obj <- av_import_csv(example_file)
 #' av_dimension_summary(obj, element = "output_type",
@@ -86,9 +88,9 @@
 av_dimension_summary <- function(obj, element, balance_by = NULL,
                                  per = "variant_id", specificity_across = NULL,
                                  tests = c("enrichment", "shift"),
-                                 threshold = 0.5, fdr_cutoff = 0.05,
+                                 threshold = NULL, fdr_cutoff = 0.05,
                                  log2or_floor = 1.0, r_floor = 0.1,
-                                 min_n = 5L, q_threshold = 0.95) {
+                                 min_n = 5L, q_threshold = .AV_Q_DEFAULT) {
   validate_AlphaVarSet(obj)
 
   allowed <- c("enrichment", "shift", "specificity")
@@ -159,8 +161,12 @@ av_dimension_summary <- function(obj, element, balance_by = NULL,
     dplyr::mutate(.elem = as.character(.elem))
 
   if ("enrichment" %in% tests) {
-    fisher_tidy <- av_calc_enrichment(obj, group_by = element,
-                                      threshold = threshold, return_only = TRUE)
+    fisher_tidy <- if (is.null(threshold)) {
+      av_calc_enrichment(obj, group_by = element, return_only = TRUE)
+    } else {
+      av_calc_enrichment(obj, group_by = element, threshold = threshold,
+                         return_only = TRUE)
+    }
     if (nrow(fisher_tidy) > 0L) {
       fisher_slim <- fisher_tidy |>
         dplyr::transmute(.elem = as.character(group),
