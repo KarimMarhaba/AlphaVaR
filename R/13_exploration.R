@@ -311,3 +311,400 @@ av_print_breadcrumbs <- function(obj) {
   cat(crumbs, "\n")
   invisible(obj)
 }
+
+
+#' Split AlphaVarSet into Subsets by Group
+#'
+#' Splits an \code{AlphaVarSet} into a named list of valid \code{AlphaVarSet}
+#' objects based on the levels of a grouping column.
+#'
+#' @param obj An \code{AlphaVarSet} object.
+#' @param group_col Character. Column name to split by.
+#'
+#' @return A named list of \code{AlphaVarSet} objects, one per group level.
+#'   Each sub-object:
+#'   \itemize{
+#'     \item Inherits all metadata from the parent.
+#'     \item Has its \code{filter_history} updated with the split step.
+#'     \item Has its \code{$stats} slot cleared (preventing stale stats).
+#'     \item Passes \code{validate_AlphaVarSet()}.
+#'   }
+#'
+#' @examples
+#' \dontrun{
+#' subsets <- av_as_subsets(obj, "tissue")
+#' names(subsets)
+#' subsets$Brain
+#' }
+#'
+#' @importFrom rlang .data
+#' @importFrom dplyr filter
+#' @export
+av_as_subsets <- function(obj, group_col) {
+  validate_AlphaVarSet(obj)
+
+  if (!group_col %in% names(obj$data)) {
+    stop(paste("Column", sQuote(group_col), "not found in data."))
+  }
+
+  levels <- unique(obj$data[[group_col]])
+  levels <- levels[!is.na(levels)]
+  levels <- sort(levels)
+
+  history <- obj$meta$filter_history %||% list()
+
+  result <- stats::setNames(
+    lapply(levels, function(lvl) {
+      sub_data <- dplyr::filter(obj$data, .data[[group_col]] == lvl)
+
+      new_meta <- obj$meta
+      new_step <- list(
+        step = length(history) + 1,
+        description = paste0("Split by ", group_col, " == ", lvl),
+        n_before = nrow(obj$data),
+        n_after = nrow(sub_data),
+        timestamp = Sys.time()
+      )
+      new_meta$filter_history <- c(history, list(new_step))
+
+      sub_obj <- new_AlphaVarSet(data = sub_data, meta = new_meta)
+      sub_obj$stats <- list()
+      validate_AlphaVarSet(sub_obj)
+      sub_obj
+    }),
+    levels
+  )
+
+  result
+}
+
+
+#' Recode Groups for Comparison Analysis
+#'
+#' Creates a new categorical column by recoding (collapsing) levels from an
+#' existing column. The mapping is stored in \code{obj$meta$group_definitions}
+#' for full reproducibility.
+#'
+#' @param obj An \code{AlphaVarSet} object.
+#' @param source_col Character. Name of the source column to recode.
+#' @param new_col Character. Name of the new column to create.
+#' @param mapping A named list where names are the new group labels and values
+#'   are character vectors of original levels to collapse. E.g.,
+#'   \code{list(Regulatory = c("Promoter", "Enhancer"), Other = c("Intergenic"))}.
+#'
+#' @return The updated \code{AlphaVarSet} object with:
+#'   \itemize{
+#'     \item A new column \code{new_col} in \code{$data}.
+#'     \item The mapping stored in \code{$meta$group_definitions[[new_col]]}.
+#'   }
+#'
+#' @details
+#' Values in \code{source_col} that are not covered by any entry in
+#' \code{mapping} are set to \code{NA} with a warning. This ensures only
+#' explicitly defined groups are included in downstream comparisons.
+#'
+#' @examples
+#' \dontrun{
+#' obj <- av_recode_groups(
+#'   obj,
+#'   source_col = "region_type",
+#'   new_col = "region_class",
+#'   mapping = list(
+#'     Regulatory = c("promoter", "5utr"),
+#'     Background = c("intergenic", "intron")
+#'   )
+#' )
+#' # Then compare:
+#' obj <- av_compare_groups(obj, group_by = "region_class", compare_by = "gene_name")
+#' }
+#'
+#' @importFrom dplyr mutate
+#' @importFrom rlang warn
+#' @export
+av_recode_groups <- function(obj, source_col, new_col, mapping) {
+  validate_AlphaVarSet(obj)
+
+  if (!source_col %in% names(obj$data)) {
+    stop(paste("Column", sQuote(source_col), "not found in data."))
+  }
+  if (!is.list(mapping) || is.null(names(mapping))) {
+    stop("Argument 'mapping' must be a named list.")
+  }
+  if (any(names(mapping) == "")) {
+    stop("All entries in 'mapping' must be named.")
+  }
+
+  lookup <- character()
+  for (nm in names(mapping)) {
+    vals <- mapping[[nm]]
+    if (!is.character(vals)) {
+      stop(paste("Values for group", sQuote(nm), "must be a character vector."))
+    }
+    lookup[vals] <- nm
+  }
+
+  source_values <- as.character(obj$data[[source_col]])
+  recoded <- lookup[source_values]
+  n_unmatched <- sum(is.na(recoded) & !is.na(source_values))
+
+  if (n_unmatched > 0) {
+    unmatched_levels <- unique(source_values[is.na(recoded) & !is.na(source_values)])
+    rlang::warn(paste0(
+      n_unmatched, " values in '", source_col,
+      "' not covered by mapping and set to NA: ",
+      paste(utils::head(unmatched_levels, 5), collapse = ", "),
+      if (length(unmatched_levels) > 5) {
+        paste(" ... and", length(unmatched_levels) - 5, "more")
+      }
+    ))
+  }
+
+  obj$data[[new_col]] <- unname(recoded)
+
+  # Store mapping for reproducibility
+  if (is.null(obj$meta$group_definitions)) {
+    obj$meta$group_definitions <- list()
+  }
+  obj$meta$group_definitions[[new_col]] <- mapping
+
+  obj
+}
+
+
+#' Get Intersection of Top Elements Across N Groups
+#'
+#' Identifies the global intersection (items present in the top N of ALL groups)
+#' and unique elements per group.
+#'
+#' @param obj An \code{AlphaVarSet} object.
+#' @param group_by Column name defining the groups (e.g., "tissue").
+#'   Supports 2 or more groups.
+#' @param compare_by Column name for the items to compare (e.g., "gene_name").
+#' @param n Number of top items to consider per group (default 50).
+#' @param abs_score Logical. If TRUE (default), rank by absolute score.
+#' @param aggregation_method Character. How to aggregate scores per item within
+#'   each group before ranking. One of \code{"max"} (default, single highest
+#'   impact), \code{"median"} (robust central tendency), or \code{"mean"}
+#'   (average impact).
+#'
+#' @return A named list with:
+#'   \describe{
+#'     \item{shared}{Character vector. Items in the top N of ALL groups (global intersection).}
+#'     \item{unique_per_group}{Named list. Items unique to each group's top N.}
+#'     \item{top_per_group}{Named list. Full top N list for each group.}
+#'     \item{groups}{Character vector. The group names (sorted).}
+#'   }
+#'   For backwards compatibility with 2 groups, also includes
+#'   \code{unique_A}, \code{unique_B}, \code{top_A}, \code{top_B}.
+#'
+#' @examples
+#' \dontrun{
+#' result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene_name", n = 20)
+#' result$shared
+#' result$unique_per_group
+#'
+#' # Use median aggregation for robust ranking
+#' result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene_name",
+#'                               aggregation_method = "median")
+#' }
+#'
+#' @importFrom dplyr filter group_by summarise arrange desc slice_head pull mutate
+#' @export
+av_get_intersection <- function(obj, group_by, compare_by, n = 50, abs_score = TRUE,
+                                aggregation_method = c("max", "median", "mean")) {
+  validate_AlphaVarSet(obj)
+  aggregation_method <- match.arg(aggregation_method)
+
+  if (!group_by %in% names(obj$data)) {
+    stop(paste("Column", sQuote(group_by), "not found in data."))
+  }
+
+  if (!compare_by %in% names(obj$data)) {
+    stop(paste("Column", sQuote(compare_by), "not found in data."))
+  }
+
+  groups <- sort(unique(obj$data[[group_by]]))
+  groups <- groups[!is.na(groups)]
+
+  if (length(groups) < 2) {
+    stop(paste("Column", sQuote(group_by), "must contain at least 2 groups."))
+  }
+
+  score_col <- get_sc(obj)
+
+  agg_fn <- switch(aggregation_method,
+    max    = function(x) max(x, na.rm = TRUE),
+    median = function(x) stats::median(x, na.rm = TRUE),
+    mean   = function(x) mean(x, na.rm = TRUE)
+  )
+
+  get_top_items <- function(data, group_val) {
+    data |>
+      dplyr::filter(.data[[group_by]] == group_val, !is.na(.data[[compare_by]])) |>
+      dplyr::mutate(
+        .score_val = .data[[score_col]],
+        val = if (abs_score) abs(.score_val) else .score_val
+      ) |>
+      dplyr::group_by(.data[[compare_by]]) |>
+      dplyr::summarise(agg_score = agg_fn(val), .groups = "drop") |>
+      dplyr::arrange(dplyr::desc(agg_score)) |>
+      dplyr::slice_head(n = n) |>
+      dplyr::pull(.data[[compare_by]])
+  }
+
+  top_per_group <- stats::setNames(
+    lapply(groups, function(g) get_top_items(obj$data, g)),
+    groups
+  )
+
+  shared <- Reduce(intersect, top_per_group)
+
+  unique_per_group <- stats::setNames(
+    lapply(groups, function(g) {
+      others <- unlist(top_per_group[groups != g])
+      setdiff(top_per_group[[g]], others)
+    }),
+    groups
+  )
+
+  result <- list(
+    shared = shared,
+    unique_per_group = unique_per_group,
+    top_per_group = top_per_group,
+    groups = groups
+  )
+
+  # Backwards compatibility for 2-group case
+  if (length(groups) == 2) {
+    result$unique_A <- unique_per_group[[groups[1]]]
+    result$unique_B <- unique_per_group[[groups[2]]]
+    result$top_A <- top_per_group[[groups[1]]]
+    result$top_B <- top_per_group[[groups[2]]]
+  }
+
+  result
+}
+
+
+#' Tag filtered variants as a named cohort
+#'
+#' Assigns a cohort label to rows of an \code{AlphaVarSet} object based on a
+#' filtered subset. The label is written to a new categorical column
+#' (\code{custom_cohort} by default) which can then be used in
+#' \code{av_compare_groups()} for differential analysis.
+#'
+#' In long-format data (one row per variant-modality combination), two scoping
+#' modes are available:
+#' \itemize{
+#'   \item \code{"rows"}: Only the exact rows present in \code{filtered_obj}
+#'     are tagged (matched via composite key: \code{variant_id} + \code{modality}
+#'     + any shared character/factor columns).
+#'   \item \code{"variants"}: All rows whose \code{variant_id} appears in
+#'     \code{filtered_obj$data} are tagged — including modalities not present
+#'     in the filtered subset.
+#' }
+#'
+#' @param obj An \code{AlphaVarSet}. The full (unfiltered) base dataset.
+#' @param filtered_obj An \code{AlphaVarSet}. A filtered subset of \code{obj},
+#'   typically produced by \code{av_subset()} or \code{av_get_top()}.
+#' @param cohort_name Character. Name for the cohort (e.g., \code{"Brain_ATAC"}).
+#'   Will be trimmed of whitespace. Must be non-empty.
+#' @param col_name Character. Name of the cohort column. Default
+#'   \code{"custom_cohort"}.
+#' @param bg_label Character. Label for untagged rows. Default
+#'   \code{"Unassigned"}.
+#' @param scope Character. One of \code{"rows"} or \code{"variants"}.
+#'
+#' @return An updated \code{AlphaVarSet} with the cohort column added/updated.
+#'   The number of overwritten rows (rows that already had a non-background
+#'   label) is stored as \code{attr(result, "cohort_overwrite_count")}.
+#'   Only \code{obj$stats$comparisons} is cleared, since the new column only
+#'   affects group-comparison results. Score-based stats (pleiotropy, evidence,
+#'   summary) survive and remain valid.
+#'
+#' @examples
+#' \dontrun{
+#' brain_atac <- obj |> av_subset(modality == "ATAC" & score > 0.8)
+#' obj <- av_tag_cohort(obj, brain_atac, "Brain_High_ATAC", scope = "variants")
+#' obj <- av_compare_groups(obj, group_by = "custom_cohort", compare_by = "gene_name")
+#' }
+#'
+#' @importFrom dplyr semi_join mutate
+#' @export
+av_tag_cohort <- function(obj, filtered_obj, cohort_name, col_name = "custom_cohort",
+                          bg_label = "Unassigned", scope = c("rows", "variants")) {
+  validate_AlphaVarSet(obj)
+  validate_AlphaVarSet(filtered_obj)
+  scope <- match.arg(scope)
+
+  cohort_name <- trimws(cohort_name)
+  if (nchar(cohort_name) == 0) {
+    stop("'cohort_name' must not be empty after trimming whitespace.")
+  }
+
+  dat <- obj$data
+
+  if (!col_name %in% names(dat)) {
+    dat[[col_name]] <- bg_label
+  }
+  dat[[col_name]] <- as.character(dat[[col_name]])
+
+  overwrite_count <- 0L
+
+  if (scope == "variants") {
+    tagged_ids <- unique(filtered_obj$data[["variant_id"]])
+    to_tag <- dat[["variant_id"]] %in% tagged_ids
+    overwrite_count <- sum(to_tag &
+                             !is.na(dat[[col_name]]) &
+                             dat[[col_name]] != bg_label &
+                             dat[[col_name]] != cohort_name)
+    dat[[col_name]][to_tag] <- cohort_name
+
+  } else {
+    candidate_keys <- "variant_id"
+    if ("output_type" %in% names(dat) && "output_type" %in% names(filtered_obj$data)) {
+      candidate_keys <- c(candidate_keys, "output_type")
+    }
+    extra <- setdiff(
+      names(dat)[vapply(dat, function(x) is.character(x) || is.factor(x),
+                        logical(1))],
+      c(candidate_keys, col_name, "gene_name", "scored_interval")
+    )
+    extra_shared <- intersect(extra, names(filtered_obj$data))
+    join_keys <- unique(c(candidate_keys, extra_shared))
+
+    dat$.row_idx <- seq_len(nrow(dat))
+    matched <- dplyr::semi_join(
+      dat[, c(".row_idx", join_keys)],
+      filtered_obj$data[, intersect(names(filtered_obj$data), join_keys),
+                        drop = FALSE],
+      by = join_keys
+    )
+    to_tag_idx <- matched$.row_idx
+    dat$.row_idx <- NULL
+
+    overwrite_count <- sum(
+      !is.na(dat[[col_name]][to_tag_idx]) &
+        dat[[col_name]][to_tag_idx] != bg_label &
+        dat[[col_name]][to_tag_idx] != cohort_name
+    )
+    dat[[col_name]][to_tag_idx] <- cohort_name
+  }
+
+  obj$data  <- dat
+  obj$stats$comparisons <- NULL
+  obj$meta$filter_history <- c(
+    obj$meta$filter_history,
+    list(list(
+      description = paste0("Tagged ", sum(dat[[col_name]] == cohort_name),
+                           " rows as '", cohort_name, "' in '", col_name,
+                           "' (scope: ", scope, ")"),
+      n_before    = nrow(dat),
+      n_after     = nrow(dat),
+      timestamp   = Sys.time()
+    ))
+  )
+
+  attr(obj, "cohort_overwrite_count") <- overwrite_count
+  obj
+}
