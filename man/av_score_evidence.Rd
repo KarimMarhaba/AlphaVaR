@@ -18,8 +18,8 @@ av_score_evidence(
 }
 \arguments{
 \item{obj}{An object of class \code{AlphaVarSet}. Requires
-\code{obj$stats$summary[["variant_id"]]} (from
-\code{av_summarize_regulatory_impact()}) and \code{dist_to_tss}
+\code{obj$stats$summary[["variant_id"]]} (from \code{\link{av_summarize}}
+with \code{group_by = "variant_id"}) and \code{dist_to_tss}
 in \code{obj$data} (from \code{av_annotate_genes()}). When
 \code{method = "weighted"}, also requires \code{lead_category} in that
 summary and tissue specificity in
@@ -107,7 +107,7 @@ with an exponential distance decay penalty.
 \examples{
 \dontrun{
 obj <- av_import_csv("variant_scores.csv")
-obj <- av_summarize_regulatory_impact(obj)
+obj <- av_summarize(obj, group_by = "variant_id", balance_by = "output_type", lead_by = "output_type")
 obj <- av_calc_specificity(obj)
 obj <- av_annotate_genes(obj)
 

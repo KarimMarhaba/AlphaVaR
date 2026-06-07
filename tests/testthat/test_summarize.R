@@ -1,4 +1,4 @@
-# Tests for av_summarize() and av_summarize_regulatory_impact()
+# Tests for av_summarize()
 # TASK: Implement Prioritization Engine
 
 # ===========================================================================
@@ -371,46 +371,16 @@ test_that("av_summarize respects active quantile_score via get_sc()", {
   expect_equal(row_a$max_abs_score, 3.5)
 })
 
-# ===========================================================================
-# av_summarize_regulatory_impact
-# ===========================================================================
-
-test_that("av_summarize_regulatory_impact returns AlphaVarSet", {
+# Canonical per-variant prioritization recipe (ex av_summarize_regulatory_impact):
+# av_summarize grouped by variant_id, balanced and led by output_type.
+test_that("per-variant recipe summarizes one row per variant with lead_category", {
   obj <- .create_summarize_mock()
-  res <- av_summarize_regulatory_impact(obj)
+  res <- av_summarize(obj, group_by = "variant_id",
+                      balance_by = "output_type", lead_by = "output_type")
+  tbl <- res$stats$summary[["variant_id"]]
 
   expect_s3_class(res, "AlphaVarSet")
-})
-
-test_that("av_summarize_regulatory_impact has one row per variant", {
-  obj <- .create_summarize_mock()
-  res <- av_summarize_regulatory_impact(obj)
-  tbl <- res$stats$summary[["variant_id"]]
-
-  n_unique <- length(unique(obj$data$variant_id))
-  expect_equal(nrow(tbl), n_unique)
-})
-
-test_that("av_summarize_regulatory_impact uses balance_by = output_type", {
-  obj <- .create_summarize_mock()
-
-  res_wrapper <- av_summarize_regulatory_impact(obj)
-  res_direct <- av_summarize(obj, group_by = "variant_id",
-                             balance_by = "output_type", lead_by = "output_type")
-
-  tbl_w <- res_wrapper$stats$summary[["variant_id"]]
-  tbl_d <- res_direct$stats$summary[["variant_id"]]
-
-  # Results should be identical
-  expect_equal(tbl_w$mean_score, tbl_d$mean_score)
-  expect_equal(tbl_w$max_abs_score, tbl_d$max_abs_score)
-})
-
-test_that("av_summarize_regulatory_impact includes lead_category", {
-  obj <- .create_summarize_mock()
-  res <- av_summarize_regulatory_impact(obj)
-  tbl <- res$stats$summary[["variant_id"]]
-
+  expect_equal(nrow(tbl), length(unique(obj$data$variant_id)))
   expect_true("lead_category" %in% names(tbl))
   expect_type(tbl$lead_category, "character")
 })

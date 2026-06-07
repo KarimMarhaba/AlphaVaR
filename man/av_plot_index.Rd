@@ -34,7 +34,7 @@ coloured by evidence tier. This is the package's variant-level (Type C)
 summary view, intended for multi-variant cohorts.
 }
 \details{
-Requires that \code{\link{av_summarize_regulatory_impact}},
+Requires that \code{\link{av_summarize}},
 \code{\link{av_annotate_genes}} and \code{\link{av_score_evidence}} have
 populated \code{obj$stats$summary[["variant_id"]]}.
 }
@@ -46,7 +46,7 @@ The longest bars are the highest-priority candidate variants for follow-up. Tier
 \examples{
 \dontrun{
 obj <- av_import_csv("variant_scores.csv")
-obj <- av_summarize_regulatory_impact(obj)
+obj <- av_summarize(obj, group_by = "variant_id", balance_by = "output_type", lead_by = "output_type")
 obj <- av_annotate_genes(obj)
 obj <- av_score_evidence(obj)
 av_plot_index(obj)

@@ -59,7 +59,7 @@ selected with \code{style}:
 regulatory impact against its specificity (Tau, Yanai et al. 2005),
 coloured by evidence tier. High Tau marks a level-selective effect, low
 Tau a broad one. Additionally needs the evidence summary
-(\code{\link{av_summarize_regulatory_impact}} +
+(\code{\link{av_summarize}} +
 \code{\link{av_score_evidence}}).}
 \item{\code{"tau"}}{Bars of Tau per anchor element (the \code{per} unit of
 \code{\link{av_calc_specificity}}), sorted. Shows how concentrated each
@@ -78,7 +78,7 @@ In the impact scatter, variants in the upper-right quadrant (high impact, high s
 \examples{
 \dontrun{
 obj <- av_import_csv("variant_scores.csv")
-obj <- av_summarize_regulatory_impact(obj)
+obj <- av_summarize(obj, group_by = "variant_id", balance_by = "output_type", lead_by = "output_type")
 obj <- av_calc_specificity(obj, across = "biosample_name")
 
 # Tau per variant, and the most frequently dominant tissue:
@@ -97,5 +97,5 @@ av_plot_specificity(obj, style = "impact")
 }
 \seealso{
 \code{\link{av_calc_specificity}},
-\code{\link{av_summarize_regulatory_impact}}, \code{\link{av_score_evidence}}
+\code{\link{av_summarize}}, \code{\link{av_score_evidence}}
 }

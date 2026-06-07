@@ -8,7 +8,7 @@
 #'     regulatory impact against its specificity (Tau, Yanai et al. 2005),
 #'     coloured by evidence tier. High Tau marks a level-selective effect, low
 #'     Tau a broad one. Additionally needs the evidence summary
-#'     (\code{\link{av_summarize_regulatory_impact}} +
+#'     (\code{\link{av_summarize}} +
 #'     \code{\link{av_score_evidence}}).}
 #'   \item{\code{"tau"}}{Bars of Tau per anchor element (the \code{per} unit of
 #'     \code{\link{av_calc_specificity}}), sorted. Shows how concentrated each
@@ -44,7 +44,7 @@
 #' @return A \code{ggplot2} object.
 #'
 #' @seealso \code{\link{av_calc_specificity}},
-#'   \code{\link{av_summarize_regulatory_impact}}, \code{\link{av_score_evidence}}
+#'   \code{\link{av_summarize}}, \code{\link{av_score_evidence}}
 #'
 #' @eval AlphaVaR:::av_doc_plot_info("specificity")
 #'
@@ -55,7 +55,7 @@
 #' @examples
 #' \dontrun{
 #' obj <- av_import_csv("variant_scores.csv")
-#' obj <- av_summarize_regulatory_impact(obj)
+#' obj <- av_summarize(obj, group_by = "variant_id", balance_by = "output_type", lead_by = "output_type")
 #' obj <- av_calc_specificity(obj, across = "biosample_name")
 #'
 #' # Tau per variant, and the most frequently dominant tissue:
@@ -98,8 +98,9 @@ av_plot_specificity <- function(obj,
   vs <- obj$stats$summary[["variant_id"]]
   if (is.null(vs)) {
     stop(
-      "Variant summary not found. Run av_summarize_regulatory_impact() and ",
-      "av_score_evidence() first.",
+      "Variant summary not found. Run ",
+      "av_summarize(group_by = \"variant_id\", balance_by = \"output_type\", lead_by = \"output_type\") ",
+      "and av_score_evidence() first.",
       call. = FALSE
     )
   }
@@ -364,7 +365,7 @@ av_plot_specificity <- function(obj,
 #' coloured by evidence tier. This is the package's variant-level (Type C)
 #' summary view, intended for multi-variant cohorts.
 #'
-#' Requires that \code{\link{av_summarize_regulatory_impact}},
+#' Requires that \code{\link{av_summarize}},
 #' \code{\link{av_annotate_genes}} and \code{\link{av_score_evidence}} have
 #' populated \code{obj$stats$summary[["variant_id"]]}.
 #'
@@ -388,7 +389,7 @@ av_plot_specificity <- function(obj,
 #' @examples
 #' \dontrun{
 #' obj <- av_import_csv("variant_scores.csv")
-#' obj <- av_summarize_regulatory_impact(obj)
+#' obj <- av_summarize(obj, group_by = "variant_id", balance_by = "output_type", lead_by = "output_type")
 #' obj <- av_annotate_genes(obj)
 #' obj <- av_score_evidence(obj)
 #' av_plot_index(obj)
@@ -403,7 +404,8 @@ av_plot_index <- function(obj,
   vs <- obj$stats$summary[["variant_id"]]
   if (is.null(vs) || !"alphavar_index" %in% names(vs)) {
     stop(
-      "AlphaVaR Index not found. Run av_summarize_regulatory_impact(), ",
+      "AlphaVaR Index not found. Run ",
+      "av_summarize(group_by = \"variant_id\", balance_by = \"output_type\", lead_by = \"output_type\"), ",
       "av_annotate_genes() and av_score_evidence() first.",
       call. = FALSE
     )

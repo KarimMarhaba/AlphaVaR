@@ -369,7 +369,7 @@ ui <- page_sidebar(
                      tags$strong("Run Full Prioritization Pipeline"),
                      " in the sidebar to compute causal evidence scores."),
               tags$p(class = "text-muted small",
-                     "This runs: av_summarize_regulatory_impact \u2192 ",
+                     "This runs: av_summarize (per variant) \u2192 ",
                      "av_calc_specificity \u2192 av_annotate_genes \u2192 ",
                      "av_score_evidence.")
             )
@@ -1493,7 +1493,8 @@ server <- function(input, output, session) {
       tryCatch({
         # Step 1: Regulatory impact summary
         shiny::incProgress(0.1, detail = "Regulatory impact...")
-        obj <- av_summarize_regulatory_impact(obj)
+        obj <- av_summarize(obj, group_by = "variant_id",
+                            balance_by = "output_type", lead_by = "output_type")
         
         # Step 2: Tissue specificity
         shiny::incProgress(0.2, detail = "Specificity analysis...")

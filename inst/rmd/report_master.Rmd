@@ -367,7 +367,7 @@ has_biosn <- "biosample_name" %in% names(obj$data)
 
 ```{r no-prio, results='asis', eval=!has_prio}
 cat("*Causal prioritization not computed. Run:*\n\n")
-cat("```r\nobj <- av_summarize_regulatory_impact(obj)\n")
+cat("```r\nobj <- av_summarize(obj, group_by = \"variant_id\", balance_by = \"output_type\", lead_by = \"output_type\")\n")
 cat("obj <- av_calc_specificity(obj)\n")
 cat("obj <- av_annotate_genes(obj)\n")
 cat("obj <- av_score_evidence(obj)\n```\n")

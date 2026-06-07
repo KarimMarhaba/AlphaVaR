@@ -169,39 +169,3 @@ av_summarize <- function(obj, group_by, balance_by = NULL, lead_by = NULL, q_thr
 
   obj
 }
-
-
-#' Summarize Regulatory Impact per Variant
-#'
-#' Convenience wrapper that calls \code{\link{av_summarize}} with
-#' biologically meaningful defaults for variant-level prioritization:
-#' groups by \code{variant_id}, balances across \code{modality}, and
-#' identifies the leading modality.
-#'
-#' @details
-#' Balancing is over \code{output_type} only, not over \code{biosample_name}.
-#' A variant whose tracks come predominantly from a single tissue may still
-#' have its \code{mean_score} pulled by that tissue. Use the \code{n_tissues}
-#' column as a diagnostic for tissue-balance.
-#'
-#' @param obj An object of class \code{AlphaVarSet}.
-#' @param q_threshold Numeric (0–1). Quantile score threshold for
-#'   counting significant tracks. Default \code{0.95} (top-5 percent rarity).
-#'
-#' @return The updated \code{AlphaVarSet} object with results in
-#'   \code{obj$stats$summary[["variant_id"]]}.
-#'
-#' @export
-#' @examples
-#' example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
-#'                             package = "AlphaVaR")
-#' obj <- av_import_csv(example_file)
-#' obj <- av_summarize_regulatory_impact(obj)
-#' obj$stats$summary[["variant_id"]]
-av_summarize_regulatory_impact <- function(obj, q_threshold = .AV_Q_DEFAULT) {
-  av_summarize(obj,
-               group_by    = "variant_id",
-               balance_by  = "output_type",
-               lead_by     = "output_type",
-               q_threshold = q_threshold)
-}
