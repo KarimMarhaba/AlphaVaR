@@ -133,20 +133,19 @@ Evidence columns appended to `$stats$summary[["variant_id"]]` by `av_score_evide
 | `02_import.R` | `av_import_csv()` — preserves AlphaGenome canonical column names, factor compression |
 | `03_overview.R` | `av_overview_summary()` → `AlphaVarOverview` class, `av_overview_breakdown()` (data overview; formerly `02_qc.R`) |
 | `04_annotation.R` | `av_annotate_genes()` (TxDb), `av_annotate_regions()` (BED/GRanges) |
-| `05_enrichment.R` | `av_calc_enrichment()` — Fisher's Exact Test (one-vs-rest); stores at `$stats$comparisons[["enrichment"]]` |
-| `06_comparison.R` | `av_compare_groups()`, `av_compare_against_reference()` (item-stratified); `av_compare_target()`, `av_calc_shift()` (one-vs-rest, shared engine) |
-| `07_summarize.R` | `av_summarize()` — generic per-group aggregation engine |
-| `08_specificity.R` | `av_calc_specificity()` (Tau tissue/dimension specificity) |
-| `09_evidence.R` | `av_score_evidence()`, `av_get_weight_categories()` (AlphaVaR Index) |
-| `10_dimension_summary.R` | `av_dimension_summary()` — per-element assembler (descriptive + Fisher/Wilcoxon one-vs-rest + Tau), read-only |
-| `11_dataops.R` | `av_subset()`, `av_get_top()`, filter history/breadcrumbs; cohort/grouping tools (`av_as_subsets()`, `av_tag_cohort()`, `av_recode_groups()`, `av_get_intersection()`) |
-| `12_viz_statistical.R` | `av_plot_distribution()`, `av_plot_comparison()`, `av_plot_target()`, `av_plot_enrichment()` |
-| `13_viz_causal.R` | `av_plot_specificity()`, `av_plot_index()` |
-| `14_viz_genome.R` | `av_plot_locus()`, `av_plot_interval()`, `av_plot_annotation()` (region/tss/custom) |
-| `15_report.R` | `av_create_report()` dispatch layer (legacy vs. modular), `av_export_pdf()` |
-| `16_report_builder.R` | `AlphaVarReportSpec` class, block registry, console API |
-| `17_shiny.R` | `av_run_shiny()`, `av_explore()` |
-| `18_shiny_report_builder.R` | Report Builder tab UI + server logic |
+| `05_inferential.R` | **Type A — inferential localization tests** (all BH, all → `$stats$comparisons`): `av_calc_enrichment()` (Fisher one-vs-rest); `av_compare_groups()`, `av_compare_against_reference()` (item-stratified); `av_compare_target()`, `av_calc_shift()` (one-vs-rest, shared engine) |
+| `06_summarize.R` | `av_summarize()` — generic per-group aggregation engine (Type B substrate) |
+| `07_specificity.R` | `av_calc_specificity()` — Tau tissue/dimension specificity (Type B, descriptive metric, no test) |
+| `08_evidence.R` | `av_score_evidence()`, `av_get_weight_categories()` (AlphaVaR Index, Type C) |
+| `09_dimension_summary.R` | `av_dimension_summary()` — per-element assembler (read-only; harvests `av_summarize` + Fisher/Wilcoxon one-vs-rest + Tau) |
+| `10_dataops.R` | `av_subset()`, `av_get_top()`, filter history/breadcrumbs; cohort/grouping tools (`av_as_subsets()`, `av_tag_cohort()`, `av_recode_groups()`, `av_get_intersection()`) |
+| `11_viz_statistical.R` | `av_plot_distribution()`, `av_plot_comparison()`, `av_plot_target()`, `av_plot_enrichment()` |
+| `12_viz_causal.R` | `av_plot_specificity()`, `av_plot_index()` |
+| `13_viz_genome.R` | `av_plot_locus()`, `av_plot_interval()`, `av_plot_annotation()` (region/tss/custom) |
+| `14_report.R` | `av_create_report()` dispatch layer (legacy vs. modular), `av_export_pdf()` |
+| `15_report_builder.R` | `AlphaVarReportSpec` class, block registry, console API |
+| `16_shiny.R` | `av_run_shiny()`, `av_explore()` |
+| `17_shiny_report_builder.R` | Report Builder tab UI + server logic |
 | `90_utils.R` | `get_sc()`, `av_theme_alpha()`, `render_av_plot()`, `render_av_plotly()`, `av_finalize_plotly()` |
 | `91_utils_stats.R` | `.safe_wilcox()`, `.calc_rank_biserial()`, `.p_to_stars()`, `.calc_tau()`, `.balanced_unit_means()`, one-vs-rest test helpers |
 | `globals.R` | NSE variable declarations for R CMD Check |
