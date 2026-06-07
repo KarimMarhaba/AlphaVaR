@@ -336,7 +336,7 @@ test_that(".render_block_rmd generates table chunk", {
 
   rmd <- AlphaVaR:::.render_block_rmd(block, 1, reg)
 
-  expect_true(grepl("av_qc_summary", rmd))
+  expect_true(grepl("av_overview_summary", rmd))
   expect_true(grepl("DT::datatable", rmd))
 })
 

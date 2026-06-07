@@ -1098,7 +1098,7 @@ server <- function(input, output, session) {
   qc_data <- reactive({
     obj <- current_obj()
     req(obj)
-    av_qc_summary(obj)
+    av_overview_summary(obj)
   })
   
   output$vb_entries <- renderText({

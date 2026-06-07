@@ -37,7 +37,7 @@ av_report_registry <- function() {
     # QC blocks
     summary_qc = list(
       type = "table",
-      function_name = "av_qc_summary",
+      function_name = "av_overview_summary",
       label = "QC Summary Table",
       params = list(),
       requires_stats = character(0)
@@ -734,7 +734,7 @@ av_report_load_template <- function(file) {
     paste0(call_str, "\n",
            "if (inherits(result, 'data.frame')) {\n",
            "  DT::datatable(result, options = list(pageLength = 15, scrollX = TRUE))\n",
-           "} else if (inherits(result, 'AlphaVarQC')) {\n",
+           "} else if (inherits(result, 'AlphaVarOverview')) {\n",
            "  DT::datatable(result$summary, options = list(pageLength = 15, scrollX = TRUE))\n",
            "} else {\n",
            "  warning(\"Table block '", fn_name,

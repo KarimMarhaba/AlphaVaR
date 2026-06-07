@@ -74,7 +74,7 @@ if (!is.null(history) && length(history) > 0) {
 ## Overview
 
 ```{r qc-overview}
-qc_all <- av_qc_summary(obj)
+qc_all <- av_overview_summary(obj)
 qc_bal  <- if (is.null(qc_all$balance_by)) "unbalanced" else paste0("balanced by ", qc_all$balance_by)
 DT::datatable(qc_all$summary,
   caption = paste0("Dataset overview | Score: ", qc_all$score_col,
@@ -100,7 +100,7 @@ bd_cols <- c("level", "count", "percent",
              "mean_quantile", "median_quantile", "sd_quantile")
 for (col in intersect(c("output_type", "biosample_type", "tissue"), names(obj$data))) {
   bd <- tryCatch(
-    suppressWarnings(av_qc_breakdown(obj, col = col, extended = TRUE, scores = "both")),
+    suppressWarnings(av_overview_breakdown(obj, col = col, extended = TRUE, scores = "both")),
     error = function(e) NULL
   )
   if (!is.null(bd) && nrow(bd) > 0) {

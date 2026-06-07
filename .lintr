@@ -35,6 +35,6 @@ exclusions: list(
     "man",
     "docs",
     "support",
-    "R/09_report_builder.R" = list(quotes_linter = Inf)
+    "R/16_report_builder.R" = list(quotes_linter = Inf)
   )
 encoding: "UTF-8"

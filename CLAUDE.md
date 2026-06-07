@@ -131,7 +131,7 @@ Evidence columns appended to `$stats$summary[["variant_id"]]` by `av_score_evide
 | `00_classes.R` | S3 constructor, validator, print method; active-score accessors (`av_set_active_score()`, `av_get_scores()`) |
 | `01_metadata.R` | `av_plot_info`, `av_help_info` registries; UI widget factories |
 | `02_import.R` | `av_import_csv()` — preserves AlphaGenome canonical column names, factor compression |
-| `03_overview.R` | `av_qc_summary()` → `AlphaVarQC` class, `av_qc_breakdown()` (data overview; formerly `02_qc.R`) |
+| `03_overview.R` | `av_overview_summary()` → `AlphaVarOverview` class, `av_overview_breakdown()` (data overview; formerly `02_qc.R`) |
 | `04_annotation.R` | `av_annotate_genes()` (TxDb), `av_annotate_regions()` (BED/GRanges) |
 | `05_enrichment.R` | `av_calc_enrichment()` — Fisher's Exact Test (one-vs-rest); stores at `$stats$comparisons[["enrichment"]]` |
 | `06_comparison.R` | `av_compare_groups()`, `av_compare_against_reference()` (item-stratified); `av_compare_target()`, `av_calc_shift()` (one-vs-rest, shared engine) |

@@ -1,6 +1,6 @@
-#' Generate QC Summary
+#' Generate Data-Overview Summary
 #'
-#' Returns a compact field-coverage overview as an \code{AlphaVarQC} object.
+#' Returns a compact field-coverage overview as an \code{AlphaVarOverview} object.
 #' The \code{$summary} tibble contains one row per tracked field showing the
 #' number of unique values, missing values (\code{NA}), and empty values
 #' (zero-length or whitespace-only strings). A special \code{"entries"} row
@@ -23,7 +23,7 @@
 #'   each level, then across levels) gives every level equal weight. Must differ
 #'   from the active score column.
 #'
-#' @return An object of class \code{AlphaVarQC}, a named list with:
+#' @return An object of class \code{AlphaVarOverview}, a named list with:
 #' \describe{
 #'   \item{\code{$summary}}{Tibble with columns \code{field}, \code{n_unique},
 #'     \code{n_missing}, \code{n_empty}.}
@@ -35,7 +35,7 @@
 #'   \item{\code{$balance_by}}{The balancing dimension, or \code{NULL} when the
 #'     statistics are unbalanced.}
 #'   \item{\code{$breakdowns}}{Named list, initially empty. Populate with
-#'     \code{av_qc_breakdown()} results for reuse in reports or Shiny.}
+#'     \code{av_overview_breakdown()} results for reuse in reports or Shiny.}
 #' }
 #'
 #' @importFrom dplyr n_distinct bind_rows
@@ -44,10 +44,10 @@
 #' @examples
 #' example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR")
 #' obj <- av_import_csv(example_file)
-#' av_qc_summary(obj)
-#' av_qc_summary(obj, extra_cols = c("biosample_type", "data_source"))
-#' av_qc_summary(obj, balance_by = "output_type")
-av_qc_summary <- function(obj, extra_cols = NULL, balance_by = NULL) {
+#' av_overview_summary(obj)
+#' av_overview_summary(obj, extra_cols = c("biosample_type", "data_source"))
+#' av_overview_summary(obj, balance_by = "output_type")
+av_overview_summary <- function(obj, extra_cols = NULL, balance_by = NULL) {
   validate_AlphaVarSet(obj)
 
   dat       <- obj$data
@@ -136,18 +136,18 @@ av_qc_summary <- function(obj, extra_cols = NULL, balance_by = NULL) {
       balance_by   = balance_by,
       breakdowns   = list()
     ),
-    class = "AlphaVarQC"
+    class = "AlphaVarOverview"
   )
 }
 
-#' Print method for AlphaVarQC
+#' Print method for AlphaVarOverview
 #'
-#' @param x An \code{AlphaVarQC} object.
+#' @param x An \code{AlphaVarOverview} object.
 #' @param ... Ignored.
 #' @export
-print.AlphaVarQC <- function(x, ...) {
+print.AlphaVarOverview <- function(x, ...) {
   bal_label <- if (is.null(x$balance_by)) "unbalanced" else paste0("balanced by ", x$balance_by)
-  cat("=== AlphaVarQC Summary ===\n")
+  cat("=== AlphaVarOverview Summary ===\n")
   cat(sprintf("Score: %s | mean: %.4f  median: %.4f  (%s)\n\n",
               x$score_col, x$mean_score, x$median_score, bal_label))
   print(x$summary, n = Inf)
@@ -187,10 +187,10 @@ print.AlphaVarQC <- function(x, ...) {
 #' @examples
 #' example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR")
 #' obj <- av_import_csv(example_file)
-#' av_qc_breakdown(obj, "output_type")
-#' av_qc_breakdown(obj, "output_type", extended = TRUE)
-#' av_qc_breakdown(obj, "output_type", extended = TRUE, scores = "both")
-av_qc_breakdown <- function(obj, col, extended = FALSE, scores = c("active", "both")) {
+#' av_overview_breakdown(obj, "output_type")
+#' av_overview_breakdown(obj, "output_type", extended = TRUE)
+#' av_overview_breakdown(obj, "output_type", extended = TRUE, scores = "both")
+av_overview_breakdown <- function(obj, col, extended = FALSE, scores = c("active", "both")) {
   validate_AlphaVarSet(obj)
   scores <- match.arg(scores)
 
@@ -226,7 +226,7 @@ av_qc_breakdown <- function(obj, col, extended = FALSE, scores = c("active", "bo
                          vapply(specs, `[[`, character(1L), "col"))
       if (length(missing) > 0L) {
         rlang::warn(paste0(
-          "av_qc_breakdown(scores = \"both\"): score column(s) not found and skipped: ",
+          "av_overview_breakdown(scores = \"both\"): score column(s) not found and skipped: ",
           paste(missing, collapse = ", "), "."
         ))
       }
@@ -236,7 +236,7 @@ av_qc_breakdown <- function(obj, col, extended = FALSE, scores = c("active", "bo
     }
 
     warning(
-      "Score statistics in av_qc_breakdown(extended = TRUE) are aggregated across ALL ",
+      "Score statistics in av_overview_breakdown(extended = TRUE) are aggregated across ALL ",
       "output types, tissues, and other grouping variables. They reflect a mixture of ",
       "contexts and have limited biological interpretability.\n",
       "Score column(s) reported: ",

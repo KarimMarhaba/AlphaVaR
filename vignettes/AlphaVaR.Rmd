@@ -102,7 +102,7 @@ obj <- av_import_csv(
 )
 
 # Check what we imported
-av_qc_summary(obj)
+av_overview_summary(obj)
 ```
 
 ### Step 2: Quality Control
@@ -299,7 +299,7 @@ AlphaVaR provides a complete workflow for variant effect score analysis:
 ```
 Import (av_import_csv)
    ↓
-Quality Control (av_qc_summary)
+Quality Control (av_overview_summary)
    ↓
 Statistical Analysis (av_calc_enrichment)
    ↓

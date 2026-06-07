@@ -144,7 +144,7 @@ test_that("Shiny app uses av_* functions for core operations", {
     expect_true(grepl("av_subset", code), info = "Should use av_subset for filtering")
     expect_true(grepl("av_get_top", code), info = "Should use av_get_top for ranking")
     expect_true(grepl("av_calc_enrichment", code), info = "Should use av_calc_enrichment")
-    expect_true(grepl("av_qc_summary", code), info = "Should use av_qc_summary")
+    expect_true(grepl("av_overview_summary", code), info = "Should use av_overview_summary")
     expect_true(grepl("av_plot_", code), info = "Should use av_plot_* functions")
   }
 })
