@@ -1,5 +1,5 @@
 # Tests for Region Annotation & Prioritization Visualization
-# Region comparison is computed by av_compare_target() in R/10_comparison.R
+# Region comparison is computed by av_compare_target() in R/06_comparison.R
 # and cached in $stats$comparisons[[paste0(region_col, "_vs_rest")]].
 # av_plot_target requires a precomputed comparison and does not auto-compute.
 

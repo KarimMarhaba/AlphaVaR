@@ -926,7 +926,7 @@ test_that("av_recode_groups warns on unmatched values set to NA", {
 })
 
 # ==============================================================================
-# PART: Empty comparison template schema (utils_stats.R)
+# PART: Empty comparison template schema (91_utils_stats.R)
 # ==============================================================================
 
 test_that(".empty_comparison_tidy includes epsilon_sq and kw_p columns", {

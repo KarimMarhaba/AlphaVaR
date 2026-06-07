@@ -59,7 +59,7 @@ Canonical write locations for every analysis function. Downstream plots and repo
 | `$stats$comparisons[["enrichment"]]` | `av_calc_enrichment()` (Fisher one-vs-rest) |
 | `$stats$comparisons[[<name>]]` | `av_compare_groups()`, `av_compare_against_reference()` (item-stratified pairwise/reference) |
 | `$stats$comparisons[[<key>]]` | `av_compare_target()` (single level vs rest) and `av_calc_shift()` (sweep all levels vs rest) — shared one-vs-rest engine. `<key>` is `paste0(target_col, "_vs_rest")` (logical), `paste0(target_col, "=", target_value)` (single categorical level), or `paste0(group_by, "_vs_rest")` (sweep) |
-| `$stats$summary[[<group_by>]]` | `av_summarize()`, `av_summarize_regulatory_impact()`, extended by `av_score_evidence()` |
+| `$stats$summary[[<group_by>]]` | `av_summarize()` (variant-level recipe: `group_by="variant_id", balance_by="output_type", lead_by="output_type"`), extended by `av_score_evidence()` |
 | `$stats$specificity[[<across>]]` | `av_calc_specificity(per, across)` (Tau per Yanai 2005 + n_active; parametrized over two axes — `per` = anchor unit (default `variant_id`) and `across` = target dimension, e.g. `biosample_name`, `output_type`). Output table is keyed by `per`. Self-contained: never merged into `$stats$summary` |
 | `$stats$params` | `av_calc_enrichment()` (global parameters, including active `score_col`) |
 
@@ -128,27 +128,27 @@ Evidence columns appended to `$stats$summary[["variant_id"]]` by `av_score_evide
 
 | File(s) | Responsibility |
 |---|---|
-| `00_classes.R` | S3 constructor, validator, print method |
-| `00_metadata.R` | `av_plot_info`, `av_help_info` registries; UI widget factories |
-| `01_import.R` | `av_import_csv()` — preserves AlphaGenome canonical column names, factor compression |
-| `02_qc.R` | `av_qc_summary()` → `AlphaVarQC` class; `av_plot_qc_dist()` |
-| `03_core_stats.R` | `av_calc_enrichment()` — Fisher's Exact Test (one-vs-rest); stores at `$stats$comparisons[["enrichment"]]` |
-| `05_annotation.R` | `av_annotate_genes()` (TxDb), `av_annotate_regions()` (BED/GRanges) |
-| `06_viz_*.R` | All `av_plot_*` functions (distribution, enrichment, causal prioritization) |
-| `07_viz_genome.R` | `av_plot_locus()`, `av_plot_interval()` |
-| `09_report.R` | `av_create_report()` dispatch layer (legacy vs. modular) |
-| `09_report_builder.R` | `AlphaVarReportSpec` class, block registry, console API |
-| `09_plots_annotation.R` | `av_plot_annotation()` (region/tss/custom) |
-| `10_comparison.R` | `av_compare_groups()`, `av_compare_against_reference()` (item-stratified); `av_compare_target()`, `av_calc_shift()` (one-vs-rest, shared engine); cohort tools |
-| `11_shiny.R` | `av_run_shiny()`, `av_explore()`, full Shiny server |
-| `11_shiny_report_builder.R` | Report Builder tab server logic |
-| `13_exploration.R` | `av_subset()`, `av_get_top()`, filter history/breadcrumbs |
-| `15_prioritization.R` | `av_summarize()`, `av_summarize_regulatory_impact()` |
-| `16_specificity.R` | `av_calc_specificity()` (Tau tissue/dimension specificity) |
-| `17_evidence.R` | `av_score_evidence()`, `av_get_weight_categories()` |
-| `18_dimension_summary.R` | `av_dimension_summary()` — per-element assembler (descriptive + Fisher/Wilcoxon one-vs-rest + Tau), read-only |
-| `99_utils.R` | `get_sc()`, `av_theme_alpha()`, `render_av_plot()`, `render_av_plotly()` |
-| `utils_stats.R` | `.safe_wilcox()`, `.calc_rank_biserial()`, `.p_to_stars()` |
+| `00_classes.R` | S3 constructor, validator, print method; active-score accessors (`av_set_active_score()`, `av_get_scores()`) |
+| `01_metadata.R` | `av_plot_info`, `av_help_info` registries; UI widget factories |
+| `02_import.R` | `av_import_csv()` — preserves AlphaGenome canonical column names, factor compression |
+| `03_overview.R` | `av_qc_summary()` → `AlphaVarQC` class, `av_qc_breakdown()` (data overview; formerly `02_qc.R`) |
+| `04_annotation.R` | `av_annotate_genes()` (TxDb), `av_annotate_regions()` (BED/GRanges) |
+| `05_enrichment.R` | `av_calc_enrichment()` — Fisher's Exact Test (one-vs-rest); stores at `$stats$comparisons[["enrichment"]]` |
+| `06_comparison.R` | `av_compare_groups()`, `av_compare_against_reference()` (item-stratified); `av_compare_target()`, `av_calc_shift()` (one-vs-rest, shared engine) |
+| `07_summarize.R` | `av_summarize()` — generic per-group aggregation engine |
+| `08_specificity.R` | `av_calc_specificity()` (Tau tissue/dimension specificity) |
+| `09_evidence.R` | `av_score_evidence()`, `av_get_weight_categories()` (AlphaVaR Index) |
+| `10_dimension_summary.R` | `av_dimension_summary()` — per-element assembler (descriptive + Fisher/Wilcoxon one-vs-rest + Tau), read-only |
+| `11_dataops.R` | `av_subset()`, `av_get_top()`, filter history/breadcrumbs; cohort/grouping tools (`av_as_subsets()`, `av_tag_cohort()`, `av_recode_groups()`, `av_get_intersection()`) |
+| `12_viz_statistical.R` | `av_plot_distribution()`, `av_plot_comparison()`, `av_plot_target()`, `av_plot_enrichment()` |
+| `13_viz_causal.R` | `av_plot_specificity()`, `av_plot_index()` |
+| `14_viz_genome.R` | `av_plot_locus()`, `av_plot_interval()`, `av_plot_annotation()` (region/tss/custom) |
+| `15_report.R` | `av_create_report()` dispatch layer (legacy vs. modular), `av_export_pdf()` |
+| `16_report_builder.R` | `AlphaVarReportSpec` class, block registry, console API |
+| `17_shiny.R` | `av_run_shiny()`, `av_explore()` |
+| `18_shiny_report_builder.R` | Report Builder tab UI + server logic |
+| `90_utils.R` | `get_sc()`, `av_theme_alpha()`, `render_av_plot()`, `render_av_plotly()`, `av_finalize_plotly()` |
+| `91_utils_stats.R` | `.safe_wilcox()`, `.calc_rank_biserial()`, `.p_to_stars()`, `.calc_tau()`, `.balanced_unit_means()`, one-vs-rest test helpers |
 | `globals.R` | NSE variable declarations for R CMD Check |
 
 ### Shiny App (`inst/shiny/AlphaVaR/app.R`)
@@ -162,7 +162,7 @@ Stats are recomputed after every filter via the enrichment cache (`enrichment_ca
 ### Causal Prioritization Pipeline (Shiny Tab 2b)
 
 Two-stage reactive design:
-- **Stage 1** (button-triggered, slow): `av_summarize_regulatory_impact()` → `av_calc_specificity()` → `av_annotate_genes()` → tissue enrichment on a **temporary copy** (never written to `obj$stats`). Cached in `prioritization_base` reactiveVal.
+- **Stage 1** (button-triggered, slow): `av_summarize()` (per-variant recipe) → `av_calc_specificity()` → `av_annotate_genes()` → tissue enrichment on a **temporary copy** (never written to `obj$stats`). Cached in `prioritization_base` reactiveVal.
 - **Stage 2** (reactive on slider, fast): `av_score_evidence()` on cached base. Debounced 300 ms.
 
 Both reactiveVals reset to `NULL` on any filter change (`priority = -1`).
