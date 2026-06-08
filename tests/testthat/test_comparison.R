@@ -535,6 +535,52 @@ test_that("av_get_intersection default aggregation_method is backwards compatibl
   expect_identical(result_default$top_per_group, result_max$top_per_group)
 })
 
+test_that("av_get_intersection balances mean/median over balance_by", {
+  # GENE_A is dominated by 20 high CHIP_HISTONE tracks but only 2 low CAGE tracks:
+  # unbalanced mean is pulled up by the dense modality. GENE_B is moderate and
+  # even across both modalities. Balancing equalizes the modalities and flips the
+  # Brain ranking from GENE_A (unbalanced) to GENE_B (balanced).
+  dat <- dplyr::tibble(
+    variant_id     = paste0("v", seq_len(30)),
+    quantile_score = c(rep(0.9, 20), rep(0.1, 2), rep(0.65, 2), rep(0.65, 2),
+                       rep(0.5, 4)),
+    gene_name      = c(rep("GENE_A", 22), rep("GENE_B", 4),
+                       rep("GENE_A", 2), rep("GENE_B", 2)),
+    tissue         = c(rep("Brain", 26), rep("Heart", 4)),
+    output_type    = c(rep("CHIP_HISTONE", 20), rep("CAGE", 2),
+                       rep("CHIP_HISTONE", 2), rep("CAGE", 2),
+                       rep("CHIP_HISTONE", 4))
+  )
+  obj <- AlphaVarSet(dat)
+
+  res_bal <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene_name",
+                                 n = 1, aggregation_method = "mean")
+  expect_true("GENE_B" %in% res_bal$top_per_group$Brain)
+
+  res_unbal <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene_name",
+                                   n = 1, aggregation_method = "mean", balance_by = NULL)
+  expect_true("GENE_A" %in% res_unbal$top_per_group$Brain)
+})
+
+test_that("av_get_intersection auto-skips balancing when balance_by column absent", {
+  dat <- dplyr::tibble(
+    variant_id     = paste0("v", seq_len(40)),
+    quantile_score = c(rep(0.8, 10), rep(0.3, 10), rep(0.8, 10), rep(0.3, 10)),
+    gene_name      = c(rep("GENE1", 10), rep("GENE2", 10),
+                       rep("GENE1", 10), rep("GENE2", 10)),
+    tissue         = c(rep("Brain", 20), rep("Heart", 20))
+  )
+  obj <- AlphaVarSet(dat)
+
+  # Default balance_by = "output_type" is absent here: must not error and must
+  # match the explicit-NULL (unbalanced) result.
+  res_default <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene_name",
+                                     n = 2, aggregation_method = "mean")
+  res_null <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene_name",
+                                  n = 2, aggregation_method = "mean", balance_by = NULL)
+  expect_identical(res_default$top_per_group, res_null$top_per_group)
+})
+
 # ==============================================================================
 # PART D: av_plot_comparison() - Visualization (Updated)
 # ==============================================================================

@@ -486,6 +486,13 @@ av_recode_groups <- function(obj, source_col, new_col, mapping) {
 #'   each group before ranking. One of \code{"max"} (default, single highest
 #'   impact), \code{"median"} (robust central tendency), or \code{"mean"}
 #'   (average impact).
+#' @param balance_by Column name whose levels are equalized before computing
+#'   \code{"mean"} or \code{"median"}, correcting modality-track imbalance
+#'   (e.g. CHIP_HISTONE contributing far more tracks than CAGE) via a two-step
+#'   weighted mean. Default \code{"output_type"}. Ignored for
+#'   \code{aggregation_method = "max"} (a single-track statistic) and
+#'   auto-skipped when the column is absent or equals \code{group_by} /
+#'   \code{compare_by}. Set \code{NULL} to disable.
 #'
 #' @return A named list with:
 #'   \describe{
@@ -497,6 +504,13 @@ av_recode_groups <- function(obj, source_col, new_col, mapping) {
 #'   For backwards compatibility with 2 groups, also includes
 #'   \code{unique_A}, \code{unique_B}, \code{top_A}, \code{top_B}.
 #'
+#' @details
+#' \code{"max"} reports the single strongest track per item and is never
+#' balanced; smoothing would attenuate the peak. \code{"mean"} and
+#' \code{"median"} report the typical signal, where modality imbalance must be
+#' corrected, so \code{balance_by} applies the same two-step weighted mean used
+#' by \code{\link{av_summarize}}.
+#'
 #' @examples
 #' \dontrun{
 #' result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene_name", n = 20)
@@ -506,12 +520,17 @@ av_recode_groups <- function(obj, source_col, new_col, mapping) {
 #' # Use median aggregation for robust ranking
 #' result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene_name",
 #'                               aggregation_method = "median")
+#'
+#' # Disable modality balancing for mean aggregation
+#' result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene_name",
+#'                               aggregation_method = "mean", balance_by = NULL)
 #' }
 #'
 #' @importFrom dplyr filter group_by summarise arrange desc slice_head pull mutate
 #' @export
 av_get_intersection <- function(obj, group_by, compare_by, n = 50, abs_score = TRUE,
-                                aggregation_method = c("max", "median", "mean")) {
+                                aggregation_method = c("max", "median", "mean"),
+                                balance_by = "output_type") {
   validate_AlphaVarSet(obj)
   aggregation_method <- match.arg(aggregation_method)
 
@@ -532,21 +551,39 @@ av_get_intersection <- function(obj, group_by, compare_by, n = 50, abs_score = T
 
   score_col <- get_sc(obj)
 
+  # mean/median are balanced over balance_by to correct modality-track imbalance;
+  # max is a single-track peak and stays unbalanced. Skipped when the column is
+  # absent or collides with group_by/compare_by: per, balance, and grouping must
+  # be three distinct columns.
+  use_balance <- aggregation_method != "max" &&
+                 !is.null(balance_by) &&
+                 balance_by %in% names(obj$data) &&
+                 !balance_by %in% c(group_by, compare_by)
+
   agg_fn <- switch(aggregation_method,
     max    = function(x) max(x, na.rm = TRUE),
     median = function(x) stats::median(x, na.rm = TRUE),
     mean   = function(x) mean(x, na.rm = TRUE)
   )
 
+  rank_items <- function(df) {
+    if (use_balance) {
+      rank_col <- if (aggregation_method == "mean") "mean_score" else "median_score"
+      .balanced_unit_means(df, unit_col = compare_by,
+                           balance_col = balance_by, value_col = "val") |>
+        dplyr::mutate(agg_score = .data[[rank_col]])
+    } else {
+      df |>
+        dplyr::group_by(.data[[compare_by]]) |>
+        dplyr::summarise(agg_score = agg_fn(val), .groups = "drop")
+    }
+  }
+
   get_top_items <- function(data, group_val) {
     data |>
       dplyr::filter(.data[[group_by]] == group_val, !is.na(.data[[compare_by]])) |>
-      dplyr::mutate(
-        .score_val = .data[[score_col]],
-        val = if (abs_score) abs(.score_val) else .score_val
-      ) |>
-      dplyr::group_by(.data[[compare_by]]) |>
-      dplyr::summarise(agg_score = agg_fn(val), .groups = "drop") |>
+      dplyr::mutate(val = if (abs_score) abs(.data[[score_col]]) else .data[[score_col]]) |>
+      rank_items() |>
       dplyr::arrange(dplyr::desc(agg_score)) |>
       dplyr::slice_head(n = n) |>
       dplyr::pull(.data[[compare_by]])

@@ -10,7 +10,8 @@ av_get_intersection(
   compare_by,
   n = 50,
   abs_score = TRUE,
-  aggregation_method = c("max", "median", "mean")
+  aggregation_method = c("max", "median", "mean"),
+  balance_by = "output_type"
 )
 }
 \arguments{
@@ -29,6 +30,14 @@ Supports 2 or more groups.}
 each group before ranking. One of \code{"max"} (default, single highest
 impact), \code{"median"} (robust central tendency), or \code{"mean"}
 (average impact).}
+
+\item{balance_by}{Column name whose levels are equalized before computing
+\code{"mean"} or \code{"median"}, correcting modality-track imbalance
+(e.g. CHIP_HISTONE contributing far more tracks than CAGE) via a two-step
+weighted mean. Default \code{"output_type"}. Ignored for
+\code{aggregation_method = "max"} (a single-track statistic) and
+auto-skipped when the column is absent or equals \code{group_by} /
+\code{compare_by}. Set \code{NULL} to disable.}
 }
 \value{
 A named list with:
@@ -45,6 +54,13 @@ For backwards compatibility with 2 groups, also includes
 Identifies the global intersection (items present in the top N of ALL groups)
 and unique elements per group.
 }
+\details{
+\code{"max"} reports the single strongest track per item and is never
+balanced; smoothing would attenuate the peak. \code{"mean"} and
+\code{"median"} report the typical signal, where modality imbalance must be
+corrected, so \code{balance_by} applies the same two-step weighted mean used
+by \code{\link{av_summarize}}.
+}
 \examples{
 \dontrun{
 result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene_name", n = 20)
@@ -54,6 +70,10 @@ result$unique_per_group
 # Use median aggregation for robust ranking
 result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene_name",
                               aggregation_method = "median")
+
+# Disable modality balancing for mean aggregation
+result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene_name",
+                              aggregation_method = "mean", balance_by = NULL)
 }
 
 }
