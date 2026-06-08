@@ -167,7 +167,7 @@ av_plot_distribution(obj, style = "directionality")
 
 Aggregate variant scores at the gene level to identify high-impact genes:
 ```{r gene-impact}
-gene_impact <- av_dimension_summary(obj, element = "gene_name", tests = "enrichment")
+gene_impact <- av_element_summary(obj, element = "gene_name", tests = "enrichment")
 head(gene_impact, 10)
 ```
 
@@ -305,7 +305,7 @@ Statistical Analysis (av_calc_enrichment)
    ↓
 Visualization (av_plot_enrichment, av_plot_distribution, av_plot_locus)
    ↓
-Gene Prioritization (av_dimension_summary, av_get_top)
+Gene Prioritization (av_element_summary, av_get_top)
    ↓
 Reporting (av_create_report) or Interactive (av_run_shiny)
 ```

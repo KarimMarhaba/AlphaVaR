@@ -198,7 +198,7 @@ av_report_registry <- function() {
     # gene-level
     table_gene_impact = list(
       type = "table",
-      function_name = "av_dimension_summary",
+      function_name = "av_element_summary",
       label = "Gene Impact Table",
       params = list(
         element    = list(type = "character", default = "gene_name"),

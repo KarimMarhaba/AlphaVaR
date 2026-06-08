@@ -66,7 +66,7 @@ within a one-megabase sequence context, generating tens of thousands of
 track-level outputs per variant. Interpreting which modalities, tissues,
 and genomic tracks are most informative for a given variant remains
 challenging, and no standardised framework yet exists to turn these
-high-dimensional predictions into reproducible biological insights.
+predictions into reproducible biological insights.
 Here, we present **AlphaVaR**, an R package for the structured statistical
 analysis and interpretation of AlphaGenome variant-effect predictions. It
 defines a typed S3 data contract for AlphaGenome outputs and provides
@@ -122,7 +122,7 @@ gap. It exposes two complementary statistical layers and one
 variant-ranking layer to address the canonical interpretive questions.
 The first layer *localises* a variant's effect — testing where the
 signal stands out from the background across whichever biological
-dimension is of interest (modality, tissue, transcription factor,
+variable is of interest (modality, tissue, transcription factor,
 histone mark, or target gene). The second measures *specificity* —
 how concentrated that signal is on a single level versus spread across
 many. Both layers share the same machinery, so the question "which
@@ -143,7 +143,7 @@ enhancer.
 
 AlphaVaR is built around a typed data contract, two complementary
 statistical layers (localisation and specificity, both parameterised
-by the biological dimension of interest), a variant-prioritisation
+by the biological variable of interest), a variant-prioritisation
 layer that produces the AlphaVaR Index, and three user-facing
 interfaces (Figure \@ref(fig:overview)).
 
@@ -160,7 +160,7 @@ domains, ensuring that all reported statistics carry an explicit
 scoring context.
 
 **Localisation.** The localisation layer asks where in a chosen
-biological dimension — modality, tissue, transcription factor, histone
+biological variable — modality, tissue, transcription factor, histone
 mark, or target gene — a variant's signal stands out from the
 background. Enrichment screens apply a one-vs-rest Fisher's Exact Test,
 Benjamini–Hochberg corrected and reported with odds ratios alongside
@@ -172,20 +172,20 @@ alongside the result table, so the configuration that produced any
 entry is recoverable from `obj$stats`.
 
 **Specificity.** The specificity layer asks the complementary question:
-given a dimension, how concentrated is the signal on a single level
+given a variable, how concentrated is the signal on a single level
 versus spread across many? It computes the Tau index of Yanai et al.
 [@yanai2005], a literature-standard concentration measure bounded on
-$[0,1]$ and comparable across dimensions of different cardinality,
+$[0,1]$ and comparable across variables of different cardinality,
 alongside a count of how many levels carry an extreme signal. Like
-localisation, specificity is dimension-agnostic — the same call answers
+localisation, specificity works on any variable — the same call answers
 "how tissue-specific?", "how modality-specific?", or "how
-factor-specific?" by changing the analysed dimension. The two layers
+factor-specific?" by changing the analysed variable. The two layers
 are genuinely complementary: a variant can be enriched in one tissue
 yet remain broadly extreme across the whole tissue range, and the
 *Application* demonstrates exactly this.
 
 **Variant prioritisation.** The localisation and specificity layers
-generalise across dimensions, but "among the candidate variants in this
+generalise across variables, but "among the candidate variants in this
 locus, which is the most likely causal driver?" requires a single score
 that combines several lines of evidence — effect magnitude, signal
 breadth, and target-gene proximity. The AlphaVaR Index addresses this
@@ -356,7 +356,7 @@ the pooled specificity index Tau [@yanai2005] is modest (0.10 for T>C,
 erythroid context; the erythroid character is carried instead by the
 enrichment signal (panel B). The two layers answer methodologically
 different questions — *where* the signal differs from background
-(enrichment) and *how concentrated* it is across a dimension (Tau) — so
+(enrichment) and *how concentrated* it is across a variable (Tau) — so
 a toolkit reducing to either alone would misread variants of this
 class. Stratifying Tau by modality and score domain (Supplementary
 Note S2) bears this out: on the raw score, specificity rises
@@ -397,7 +397,7 @@ knitr::include_graphics("figures/figure3_shiny_prioritization.png")
 
 For a researcher handed an AlphaGenome export, the central practical
 question is rarely whether a variant has *some* predicted effect — the
-high-dimensional output almost guarantees it — but rather which of
+breadth of the output almost guarantees it — but rather which of
 those effects is statistically robust, biologically interpretable, and
 worth pursuing. The current AlphaGenome ecosystem centres on a Python
 SDK and a per-modality matplotlib visualisation library

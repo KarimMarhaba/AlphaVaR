@@ -60,7 +60,7 @@ Canonical write locations for every analysis function. Downstream plots and repo
 | `$stats$comparisons[[<name>]]` | `av_compare_groups()`, `av_compare_against_reference()` (item-stratified pairwise/reference) |
 | `$stats$comparisons[[<key>]]` | `av_compare_target()` (single level vs rest) and `av_calc_shift()` (sweep all levels vs rest) — shared one-vs-rest engine. `<key>` is `paste0(target_col, "_vs_rest")` (logical), `paste0(target_col, "=", target_value)` (single categorical level), or `paste0(group_by, "_vs_rest")` (sweep) |
 | `$stats$summary[[<group_by>]]` | `av_summarize()` (variant-level recipe: `group_by="variant_id", balance_by="output_type", lead_by="output_type"`), extended by `av_score_evidence()` |
-| `$stats$specificity[[<across>]]` | `av_calc_specificity(per, across)` (Tau per Yanai 2005 + n_active; parametrized over two axes — `per` = anchor unit (default `variant_id`) and `across` = target dimension, e.g. `biosample_name`, `output_type`). Output table is keyed by `per`. Self-contained: never merged into `$stats$summary` |
+| `$stats$specificity[[<across>]]` | `av_calc_specificity(per, across)` (Tau per Yanai 2005 + n_active; parametrized over two variables — `per` = the unit summarised (default `variant_id`) and `across` = the variable analysed, e.g. `biosample_name`, `output_type`). Output table is keyed by `per`. Self-contained: never merged into `$stats$summary` |
 | `$stats$params` | `av_calc_enrichment()` (global parameters, including active `score_col`) |
 
 The retired path `$stats$enrichment` (Fisher, pre-March-2026) is no longer populated. Any code that still reads it is a defect. Likewise `$stats$target_comparisons` (pre-June-2026): `av_compare_target()` now writes to `$stats$comparisons`, and `av_compare_regions()` was removed (`av_compare_target()` on a logical column is the direct replacement).
@@ -91,7 +91,7 @@ Keys in `$stats$comparisons`:
 
 The one-vs-rest entries (`av_compare_target`, `av_calc_shift`) carry a distinct `results_tidy` schema (one row per tested level): `group`, `n_group`, `n_rest`, `median_group`, `median_rest`, `median_diff`, `p_val`, `p_adj`, `effect_size`, `effect_type` (`rank_biserial_r`, or `matched_rank_biserial_r` when paired), `method`, `significance_stars`. The wrapper also carries `global_p` (omnibus) and `global_effect` / `global_effect_type` (`epsilon_sq` for Kruskal-Wallis, `kendall_w` for Friedman, else `NA`).
 
-Optional `balance_by` collapses each arm to one value per anchor unit `per` (default `"variant_id"`, the dimension-free `(per, across)` anchor from `paper/package_concept.md`; never hardcode `variant_id`) via a two-step weighted mean, removing track imbalance and pseudo-replication. The test model is then dispatched by whether a `per` unit straddles several levels of the tested column: **no straddle** (e.g. `is_HAR`, `gene_name`) → independent-samples Mann-Whitney per level + Kruskal-Wallis omnibus on the balanced units; **straddle** (e.g. `output_type`, `biosample_name`) → paired Wilcoxon signed-rank per level + Friedman omnibus blocked by `per`. `per`, `balance_by` and the tested column must be three different columns. When `balance_by` is NULL the raw track-level Mann-Whitney/KW path runs unchanged.
+Optional `balance_by` collapses each arm to one value per `per` unit (default `"variant_id"`, the `(per, across)` unit from `paper/package_concept.md`; never hardcode `variant_id`) via a two-step weighted mean, removing track imbalance and pseudo-replication. The test model is then dispatched by whether a `per` unit straddles several levels of the tested column: **no straddle** (e.g. `is_HAR`, `gene_name`) → independent-samples Mann-Whitney per level + Kruskal-Wallis omnibus on the balanced units; **straddle** (e.g. `output_type`, `biosample_name`) → paired Wilcoxon signed-rank per level + Friedman omnibus blocked by `per`. `per`, `balance_by` and the tested column must be three different columns. When `balance_by` is NULL the raw track-level Mann-Whitney/KW path runs unchanged.
 
 Each entry is a named list:
 
@@ -135,9 +135,9 @@ Evidence columns appended to `$stats$summary[["variant_id"]]` by `av_score_evide
 | `04_annotation.R` | `av_annotate_genes()` (TxDb), `av_annotate_regions()` (BED/GRanges) |
 | `05_inferential.R` | **Type A — inferential localization tests** (all BH, all → `$stats$comparisons`): `av_calc_enrichment()` (Fisher one-vs-rest); `av_compare_groups()`, `av_compare_against_reference()` (item-stratified); `av_compare_target()`, `av_calc_shift()` (one-vs-rest, shared engine) |
 | `06_summarize.R` | `av_summarize()` — generic per-group aggregation engine (Type B substrate) |
-| `07_specificity.R` | `av_calc_specificity()` — Tau tissue/dimension specificity (Type B, descriptive metric, no test) |
+| `07_specificity.R` | `av_calc_specificity()` — Tau tissue/variable specificity (Type B, descriptive metric, no test) |
 | `08_evidence.R` | `av_score_evidence()`, `av_get_weight_categories()` (AlphaVaR Index, Type C) |
-| `09_dimension_summary.R` | `av_dimension_summary()` — per-element assembler (read-only; harvests `av_summarize` + Fisher/Wilcoxon one-vs-rest + Tau) |
+| `09_element_summary.R` | `av_element_summary()` — per-element assembler (read-only; harvests `av_summarize` + Fisher/Wilcoxon one-vs-rest + Tau) |
 | `10_dataops.R` | `av_subset()`, `av_get_top()`, filter history/breadcrumbs; cohort/grouping tools (`av_as_subsets()`, `av_tag_cohort()`, `av_recode_groups()`, `av_get_intersection()`) |
 | `11_viz_statistical.R` | `av_plot_distribution()`, `av_plot_comparison()`, `av_plot_target()`, `av_plot_enrichment()` |
 | `12_viz_causal.R` | `av_plot_specificity()`, `av_plot_index()` |

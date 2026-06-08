@@ -1,6 +1,6 @@
 # AlphaVaR Package Conceptual Framework
 
-## Overview: AlphaGenome as a Multi-Dimensional Function
+## Overview: AlphaGenome as a Multivariate Function
 
 AlphaGenome (Avsec et al. 2026, *Nature*) implements a deep learning model that scores variant effects across ~11 regulatory modalities at single-base resolution. For a given variant, the model evaluates its effect on thousands of functional tracks (assay × cell-type combinations) in an exhaustive manner.
 
@@ -8,18 +8,18 @@ This document formalizes the mathematical and biological structure of AlphaVaR's
 
 ---
 
-## I. AlphaGenome Output as a Multi-Dimensional Function
+## I. AlphaGenome Output as a Multivariate Function
 
 ### Mathematical Model
 
 AlphaGenome's `scoreVariant()` outputs a function sampled on a discrete grid. The CSV export represents this function as a relational table:
 
 ```
-Axis 1 (Input):     scored_interval     [genomic context window, 1Mb default]
-Axis 2 (Argument):  variant_id          [specific mutation: chr:pos:ref>alt]
-Axis 3 (Parameter): output_type         [regulatory modality: ATAC, CHIP_TF, CHIP_HISTONE, CAGE, SPLICE_SITE, CONTACT]
-Axis 4 (Parameter): biosample_name      [cell type or tissue: K562, liver, neural progenitor, ...]
-Axis 5+ (Sub-Param, partial): transcription_factor, histone_mark, gene_name, ...
+Variable 1 (Input):     scored_interval     [genomic context window, 1Mb default]
+Variable 2 (Argument):  variant_id          [specific mutation: chr:pos:ref>alt]
+Variable 3 (Parameter): output_type         [regulatory modality: ATAC, CHIP_TF, CHIP_HISTONE, CAGE, SPLICE_SITE, CONTACT]
+Variable 4 (Parameter): biosample_name      [cell type or tissue: K562, liver, neural progenitor, ...]
+Variable 5+ (Sub-Param, partial): transcription_factor, histone_mark, gene_name, ...
                                [only defined for specific values of output_type or biosample]
 
 Output:             raw_score           [effect magnitude and direction; signed, scorer-dependent scale]
@@ -37,20 +37,22 @@ $$f(\text{interval}, \text{variant}, \text{output\_type}, \text{biosample\_name}
 
 ### Column Taxonomy (25 total)
 
+All 23 non-score columns are AlphaGenome's **metadata columns** (`tidy_scores` output = metadata columns + 2 score columns); the categories below are AlphaVaR's finer analytical split of all 25.
+
 | Category | Columns | Rank | AlphaGenome Role |
 |---|---|---|---|
 | **Input** | `scored_interval` | — | Genomic context window (1 Mb centered on variant) |
 | **Argument** (perturbation) | `variant_id` | — | How the input is perturbed (the mutation being scored) |
 | **Parameters (full-rank)** | `output_type`, `biosample_name` + variants (`biosample_type`, `biosample_life_stage`, `data_source`, `ontology_curie`) | Defined for all rows | Track descriptors: which assay × cell type to evaluate |
 | **Sub-Parameters (partial-rank)** | `transcription_factor` (CHIP_TF only), `histone_mark` (CHIP_HISTONE only), `gene_id/name/strand` (RNA_SEQ / splice only), `junction_Start/End` (splice only), `gtex_tissue` (`data_source == "gtex"` only) | Sparse; NA outside context | Modality- or source-specific context: which TF, histone, gene, or GTEx tissue is measured |
-| **Metadata** | `track_name`, `Assay title`, `variant_scorer`, `track_strand`, `endedness`, `genetically_modified` | — | Technical track identifiers |
+| **Technical identifiers** | `track_name`, `Assay title`, `variant_scorer`, `track_strand`, `endedness`, `genetically_modified` | — | Track/scorer identifiers; not analysis variables |
 | **Output** | `raw_score`, `quantile_score` | — | Effect magnitude (raw) and signed rarity (quantile) |
 
 **Key insight:** The parameter columns (`output_type`, `biosample_name`) are **not user-selected inputs**. AlphaGenome exhaustively evaluates the variant against all tracks in its training set (BCL11A example: 32,898 rows spanning 3,883 distinct tracks and 714 biosamples). AlphaVaR then explores which combinations show the largest effects.
 
 The full set of `output_type` values observed in real exports: `ATAC`, `CAGE`, `CHIP_HISTONE`, `CHIP_TF`, `CONTACT_MAPS`, `DNASE`, `PROCAP`, `RNA_SEQ`, plus splice variants (`SPLICE_JUNCTIONS`, `SPLICE_SITES`, `SPLICE_SITE_USAGE`).
 
-### Nested Structure (Partial-Rank Dimensions)
+### Nested Structure (Partial-Rank Parameters)
 
 ```
 output_type
@@ -61,7 +63,7 @@ output_type
    CONTACT_MAPS                     ← no modality sub-parameters
 
 data_source
-└─ "gtex"                           ← populated: gtex_tissue  (parallel tissue axis to biosample_name)
+└─ "gtex"                           ← populated: gtex_tissue  (parallel tissue variable to biosample_name)
 ```
 
 This nesting is **mathematically asymmetric**: Full-rank parameters (`output_type`, `biosample_name`) are always defined; partial-rank parameters require filtering by their parent (`output_type` for the modality entities, `data_source` for `gtex_tissue`).
@@ -74,16 +76,17 @@ Biological queries about variant effects map to **two generic statistical
 operations** (Types A and B) plus **one special-purpose tool** (Type C, the
 AlphaVaR Index).
 
-**Types A and B** are dimension-agnostic — each is parameterized by two axes:
+**Types A and B** work on any variable — together they form AlphaVaR's
+**(per, across) engine**, each operation parameterized by two variables:
 
-- `per`  — the **anchor unit** (which group of rows the operation summarises): one
+- `per`  — the variable that defines the unit summarised (which group of rows): one
   variant, one locus/interval, one modality, one cohort, or the whole dataset.
-- `across` — the **target dimension** (which dimension is being analysed):
+- `across` — the variable being analysed:
   tissue, modality, variant, TF, gene, …
 
 "Variant" is the most common choice of `per` in practice (because the typical use
 case is variant interpretation), but locus, modality, or cohort are equally valid
-anchors. The current AlphaVaR API hardcodes `per = variant_id` in several places;
+choices of `per`. The current AlphaVaR API hardcodes `per = variant_id` in several places;
 the snoopy-prism Nachtrag's `per` parameter generalizes this.
 
 **Type C** is not a third member of this family. It is a heuristic causal-variant
@@ -94,7 +97,7 @@ not generalize.
 
 ### Type A — Inferential: Localization
 
-**Question:** For a given anchor `per`, which levels of `across` carry
+**Question:** For a given `per`, which levels of `across` carry
 significantly higher/lower scores than the background?
 
 **Statistical approach:** rank-based, non-parametric.
@@ -112,14 +115,14 @@ significantly higher/lower scores than the background?
 | cohort (many variants) | `biosample_name` | Which tissues are enriched across the cohort? |
 | `output_type` == "CHIP_TF" | `transcription_factor` | Which TFs (after subset)? |
 
-**Functions:** `av_calc_enrichment()` (1-D, one-vs-rest), `av_compare_groups()`
-(2-D, interaction), `av_compare_against_reference()` (2-D, many-to-one). For
+**Functions:** `av_calc_enrichment()` (1-variable, one-vs-rest), `av_compare_groups()`
+(2-variable, interaction), `av_compare_against_reference()` (2-variable, many-to-one). For
 `av_compare_groups`, both `group_by` and `compare_by` are required — it is
-inherently 2-D.
+inherently 2-variable.
 
 ### Type B — Descriptive: Specificity
 
-**Question:** For a given anchor `per`, how concentrated is the score distribution
+**Question:** For a given `per`, how concentrated is the score distribution
 across the levels of `across`?
 
 **Statistical approach:** distribution concentration. Both metrics operate on a
@@ -135,7 +138,7 @@ non-negative by construction regardless of the active score's sign.
     the old CV also operated on max(|score|) per level, so both are well-defined on
     non-negative input. Tau is preferred because it is **bounded to [0, 1]
     independent of N**, whereas CV's maximum is $\sqrt{N-1}$ (≈ 27 for 714
-    biosamples) — so CV is **not comparable across variants or dimensions with
+    biosamples) — so CV is **not comparable across variants or variables with
     different level counts**. Tau is also **directly interpretable** as a
     specificity index and is the **established literature standard** for
     tissue/expression specificity.
@@ -157,14 +160,14 @@ non-negative by construction regardless of the active score's sign.
 | one locus / interval | `biosample_name` | How tissue-concentrated is the locus signal? |
 | cohort | `output_type` | How modality-concentrated is the cohort's effect? |
 
-**Functions:** `av_calc_specificity(across = D)` currently anchors `per = variant_id`
+**Functions:** `av_calc_specificity(across = <variable>)` currently fixes `per = variant_id`
 implicitly (it requires `obj$stats$summary[["variant_id"]]`). The planned `per`
-parameter (snoopy-prism Nachtrag) generalizes this to any anchor unit.
+parameter (snoopy-prism Nachtrag) generalizes this to any `per`.
 
 ### Type C — Special-purpose: Causal-variant ranking
 
-Unlike Types A and B, Type C is **not** a dimension-agnostic operation that
-generalizes across `(per, across)` choices. It is a **special-purpose tool for one
+Unlike Types A and B, Type C does **not** work on any variable: it does not
+generalize across `(per, across)` choices. It is a **special-purpose tool for one
 specific biological question**: among many candidate variants in a region, which is
 the most likely causal driver of a phenotype?
 
@@ -176,7 +179,7 @@ this tradition with AlphaGenome's modality-resolved evidence. The features it
 aggregates (TSS distance, region annotation, modality and biosample priors)
 encode *causality-relevant priors*, not just summaries.
 
-For other dimensions, the analogous "which X is the most credible" question either
+For other variables, the analogous "which X is the most credible" question either
 collapses back into Types A and B, or steps outside AlphaGenome's scope:
 
 | Question | Why it does not need a new Type-C generalization |
@@ -184,7 +187,7 @@ collapses back into Types A and B, or steps outside AlphaGenome's scope:
 | "Which tissue is most likely the causal tissue?" | AlphaGenome predicts *where* the variant acts epigenomically, not which tissue mediates the phenotype. Phenotype-tissue inference requires external resources (GTEx eQTLs, FUMA/MAGMA). "Rank by aggregated effect magnitude" reduces to Type A enrichment / Type B `top_level`. |
 | "Which modality is most likely the causal mechanism?" | Same asymmetry: AlphaGenome localizes the effect, the causal-mechanism claim needs phenotype-mechanism knowledge. The localization question is already a Type A. |
 | "Which TF is most likely disrupted?" | Type A enrichment over `transcription_factor` (after CHIP_TF subset) is the right answer; no separate aggregator needed. |
-| "Which gene is the most credible target?" | `av_dimension_summary(element = "gene_name")` (per-gene `av_summarize` + Fisher/Wilcoxon one-vs-rest) already answers this; it is a per-element ranking, useful but not a full Type-C analogue. |
+| "Which gene is the most credible target?" | `av_element_summary(element = "gene_name")` (per-gene `av_summarize` + Fisher/Wilcoxon one-vs-rest) already answers this; it is a per-element ranking, useful but not a full Type-C analogue. |
 
 So Type C, properly framed, is the AlphaVaR Index for variant ranking — full stop.
 Q1 ("which variant is causal?") is its question; other "ranking" questions live
@@ -224,7 +227,7 @@ AlphaMissense) sit in the same conditional-prioritization category.
     regulators (e.g. SHH/ZRS at ~1 Mb).
 
   Each factor individually is critique-able; the product is more robust because
-  a variant must score reasonably on **all three** axes (effect strength, signal
+  a variant must score reasonably on **all three** factors (effect strength, signal
   breadth, gene-anatomical relevance) to rank high.
 
   Used by `paper/run_pipeline.R`. **Sensitivity analysis recommended before
@@ -270,13 +273,13 @@ av_calc_specificity(obj, per = variant_id, across = output_type)  # Step 2: whic
 ```
 
 **Joint (compound across)** — a hypothetical alternative that treats
-`across = (variant × modality)` as a single compound dimension and asks
+`across = (variant × modality)` as a single compound variable and asks
 "is one cell of the cross-product dominant?". Considered and **rejected**: it
 collapses two biologically distinct concentration questions into one
 hard-to-interpret number, and no clear scientific question favours it over the
 sequential decomposition. Not on the roadmap.
 
-Sequential composition with the upcoming `per` axis is the practical pattern.
+Sequential composition with the upcoming `per` parameter is the practical pattern.
 There is no real speed gain from packaging the two calls into one (two grouping
 passes are needed regardless), so a chain-wrapper is not pursued either.
 
@@ -284,13 +287,13 @@ passes are needed regardless), so a chain-wrapper is not pursued either.
 
 ## III. Biological Interpretation: Five Levels of Zoom
 
-The same mathematical dimensions answer different biological questions depending
-on which level is being examined. Each level can serve as **either axis** (`per`
+The same variables answer different biological questions depending
+on which level is being examined. Each level can serve as **either variable** (`per`
 or `across`) of the two generic operations (Types A and B) from Section II — what
 changes is the biological reading, not the mathematics. Type C is variant-specific
 and does not enter this matrix.
 
-| Level | Dimension(s) | Biological role |
+| Level | Metadata column(s) | Biological role |
 |---|---|---|
 | **0. Locus** | `scored_interval` | Where in the genome? (ISM use case; usually constant per variant, but variable in a locus-scan design) |
 | **1. Mutation** | `variant_id` | Which specific perturbation? |
@@ -321,23 +324,24 @@ in liver AND ChIP in K562 independently. Level 3 is **nested within** level 2a.
 `output_type` and `biosample_name` are **full-rank parameters** — both are populated for every row, and the comparison engine treats them identically:
 - `av_compare_groups(group_by = "output_type", compare_by = X)` and `av_compare_groups(group_by = "biosample_name", compare_by = X)` use the same Wilcoxon/KW machinery (recall both `group_by` and `compare_by` are required).
 - The two arguments can be **swapped** (`group_by` ↔ `compare_by`) to reverse the biological question.
-- Symmetric here means *handled identically by the function*, not *interchangeable in meaning*: `output_type` and `biosample_name` partition the data along orthogonal axes.
+- Symmetric here means *handled identically by the function*, not *interchangeable in meaning*: `output_type` and `biosample_name` partition the data along orthogonal variables.
 
 ### What's Not Symmetric
 `transcription_factor`, `histone_mark`, `gene_name` are **partial-rank** — they're only populated within specific subsets:
 - `transcription_factor` only exists where `output_type == "CHIP_TF"` (~8% of rows)
 - Using them as `group_by` without first filtering silently drops NAs, introducing bias
-- They are **nested sub-parameters**, not full-rank dimensions
+- They are **nested sub-parameters**, not full-rank parameters
 
 ### Paper Argument
 For the localization and specificity questions (Types A and B), the package's
-design achieves **mathematical unification** — one statistical machinery applies
-across all biological dimensions (variant, locus, tissue, modality, TF, gene),
-parameterized by a `(per, across)` pair. Changing the biological question is a
-matter of swapping anchor and target dimensions, not switching to a different
-statistical apparatus. The AlphaVaR Index (Type C) sits alongside this generic
-framework as a special-purpose causal-variant prioritizer, deliberately not
-generalized to other dimensions because the analogous questions on tissues or
+design achieves **mathematical unification** — one statistical machinery (the
+**(per, across) engine**) applies across all biological variables (variant, locus,
+tissue, modality, TF, gene), parameterized by a `(per, across)` pair. Changing the
+biological question is a matter of swapping the `per` and `across` variables, not
+switching to a different statistical apparatus. The AlphaVaR Index (Type C) sits
+alongside this generic framework as a special-purpose causal-variant prioritizer,
+deliberately not generalized to other variables because the analogous questions on
+tissues or
 mechanisms cross into phenotype-causal inference, which is outside AlphaGenome's
 scope.
 
@@ -347,12 +351,12 @@ scope.
 
 | Gap | Current | Proposed | Rationale |
 |---|---|---|---|
-| Type B (specificity) is limited | ~~`av_calc_pleiotropy()` hardcoded to `tissue_col="biosample_name"`~~ | **Done:** `av_calc_specificity(across = D)` | All dimensions deserve specificity analysis (modality, TF, gene), not just tissue |
+| Type B (specificity) is limited | ~~`av_calc_pleiotropy()` hardcoded to `tissue_col="biosample_name"`~~ | **Done:** `av_calc_specificity(across = <variable>)` | All metadata columns deserve specificity analysis (modality, TF, gene), not just tissue |
 | CV is a poor specificity index | ~~CV used for pleiotropy~~ | **Done:** Tau (Yanai 2005) + n_active | Tau is bounded [0,1], interpretable, mean-insensitive, literature-standard; CV is unbounded and explodes near zero mean. (Not a sign issue: both operate on max(\|score\|) per level.) |
-| `per` axis hardcoded to variant | ~~`av_calc_specificity` implicitly anchored `per = variant_id`; biosample special-case summary merge~~ | **Done (2026-05-28):** `av_calc_specificity(per, across)` — explicit `per` parameter; biosample special case removed; output table keyed by `per`. All consumers (`av_score_evidence`, `av_plot_pleiotropy_impact`, `paper/run_pipeline.R`, `inst/rmd/report_master.Rmd`, `inst/shiny/AlphaVaR/app.R`) already read from `$stats$specificity[[across]]` and required no changes. Backward compat verified: default `per = "variant_id"` reproduces pre-refactor Tau exactly. | Type B is now fully parametrized over both axes. **Empirical finding from BCL11A smoke test**: per-modality Tau does *not* expose the expected erythroid signal — even within ATAC alone, tissue Tau is low (0.043) and the top tissue is "sciatic nerve". This is a methodologically important confirmation that erythroid selectivity for rs1427407 is captured by *enrichment* (Type A, Panel B), not by *concentration* (Type B). |
-| Limit of Type C: it is variant-specific by design | `av_score_evidence` (`across = variant_id`) + `av_dimension_summary(element = "gene_name")` (a per-element aggregator over `av_summarize` + one-vs-rest tests) | **Not a gap to close.** Generalizing Type C to tissues, modalities, or TFs either reduces to Types A/B (which already answer it) or steps outside AlphaGenome's epigenomic-localization scope into phenotype-tissue or phenotype-mechanism inference, which requires external resources (GTEx eQTLs, FUMA/MAGMA). The paper should state this scope boundary explicitly | Honest scope, not feature debt |
-| Type A exploration is manual | `av_compare_groups()` requires repeated calls to scan all dimension pairs | `av_scan_dimensions(dimensions = [...])` automates pairwise & comparative scans | Portfolio overview for exploratory analysis |
-| Application note lacks framework | Paper describes functions layer-by-layer | Reorganize intro/methods around the 3-operation × 2-axis framework + zoom hierarchy | Clearer biological logic; simpler for readers to map questions → functions |
+| `per` parameter hardcoded to variant | ~~`av_calc_specificity` implicitly fixed `per = variant_id`; biosample special-case summary merge~~ | **Done (2026-05-28):** `av_calc_specificity(per, across)` — explicit `per` parameter; biosample special case removed; output table keyed by `per`. All consumers (`av_score_evidence`, `av_plot_pleiotropy_impact`, `paper/run_pipeline.R`, `inst/rmd/report_master.Rmd`, `inst/shiny/AlphaVaR/app.R`) already read from `$stats$specificity[[across]]` and required no changes. Backward compat verified: default `per = "variant_id"` reproduces pre-refactor Tau exactly. | Type B is now fully parametrized over both `per` and `across`. **Empirical finding from BCL11A smoke test**: per-modality Tau does *not* expose the expected erythroid signal — even within ATAC alone, tissue Tau is low (0.043) and the top tissue is "sciatic nerve". This is a methodologically important confirmation that erythroid selectivity for rs1427407 is captured by *enrichment* (Type A, Panel B), not by *concentration* (Type B). |
+| Limit of Type C: it is variant-specific by design | `av_score_evidence` (`across = variant_id`) + `av_element_summary(element = "gene_name")` (a per-element aggregator over `av_summarize` + one-vs-rest tests) | **Not a gap to close.** Generalizing Type C to tissues, modalities, or TFs either reduces to Types A/B (which already answer it) or steps outside AlphaGenome's epigenomic-localization scope into phenotype-tissue or phenotype-mechanism inference, which requires external resources (GTEx eQTLs, FUMA/MAGMA). The paper should state this scope boundary explicitly | Honest scope, not feature debt |
+| Type A exploration is manual | `av_compare_groups()` requires repeated calls to scan all variable pairs | `av_scan_variables(dimensions = [...])` automates pairwise & comparative scans | Portfolio overview for exploratory analysis |
+| Application note lacks framework | Paper describes functions layer-by-layer | Reorganize intro/methods around the 3-operation × (per, across) framework + zoom hierarchy | Clearer biological logic; simpler for readers to map questions → functions |
 | Gene_name treated as universal | Code assumes `gene_name` works like `output_type` | Explicit guidance: `gene_name` requires `av_subset(output_type ∈ {RNA, SPLICE})` first | Prevents silent errors from NAs |
 
 ---
@@ -360,12 +364,12 @@ scope.
 ## VI. Proposed Paper Structure
 
 ### Introduction
-1. AlphaGenome background + the interpretive challenge (high-dimensional output)
+1. AlphaGenome background + the interpretive challenge (thousands of tracks across many variables)
 2. Five biological zoom levels (Locus → Mutation → Mechanism ↔ Tissue → Entity)
-3. AlphaVaR's unifying principle: two generic operations (Localization, Specificity) × two axes (`per`, `across`) for dimension-agnostic localization questions, plus one special-purpose tool (the AlphaVaR Index) for the well-defined causal-variant ranking question
+3. AlphaVaR's unifying principle: two generic operations (Localization, Specificity) × two variables (`per`, `across`) for localization questions on any variable, plus one special-purpose tool (the AlphaVaR Index) for the well-defined causal-variant ranking question
 
 ### Methods / Implementation
-1. The mathematical model (multi-dimensional function, full vs. partial-rank parameters)
+1. The mathematical model (multivariate function, full vs. partial-rank parameters)
 2. The (per, across) parameterization and its (currently partial) realization in the API
 3. Type A statistics (Wilcoxon/KW, Fisher)
 4. Type B statistics (Tau, n_active) — including the cross-modality dilution caveat
@@ -374,14 +378,14 @@ scope.
 
 ### Application
 1. BCL11A / rs1427407 as walkthrough (demonstrate Types A and B at multiple zoom levels, plus the AlphaVaR Index for the variant-causality claim)
-2. Figures: modality enrichment (Type A), tissue enrichment (Type A), TF drill-down (Type A after subset), specificity (Type B; include modality-restricted specificity if `per` axis is in by submission), AlphaVaR Index (Type C)
-3. Conditioning example: does the modality result change across tissues? (Type A, 2-D `av_compare_groups`)
+2. Figures: modality enrichment (Type A), tissue enrichment (Type A), TF drill-down (Type A after subset), specificity (Type B; include modality-restricted specificity if `per` parameter is in by submission), AlphaVaR Index (Type C)
+3. Conditioning example: does the modality result change across tissues? (Type A, 2-variable `av_compare_groups`)
 
 ### Discussion
 1. Comparison to other tools
 2. Limitations (discrete sampling; max-aggregation track-count bias; ISM not yet in examples; AlphaVaR Index intentionally not generalized beyond variants — phenotype-tissue and phenotype-mechanism causal inference are explicitly outside scope)
-3. Scope boundaries: AlphaVaR localizes epigenomic variant effects (Types A and B over any dimension); phenotype-tissue or phenotype-mechanism causal inference is outside scope and requires external resources (GTEx, FUMA/MAGMA)
-4. Future: snoopy-prism `per` axis (Type B generalization), `av_scan_dimensions()` (Type A automation)
+3. Scope boundaries: AlphaVaR localizes epigenomic variant effects (Types A and B over any variable); phenotype-tissue or phenotype-mechanism causal inference is outside scope and requires external resources (GTEx, FUMA/MAGMA)
+4. Future: snoopy-prism `per` parameter (Type B generalization), `av_scan_variables()` (Type A automation)
 
 ---
 

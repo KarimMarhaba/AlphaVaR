@@ -20,7 +20,7 @@ NULL
 
 # Package-wide default quantile-score hit threshold. 0.95 = top-5% rarity tail.
 # Single definition so the significance gate stays consistent across
-# av_summarize, av_calc_specificity, av_score_evidence, av_dimension_summary and
+# av_summarize, av_calc_specificity, av_score_evidence, av_element_summary and
 # av_calc_enrichment; every consumer keeps a parameter to override it per call.
 .AV_Q_DEFAULT <- 0.95
 

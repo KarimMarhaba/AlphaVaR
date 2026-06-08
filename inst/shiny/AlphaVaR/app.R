@@ -2375,7 +2375,7 @@ server <- function(input, output, session) {
     obj <- current_obj()
     req(obj, "gene_name" %in% names(obj$data))
     tryCatch(
-      av_dimension_summary(
+      av_element_summary(
         obj, element = "gene_name",
         balance_by = if ("output_type" %in% names(obj$data)) "output_type" else NULL,
         tests = "enrichment"

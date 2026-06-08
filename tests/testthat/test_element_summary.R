@@ -22,7 +22,7 @@ descriptive_cols <- c("max_abs_score", "mean_score", "median_score", "n_tracks",
 
 test_that("descriptive block is always present, one row per level", {
   obj <- make_dim_obj()
-  res <- av_dimension_summary(obj, element = "output_type", tests = character(0))
+  res <- av_element_summary(obj, element = "output_type", tests = character(0))
 
   expect_s3_class(res, "tbl_df")
   expect_equal(nrow(res), 2L)                       # ATAC + H3K27ac
@@ -33,7 +33,7 @@ test_that("descriptive block is always present, one row per level", {
 
 test_that("enrichment block adds the fisher_* columns", {
   obj <- make_dim_obj()
-  res <- av_dimension_summary(obj, element = "output_type", tests = "enrichment")
+  res <- av_element_summary(obj, element = "output_type", tests = "enrichment")
 
   expect_true(all(c("fisher_n_hits", "fisher_log2OR", "fisher_or",
                     "fisher_p_raw", "fisher_q", "fisher_sig") %in% names(res)))
@@ -42,7 +42,7 @@ test_that("enrichment block adds the fisher_* columns", {
 
 test_that("shift block adds the wilcox_* columns", {
   obj <- make_dim_obj()
-  res <- av_dimension_summary(obj, element = "output_type", tests = "shift")
+  res <- av_element_summary(obj, element = "output_type", tests = "shift")
 
   expect_true(all(c("wilcox_median_diff", "wilcox_r", "wilcox_q",
                     "wilcox_sig") %in% names(res)))
@@ -51,7 +51,7 @@ test_that("shift block adds the wilcox_* columns", {
 
 test_that("enrichment + shift compose without column collision", {
   obj <- make_dim_obj()
-  res <- av_dimension_summary(obj, element = "output_type",
+  res <- av_element_summary(obj, element = "output_type",
                               tests = c("enrichment", "shift"))
 
   expect_false(any(duplicated(names(res))))
@@ -59,7 +59,7 @@ test_that("enrichment + shift compose without column collision", {
 
 test_that("specificity block adds Tau columns", {
   obj <- make_dim_obj()
-  res <- av_dimension_summary(obj, element = "output_type",
+  res <- av_element_summary(obj, element = "output_type",
                               specificity_across = "biosample_name",
                               tests = "specificity")
 
@@ -69,7 +69,7 @@ test_that("specificity block adds Tau columns", {
 test_that("significance flags are effect-size gated, not p-only", {
   obj <- make_dim_obj()
   # An impossible effect floor must zero out every flag regardless of q.
-  res <- av_dimension_summary(obj, element = "output_type",
+  res <- av_element_summary(obj, element = "output_type",
                               tests = c("enrichment", "shift"),
                               log2or_floor = Inf, r_floor = Inf)
   expect_false(any(res$fisher_sig, na.rm = TRUE))
@@ -80,9 +80,9 @@ test_that("the function never writes to the caller's stats", {
   obj <- make_dim_obj()
   original <- obj$stats
 
-  av_dimension_summary(obj, element = "output_type",
+  av_element_summary(obj, element = "output_type",
                        tests = c("enrichment", "shift"))
-  av_dimension_summary(obj, element = "output_type",
+  av_element_summary(obj, element = "output_type",
                        specificity_across = "biosample_name",
                        tests = c("enrichment", "shift", "specificity"))
 
@@ -92,14 +92,14 @@ test_that("the function never writes to the caller's stats", {
 test_that("rows are sorted by max_abs_score descending", {
   obj <- make_dim_obj()
   res <- suppressWarnings(
-    av_dimension_summary(obj, element = "gene_name", tests = "enrichment"))
+    av_element_summary(obj, element = "gene_name", tests = "enrichment"))
   expect_false(is.unsorted(rev(res$max_abs_score)))
 })
 
 test_that("a sub-parameter element triggers an advisory warning", {
   obj <- make_dim_obj()
   expect_warning(
-    av_dimension_summary(obj, element = "gene_name", tests = "enrichment"),
+    av_element_summary(obj, element = "gene_name", tests = "enrichment"),
     "sub-parameter"
   )
 })
@@ -107,7 +107,7 @@ test_that("a sub-parameter element triggers an advisory warning", {
 test_that("gene-level call reproduces the legacy balanced summary", {
   obj <- make_dim_obj(with_raw_score = TRUE)
   res <- suppressWarnings(
-    av_dimension_summary(obj, element = "gene_name",
+    av_element_summary(obj, element = "gene_name",
                          balance_by = "output_type", tests = "enrichment"))
 
   expect_equal(res$gene_name[1], "GeneA")
@@ -123,9 +123,9 @@ test_that("max_abs_score follows the active score (HSS)", {
   obj_r <- av_set_active_score(obj_q, score_type = "raw")
 
   res_q <- suppressWarnings(
-    av_dimension_summary(obj_q, element = "gene_name", tests = "enrichment"))
+    av_element_summary(obj_q, element = "gene_name", tests = "enrichment"))
   res_r <- suppressWarnings(
-    av_dimension_summary(obj_r, element = "gene_name", tests = "enrichment"))
+    av_element_summary(obj_r, element = "gene_name", tests = "enrichment"))
 
   expect_false(identical(res_q$max_abs_score, res_r$max_abs_score))
 })
@@ -140,7 +140,7 @@ test_that("a single-level element drops one-vs-rest with a warning", {
   obj <- AlphaVarSet(dat)
 
   expect_warning(
-    res <- av_dimension_summary(obj, element = "output_type",
+    res <- av_element_summary(obj, element = "output_type",
                                 tests = c("enrichment", "shift")),
     "level"
   )
@@ -151,7 +151,7 @@ test_that("a single-level element drops one-vs-rest with a warning", {
 test_that("specificity_across must differ from element", {
   obj <- make_dim_obj()
   expect_error(
-    av_dimension_summary(obj, element = "output_type",
+    av_element_summary(obj, element = "output_type",
                          specificity_across = "output_type",
                          tests = "specificity"),
     "differ"
@@ -161,7 +161,7 @@ test_that("specificity_across must differ from element", {
 test_that("element, balance_by and per must be distinct for shift", {
   obj <- make_dim_obj()
   expect_error(
-    av_dimension_summary(obj, element = "output_type",
+    av_element_summary(obj, element = "output_type",
                          balance_by = "output_type", tests = "shift"),
     "different"
   )
@@ -169,7 +169,7 @@ test_that("element, balance_by and per must be distinct for shift", {
 
 test_that("errors on missing element column and unknown test name", {
   obj <- make_dim_obj()
-  expect_error(av_dimension_summary(obj, element = "not_a_column"), "not found")
-  expect_error(av_dimension_summary(obj, element = "output_type",
+  expect_error(av_element_summary(obj, element = "not_a_column"), "not found")
+  expect_error(av_element_summary(obj, element = "output_type",
                                     tests = "bogus"), "Unknown tests")
 })

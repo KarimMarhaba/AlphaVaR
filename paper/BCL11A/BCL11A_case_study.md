@@ -173,10 +173,10 @@ RNA/splice tracks dilute the tissue-specific accessibility signal, and the metri
 balanced median vs shift) changes the answer. Read tissue **within** the modality that reports the element's
 activity.
 
-> **What Tau (`specificity`) tells you — and only this.** Tau [@yanai2005] is one number in [0, 1] computed per
-> anchor unit (`per`) over the levels of a chosen dimension (`across`). **Tau = 0** → the effect is *uniform/equal*
+> **What Tau (`specificity`) tells you — and only this.** Tau [@yanai2005] is one number in [0, 1] computed for
+> each `per` unit over the levels of a chosen variable (`across`). **Tau = 0** → the effect is *uniform/equal*
 > across all levels (broad/pleiotropic); **Tau = 1** → it is *concentrated in a single level* (specific). It answers
-> exactly one question — *"how concentrated vs spread-out is this variant's signal across dimension X?"* It does
+> exactly one question — *"how concentrated vs spread-out is this variant's signal across variable X?"* It does
 > **not** tell you *which* level (that is `top_level`) nor *how strong* the effect is (that is the magnitude). And
 > it depends entirely on what you condition on: pooled across all modalities Tau is low (broad); within one
 > modality it can be high (specific).

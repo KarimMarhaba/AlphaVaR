@@ -1,11 +1,11 @@
-#' Per-Element Statistical Summary Across One Dimension
+#' Per-Element Statistical Summary Across One Variable
 #'
-#' Assembles, for one chosen dimension (\code{element}), a single table with one
-#' row per level of that dimension and every statistic the data can support for
+#' Assembles, for one chosen variable (\code{element}), a single table with one
+#' row per level of that variable and every statistic the data can support for
 #' it: descriptive aggregation, Fisher one-vs-rest enrichment, Wilcoxon
 #' one-vs-rest distributional shift, and optionally Tau specificity. It is the
 #' generic form of the retired \code{av_gene_impact_summary} and the retired
-#' enrichment-shift table: any full-rank dimension (\code{biosample_name},
+#' enrichment-shift table: any full-rank variable (\code{biosample_name},
 #' \code{output_type}, \code{gene_name}, \code{variant_id}, ...) can be the
 #' \code{element}.
 #'
@@ -14,14 +14,14 @@
 #' copy) and the caller's \code{obj$stats} is never written.
 #'
 #' @param obj An \code{AlphaVarSet} object.
-#' @param element Character. The dimension whose levels become the rows.
+#' @param element Character. The variable (metadata column) whose levels become the rows.
 #' @param balance_by Character or \code{NULL}. Passed to \code{av_summarize} and
 #'   \code{av_calc_shift} to collapse track imbalance to one value per
 #'   \code{per} unit before aggregation/testing. Must differ from \code{element}
 #'   and \code{per}.
-#' @param per Character. Anchor unit for \code{balance_by} (default
+#' @param per Character. The \code{per} unit for \code{balance_by} (default
 #'   \code{"variant_id"}); ignored when \code{balance_by} is \code{NULL}.
-#' @param specificity_across Character or \code{NULL}. The dimension to measure
+#' @param specificity_across Character or \code{NULL}. The variable to measure
 #'   Tau concentration across (e.g. \code{"output_type"} when
 #'   \code{element = "biosample_name"}). Required when \code{"specificity"} is in
 #'   \code{tests}; must differ from \code{element}.
@@ -83,9 +83,9 @@
 #' example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
 #'                             package = "AlphaVaR")
 #' obj <- av_import_csv(example_file)
-#' av_dimension_summary(obj, element = "output_type",
+#' av_element_summary(obj, element = "output_type",
 #'                      tests = c("enrichment", "shift"))
-av_dimension_summary <- function(obj, element, balance_by = NULL,
+av_element_summary <- function(obj, element, balance_by = NULL,
                                  per = "variant_id", specificity_across = NULL,
                                  tests = c("enrichment", "shift"),
                                  threshold = NULL, fdr_cutoff = 0.05,
