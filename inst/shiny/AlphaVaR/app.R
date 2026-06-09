@@ -1615,9 +1615,9 @@ server <- function(input, output, session) {
     vs <- .prio_summary()
     spec_bio <- obj$stats$specificity[["biosample_name"]]
     if (!is.null(spec_bio)) {
-      sb <- spec_bio[, intersect(c("variant_id", "specificity", "top_level"),
+      sb <- spec_bio[, intersect(c("variant_id", "specificity", "top_element"),
                                  names(spec_bio)), drop = FALSE]
-      names(sb)[names(sb) == "top_level"] <- "top_tissue"
+      names(sb)[names(sb) == "top_element"] <- "top_tissue"
       vs <- dplyr::left_join(vs, sb, by = "variant_id")
     }
     vs

@@ -63,7 +63,7 @@ test_that("specificity block adds Tau columns", {
                               specificity_across = "biosample_name",
                               tests = "specificity")
 
-  expect_true(all(c("spec_tau", "spec_n_active", "spec_top_level") %in% names(res)))
+  expect_true(all(c("spec_tau", "spec_n_active", "spec_top_element") %in% names(res)))
 })
 
 test_that("significance flags are effect-size gated, not p-only", {
@@ -142,7 +142,7 @@ test_that("a single-level element drops one-vs-rest with a warning", {
   expect_warning(
     res <- av_element_summary(obj, element = "output_type",
                                 tests = c("enrichment", "shift")),
-    "level"
+    "element"
   )
   expect_false(any(grepl("^fisher_|^wilcox_", names(res))))
   expect_true(all(descriptive_cols %in% names(res)))

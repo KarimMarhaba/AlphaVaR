@@ -2,7 +2,7 @@
 % Please edit documentation in R/05_inferential.R
 \name{av_calc_shift}
 \alias{av_calc_shift}
-\title{Score Shift Sweep: Every Level vs Rest (One-vs-Rest Wilcoxon)}
+\title{Score Shift Sweep: Every Element vs Rest (One-vs-Rest Wilcoxon)}
 \usage{
 av_calc_shift(
   obj,
@@ -17,24 +17,24 @@ av_calc_shift(
 \arguments{
 \item{obj}{An \code{AlphaVarSet} object.}
 
-\item{group_by}{Character. Column whose levels are swept (default
+\item{group_by}{Character. Column whose elements are swept (default
 \code{"output_type"}).}
 
 \item{abs_score}{Logical. If TRUE (default), uses absolute scores.}
 
 \item{omnibus}{Logical. If TRUE (default), adds a Kruskal-Wallis omnibus
-across all levels when there are >= 3 of them.}
+across all elements when there are >= 3 of them.}
 
-\item{min_n}{Minimum n per arm (default 5). Levels below it are dropped.}
+\item{min_n}{Minimum n per arm (default 5). Elements below it are dropped.}
 
 \item{balance_by}{Character or NULL. When set, collapses each arm to one
-balanced value per anchor unit \code{per} (two-step weighted mean over
-\code{balance_by}) before each level's test. Must differ from \code{per}
+balanced value per unit \code{per} (two-step weighted mean over
+\code{balance_by}) before each element's test. Must differ from \code{per}
 and \code{group_by}.}
 
-\item{per}{Character. Anchor (replication) unit for \code{balance_by};
+\item{per}{Character. Unit (replication) unit for \code{balance_by};
 default \code{"variant_id"}. When a \code{per} unit straddles several
-levels of \code{group_by} (a per-track column), the sweep uses paired
+elements of \code{group_by} (a per-track column), the sweep uses paired
 Wilcoxon signed-rank tests plus a Friedman omnibus blocked by \code{per};
 otherwise Mann-Whitney plus a balanced Kruskal-Wallis omnibus. Ignored when
 \code{balance_by} is NULL.}
@@ -45,15 +45,15 @@ The updated \code{AlphaVarSet} with results at
 \code{method}, \code{global_p} (Kruskal-Wallis or Friedman p, or
 \code{NA_real_} when no omnibus), \code{global_effect} /
 \code{global_effect_type} (epsilon-squared or Kendall's W),
-\code{results_tidy} (one row per kept level, schema as in
+\code{results_tidy} (one row per kept element, schema as in
 \code{\link{av_compare_target}}), \code{params}, \code{dropped_groups}.
 }
 \description{
-Sweeps every level of \code{group_by}, testing each level's score
-distribution against the pooled rest (the all-level generalization of
+Sweeps every element of \code{group_by}, testing each element's score
+distribution against the pooled rest (the all-element generalization of
 \code{\link{av_compare_target}}). Reports a tidy table ranked by shift, with
-BH correction across levels and, for >= 3 levels, a Kruskal-Wallis omnibus.
-One-vs-rest is a marginal screen ("which level stands out vs the baseline?");
+BH correction across elements and, for >= 3 elements, a Kruskal-Wallis omnibus.
+One-vs-rest is a marginal screen ("which element stands out vs the baseline?");
 for a specific pairwise contrast use \code{\link{av_compare_groups}}.
 }
 \examples{
@@ -64,5 +64,5 @@ obj$stats$comparisons[["output_type_vs_rest"]]$results_tidy
 }
 }
 \seealso{
-\code{\link{av_compare_target}} for a single level.
+\code{\link{av_compare_target}} for a single element.
 }

@@ -1,4 +1,4 @@
-"output_type","score_domain","tau","top_level","n_active","n_levels"
+"output_type","score_domain","tau","top_element","n_active","n_elements"
 "ATAC","quantile_score",0.0875579594593341,"naive B cell",118,167
 "ATAC","quantile_score",0.156831864489513,"K562",1,167
 "ATAC","raw_score",0.338312926014748,"HG03469",167,167

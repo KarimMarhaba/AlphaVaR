@@ -98,7 +98,7 @@ been run.
 target gene. Multiple qualifying genes are reported pipe-separated in
 \code{all_target_genes}. CHIP_TF and CHIP_HISTONE tracks contribute their
 \code{transcription_factor} / \code{histone_mark} annotations as parallel
-evidence dimensions (\code{supporting_tfs}, \code{supporting_marks}).
+evidence categories (\code{supporting_tfs}, \code{supporting_marks}).
 
 \strong{Tier 2 (Proximity Fallback):} When no directly-annotated tracks
 pass the gate, the nearest gene from \code{av_annotate_genes()} is used

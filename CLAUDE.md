@@ -122,7 +122,7 @@ Not every summary column is balanced:
 
 Bypass-class answers *what is the strongest single signal?* — smoothing would attenuate it. Balanced-class answers *what is the typical signal?* — here imbalance must be corrected, otherwise the dominant modality drives the value irrespective of biological strength.
 
-Evidence columns appended to `$stats$summary[["variant_id"]]` by `av_score_evidence()` are documented in that function reference. Specificity (Tau, `top_level`, `n_active`, `n_levels`) lives separately in `$stats$specificity[[<across>]]` and is never merged into the summary; `av_score_evidence(method = "weighted")` reads `top_level` from `$stats$specificity[["biosample_name"]]`.
+Evidence columns appended to `$stats$summary[["variant_id"]]` by `av_score_evidence()` are documented in that function reference. Specificity (Tau, `top_element`, `n_active`, `n_elements`) lives separately in `$stats$specificity[[<across>]]` and is never merged into the summary; `av_score_evidence(method = "weighted")` reads `top_element` from `$stats$specificity[["biosample_name"]]`.
 
 ### File Layout (`R/`)
 

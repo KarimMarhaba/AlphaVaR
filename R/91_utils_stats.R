@@ -66,23 +66,23 @@
 }
 
 
-#' One-vs-rest Wilcoxon for a single level
+#' One-vs-rest Wilcoxon for a single element
 #'
-#' Tests one level (\code{membership == TRUE}) against the pooled rest
+#' Tests one element (\code{membership == TRUE}) against the pooled rest
 #' (\code{membership == FALSE}) on a prepared score vector. Shared engine for
-#' the single-level \code{av_compare_target()} and the per-level sweep in
+#' the single-element \code{av_compare_target()} and the per-element sweep in
 #' \code{av_calc_shift()}: both pass an already abs/raw-transformed,
 #' NA-stripped \code{values} vector so the test logic lives in one place.
 #'
 #' Multiplicity correction (\code{p_adj}, \code{significance_stars}) is left to
 #' the caller because the BH family differs: a single comparison versus the
-#' full set of swept levels.
+#' full set of swept elements.
 #'
 #' @param values Numeric vector, already transformed and NA-stripped.
 #' @param membership Logical vector, same length as \code{values}. TRUE marks
-#'   the level under test, FALSE the pooled rest.
-#' @param level_label Character scalar naming the level (the \code{group} cell).
-#' @param min_n Minimum n required in each arm; below it the level is dropped.
+#'   the element under test, FALSE the pooled rest.
+#' @param level_label Character scalar naming the element (the \code{group} cell).
+#' @param min_n Minimum n required in each arm; below it the element is dropped.
 #' @return A one-row tibble (group, n_group, n_rest, median_group, median_rest,
 #'   median_diff, p_val, effect_size, effect_type, method) or \code{NULL} when
 #'   either arm has fewer than \code{min_n} observations.
@@ -115,18 +115,18 @@
 }
 
 
-#' Paired one-vs-rest Wilcoxon signed-rank for a single level
+#' Paired one-vs-rest Wilcoxon signed-rank for a single element
 #'
 #' Repeated-measures counterpart to \code{.one_vs_rest_wilcox}: when the same
-#' anchor unit (\code{per}) contributes both an "in" and an "out" balanced
+#' unit (\code{per}) contributes both an "in" and an "out" balanced
 #' value (a per-track membership column straddles the unit), the two arms are
 #' matched, not independent. Tests the within-unit differences with a paired
 #' Wilcoxon signed-rank test over units present in both arms.
 #'
 #' @param agg Tibble with \code{.unit}, \code{.arm} ("in"/"out") and
-#'   \code{mean_score} for one level of the tested dimension.
-#' @param level_label Character scalar naming the level (the \code{group} cell).
-#' @param min_n Minimum number of matched units; below it the level is dropped.
+#'   \code{mean_score} for one element of the tested variable.
+#' @param level_label Character scalar naming the element (the \code{group} cell).
+#' @param min_n Minimum number of matched units; below it the element is dropped.
 #' @param balance_by,per Names used to build the \code{method} string.
 #' @return A one-row tibble in the \code{.empty_ovr_tidy()} layout (minus
 #'   p_adj/significance_stars, added by the caller), or \code{NULL} when fewer
@@ -195,18 +195,18 @@
 }
 
 
-#' Two-step weighted mean over a balance dimension
+#' Two-step weighted mean over a balance variable
 #'
 #' Corrects track imbalance (e.g. CHIP_HISTONE contributing ~30x more tracks
-#' than CAGE) by averaging within each \code{balance_col} level first, then
-#' across levels, so each level contributes equally regardless of track count.
+#' than CAGE) by averaging within each \code{balance_col} element first, then
+#' across elements, so each element contributes equally regardless of track count.
 #' Shared by \code{av_summarize()} (unit = group_by) and the one-vs-rest
 #' comparison family (unit = variant_id, optionally split by membership arm).
 #'
 #' @param df A data frame.
 #' @param unit_col Character vector of one or more column names defining the
-#'   aggregation unit (the level at which one balanced value is produced).
-#' @param balance_col Character. The dimension to balance over.
+#'   aggregation unit (the element at which one balanced value is produced).
+#' @param balance_col Character. The variable to balance over.
 #' @param value_col Character. The score column to aggregate.
 #' @return A tibble with the \code{unit_col} columns plus \code{mean_score} and
 #'   \code{median_score} (both balanced).
@@ -287,16 +287,16 @@
 #' Specificity index Tau (Yanai et al. 2005)
 #'
 #' \eqn{\tau = \sum_{i=1}^{n} (1 - x_i / \max_j x_j) / (n - 1)}. Bounded
-#' \code{[0, 1]}: 0 = uniform signal across all levels (broad / non-specific),
-#' 1 = signal concentrated in a single level (level-specific). Requires
-#' non-negative inputs, so callers pass per-level magnitudes (e.g. the maximum
-#' absolute score per level of a dimension such as tissue or modality).
+#' \code{[0, 1]}: 0 = uniform signal across all elements (broad / non-specific),
+#' 1 = signal concentrated in a single element (element-specific). Requires
+#' non-negative inputs, so callers pass per-element magnitudes (e.g. the maximum
+#' absolute score per element of a variable such as tissue or modality).
 #'
-#' @param x Numeric vector of non-negative per-level scores.
+#' @param x Numeric vector of non-negative per-element scores.
 #' @return Numeric scalar in \code{[0, 1]}, or \code{NA_real_} when fewer than
-#'   two levels are present or the profile is all-zero (specificity undefined).
+#'   two elements are present or the profile is all-zero (specificity undefined).
 #' @references Yanai, I. et al. (2005). Genome-wide midrange transcription
-#'   profiles reveal expression level relationships in human tissue
+#'   profiles reveal expression element relationships in human tissue
 #'   specification. \emph{Bioinformatics} 21(5), 650-659.
 #' @keywords internal
 #' @noRd

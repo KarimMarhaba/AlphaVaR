@@ -97,11 +97,11 @@ test_that("specificity is NA for single-level variants", {
 
 # Top level ----------------------------------------------------------------
 
-test_that("top_level identifies the highest-scoring level", {
+test_that("top_element identifies the highest-scoring level", {
   d <- av_calc_specificity(.create_specificity_mock())$stats$specificity[["biosample_name"]]
-  expect_equal(d$top_level[d$variant_id == "var_A"], "Brain")
-  expect_equal(d$top_level[d$variant_id == "var_B"], "Brain")
-  expect_type(d$top_level, "character")
+  expect_equal(d$top_element[d$variant_id == "var_A"], "Brain")
+  expect_equal(d$top_element[d$variant_id == "var_B"], "Brain")
+  expect_type(d$top_element, "character")
 })
 
 # Detail table -------------------------------------------------------------
@@ -109,7 +109,7 @@ test_that("top_level identifies the highest-scoring level", {
 test_that("detail table has the expected schema and one row per variant", {
   d <- av_calc_specificity(.create_specificity_mock())$stats$specificity[["biosample_name"]]
   expect_s3_class(d, "tbl_df")
-  expect_setequal(names(d), c("variant_id", "specificity", "n_levels", "top_level"))
+  expect_setequal(names(d), c("variant_id", "specificity", "n_elements", "top_element"))
   expect_equal(nrow(d), 2L)
 })
 
@@ -117,13 +117,13 @@ test_that("av_calc_specificity returns an AlphaVarSet", {
   expect_s3_class(av_calc_specificity(.create_specificity_mock()), "AlphaVarSet")
 })
 
-# Generalized dimension ----------------------------------------------------
+# Generalized variable ----------------------------------------------------
 
 test_that("across = 'output_type' writes its own detail table", {
   res <- av_calc_specificity(.create_specificity_mock(), across = "output_type")
   d <- res$stats$specificity[["output_type"]]
-  expect_setequal(names(d), c("variant_id", "specificity", "n_levels", "top_level"))
-  expect_equal(d$n_levels, c(2L, 2L))
+  expect_setequal(names(d), c("variant_id", "specificity", "n_elements", "top_element"))
+  expect_equal(d$n_elements, c(2L, 2L))
 })
 
 # metric -------------------------------------------------------------------
@@ -166,7 +166,7 @@ test_that("av_calc_specificity warns and respects active raw_score via get_sc()"
   d <- res$stats$specificity[["biosample_name"]]
 
   # Var A raw tissue maxima: Brain=3.0, Liver=1.0, Heart=4.0 -> top Heart
-  expect_equal(d$top_level[d$variant_id == "var_A"], "Heart")
+  expect_equal(d$top_element[d$variant_id == "var_A"], "Heart")
   expect_equal(d$specificity[d$variant_id == "var_A"],
                .expect_tau(c(3.0, 1.0, 4.0)), tolerance = 1e-6)
 })
@@ -181,7 +181,7 @@ test_that("re-running overwrites the detail table cleanly", {
   expect_false(any(grepl("\\.x$|\\.y$", names(d))))
 })
 
-# `per` axis ---------------------------------------------------------------
+# `per` parameter ---------------------------------------------------------------
 
 test_that("av_calc_specificity errors when per is not in data", {
   obj <- .create_specificity_mock()
@@ -287,10 +287,10 @@ test_that("style = 'tau' is generic over per (derives the anchor column)", {
   expect_true(inherits(p$layers[[1]]$geom, "GeomCol"))
 })
 
-# av_plot_specificity: style = "top_level" -------------------------------
+# av_plot_specificity: style = "top_element" -------------------------------
 
 # v1, v2 peak in Brain; v3 peaks in Liver -> Brain wins twice, Liver once.
-.create_top_level_mock <- function() {
+.create_top_element_mock <- function() {
   mock_data <- tibble::tibble(
     variant_id     = c(rep("v1", 3), rep("v2", 3), rep("v3", 3)),
     quantile_score = c(0.90, 0.30, 0.20,
@@ -306,24 +306,24 @@ test_that("style = 'tau' is generic over per (derives the anchor column)", {
   )
 }
 
-test_that("style = 'top_level' counts winner frequency across anchors", {
-  obj <- av_calc_specificity(.create_top_level_mock())
-  p <- av_plot_specificity(obj, style = "top_level")
+test_that("style = 'top_element' counts winner frequency across anchors", {
+  obj <- av_calc_specificity(.create_top_element_mock())
+  p <- av_plot_specificity(obj, style = "top_element")
   expect_s3_class(p, "ggplot")
   expect_true(inherits(p$layers[[1]]$geom, "GeomCol"))
   vals <- ggplot2::ggplot_build(p)$data[[1]]
   expect_setequal(vals$x, c(1, 2))
 })
 
-test_that("style = 'top_level' errors when the specificity slot is missing", {
-  obj <- .create_top_level_mock()
-  expect_error(av_plot_specificity(obj, style = "top_level"),
+test_that("style = 'top_element' errors when the specificity slot is missing", {
+  obj <- .create_top_element_mock()
+  expect_error(av_plot_specificity(obj, style = "top_element"),
                "av_calc_specificity")
 })
 
-test_that("style = 'top_level' respects top_n", {
-  obj <- av_calc_specificity(.create_top_level_mock())
-  p <- av_plot_specificity(obj, style = "top_level", top_n = 1L)
+test_that("style = 'top_element' respects top_n", {
+  obj <- av_calc_specificity(.create_top_element_mock())
+  p <- av_plot_specificity(obj, style = "top_element", top_n = 1L)
   expect_equal(nrow(ggplot2::ggplot_build(p)$data[[1]]), 1L)
 })
 

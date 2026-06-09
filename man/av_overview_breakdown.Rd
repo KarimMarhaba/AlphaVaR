@@ -2,7 +2,7 @@
 % Please edit documentation in R/03_overview.R
 \name{av_overview_breakdown}
 \alias{av_overview_breakdown}
-\title{Per-Level Breakdown for a Column}
+\title{Per-Element Breakdown for a Column}
 \usage{
 av_overview_breakdown(obj, col, extended = FALSE, scores = c("active", "both"))
 }
@@ -11,7 +11,7 @@ av_overview_breakdown(obj, col, extended = FALSE, scores = c("active", "both"))
 
 \item{col}{Character. Internal column name (as it exists in \code{obj$data}).}
 
-\item{extended}{Logical. If \code{TRUE}, appends per-level score statistics
+\item{extended}{Logical. If \code{TRUE}, appends per-element score statistics
 and emits a warning about their limited interpretability.}
 
 \item{scores}{Character. \code{"active"} (default) reports statistics for the
@@ -21,7 +21,7 @@ Only relevant when \code{extended = TRUE}. A missing score column is skipped
 with a warning.}
 }
 \value{
-A tibble with columns \code{level}, \code{count}, \code{percent}
+A tibble with columns \code{element}, \code{count}, \code{percent}
 (and score statistics when \code{extended = TRUE}), sorted by descending
 count.
 }
@@ -32,7 +32,7 @@ zero-length / whitespace-only strings are labelled \code{"(empty)"}.
 }
 \details{
 When \code{extended = TRUE}, score statistics (mean, median, mode, IQR,
-min, max, range, sd) are appended per level. A warning is issued because
+min, max, range, sd) are appended per element. A warning is issued because
 these statistics are aggregated across all other grouping variables and
 have limited biological interpretability. \code{scores} selects which score
 column(s) the statistics describe: the active score (default) or both

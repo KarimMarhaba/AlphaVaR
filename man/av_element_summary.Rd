@@ -22,7 +22,7 @@ av_element_summary(
 \arguments{
 \item{obj}{An \code{AlphaVarSet} object.}
 
-\item{element}{Character. The variable (metadata column) whose levels become the rows.}
+\item{element}{Character. The variable (metadata column) whose elements become the rows.}
 
 \item{balance_by}{Character or \code{NULL}. Passed to \code{av_summarize} and
 \code{av_calc_shift} to collapse track imbalance to one value per
@@ -49,7 +49,7 @@ a warning for \code{raw_score}).}
 \item{fdr_cutoff}{Numeric. BH-adjusted p-value cutoff for the significance
 flags (default 0.05).}
 
-\item{log2or_floor}{Numeric. Effect-size floor for \code{fisher_sig}: a level
+\item{log2or_floor}{Numeric. Effect-size floor for \code{fisher_sig}: an element
 is flagged only if \code{abs(fisher_log2OR) >= log2or_floor}. Default 1.0
 (a two-fold odds change), the conventional minimum meaningful enrichment.}
 
@@ -62,7 +62,7 @@ is flagged only if \code{abs(fisher_log2OR) >= log2or_floor}. Default 1.0
 and for \code{n_active} (default 0.95, top-5 percent rarity).}
 }
 \value{
-A tibble, one row per level of \code{element}, sorted by
+A tibble, one row per element of \code{element}, sorted by
 \code{max_abs_score} descending. The first column is named after
 \code{element}. Blocks (present per \code{tests}):
 \describe{
@@ -76,14 +76,14 @@ A tibble, one row per level of \code{element}, sorted by
 \item{shift}{\code{wilcox_median_diff}, \code{wilcox_r}, \code{wilcox_q},
 \code{wilcox_sig}.}
 \item{specificity}{\code{spec_tau}, \code{spec_n_active},
-\code{spec_top_level}.}
+\code{spec_top_element}.}
 }
-The descriptive block is the join spine, so levels dropped by a test
+The descriptive block is the join spine, so elements dropped by a test
 (NA score, or \code{n < min_n}) keep their row with \code{NA} in that block.
 }
 \description{
 Assembles, for one chosen variable (\code{element}), a single table with one
-row per level of that variable and every statistic the data can support for
+row per element of that variable and every statistic the data can support for
 it: descriptive aggregation, Fisher one-vs-rest enrichment, Wilcoxon
 one-vs-rest distributional shift, and optionally Tau specificity. It is the
 generic form of the retired \code{av_gene_impact_summary} and the retired
@@ -100,7 +100,7 @@ Magnitude (the descriptive block) and "stands out vs the rest" (the
 enrichment/shift blocks) are orthogonal: a high \code{max_abs_score} does not
 imply significance. The \code{*_sig} flags are effect-size gated, not
 p-value alone, because at thousands of tracks every q-value collapses toward
-zero. \code{spec_top_level} only hints where a level's signal concentrates; it
+zero. \code{spec_top_element} only hints where an element's signal concentrates; it
 is not a tested conditional contrast (use \code{av_compare_groups} for that).
 
 The Fisher block (\code{fisher_*}) is always track-level; only the Wilcoxon

@@ -82,7 +82,7 @@ Benjamini-Hochberg (BH/FDR) correction.
 }
 \details{
 This function implements the multi-group differential analysis engine for
-comparing variant effects across biological or technical dimensions.
+comparing variant effects across biological or technical variables.
 
 \strong{Statistical Strategy:}
 \itemize{

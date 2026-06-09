@@ -174,10 +174,10 @@ balanced median vs shift) changes the answer. Read tissue **within** the modalit
 activity.
 
 > **What Tau (`specificity`) tells you — and only this.** Tau [@yanai2005] is one number in [0, 1] computed for
-> each `per` unit over the levels of a chosen variable (`across`). **Tau = 0** → the effect is *uniform/equal*
-> across all levels (broad/pleiotropic); **Tau = 1** → it is *concentrated in a single level* (specific). It answers
+> each `per` unit over the elements of a chosen variable (`across`). **Tau = 0** → the effect is *uniform/equal*
+> across all elements (broad/pleiotropic); **Tau = 1** → it is *concentrated in a single element* (specific). It answers
 > exactly one question — *"how concentrated vs spread-out is this variant's signal across variable X?"* It does
-> **not** tell you *which* level (that is `top_level`) nor *how strong* the effect is (that is the magnitude). And
+> **not** tell you *which* element (that is `top_element`) nor *how strong* the effect is (that is the magnitude). And
 > it depends entirely on what you condition on: pooled across all modalities Tau is low (broad); within one
 > modality it can be high (specific).
 
@@ -246,7 +246,7 @@ and ranking by magnitude does **not** separate them — there ZNF384 ties TAL1 a
 # (a) gene_name route — per relevant tissue, which gene wins most often?
 gen <- av_subset(obj, output_type == "RNA_SEQ" & biosample_name %in% HEMA)
 gen <- av_calc_specificity(gen, per = "biosample_name", across = "gene_name")
-sort(table(gen$stats$specificity[["gene_name"]]$top_level), decreasing = TRUE)[1:5]
+sort(table(gen$stats$specificity[["gene_name"]]$top_element), decreasing = TRUE)[1:5]
 
 # (b) position-based — the direct Tier-1 call
 obj <- av_summarize_regulatory_impact(obj)

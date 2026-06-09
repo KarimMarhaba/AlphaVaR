@@ -91,27 +91,27 @@ av_theme_alpha <- function(base_size = 13, base_family = "sans", scale_factor = 
 
 #' Append "(n=N)" to discrete scale labels
 #'
-#' Builds the per-level "level (n=N)" labels used on grouping axes, colour /
+#' Builds the per-element "element (n=N)" labels used on grouping axes, colour /
 #' fill legends, and facet strips so every grouped plot reports the sample size
-#' behind each level. Returns a named vector so it matches by name in
+#' behind each element. Returns a named vector so it matches by name in
 #' \code{ggplot2::scale_*_discrete(labels = ...)} regardless of break order.
 #'
-#' @param levels Character vector of level names, in the desired label order.
-#' @param counts Named numeric vector of per-level counts. Names must cover
-#'   \code{levels}; a level absent from \code{counts} is labelled \code{n=0}.
-#' @param sep Separator between the level name and the count. Default
+#' @param elements Character vector of element names, in the desired label order.
+#' @param counts Named numeric vector of per-element counts. Names must cover
+#'   \code{elements}; an element absent from \code{counts} is labelled \code{n=0}.
+#' @param sep Separator between the element name and the count. Default
 #'   \code{" "}; pass \code{"\n"} for facet strips where vertical space is tight.
-#' @return A named character vector keyed by \code{levels}.
+#' @return A named character vector keyed by \code{elements}.
 #' @keywords internal
 #' @noRd
-.av_n_labels <- function(levels, counts, sep = " ") {
-  n <- counts[as.character(levels)]
+.av_n_labels <- function(elements, counts, sep = " ") {
+  n <- counts[as.character(elements)]
   n[is.na(n)] <- 0
   # trim = TRUE: format() otherwise pads every count to a common width, which
   # leaves stray leading spaces inside the "(n=...)" label.
   stats::setNames(
-    paste0(levels, sep, "(n=", format(as.integer(n), big.mark = ",", trim = TRUE), ")"),
-    levels
+    paste0(elements, sep, "(n=", format(as.integer(n), big.mark = ",", trim = TRUE), ")"),
+    elements
   )
 }
 

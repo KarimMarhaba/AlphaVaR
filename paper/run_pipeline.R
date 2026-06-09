@@ -55,7 +55,7 @@ summary_tbl <- obj$stats$summary[["variant_id"]]
 # (n_tissues already exists in the summary from av_summarize_regulatory_impact.)
 spec_bio <- obj$stats$specificity[["biosample_name"]]
 if (!is.null(spec_bio)) {
-  spec_bio <- spec_bio[, c("variant_id", "specificity", "top_level")]
+  spec_bio <- spec_bio[, c("variant_id", "specificity", "top_element")]
   names(spec_bio) <- c("variant_id", "specificity", "top_tissue")
   summary_tbl <- merge(summary_tbl, spec_bio, by = "variant_id", all.x = TRUE)
 }
@@ -174,7 +174,7 @@ for (sd in score_domains) {
 s2 <- dplyr::bind_rows(s2_rows)
 names(s2)[names(s2) == "specificity"] <- "tau"
 s2 <- s2[, c("output_type", "score_domain", "tau",
-             "top_level", "n_active", "n_levels")]
+             "top_element", "n_active", "n_elements")]
 s2 <- s2[order(s2$output_type,
                factor(s2$score_domain,
                       levels = c("quantile_score", "raw_score"))), ]

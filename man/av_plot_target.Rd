@@ -23,7 +23,7 @@ av_plot_target(
 
 \item{target_value}{Value to match against \code{target_col}. Default
 \code{TRUE} for logical columns; for character/factor columns supply the
-specific level (e.g., a gene symbol).}
+specific element (e.g., a gene symbol).}
 
 \item{style}{Character. One of "violin" (default), "ecdf", or "density".}
 

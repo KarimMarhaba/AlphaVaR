@@ -773,7 +773,7 @@ av_plot_annotation <- function(obj,
     )
   }
 
-  region_levels <- c("cds", "5utr", "3utr", "intron", "promoter", "intergenic")
+  region_elements <- c("cds", "5utr", "3utr", "intron", "promoter", "intergenic")
   region_labels <- c(
     "cds"         = "CDS (Exon)",
     "5utr"        = "5' UTR",
@@ -806,8 +806,8 @@ av_plot_annotation <- function(obj,
     dplyr::mutate(
       region_type = factor(
         .data[["region_type"]],
-        levels = region_levels,
-        labels = region_labels[region_levels]
+        levels = region_elements,
+        labels = region_labels[region_elements]
       )
     ) |>
     dplyr::count(.data[["region_type"]], name = "n_variants") |>

@@ -1,6 +1,6 @@
 # Tests for av_score_evidence()
 # TASK_EVIDENCE_REFACTOR: dual-method causal evidence scoring with
-# quantile-gatekeeper / raw-impact, multi-dimensional evidence
+# quantile-gatekeeper / raw-impact, multi-category evidence
 # classification, and idempotent merges.
 
 # ===========================================================================
@@ -93,13 +93,13 @@
   )
 
   # Tissue specificity now lives in its own slot; weighted scoring reads
-  # top_level from here (per av_calc_specificity(across = "biosample_name")).
+  # top_element from here (per av_calc_specificity(across = "biosample_name")).
   obj$stats$specificity <- list()
   obj$stats$specificity[["biosample_name"]] <- tibble::tibble(
     variant_id = c("var_TIER1", "var_TIER2"),
     specificity = c(0.02, 0.05),
-    n_levels = c(3L, 2L),
-    top_level = c("Brain", "Kidney")
+    n_elements = c(3L, 2L),
+    top_element = c("Brain", "Kidney")
   )
 
   obj
@@ -408,7 +408,7 @@ test_that("weighted mode correctly extracts biosample_type from top_tissue", {
 
 test_that("weighted mode falls back to default when biosample_type is NA", {
   obj <- .create_evidence_mock()
-  obj$stats$specificity[["biosample_name"]]$top_level[2] <- "UnknownTissue"
+  obj$stats$specificity[["biosample_name"]]$top_element[2] <- "UnknownTissue"
 
   res <- av_score_evidence(obj, method = "weighted", q_threshold = 0.95)
   tbl <- res$stats$summary[["variant_id"]]
@@ -618,7 +618,7 @@ test_that("av_score_evidence uses quantile_score gatekeeper even when raw_score 
 })
 
 # ===========================================================================
-# Multi-dimensional Evidence (TF / Histone)
+# Multi-Category Evidence (TF / Histone)
 # ===========================================================================
 
 test_that("supporting_tfs is populated from qualifying CHIP_TF tracks", {

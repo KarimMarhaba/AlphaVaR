@@ -85,7 +85,7 @@ av_plot_distribution(t3a, style = "boxplots", group_by = "biosample_name",
 ```{r t3b-tau}
 sig_q <- av_subset(obj, output_type %in% SIG, .description = "Signal-Modalitäten")   # nur die relevanten Modalitäten
 sig_q <- av_calc_specificity(sig_q, per = "output_type", across = "biosample_name", metric = "both")
-sig_q$stats$specificity[["biosample_name"]][, c("output_type", "specificity", "top_level")]
+sig_q$stats$specificity[["biosample_name"]][, c("output_type", "specificity", "top_element")]
 av_plot_specificity(sig_q, style = "tau", across = "biosample_name")   # Tau pro Signal-Modality → DNase oben
 ```
 *Beob.:* **DNASE führt (Tau 0.30) → hämatop. multipotenter Progenitor**, vor CHIP_TF (0.26); ATAC am wenigsten konzentriert (0.06). → datengetriebene **Kanal-Wahl: DNase** (am stärksten gewebekonzentriert unter den Signal-Modalitäten).
@@ -107,13 +107,13 @@ av_plot_distribution(t3c, style = "boxplots", group_by = "biosample_name",
 
 ```{r t3d-quantile}
 dnase_q <- av_calc_specificity(av_subset(obj, output_type == "DNASE"), across = "biosample_name", per = "variant_id", metric = "both")
-dnase_q$stats$specificity[["biosample_name"]][, c("variant_id", "specificity", "top_level")]
+dnase_q$stats$specificity[["biosample_name"]][, c("variant_id", "specificity", "top_element")]
 dnase_q <- av_summarize(dnase_q, group_by = "biosample_name")   # DNase-Gewebe-Rangfolge (quantile)
 dq <- dnase_q$stats$summary[["biosample_name"]]; dq <- dq[order(-dq$median_score), ]
 av_plot_distribution(dnase_q, style = "boxplots", group_by = "biosample_name",
                      filter_groups = head(dq$biosample_name, 10), abs_score = TRUE, orientation = "horizontal")
 ```
-*Beob.:* quantile, per Allel: Tau 0.33/0.37, `top_level` = **hämatop. multipotenter Progenitor** (T>C). **Der Boxplot zeigt es direkt:** auf dem quantile-Score ist der hämatopoetische multipotente Progenitor **#1** (median 0.945), CD34+ Progenitor #2 — die Top-10 sind durchweg blutbildend (kein Haut-Gewebe). → *Das* ist der Plot für „Progenitor hat die höchste DNase-Spezifität".
+*Beob.:* quantile, per Allel: Tau 0.33/0.37, `top_element` = **hämatop. multipotenter Progenitor** (T>C). **Der Boxplot zeigt es direkt:** auf dem quantile-Score ist der hämatopoetische multipotente Progenitor **#1** (median 0.945), CD34+ Progenitor #2 — die Top-10 sind durchweg blutbildend (kein Haut-Gewebe). → *Das* ist der Plot für „Progenitor hat die höchste DNase-Spezifität".
 *Quantile vs. raw:* anders als der raw-Boxplot (3d-raw, mit Haut/Linien gemischt) ist die **Rarität (quantile) sauber** — Magnitude ist physisch breit, Rarität konzentriert auf die blutbildende Linie.
 
 **Vergleich (welcher Scope am saubersten):** 3a/3c-Boxplot → erythroid, aber deskriptiv und Kompositions-/n-getrieben (nicht Spezifität); **3b-Tau** benennt DNase als Kanal; **3d-quantile** ist die belastbare Linien-Aussage (hämatop. Progenitor #1, Top-10 durchweg blutbildend, Tau 0.33). Fürs Paper: **3d-quantile** für die Linie + **3c-Boxplot** als Optik — Magnitude/raw nicht als Spezifitäts-Beweis. (Der raw-Scope 3d-raw mit Tau 0.84 ist entfallen — Magnitude-Boxplot war Haut/Linien-gemischt, raw-Tau auf der von der Funktion gewarnten Domäne.)
@@ -138,10 +138,10 @@ av_plot_distribution(tf, style = "boxplots", group_by = "transcription_factor",
 ```{r q4-specificity-per-tissue}
 gen <- av_subset(obj, output_type == "RNA_SEQ" & biosample_name %in% HEMA, .description = "RNA hema")
 gen <- av_calc_specificity(gen, per = "biosample_name", across = "gene_name", metric = "both")
-av_plot_specificity(gen, style = "top_level", across = "gene_name")   # Gewinner-Häufigkeit über die Gewebe
+av_plot_specificity(gen, style = "top_element", across = "gene_name")   # Gewinner-Häufigkeit über die Gewebe
 ```
 
-**Lesen (Paper/Poster):** Top-Gen je Gewebe **nach `max |quantile|`** (stärkster Einzeltrack des Gens im Gewebe; so definiert `av_calc_specificity` `top_level`) — **BCL11A führt mit 14 / 34 Geweben (41 %)**, vor den Nachbar-Pseudogenen (RPS12P3, RN7SL632P je 6).
+**Lesen (Paper/Poster):** Top-Gen je Gewebe **nach `max |quantile|`** (stärkster Einzeltrack des Gens im Gewebe; so definiert `av_calc_specificity` `top_element`) — **BCL11A führt mit 14 / 34 Geweben (41 %)**, vor den Nachbar-Pseudogenen (RPS12P3, RN7SL632P je 6).
 **Wichtig (Metrik):** das ist eine **Max**-Aussage. Nach **Mean/Median** führt BCL11A in **0** Geweben — sein Signal ist der *Peak* (stärkster Track), nicht der typische Wert. Konsistent mit „gepoolt nur #6 nach Median".
 **Wieso diese Analyse:** Gepoolt zieht der uniforme Median BCL11A hinter Nachbargene (#4–6). Die *per-Gewebe*-Sicht (`specificity(per=biosample)`) fragt „in wie vielen relevanten Geweben hat BCL11A den stärksten Track?" — und macht es als Ziel sichtbar, wie es die RNA-Ebene gepoolt verfehlt.
 

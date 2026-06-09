@@ -59,7 +59,7 @@
 #'
 #' @details
 #' This function implements the multi-group differential analysis engine for
-#' comparing variant effects across biological or technical dimensions.
+#' comparing variant effects across biological or technical variables.
 #'
 #' \strong{Statistical Strategy:}
 #' \itemize{
@@ -227,7 +227,7 @@ av_compare_groups <- function(obj, group_by, compare_by, abs_score = TRUE,
 
 #' Compare Against Reference: Many-to-One Differential Analysis
 #'
-#' Tests all other groups against a single reference level using pairwise
+#' Tests all other groups against a single reference element using pairwise
 #' Wilcoxon tests with Benjamini-Hochberg (BH) correction. This is the
 #' statistically appropriate approach for targeted biological hypotheses
 #' (e.g., "Is each region type enriched compared to intergenic?").
@@ -292,8 +292,8 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
 
   if (!reference_level %in% all_groups) {
     stop(paste(
-      "Reference level", sQuote(reference_level), "not found in column",
-      sQuote(group_by), ". Available levels:",
+      "Reference element", sQuote(reference_level), "not found in column",
+      sQuote(group_by), ". Available elements:",
       paste(sort(all_groups), collapse = ", ")
     ))
   }
@@ -613,28 +613,28 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
 
 #' One-vs-rest worker shared by av_compare_target and av_calc_shift
 #'
-#' Tests each level in \code{levels} against the pooled rest, applies BH across
-#' the kept levels, and optionally runs an omnibus. With \code{balance_by} the
-#' arms are collapsed to one balanced value per anchor unit \code{per} (two-step
+#' Tests each element in \code{elements} against the pooled rest, applies BH across
+#' the kept elements, and optionally runs an omnibus. With \code{balance_by} the
+#' arms are collapsed to one balanced value per unit \code{per} (two-step
 #' weighted mean over \code{balance_by}), removing track imbalance and
 #' pseudo-replication. The test model then depends on whether a \code{per} unit
-#' straddles several levels of \code{col}:
+#' straddles several elements of \code{col}:
 #' \itemize{
 #'   \item no straddle (e.g. is_HAR/gene_name): independent samples, so
-#'     Mann-Whitney per level + Kruskal-Wallis omnibus on the balanced units.
+#'     Mann-Whitney per element + Kruskal-Wallis omnibus on the balanced units.
 #'   \item straddle (e.g. output_type/biosample_name): the two arms come from
-#'     the same unit, so a paired Wilcoxon signed-rank per level + Friedman
+#'     the same unit, so a paired Wilcoxon signed-rank per element + Friedman
 #'     omnibus blocked by \code{per}.
 #' }
 #'
 #' @keywords internal
 #' @noRd
-.run_one_vs_rest <- function(obj, col, levels, abs_score, balance_by, min_n,
+.run_one_vs_rest <- function(obj, col, elements, abs_score, balance_by, min_n,
                              omnibus, per) {
   score_col <- get_sc(obj)
   v <- if (abs_score) abs(obj$data[[score_col]]) else obj$data[[score_col]]
 
-  base <- tibble::tibble(.level = obj$data[[col]], .val = v)
+  base <- tibble::tibble(.element = obj$data[[col]], .val = v)
   if (!is.null(balance_by)) {
     base$.unit <- obj$data[[per]]
     base$.balance <- obj$data[[balance_by]]
@@ -655,12 +655,12 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
     regime <- "unbalanced"
   } else {
     straddle <- nrow(base) > 0L &&
-      max(tapply(base$.level, base$.unit, function(x) length(unique(x)))) > 1L
+      max(tapply(base$.element, base$.unit, function(x) length(unique(x)))) > 1L
     regime <- if (straddle) "paired" else "balanced_indep"
   }
 
-  rows <- lapply(levels, function(lv) {
-    inside <- base$.level == lv
+  rows <- lapply(elements, function(lv) {
+    inside <- base$.element == lv
     if (regime == "unbalanced") {
       return(.one_vs_rest_wilcox(base$.val, inside, as.character(lv), min_n))
     }
@@ -675,7 +675,7 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
       .one_vs_rest_wilcox(agg$mean_score, agg$.arm == "in", as.character(lv), min_n)
     }
   })
-  names(rows) <- as.character(levels)
+  names(rows) <- as.character(elements)
   dropped <- names(rows)[vapply(rows, is.null, logical(1))]
   tidy <- dplyr::bind_rows(rows)
 
@@ -698,7 +698,7 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
 
   if (length(dropped) > 0L) {
     rlang::warn(sprintf(
-      "%d level(s) dropped (n < %d in one arm): %s", length(dropped), min_n,
+      "%d element(s) dropped (n < %d in one arm): %s", length(dropped), min_n,
       paste(utils::head(dropped, 5), collapse = ", ")
     ))
   }
@@ -711,16 +711,16 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
 
 #' Omnibus dispatch for the one-vs-rest worker
 #'
-#' Picks the omnibus that matches the per-level test model: Kruskal-Wallis on
+#' Picks the omnibus that matches the per-element test model: Kruskal-Wallis on
 #' track-level (unbalanced) or balanced per-unit values (balanced, no straddle),
-#' or Friedman blocked by the anchor unit (balanced, straddle). Effect size is
+#' or Friedman blocked by the unit (balanced, straddle). Effect size is
 #' epsilon-squared for KW and Kendall's W for Friedman.
 #'
 #' @keywords internal
 #' @noRd
 .run_one_vs_rest_omnibus <- function(base, regime, omnibus, balance_by, per) {
-  # A 3+ level omnibus only adds information beyond the per-level tests; with two
-  # levels it reduces to the single comparison already computed.
+  # A 3+ element omnibus only adds information beyond the per-element tests; with two
+  # elements it reduces to the single comparison already computed.
   min_omnibus_levels <- 3L
   omnibus_alpha <- 0.05
   out <- list(method = if (regime == "paired") "Wilcoxon signed-rank One-vs-Rest (BH)"
@@ -731,11 +731,11 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
 
   if (regime == "paired") {
     vl <- .balanced_unit_means(
-      tibble::tibble(.unit = base$.unit, .level = base$.level,
+      tibble::tibble(.unit = base$.unit, .element = base$.element,
                      .balance = base$.balance, .val = base$.val),
-      unit_col = c(".unit", ".level"), balance_col = ".balance", value_col = ".val"
+      unit_col = c(".unit", ".element"), balance_col = ".balance", value_col = ".val"
     )
-    wide <- tidyr::pivot_wider(vl, id_cols = ".unit", names_from = ".level",
+    wide <- tidyr::pivot_wider(vl, id_cols = ".unit", names_from = ".element",
                                values_from = "mean_score")
     m <- as.matrix(wide[, setdiff(names(wide), ".unit"), drop = FALSE])
     n_all <- nrow(m)
@@ -744,7 +744,7 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
     k <- ncol(m)
     if (n_all > n_blocks) {
       rlang::warn(sprintf(
-        "Friedman omnibus: dropped %d of %d '%s' units with incomplete level coverage.",
+        "Friedman omnibus: dropped %d of %d '%s' units with incomplete element coverage.",
         n_all - n_blocks, n_all, per
       ))
     }
@@ -767,14 +767,14 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
       unit_col = ".unit", balance_col = ".balance", value_col = ".val"
     )
     unit_vals <- dplyr::left_join(
-      unit_vals, dplyr::distinct(tibble::tibble(.unit = base$.unit, .level = base$.level)),
+      unit_vals, dplyr::distinct(tibble::tibble(.unit = base$.unit, .element = base$.element)),
       by = ".unit"
     )
     yv <- unit_vals$mean_score
-    gv <- unit_vals$.level
+    gv <- unit_vals$.element
   } else {
     yv <- base$.val
-    gv <- base$.level
+    gv <- base$.element
   }
 
   if (length(unique(gv)) >= min_omnibus_levels) {
@@ -789,7 +789,7 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
     if (!is.na(out$global_p) && out$global_p >= omnibus_alpha) {
       rlang::warn(sprintf(paste0(
         "Kruskal-Wallis omnibus is not significant (p = %.3g). ",
-        "Per-level results follow but should be interpreted with caution."
+        "Per-element results follow but should be interpreted with caution."
       ), out$global_p))
     }
   }
@@ -797,33 +797,33 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
 }
 
 
-#' Compare One Level vs Rest (Distributional One-vs-Rest Wilcoxon)
+#' Compare One Element vs Rest (Distributional One-vs-Rest Wilcoxon)
 #'
-#' Tests whether the score distribution of a single target level differs from
+#' Tests whether the score distribution of a single target element differs from
 #' the pooled background (everything else) via a two-sided Wilcoxon rank-sum
 #' test. Target membership is a logical column (e.g. \code{is_HAR}, the whole
 #' column is the target) or a value on a categorical column (e.g.
 #' \code{gene_name == "FOXP2"}, that value vs every other). This is the
-#' single-level case of \code{\link{av_calc_shift}}, which sweeps every level
+#' single-element case of \code{\link{av_calc_shift}}, which sweeps every element
 #' of a column; both share one engine, so a single \code{av_calc_shift} row
 #' equals the matching \code{av_compare_target} call.
 #'
 #' @param obj An \code{AlphaVarSet} object.
-#' @param target_col Character. Column that defines the target level.
+#' @param target_col Character. Column that defines the target element.
 #' @param target_value Value to treat as the target. Default \code{TRUE}
-#'   (logical columns); for categorical columns supply the specific level.
+#'   (logical columns); for categorical columns supply the specific element.
 #' @param abs_score Logical. If TRUE (default), uses absolute scores.
 #' @param balance_by Character or NULL. When set, collapses each arm to one
-#'   balanced value per anchor unit \code{per} (two-step weighted mean over
-#'   \code{balance_by}) before testing, so an over-represented track dimension
+#'   balanced value per unit \code{per} (two-step weighted mean over
+#'   \code{balance_by}) before testing, so an over-represented track variable
 #'   (e.g. \code{output_type}) cannot dominate. Must differ from \code{per} and
 #'   \code{target_col}.
-#' @param per Character. Anchor (replication) unit for \code{balance_by};
-#'   default \code{"variant_id"}. The \code{(per, across)} anchor dimension of
-#'   the framework. When a \code{per} unit straddles several levels of
+#' @param per Character. Unit (replication) unit for \code{balance_by};
+#'   default \code{"variant_id"}. The \code{(per, across)} unit variable of
+#'   the framework. When a \code{per} unit straddles several elements of
 #'   \code{target_col} (a per-track column), the test becomes a paired Wilcoxon
 #'   signed-rank blocked by \code{per}. Ignored when \code{balance_by} is NULL.
-#' @param min_n Minimum n per arm (default 5). Levels below it are dropped.
+#' @param min_n Minimum n per arm (default 5). Elements below it are dropped.
 #'
 #' @return The updated \code{AlphaVarSet} with results at
 #'   \code{obj$stats$comparisons[[<key>]]}: \code{<key>} is
@@ -837,7 +837,7 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
 #'   \code{significance_stars}. The list also carries \code{global_effect} /
 #'   \code{global_effect_type} for the omnibus.
 #'
-#' @seealso \code{\link{av_calc_shift}} for the all-level sweep.
+#' @seealso \code{\link{av_calc_shift}} for the all-element sweep.
 #' @export
 #' @examples
 #' \dontrun{
@@ -865,21 +865,21 @@ av_compare_target <- function(obj, target_col, target_value = TRUE, abs_score = 
 
   col_vec <- obj$data[[target_col]]
   if (is.logical(col_vec)) {
-    level <- TRUE
+    element <- TRUE
     key <- paste0(target_col, "_vs_rest")
   } else {
     if (!target_value %in% unique(col_vec)) {
       stop("target_value '", target_value, "' not found in column '",
            target_col, "'.")
     }
-    level <- target_value
+    element <- target_value
     key <- paste0(target_col, "=", target_value)
   }
 
-  res <- .run_one_vs_rest(obj, target_col, levels = level, abs_score = abs_score,
+  res <- .run_one_vs_rest(obj, target_col, elements = element, abs_score = abs_score,
                           balance_by = balance_by, min_n = min_n, omnibus = FALSE,
                           per = per)
-  # Label the logical level by the column, not the literal "TRUE".
+  # Label the logical element by the column, not the literal "TRUE".
   if (is.logical(col_vec)) {
     if (nrow(res$results_tidy) > 0L) res$results_tidy$group <- target_col
     res$dropped_groups[res$dropped_groups == "TRUE"] <- target_col
@@ -903,29 +903,29 @@ av_compare_target <- function(obj, target_col, target_value = TRUE, abs_score = 
 }
 
 
-#' Score Shift Sweep: Every Level vs Rest (One-vs-Rest Wilcoxon)
+#' Score Shift Sweep: Every Element vs Rest (One-vs-Rest Wilcoxon)
 #'
-#' Sweeps every level of \code{group_by}, testing each level's score
-#' distribution against the pooled rest (the all-level generalization of
+#' Sweeps every element of \code{group_by}, testing each element's score
+#' distribution against the pooled rest (the all-element generalization of
 #' \code{\link{av_compare_target}}). Reports a tidy table ranked by shift, with
-#' BH correction across levels and, for >= 3 levels, a Kruskal-Wallis omnibus.
-#' One-vs-rest is a marginal screen ("which level stands out vs the baseline?");
+#' BH correction across elements and, for >= 3 elements, a Kruskal-Wallis omnibus.
+#' One-vs-rest is a marginal screen ("which element stands out vs the baseline?");
 #' for a specific pairwise contrast use \code{\link{av_compare_groups}}.
 #'
 #' @param obj An \code{AlphaVarSet} object.
-#' @param group_by Character. Column whose levels are swept (default
+#' @param group_by Character. Column whose elements are swept (default
 #'   \code{"output_type"}).
 #' @param abs_score Logical. If TRUE (default), uses absolute scores.
 #' @param omnibus Logical. If TRUE (default), adds a Kruskal-Wallis omnibus
-#'   across all levels when there are >= 3 of them.
-#' @param min_n Minimum n per arm (default 5). Levels below it are dropped.
+#'   across all elements when there are >= 3 of them.
+#' @param min_n Minimum n per arm (default 5). Elements below it are dropped.
 #' @param balance_by Character or NULL. When set, collapses each arm to one
-#'   balanced value per anchor unit \code{per} (two-step weighted mean over
-#'   \code{balance_by}) before each level's test. Must differ from \code{per}
+#'   balanced value per unit \code{per} (two-step weighted mean over
+#'   \code{balance_by}) before each element's test. Must differ from \code{per}
 #'   and \code{group_by}.
-#' @param per Character. Anchor (replication) unit for \code{balance_by};
+#' @param per Character. Unit (replication) unit for \code{balance_by};
 #'   default \code{"variant_id"}. When a \code{per} unit straddles several
-#'   levels of \code{group_by} (a per-track column), the sweep uses paired
+#'   elements of \code{group_by} (a per-track column), the sweep uses paired
 #'   Wilcoxon signed-rank tests plus a Friedman omnibus blocked by \code{per};
 #'   otherwise Mann-Whitney plus a balanced Kruskal-Wallis omnibus. Ignored when
 #'   \code{balance_by} is NULL.
@@ -935,10 +935,10 @@ av_compare_target <- function(obj, target_col, target_value = TRUE, abs_score = 
 #'   \code{method}, \code{global_p} (Kruskal-Wallis or Friedman p, or
 #'   \code{NA_real_} when no omnibus), \code{global_effect} /
 #'   \code{global_effect_type} (epsilon-squared or Kendall's W),
-#'   \code{results_tidy} (one row per kept level, schema as in
+#'   \code{results_tidy} (one row per kept element, schema as in
 #'   \code{\link{av_compare_target}}), \code{params}, \code{dropped_groups}.
 #'
-#' @seealso \code{\link{av_compare_target}} for a single level.
+#' @seealso \code{\link{av_compare_target}} for a single element.
 #' @export
 #' @examples
 #' \dontrun{
@@ -965,13 +965,13 @@ av_calc_shift <- function(obj, group_by = "output_type", abs_score = TRUE,
     }
   }
 
-  levels <- as.character(sort(unique(obj$data[[group_by]])))
-  if (nrow(obj$data) > 0L && length(levels) < 2L) {
-    stop("Column '", group_by, "' must contain at least 2 levels for a sweep. Found: ",
-         length(levels), ".")
+  elements <- as.character(sort(unique(obj$data[[group_by]])))
+  if (nrow(obj$data) > 0L && length(elements) < 2L) {
+    stop("Column '", group_by, "' must contain at least 2 elements for a sweep. Found: ",
+         length(elements), ".")
   }
 
-  res <- .run_one_vs_rest(obj, group_by, levels = levels, abs_score = abs_score,
+  res <- .run_one_vs_rest(obj, group_by, elements = elements, abs_score = abs_score,
                           balance_by = balance_by, min_n = min_n, omnibus = omnibus,
                           per = per)
 

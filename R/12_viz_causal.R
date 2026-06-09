@@ -6,16 +6,16 @@
 #' \describe{
 #'   \item{\code{"impact"}}{(default) Scatter of each variant's maximum absolute
 #'     regulatory impact against its specificity (Tau, Yanai et al. 2005),
-#'     coloured by evidence tier. High Tau marks a level-selective effect, low
+#'     coloured by evidence tier. High Tau marks an element-selective effect, low
 #'     Tau a broad one. Additionally needs the evidence summary
 #'     (\code{\link{av_summarize}} +
 #'     \code{\link{av_score_evidence}}).}
-#'   \item{\code{"tau"}}{Bars of Tau per anchor element (the \code{per} unit of
+#'   \item{\code{"tau"}}{Bars of Tau per unit (the \code{per} unit of
 #'     \code{\link{av_calc_specificity}}), sorted. Shows how concentrated each
-#'     anchor is across the \code{across} dimension. Reads only the specificity
+#'     unit is across the \code{across} variable. Reads only the specificity
 #'     slot, so it works for any \code{(per, across)} pair.}
-#'   \item{\code{"top_level"}}{Frequency of the winning \code{across} level over
-#'     all anchors (plurality / mode): in how many anchors is each level the
+#'   \item{\code{"top_element"}}{Frequency of the winning \code{across} element over
+#'     all units (plurality / mode): in how many units is each element the
 #'     strongest? A descriptive consensus summary that complements \code{"tau"}.}
 #' }
 #'
@@ -24,8 +24,8 @@
 #'   \code{obj$stats$summary[["variant_id"]]} (columns \code{max_abs_score},
 #'   \code{evidence_tier}, \code{target_gene}, \code{alphavar_index}).
 #' @param style One of \code{"impact"} (default), \code{"tau"}, or
-#'   \code{"top_level"}. See Description.
-#' @param across Name of the specificity dimension to plot. Default
+#'   \code{"top_element"}. See Description.
+#' @param across Name of the specificity variable to plot. Default
 #'   \code{"biosample_name"} (tissue); must match an \code{across} passed to
 #'   \code{\link{av_calc_specificity}}.
 #' @param show_labels Logical. \code{style = "impact"} only: label the top
@@ -60,7 +60,7 @@
 #'
 #' # Tau per variant, and the most frequently dominant tissue:
 #' av_plot_specificity(obj, style = "tau")
-#' av_plot_specificity(obj, style = "top_level")
+#' av_plot_specificity(obj, style = "top_element")
 #'
 #' # Generic over any (per, across):
 #' obj <- av_calc_specificity(obj, per = "output_type", across = "biosample_name")
@@ -72,7 +72,7 @@
 #' av_plot_specificity(obj, style = "impact")
 #' }
 av_plot_specificity <- function(obj,
-                                style        = c("impact", "tau", "top_level"),
+                                style        = c("impact", "tau", "top_element"),
                                 across       = "biosample_name",
                                 show_labels  = TRUE,
                                 label_top_n  = 5L,
@@ -88,7 +88,7 @@ av_plot_specificity <- function(obj,
     impact    = .av_spec_impact(obj, across, show_labels, label_top_n,
                                 point_alpha, point_size),
     tau       = .av_spec_tau(obj, across, top_n, orientation),
-    top_level = .av_spec_top_level(obj, across, top_n, orientation)
+    top_element = .av_spec_top_element(obj, across, top_n, orientation)
   )
 }
 
@@ -215,7 +215,7 @@ av_plot_specificity <- function(obj,
     )
   }
 
-  # The first column of the specificity table is literally the `per` anchor.
+  # The first column of the specificity table is literally the `per` unit.
   per <- names(spec_tbl)[1]
 
   n_before <- nrow(spec_tbl)
@@ -227,7 +227,7 @@ av_plot_specificity <- function(obj,
   }
   if (n_after < n_before) {
     rlang::warn(sprintf(
-      "Dropped %d of %d %s with NA specificity (single-level anchors).",
+      "Dropped %d of %d %s with NA specificity (single-element units).",
       n_before - n_after, n_before, per
     ))
   }
@@ -243,7 +243,7 @@ av_plot_specificity <- function(obj,
     ))
   }
 
-  n_lab <- stats::setNames(plot_df[["n_levels"]], plot_df[[per]])
+  n_lab <- stats::setNames(plot_df[["n_elements"]], plot_df[[per]])
   # Ascending factor order places the highest Tau at the top of a horizontal bar.
   plot_df[[per]] <- factor(
     plot_df[[per]], levels = plot_df[[per]][order(plot_df[["specificity"]])]
@@ -276,9 +276,9 @@ av_plot_specificity <- function(obj,
 }
 
 #' @noRd
-.av_spec_top_level <- function(obj, across, top_n, orientation) {
+.av_spec_top_element <- function(obj, across, top_n, orientation) {
   spec_tbl <- obj$stats$specificity[[across]]
-  if (is.null(spec_tbl) || !"top_level" %in% names(spec_tbl)) {
+  if (is.null(spec_tbl) || !"top_element" %in% names(spec_tbl)) {
     stop(
       "Specificity table for '", across, "' not found. ",
       "Run av_calc_specificity(obj, across = '", across, "') first.",
@@ -288,15 +288,15 @@ av_plot_specificity <- function(obj,
 
   per <- names(spec_tbl)[1]
 
-  winners <- spec_tbl[["top_level"]]
+  winners <- spec_tbl[["top_element"]]
   winners <- winners[!is.na(winners)]
   if (length(winners) == 0) {
-    stop("No ", per, " with a defined top_level.", call. = FALSE)
+    stop("No ", per, " with a defined top_element.", call. = FALSE)
   }
 
   tab <- table(winners)
   counts <- dplyr::tibble(
-    top_level = names(tab),
+    top_element = names(tab),
     n_anchors = as.integer(tab)
   )
   n_total <- sum(counts[["n_anchors"]])
@@ -307,20 +307,20 @@ av_plot_specificity <- function(obj,
   )
   if (n_eligible > nrow(counts)) {
     message(sprintf(
-      "Showing top %d of %d %s levels by win frequency.",
+      "Showing top %d of %d %s elements by win frequency.",
       nrow(counts), n_eligible, across
     ))
   }
 
   counts[["pct"]] <- counts[["n_anchors"]] / n_total * 100
-  counts[["top_level"]] <- factor(
-    counts[["top_level"]],
-    levels = counts[["top_level"]][order(counts[["n_anchors"]])]
+  counts[["top_element"]] <- factor(
+    counts[["top_element"]],
+    levels = counts[["top_element"]][order(counts[["n_anchors"]])]
   )
 
   score_mode <- if (identical(get_sc(obj), "raw_score")) "Raw Score" else "Quantile Score"
   subtitle_txt <- if (n_eligible > nrow(counts)) {
-    sprintf("Showing top %d of %d levels | N = %s %s",
+    sprintf("Showing top %d of %d elements | N = %s %s",
             nrow(counts), n_eligible, scales::comma(n_total), per)
   } else {
     sprintf("N = %s %s", scales::comma(n_total), per)
@@ -328,7 +328,7 @@ av_plot_specificity <- function(obj,
 
   p <- ggplot2::ggplot(
     counts,
-    ggplot2::aes(x = .data[["n_anchors"]], y = .data[["top_level"]])
+    ggplot2::aes(x = .data[["n_anchors"]], y = .data[["top_element"]])
   ) +
     ggplot2::geom_col(width = 0.7, fill = "#34495E") +
     ggplot2::geom_text(
@@ -341,11 +341,11 @@ av_plot_specificity <- function(obj,
       expand = ggplot2::expansion(mult = c(0, 0.15))
     ) +
     ggplot2::labs(
-      x        = "Number of anchors won",
+      x        = "Number of units won",
       y        = NULL,
-      title    = sprintf("Dominant %s across anchors", across),
+      title    = sprintf("Dominant %s across units", across),
       subtitle = subtitle_txt,
-      caption  = paste0("Winner = highest-scoring level per anchor | Score: ", score_mode)
+      caption  = paste0("Winner = highest-scoring element per unit | Score: ", score_mode)
     ) +
     av_theme_alpha() +
     ggplot2::theme(panel.grid.major.y = ggplot2::element_blank())

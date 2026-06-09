@@ -46,7 +46,7 @@ active_score <- params$obj$meta$active_score %||% "quantile_score"
 score_label <- if (active_score == "raw_score") "Raw (Directional)" else "Quantile"
 cat(paste0('<p><strong>Score Mode:</strong> ', score_label, ' (<code>', active_score, '</code>)</p>\n'))
 
-# Data dimensions
+# Data summary
 cat(paste0('<p><strong>Data:</strong> ', format(nrow(params$obj$data), big.mark = ","), ' entries | ',
            dplyr::n_distinct(params$obj$data$variant_id), ' unique variants</p>\n'))
 

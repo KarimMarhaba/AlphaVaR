@@ -6,7 +6,7 @@
 \usage{
 av_plot_specificity(
   obj,
-  style = c("impact", "tau", "top_level"),
+  style = c("impact", "tau", "top_element"),
   across = "biosample_name",
   show_labels = TRUE,
   label_top_n = 5L,
@@ -23,9 +23,9 @@ populated. \code{style = "impact"} additionally needs
 \code{evidence_tier}, \code{target_gene}, \code{alphavar_index}).}
 
 \item{style}{One of \code{"impact"} (default), \code{"tau"}, or
-\code{"top_level"}. See Description.}
+\code{"top_element"}. See Description.}
 
-\item{across}{Name of the specificity dimension to plot. Default
+\item{across}{Name of the specificity variable to plot. Default
 \code{"biosample_name"} (tissue); must match an \code{across} passed to
 \code{\link{av_calc_specificity}}.}
 
@@ -57,22 +57,22 @@ selected with \code{style}:
 \describe{
 \item{\code{"impact"}}{(default) Scatter of each variant's maximum absolute
 regulatory impact against its specificity (Tau, Yanai et al. 2005),
-coloured by evidence tier. High Tau marks a level-selective effect, low
+coloured by evidence tier. High Tau marks an element-selective effect, low
 Tau a broad one. Additionally needs the evidence summary
 (\code{\link{av_summarize}} +
 \code{\link{av_score_evidence}}).}
-\item{\code{"tau"}}{Bars of Tau per anchor element (the \code{per} unit of
+\item{\code{"tau"}}{Bars of Tau per unit (the \code{per} unit of
 \code{\link{av_calc_specificity}}), sorted. Shows how concentrated each
-anchor is across the \code{across} dimension. Reads only the specificity
+unit is across the \code{across} variable. Reads only the specificity
 slot, so it works for any \code{(per, across)} pair.}
-\item{\code{"top_level"}}{Frequency of the winning \code{across} level over
-all anchors (plurality / mode): in how many anchors is each level the
+\item{\code{"top_element"}}{Frequency of the winning \code{across} element over
+all units (plurality / mode): in how many units is each element the
 strongest? A descriptive consensus summary that complements \code{"tau"}.}
 }
 }
 \section{Interpretation}{
 
-In the impact scatter, variants in the upper-right quadrant (high impact, high specificity) have strong, level-selective regulatory effects, prime candidates for context-specific causal variants; the upper-left (high impact, low specificity) shows broad effects spread across levels. Green points (Tier 1) have direct gene-score evidence, red points (Tier 2) rely on proximity-based target-gene assignment. In the tau bars, tall bars are anchors whose signal is restricted to few levels. In top_level, the longest bar is the level that dominates most anchors; a flat profile means no single level dominates.
+In the impact scatter, variants in the upper-right quadrant (high impact, high specificity) have strong, element-selective regulatory effects, prime candidates for context-specific causal variants; the upper-left (high impact, low specificity) shows broad effects spread across elements. Green points (Tier 1) have direct gene-score evidence, red points (Tier 2) rely on proximity-based target-gene assignment. In the tau bars, tall bars are units whose signal is restricted to few elements. In top_element, the longest bar is the element that dominates most units; a flat profile means no single element dominates.
 }
 
 \examples{
@@ -83,7 +83,7 @@ obj <- av_calc_specificity(obj, across = "biosample_name")
 
 # Tau per variant, and the most frequently dominant tissue:
 av_plot_specificity(obj, style = "tau")
-av_plot_specificity(obj, style = "top_level")
+av_plot_specificity(obj, style = "top_element")
 
 # Generic over any (per, across):
 obj <- av_calc_specificity(obj, per = "output_type", across = "biosample_name")

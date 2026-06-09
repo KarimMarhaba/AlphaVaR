@@ -97,7 +97,7 @@ not generalize.
 
 ### Type A — Inferential: Localization
 
-**Question:** For a given `per`, which levels of `across` carry
+**Question:** For a given `per`, which elements of `across` carry
 significantly higher/lower scores than the background?
 
 **Statistical approach:** rank-based, non-parametric.
@@ -123,32 +123,32 @@ inherently 2-variable.
 ### Type B — Descriptive: Specificity
 
 **Question:** For a given `per`, how concentrated is the score distribution
-across the levels of `across`?
+across the elements of `across`?
 
 **Statistical approach:** distribution concentration. Both metrics operate on a
-per-level **magnitude** = max(|score|) within each level of `across`, which is
+per-element **magnitude** = max(|score|) within each element of `across`, which is
 non-negative by construction regardless of the active score's sign.
 
 - **Tau (τ) — Yanai et al. 2005, *Bioinformatics*:**
-  $$\tau = \frac{\sum_{i=1}^{N} (1 - \hat{x}_i)}{N-1}, \quad \text{where} \; \hat{x}_i = \frac{x_i}{\max_j x_j}, \; x_i = \max(|\text{score}|) \text{ in level } i \text{ of across}$$
+  $$\tau = \frac{\sum_{i=1}^{N} (1 - \hat{x}_i)}{N-1}, \quad \text{where} \; \hat{x}_i = \frac{x_i}{\max_j x_j}, \; x_i = \max(|\text{score}|) 	ext{ in element } i \text{ of across}$$
   - Range: $\tau \in [0, 1]$
-  - $\tau → 0$: effect uniform across all levels (poly-)
-  - $\tau → 1$: effect concentrated on one level (uni-)
+  - $\tau → 0$: effect uniform across all elements (poly-)
+  - $\tau → 1$: effect concentrated on one element (uni-)
   - **Why Tau, not CV** (the metric it replaced): the choice is *not* about sign —
-    the old CV also operated on max(|score|) per level, so both are well-defined on
+    the old CV also operated on max(|score|) per element, so both are well-defined on
     non-negative input. Tau is preferred because it is **bounded to [0, 1]
     independent of N**, whereas CV's maximum is $\sqrt{N-1}$ (≈ 27 for 714
     biosamples) — so CV is **not comparable across variants or variables with
-    different level counts**. Tau is also **directly interpretable** as a
+    different element counts**. Tau is also **directly interpretable** as a
     specificity index and is the **established literature standard** for
     tissue/expression specificity.
   - Intended on `quantile_score` (a comparable rarity rank across modalities). On
-    `raw_score` the per-level max mixes incomparable magnitude scales across
+    `raw_score` the per-element max mixes incomparable magnitude scales across
     modalities, so the code emits a warning.
 
-- **n_active:** Count of levels of `across` whose magnitude max(|score|) reaches a
+- **n_active:** Count of elements of `across` whose magnitude max(|score|) reaches a
   threshold (e.g., $\geq 0.95$ on `quantile_score`, the package-wide top-5% rarity
-  tail). Discrete companion to Tau: how many levels carry a strong signal?
+  tail). Discrete companion to Tau: how many elements carry a strong signal?
 
 **(per, across) examples:**
 
@@ -184,7 +184,7 @@ collapses back into Types A and B, or steps outside AlphaGenome's scope:
 
 | Question | Why it does not need a new Type-C generalization |
 |---|---|
-| "Which tissue is most likely the causal tissue?" | AlphaGenome predicts *where* the variant acts epigenomically, not which tissue mediates the phenotype. Phenotype-tissue inference requires external resources (GTEx eQTLs, FUMA/MAGMA). "Rank by aggregated effect magnitude" reduces to Type A enrichment / Type B `top_level`. |
+| "Which tissue is most likely the causal tissue?" | AlphaGenome predicts *where* the variant acts epigenomically, not which tissue mediates the phenotype. Phenotype-tissue inference requires external resources (GTEx eQTLs, FUMA/MAGMA). "Rank by aggregated effect magnitude" reduces to Type A enrichment / Type B `top_element`. |
 | "Which modality is most likely the causal mechanism?" | Same asymmetry: AlphaGenome localizes the effect, the causal-mechanism claim needs phenotype-mechanism knowledge. The localization question is already a Type A. |
 | "Which TF is most likely disrupted?" | Type A enrichment over `transcription_factor` (after CHIP_TF subset) is the right answer; no separate aggregator needed. |
 | "Which gene is the most credible target?" | `av_element_summary(element = "gene_name")` (per-gene `av_summarize` + Fisher/Wilcoxon one-vs-rest) already answers this; it is a per-element ranking, useful but not a full Type-C analogue. |
@@ -352,10 +352,10 @@ scope.
 | Gap | Current | Proposed | Rationale |
 |---|---|---|---|
 | Type B (specificity) is limited | ~~`av_calc_pleiotropy()` hardcoded to `tissue_col="biosample_name"`~~ | **Done:** `av_calc_specificity(across = <variable>)` | All metadata columns deserve specificity analysis (modality, TF, gene), not just tissue |
-| CV is a poor specificity index | ~~CV used for pleiotropy~~ | **Done:** Tau (Yanai 2005) + n_active | Tau is bounded [0,1], interpretable, mean-insensitive, literature-standard; CV is unbounded and explodes near zero mean. (Not a sign issue: both operate on max(\|score\|) per level.) |
+| CV is a poor specificity index | ~~CV used for pleiotropy~~ | **Done:** Tau (Yanai 2005) + n_active | Tau is bounded [0,1], interpretable, mean-insensitive, literature-standard; CV is unbounded and explodes near zero mean. (Not a sign issue: both operate on max(\|score\|) per element.) |
 | `per` parameter hardcoded to variant | ~~`av_calc_specificity` implicitly fixed `per = variant_id`; biosample special-case summary merge~~ | **Done (2026-05-28):** `av_calc_specificity(per, across)` — explicit `per` parameter; biosample special case removed; output table keyed by `per`. All consumers (`av_score_evidence`, `av_plot_pleiotropy_impact`, `paper/run_pipeline.R`, `inst/rmd/report_master.Rmd`, `inst/shiny/AlphaVaR/app.R`) already read from `$stats$specificity[[across]]` and required no changes. Backward compat verified: default `per = "variant_id"` reproduces pre-refactor Tau exactly. | Type B is now fully parametrized over both `per` and `across`. **Empirical finding from BCL11A smoke test**: per-modality Tau does *not* expose the expected erythroid signal — even within ATAC alone, tissue Tau is low (0.043) and the top tissue is "sciatic nerve". This is a methodologically important confirmation that erythroid selectivity for rs1427407 is captured by *enrichment* (Type A, Panel B), not by *concentration* (Type B). |
 | Limit of Type C: it is variant-specific by design | `av_score_evidence` (`across = variant_id`) + `av_element_summary(element = "gene_name")` (a per-element aggregator over `av_summarize` + one-vs-rest tests) | **Not a gap to close.** Generalizing Type C to tissues, modalities, or TFs either reduces to Types A/B (which already answer it) or steps outside AlphaGenome's epigenomic-localization scope into phenotype-tissue or phenotype-mechanism inference, which requires external resources (GTEx eQTLs, FUMA/MAGMA). The paper should state this scope boundary explicitly | Honest scope, not feature debt |
-| Type A exploration is manual | `av_compare_groups()` requires repeated calls to scan all variable pairs | `av_scan_variables(dimensions = [...])` automates pairwise & comparative scans | Portfolio overview for exploratory analysis |
+| Type A exploration is manual | `av_compare_groups()` requires repeated calls to scan all variable pairs | `av_scan_variables(variables = [...])` automates pairwise & comparative scans | Portfolio overview for exploratory analysis |
 | Application note lacks framework | Paper describes functions layer-by-layer | Reorganize intro/methods around the 3-operation × (per, across) framework + zoom hierarchy | Clearer biological logic; simpler for readers to map questions → functions |
 | Gene_name treated as universal | Code assumes `gene_name` works like `output_type` | Explicit guidance: `gene_name` requires `av_subset(output_type ∈ {RNA, SPLICE})` first | Prevents silent errors from NAs |
 

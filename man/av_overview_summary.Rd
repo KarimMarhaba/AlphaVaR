@@ -12,12 +12,12 @@ av_overview_summary(obj, extra_cols = NULL, balance_by = NULL)
 \item{extra_cols}{Character vector of additional column names (internal
 names as they exist in \code{obj$data}) to include in the summary.}
 
-\item{balance_by}{Character or \code{NULL}. Dimension to balance the score
+\item{balance_by}{Character or \code{NULL}. Variable to balance the score
 statistics over (e.g. \code{"output_type"}). When \code{NULL} (default),
 \code{mean_score} and \code{median_score} are computed over all rows, which
 weights each modality by its track count (\code{CHIP_HISTONE} contributes
 far more rows than \code{CAGE}). When set, a two-step aggregation (within
-each level, then across levels) gives every level equal weight. Must differ
+each element, then across elements) gives every element equal weight. Must differ
 from the active score column.}
 }
 \value{
@@ -30,7 +30,7 @@ An object of class \code{AlphaVarOverview}, a named list with:
 \code{balance_by} is set).}
 \item{\code{$median_score}}{Median of the active score column (balanced if
 \code{balance_by} is set).}
-\item{\code{$balance_by}}{The balancing dimension, or \code{NULL} when the
+\item{\code{$balance_by}}{The balancing variable, or \code{NULL} when the
 statistics are unbalanced.}
 \item{\code{$breakdowns}}{Named list, initially empty. Populate with
 \code{av_overview_breakdown()} results for reuse in reports or Shiny.}

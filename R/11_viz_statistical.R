@@ -62,7 +62,7 @@
 
 #' Factor-order group_var by score median
 #'
-#' Orders levels with `forcats::fct_reorder()` by the median of `val_col`.
+#' Orders elements with `forcats::fct_reorder()` by the median of `val_col`.
 #'
 #' @keywords internal
 #' @noRd
@@ -582,7 +582,7 @@ av_plot_comparison <- function(obj, label_top_n = 10,
 #' @param target_col Character. Column name defining target membership.
 #' @param target_value Value to match against \code{target_col}. Default
 #'   \code{TRUE} for logical columns; for character/factor columns supply the
-#'   specific level (e.g., a gene symbol).
+#'   specific element (e.g., a gene symbol).
 #' @param style Character. One of "violin" (default), "ecdf", or "density".
 #' @param abs_score Logical. If TRUE (default), uses absolute scores.
 #' @param show_pvalue Logical. If TRUE (default), displays the cached p-value.
@@ -687,7 +687,7 @@ av_plot_target <- function(obj, target_col, target_value = TRUE,
     n_in    <- rc_row$n_group[1]
     n_out   <- rc_row$n_rest[1]
   } else {
-    # Comparison ran but the level was dropped (n < min_n): plot the
+    # Comparison ran but the element was dropped (n < min_n): plot the
     # distributions without an inferential annotation.
     p_val   <- NA_real_
     med_in  <- NA_real_

@@ -124,7 +124,7 @@ The first layer *localises* a variant's effect — testing where the
 signal stands out from the background across whichever biological
 variable is of interest (modality, tissue, transcription factor,
 histone mark, or target gene). The second measures *specificity* —
-how concentrated that signal is on a single level versus spread across
+how concentrated that signal is on a single element versus spread across
 many. Both layers share the same machinery, so the question "which
 tissue is significant?" and "which transcription factor is
 significant?" are answered by one call with a different argument. The
@@ -172,11 +172,11 @@ alongside the result table, so the configuration that produced any
 entry is recoverable from `obj$stats`.
 
 **Specificity.** The specificity layer asks the complementary question:
-given a variable, how concentrated is the signal on a single level
+given a variable, how concentrated is the signal on a single element
 versus spread across many? It computes the Tau index of Yanai et al.
 [@yanai2005], a literature-standard concentration measure bounded on
 $[0,1]$ and comparable across variables of different cardinality,
-alongside a count of how many levels carry an extreme signal. Like
+alongside a count of how many elements carry an extreme signal. Like
 localisation, specificity works on any variable — the same call answers
 "how tissue-specific?", "how modality-specific?", or "how
 factor-specific?" by changing the analysed variable. The two layers

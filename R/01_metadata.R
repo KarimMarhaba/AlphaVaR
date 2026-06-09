@@ -78,7 +78,7 @@ av_plot_info <- list(
     ),
     desc = paste(
       "Compares the score distribution of a target group (a logical region",
-      "column, a gene, or any single categorical level) against the background",
+      "column, a gene, or any single categorical element) against the background",
       "of all other variants. The violin shows medians and spread, the ECDF",
       "shows cumulative ranking, and the density shows distributional overlap.",
       "A cached Wilcoxon one-vs-rest p-value is annotated."
@@ -209,27 +209,27 @@ av_plot_info <- list(
     styles = c(
       impact    = "Impact vs. Specificity (scatter)",
       tau       = "Tau bars per element",
-      top_level = "Dominant level frequency (consensus)"
+      top_element = "Dominant element frequency (consensus)"
     ),
     desc = paste(
       "Specificity views built on Tau (Yanai et al. 2005). The impact style is a",
       "scatter of maximum absolute impact (y) against specificity (x) per",
       "variant, coloured by evidence tier, with the top variants labelled. The",
-      "tau style draws Tau as a bar per anchor element, showing how concentrated",
-      "each anchor is across the chosen dimension. The top_level style counts how",
-      "often each dimension level is the strongest (winner) across anchors, a",
+      "tau style draws Tau as a bar per unit, showing how concentrated",
+      "each unit is across the chosen variable. The top_element style counts how",
+      "often each variable element is the strongest (winner) across units, a",
       "descriptive consensus summary."
     ),
     interpretation = paste(
       "In the impact scatter, variants in the upper-right quadrant (high impact,",
-      "high specificity) have strong, level-selective regulatory effects, prime",
+      "high specificity) have strong, element-selective regulatory effects, prime",
       "candidates for context-specific causal variants; the upper-left (high",
-      "impact, low specificity) shows broad effects spread across levels. Green",
+      "impact, low specificity) shows broad effects spread across elements. Green",
       "points (Tier 1) have direct gene-score evidence, red points (Tier 2) rely",
       "on proximity-based target-gene assignment. In the tau bars, tall bars are",
-      "anchors whose signal is restricted to few levels. In top_level, the",
-      "longest bar is the level that dominates most anchors; a flat profile means",
-      "no single level dominates."
+      "units whose signal is restricted to few elements. In top_element, the",
+      "longest bar is the element that dominates most units; a flat profile means",
+      "no single element dominates."
     )
   ),
 

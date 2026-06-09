@@ -85,7 +85,7 @@ test_that("balance_by collapses each arm to variant-level units", {
 test_that("av_calc_shift errors on a single-level column", {
   m <- .shift_mock_obj()
   m$data$constcol <- "only"
-  expect_error(av_calc_shift(m, group_by = "constcol"), "at least 2 levels")
+  expect_error(av_calc_shift(m, group_by = "constcol"), "at least 2 elements")
 })
 
 test_that("av_calc_shift rejects balance_by equal to group_by", {
@@ -197,7 +197,7 @@ test_that("paired row schema: n_group == n_rest == n_pairs, median_diff is paire
   expect_true(all(names(.empty_ovr_tidy()) %in% names(rc)))
 })
 
-test_that("per axis is dimension-free: blocks over a non-variant unit", {
+test_that("per is not variant-locked: blocks over a non-variant unit", {
   m <- .shift_mock_obj()
   # locus_block has 7 multi-variant blocks that straddle output_type.
   rc <- suppressWarnings(

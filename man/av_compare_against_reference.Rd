@@ -36,7 +36,7 @@ matches \code{av_compare_groups()} output (method, global_p, results_tidy,
 params, dropped_groups).
 }
 \description{
-Tests all other groups against a single reference level using pairwise
+Tests all other groups against a single reference element using pairwise
 Wilcoxon tests with Benjamini-Hochberg (BH) correction. This is the
 statistically appropriate approach for targeted biological hypotheses
 (e.g., "Is each region type enriched compared to intergenic?").

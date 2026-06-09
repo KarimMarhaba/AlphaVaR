@@ -2,7 +2,7 @@
 % Please edit documentation in R/05_inferential.R
 \name{av_compare_target}
 \alias{av_compare_target}
-\title{Compare One Level vs Rest (Distributional One-vs-Rest Wilcoxon)}
+\title{Compare One Element vs Rest (Distributional One-vs-Rest Wilcoxon)}
 \usage{
 av_compare_target(
   obj,
@@ -17,26 +17,26 @@ av_compare_target(
 \arguments{
 \item{obj}{An \code{AlphaVarSet} object.}
 
-\item{target_col}{Character. Column that defines the target level.}
+\item{target_col}{Character. Column that defines the target element.}
 
 \item{target_value}{Value to treat as the target. Default \code{TRUE}
-(logical columns); for categorical columns supply the specific level.}
+(logical columns); for categorical columns supply the specific element.}
 
 \item{abs_score}{Logical. If TRUE (default), uses absolute scores.}
 
 \item{balance_by}{Character or NULL. When set, collapses each arm to one
-balanced value per anchor unit \code{per} (two-step weighted mean over
-\code{balance_by}) before testing, so an over-represented track dimension
+balanced value per unit \code{per} (two-step weighted mean over
+\code{balance_by}) before testing, so an over-represented track variable
 (e.g. \code{output_type}) cannot dominate. Must differ from \code{per} and
 \code{target_col}.}
 
-\item{per}{Character. Anchor (replication) unit for \code{balance_by};
-default \code{"variant_id"}. The \code{(per, across)} anchor dimension of
-the framework. When a \code{per} unit straddles several levels of
+\item{per}{Character. Unit (replication) unit for \code{balance_by};
+default \code{"variant_id"}. The \code{(per, across)} unit variable of
+the framework. When a \code{per} unit straddles several elements of
 \code{target_col} (a per-track column), the test becomes a paired Wilcoxon
 signed-rank blocked by \code{per}. Ignored when \code{balance_by} is NULL.}
 
-\item{min_n}{Minimum n per arm (default 5). Levels below it are dropped.}
+\item{min_n}{Minimum n per arm (default 5). Elements below it are dropped.}
 }
 \value{
 The updated \code{AlphaVarSet} with results at
@@ -52,12 +52,12 @@ The updated \code{AlphaVarSet} with results at
 \code{global_effect_type} for the omnibus.
 }
 \description{
-Tests whether the score distribution of a single target level differs from
+Tests whether the score distribution of a single target element differs from
 the pooled background (everything else) via a two-sided Wilcoxon rank-sum
 test. Target membership is a logical column (e.g. \code{is_HAR}, the whole
 column is the target) or a value on a categorical column (e.g.
 \code{gene_name == "FOXP2"}, that value vs every other). This is the
-single-level case of \code{\link{av_calc_shift}}, which sweeps every level
+single-element case of \code{\link{av_calc_shift}}, which sweeps every element
 of a column; both share one engine, so a single \code{av_calc_shift} row
 equals the matching \code{av_compare_target} call.
 }
@@ -69,5 +69,5 @@ obj <- av_compare_target(obj, target_col = "gene_name", target_value = "FOXP2")
 }
 }
 \seealso{
-\code{\link{av_calc_shift}} for the all-level sweep.
+\code{\link{av_calc_shift}} for the all-element sweep.
 }

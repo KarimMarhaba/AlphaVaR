@@ -95,7 +95,7 @@ av_plot_distribution(obj, style = "density")
 ## Metadata Breakdown
 
 ```{r qc-breakdown, results='asis'}
-bd_cols <- c("level", "count", "percent",
+bd_cols <- c("element", "count", "percent",
              "mean_raw", "median_raw", "sd_raw",
              "mean_quantile", "median_quantile", "sd_quantile")
 for (col in intersect(c("output_type", "biosample_type", "tissue"), names(obj$data))) {
@@ -381,7 +381,7 @@ n_t1     <- if ("evidence_tier" %in% names(vs)) sum(grepl("Tier 1", vs[["evidenc
 n_t2     <- if ("evidence_tier" %in% names(vs)) sum(grepl("Tier 2", vs[["evidence_tier"]]), na.rm = TRUE) else "N/A"
 t_gene   <- if ("target_gene"   %in% names(top)) as.character(top[["target_gene"]]) else "N/A"
 t_tissue <- if (!is.null(spec_bio)) {
-  tt <- spec_bio[["top_level"]][spec_bio[["variant_id"]] == top[["variant_id"]]]
+  tt <- spec_bio[["top_element"]][spec_bio[["variant_id"]] == top[["variant_id"]]]
   if (length(tt) > 0) as.character(tt[1]) else "N/A"
 } else "N/A"
 t_tier   <- if ("evidence_tier" %in% names(top)) as.character(top[["evidence_tier"]]) else "N/A"
@@ -428,7 +428,7 @@ dcols   <- c("variant_id", "target_gene", "evidence_tier", "alphavar_index",
              "top_tissue", "distance_to_tss")
 vs_tab  <- vs
 if (!is.null(spec_bio)) {
-  sb <- spec_bio[, c("variant_id", "specificity", "top_level")]
+  sb <- spec_bio[, c("variant_id", "specificity", "top_element")]
   names(sb)[3] <- "top_tissue"
   vs_tab <- dplyr::left_join(vs, sb, by = "variant_id")
 }

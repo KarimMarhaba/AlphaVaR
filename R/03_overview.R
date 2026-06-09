@@ -15,12 +15,12 @@
 #' @param obj An object of class \code{AlphaVarSet}.
 #' @param extra_cols Character vector of additional column names (internal
 #'   names as they exist in \code{obj$data}) to include in the summary.
-#' @param balance_by Character or \code{NULL}. Dimension to balance the score
+#' @param balance_by Character or \code{NULL}. Variable to balance the score
 #'   statistics over (e.g. \code{"output_type"}). When \code{NULL} (default),
 #'   \code{mean_score} and \code{median_score} are computed over all rows, which
 #'   weights each modality by its track count (\code{CHIP_HISTONE} contributes
 #'   far more rows than \code{CAGE}). When set, a two-step aggregation (within
-#'   each level, then across levels) gives every level equal weight. Must differ
+#'   each element, then across elements) gives every element equal weight. Must differ
 #'   from the active score column.
 #'
 #' @return An object of class \code{AlphaVarOverview}, a named list with:
@@ -32,7 +32,7 @@
 #'     \code{balance_by} is set).}
 #'   \item{\code{$median_score}}{Median of the active score column (balanced if
 #'     \code{balance_by} is set).}
-#'   \item{\code{$balance_by}}{The balancing dimension, or \code{NULL} when the
+#'   \item{\code{$balance_by}}{The balancing variable, or \code{NULL} when the
 #'     statistics are unbalanced.}
 #'   \item{\code{$breakdowns}}{Named list, initially empty. Populate with
 #'     \code{av_overview_breakdown()} results for reuse in reports or Shiny.}
@@ -154,14 +154,14 @@ print.AlphaVarOverview <- function(x, ...) {
   invisible(x)
 }
 
-#' Per-Level Breakdown for a Column
+#' Per-Element Breakdown for a Column
 #'
 #' Returns a frequency table for a single column, showing count and percentage
 #' of each value. \code{NA} values are labelled \code{"(missing)"} and
 #' zero-length / whitespace-only strings are labelled \code{"(empty)"}.
 #'
 #' When \code{extended = TRUE}, score statistics (mean, median, mode, IQR,
-#' min, max, range, sd) are appended per level. A warning is issued because
+#' min, max, range, sd) are appended per element. A warning is issued because
 #' these statistics are aggregated across all other grouping variables and
 #' have limited biological interpretability. \code{scores} selects which score
 #' column(s) the statistics describe: the active score (default) or both
@@ -170,7 +170,7 @@ print.AlphaVarOverview <- function(x, ...) {
 #'
 #' @param obj An object of class \code{AlphaVarSet}.
 #' @param col Character. Internal column name (as it exists in \code{obj$data}).
-#' @param extended Logical. If \code{TRUE}, appends per-level score statistics
+#' @param extended Logical. If \code{TRUE}, appends per-element score statistics
 #'   and emits a warning about their limited interpretability.
 #' @param scores Character. \code{"active"} (default) reports statistics for the
 #'   active score column. \code{"both"} reports them for \code{raw_score} and
@@ -178,7 +178,7 @@ print.AlphaVarOverview <- function(x, ...) {
 #'   Only relevant when \code{extended = TRUE}. A missing score column is skipped
 #'   with a warning.
 #'
-#' @return A tibble with columns \code{level}, \code{count}, \code{percent}
+#' @return A tibble with columns \code{element}, \code{count}, \code{percent}
 #'   (and score statistics when \code{extended = TRUE}), sorted by descending
 #'   count.
 #' @importFrom tibble tibble
@@ -208,7 +208,7 @@ av_overview_breakdown <- function(obj, col, extended = FALSE, scores = c("active
 
   lvl_counts <- sort(table(v_lab), decreasing = TRUE)
   result <- tibble::tibble(
-    level   = names(lvl_counts),
+    element   = names(lvl_counts),
     count   = as.integer(lvl_counts),
     percent = as.double(as.integer(lvl_counts)) / length(v) * 100
   )
@@ -244,7 +244,7 @@ av_overview_breakdown <- function(obj, col, extended = FALSE, scores = c("active
       call. = FALSE
     )
 
-    level_rows <- lapply(result$level, function(lvl) {
+    level_rows <- lapply(result$element, function(lvl) {
       switch(lvl,
         "(missing)" = is.na(v),
         "(empty)"   = !is.na(v) & trimws(v_chr) == "",
@@ -252,7 +252,7 @@ av_overview_breakdown <- function(obj, col, extended = FALSE, scores = c("active
       )
     })
 
-    score_stats <- tibble::tibble(level = result$level)
+    score_stats <- tibble::tibble(element = result$element)
     for (spec in specs) {
       per_level <- dplyr::bind_rows(lapply(level_rows, function(rows) {
         .qc_score_stats(dat[[spec$col]][rows], suffix = spec$suffix)
@@ -260,14 +260,14 @@ av_overview_breakdown <- function(obj, col, extended = FALSE, scores = c("active
       score_stats <- dplyr::bind_cols(score_stats, per_level)
     }
 
-    result <- dplyr::left_join(result, score_stats, by = "level")
+    result <- dplyr::left_join(result, score_stats, by = "element")
   }
 
   result
 }
 
-# One-row tibble of the eight per-level score statistics, column names suffixed.
-# min/max/range are guarded for the all-NA level so range() does not warn.
+# One-row tibble of the eight per-element score statistics, column names suffixed.
+# min/max/range are guarded for the all-NA element so range() does not warn.
 .qc_score_stats <- function(sv, suffix = "") {
   has_val <- !all(is.na(sv))
   out <- tibble::tibble(

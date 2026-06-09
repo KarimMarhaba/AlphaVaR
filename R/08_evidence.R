@@ -21,7 +21,7 @@
 #' target gene. Multiple qualifying genes are reported pipe-separated in
 #' \code{all_target_genes}. CHIP_TF and CHIP_HISTONE tracks contribute their
 #' \code{transcription_factor} / \code{histone_mark} annotations as parallel
-#' evidence dimensions (\code{supporting_tfs}, \code{supporting_marks}).
+#' evidence categories (\code{supporting_tfs}, \code{supporting_marks}).
 #'
 #' \strong{Tier 2 (Proximity Fallback):} When no directly-annotated tracks
 #' pass the gate, the nearest gene from \code{av_annotate_genes()} is used
@@ -149,7 +149,7 @@ av_score_evidence <- function(obj,
       )
     }
     spec_bio <- obj$stats$specificity[["biosample_name"]]
-    if (is.null(spec_bio) || !"top_level" %in% names(spec_bio)) {
+    if (is.null(spec_bio) || !"top_element" %in% names(spec_bio)) {
       stop(
         "method = 'weighted' requires tissue specificity. ",
         "Run av_calc_specificity(obj, across = 'biosample_name') first.",
@@ -158,7 +158,7 @@ av_score_evidence <- function(obj,
     }
     top_tissue_tbl <- data.frame(
       variant_id = spec_bio[["variant_id"]],
-      top_tissue = spec_bio[["top_level"]],
+      top_tissue = spec_bio[["top_element"]],
       stringsAsFactors = FALSE
     )
   }
@@ -250,7 +250,7 @@ av_score_evidence <- function(obj,
 #'
 #' Gates tracks on \code{gatekeeper_col} (typically \code{quantile_score}),
 #' classifies surviving tracks across the gene / TF / histone evidence
-#' dimensions, and falls back to a distance-based Tier 2 call when no
+#' categories, and falls back to a distance-based Tier 2 call when no
 #' qualifying gene_name evidence remains.
 #'
 #' @return A 1-row tibble with the evidence columns produced by
@@ -299,11 +299,11 @@ av_score_evidence <- function(obj,
 }
 
 
-#' Classify gated tracks into gene / TF / histone evidence dimensions.
+#' Classify gated tracks into gene / TF / histone evidence categories.
 #'
 #' \code{gene_name}, \code{transcription_factor}, and \code{histone_mark} are
 #' populated by disjoint modality groups in AlphaGenome output, so each
-#' dimension is collected independently. Returns NULL \code{target_gene} when
+#' category is collected independently. Returns NULL \code{target_gene} when
 #' no gene_name evidence survives — the caller then triggers Tier 2.
 #'
 #' @noRd

@@ -135,7 +135,7 @@ test_that("av_overview_breakdown extended=TRUE haengt Score-Statistiken an", {
 
   expect_true(all(c("mean", "median", "mode", "iqr", "min", "max", "range", "sd")
                   %in% names(bd)))
-  a_row <- bd[bd$level == "A", ]
+  a_row <- bd[bd$element == "A", ]
   expect_equal(a_row$mean[[1L]], mean(c(0.1, 0.2, 0.5)), tolerance = 1e-9)
 })
 
@@ -154,9 +154,9 @@ test_that("av_overview_breakdown returns per-level frequency table", {
   obj <- AlphaVarSet(dat)
   bd  <- av_overview_breakdown(obj, "output_type")
 
-  expect_true(all(c("level", "count", "percent") %in% names(bd)))
-  expect_true("(missing)" %in% bd$level)
-  expect_true("(empty)"   %in% bd$level)
+  expect_true(all(c("element", "count", "percent") %in% names(bd)))
+  expect_true("(missing)" %in% bd$element)
+  expect_true("(empty)"   %in% bd$element)
   expect_equal(sum(bd$percent), 100, tolerance = 1e-9)
 })
 
@@ -206,7 +206,7 @@ test_that("av_overview_breakdown scores='both' returns raw and quantile columns"
 
   expect_true(all(c("mean_raw", "median_raw", "sd_raw",
                     "mean_quantile", "median_quantile", "sd_quantile") %in% names(bd)))
-  a_row <- bd[bd$level == "A", ]
+  a_row <- bd[bd$element == "A", ]
   expect_equal(a_row$mean_raw[[1L]],      mean(c(1, 2, 5)),     tolerance = 1e-9)
   expect_equal(a_row$mean_quantile[[1L]], mean(c(0.1, 0.2, 0.5)), tolerance = 1e-9)
 })
