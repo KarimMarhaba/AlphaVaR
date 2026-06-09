@@ -862,7 +862,7 @@ av_plot_target <- function(obj, target_col, target_value = TRUE,
       title = "Enrichment Threshold Sensitivity",
       subtitle = paste0("Grouped by: ", group_by),
       x = "Quantile Threshold",
-      y = "log2(OR)",
+      y = "Log2 Odds Ratio",
       color = group_by
     ) +
     av_theme_alpha()
@@ -878,6 +878,10 @@ av_plot_target <- function(obj, target_col, target_value = TRUE,
 
   n_labels <- .av_n_labels(sort(unique(plot_dat$group_var)), table(plot_dat$group_var))
 
+  score_col <- get_sc(obj)
+  score_mode <- if (score_col == "raw_score") "Raw Score" else "Quantile Score"
+  x_label <- paste0(score_mode, if (abs_score) " (absolute)" else "")
+
   ggplot2::ggplot(
     plot_dat,
     ggplot2::aes(x = .data$val, fill = .data$group_var, color = .data$group_var)
@@ -888,7 +892,7 @@ av_plot_target <- function(obj, target_col, target_value = TRUE,
     ggplot2::labs(
       title    = "Score Density",
       subtitle = sprintf("Grouped by: %s", group_by),
-      x        = if (abs_score) "Absolute Score" else "Score",
+      x        = x_label,
       y        = "Density",
       fill     = group_by,
       color    = group_by

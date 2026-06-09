@@ -168,10 +168,13 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "output_type"
     ggplot2::scale_x_continuous(labels = scales::comma, limits = c(min_pos, max_pos)) +
     ggplot2::facet_wrap(~ .data[[color_by]], ncol = 1, scales = "free_y") +
     ggplot2::coord_cartesian(clip = "on") +
+    # Colour duplicates the facet split, so the colour key is redundant. Keep
+    # only the size legend (# Entries).
+    ggplot2::guides(color = "none") +
     ggplot2::labs(
       title = paste("Gene Locus:", gene_name),
       subtitle = subtitle_text,
-      x = paste("Genomic Position (", chrom, ")"),
+      x = paste0("Genomic Position (", chrom, ")"),
       y = "Max Absolute Score"
     ) +
     av_theme_alpha() +
@@ -679,7 +682,7 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE,
         scales::comma(interval_end),
         " (", scales::comma(interval_width), " bp)"
       ),
-      x = paste("Genomic Position (", interval_chrom, ")"),
+      x = paste0("Genomic Position (", interval_chrom, ")"),
       y = NULL,
       caption = paste0(
         "Variants: ", nrow(variants_in_range),
@@ -913,7 +916,7 @@ av_plot_annotation <- function(obj,
         round(n_proximal / n_total * 100, 1), "%)"
       ),
       x = "Distance to TSS (bp, symmetric log scale)",
-      y = "Number of entries"
+      y = "Number of Entries"
     ) +
     av_theme_alpha()
 }
