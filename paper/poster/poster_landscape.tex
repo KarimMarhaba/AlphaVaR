@@ -1,0 +1,104 @@
+% AlphaVaR conference poster - LANDSCAPE 160 x 90 cm (16:9), single page.
+% Tool/software poster (poster_design_guidelines.md s13).
+% Header: title + authors left, Marburg logo top-right. LEFT: 1 Intro, 2 How AlphaVaR works.
+% RIGHT: 3 discovery (four question cards; per card: code -> one wide plot + text), 4 Conclusion.
+% References: footer. Portrait variant kept in poster_portrait.tex.
+\documentclass{article}
+\usepackage[paperwidth=160cm,paperheight=90cm,margin=0pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{tikz}
+\pagestyle{empty}
+
+\definecolor{brandBlue}{HTML}{004899}
+\definecolor{brandLt}{HTML}{EAF1F8}
+\definecolor{ink}{HTML}{1A1A1A}
+\definecolor{grey}{HTML}{5A6672}
+\definecolor{cardLine}{HTML}{B9C2CC}
+\definecolor{cardBg}{HTML}{EEF2F6}
+\definecolor{codeBg}{HTML}{E7EEF6}
+
+\setlength{\parindent}{0pt}
+\setlength{\fboxsep}{0pt}
+\newcommand{\card}[4]{\put(#1,#2){\begin{tikzpicture}\fill[cardBg,rounded corners=3mm](0,0)rectangle(#3mm,#4mm);\draw[cardLine,line width=0.5mm,rounded corners=3mm](0,0)rectangle(#3mm,#4mm);\end{tikzpicture}}}
+\newcommand{\subcard}[4]{\put(#1,#2){\begin{tikzpicture}\fill[white,rounded corners=2.5mm](0,0)rectangle(#3mm,#4mm);\draw[cardLine,line width=0.5mm,rounded corners=2.5mm](0,0)rectangle(#3mm,#4mm);\end{tikzpicture}}}
+\newcommand{\codebox}[4]{\put(#1,#2){\begin{tikzpicture}\fill[codeBg,rounded corners=2mm](0,0)rectangle(#3mm,#4mm);\end{tikzpicture}}}
+
+\begin{document}
+\setlength{\unitlength}{1mm}%
+\noindent\begin{picture}(0,0)
+\linethickness{0.6mm}
+
+% ===================== HEADER (y 0..160): title left, logo top-right ===========
+\put(40,-66){\fontsize{44}{50}\selectfont\bfseries\color{ink}Standardized Prioritization of Non-Coding Variants:}
+\put(40,-110){\fontsize{44}{50}\selectfont\bfseries\color{ink}Bridging Deep Learning and Clinical Genomics with AlphaVaR}
+\put(40,-145){\fontsize{23}{27}\selectfont\color{ink}Karim Marhaba, Carlo Maj, Johannes Schumacher, Pouria Dasmeh \quad\textperiodcentered\quad Center for Human Genetics, Philipps-University of Marburg, Germany}
+\put(1395,-120){\includegraphics[width=165mm]{umr_logo.pdf}}
+\put(40,-160){\color{brandBlue}\rule{1520mm}{4mm}}
+
+% ===================== LEFT COLUMN (x40..520) =====================
+\card{40}{-358}{480}{188}
+\put(56,-200){\fontsize{42}{46}\selectfont\bfseries\color{brandBlue}1}
+\put(106,-200){\fontsize{34}{38}\selectfont\bfseries\color{ink}INTRODUCTION}
+\put(54,-212){\color{brandBlue}\rule{460mm}{2.5mm}}
+\put(54,-236){\parbox[t]{460mm}{\fontsize{22}{29}\selectfont\color{ink}AlphaGenome [1] predicts how a DNA variant changes gene regulation across thousands of functional-genomics tracks (chromatin accessibility, histone marks, transcription-factor binding, expression, splicing, 3D contacts) in hundreds of cell types at single-base resolution, scoring each track for physical effect (raw) and genome-wide rarity (quantile). The result is a large, unstructured table with no built-in way to find the informative signals: official tooling stops at inference and per-track plots, leaving interpretation to bespoke, non-reproducible scripts with no framework for R users.\\[6pt] AlphaVaR adds a structured statistical layer that turns these predictions into in-silico regulatory hypotheses and a reproducible basis for prioritising candidates for costly GWAS, reporter or CRISPR screens.}}
+
+\card{40}{-880}{480}{512}
+\put(56,-408){\fontsize{42}{46}\selectfont\bfseries\color{brandBlue}2}
+\put(106,-408){\fontsize{34}{38}\selectfont\bfseries\color{ink}HOW ALPHAVAR WORKS}
+\put(54,-420){\color{brandBlue}\rule{460mm}{2.5mm}}
+\put(54,-444){\parbox[t]{460mm}{\fontsize{22}{28}\selectfont\color{ink}AlphaVaR (Fig.~1) imports each export into a typed object (\textbf{AlphaVarSet}) that keeps the full table and every filter's provenance. A small set of generic operations then answers the recurring questions on any chosen column: one-vs-rest tests (Fisher and Wilcoxon, Benjamini--Hochberg-corrected [2], with effect sizes) locate where a signal stands out, the Tau index [6] measures how concentrated it is, and conditional comparisons test group differences. Because the same operations run on any column (modality, tissue, factor, gene), the analytical question is set by the column, not by a change of method. A separate layer, the AlphaVaR Index, ranks variants by predicted effect on a target gene; results feed plots, reproducible reports and a code-free Shiny app for non-bioinformaticians.}}
+\put(54,-800){\includegraphics[width=460mm]{../figures/figure1_overview.pdf}}
+\put(54,-826){\parbox[t]{460mm}{\fontsize{15}{19}\selectfont\color{grey}\textbf{Fig.~1}\ \ AlphaVaR workflow: AlphaGenome CSV $\rightarrow$ typed AlphaVarSet $\rightarrow$ generic operations (describe, one-vs-rest, conditional) $\rightarrow$ plots, reproducible reports, and a no-code Shiny app.}}
+
+% ===================== RIGHT COLUMN (x540..1560) =====================
+\card{540}{-772}{1020}{602}
+\put(556,-204){\fontsize{42}{46}\selectfont\bfseries\color{brandBlue}3}
+\put(606,-204){\fontsize{34}{38}\selectfont\bfseries\color{ink}rs1427407 in silico exploration}
+\put(554,-216){\color{brandBlue}\rule{988mm}{2.5mm}}
+\put(554,-240){\parbox[t]{988mm}{\fontsize{20}{26}\selectfont\color{ink}rs1427407 is the common variant most strongly associated with fetal-haemoglobin level [3]. It marks the +62 DNase-hypersensitive site of the erythroid BCL11A enhancer that silences HbF; disruption of this enhancer de-represses HbF, and editing of its +58 GATA1 core is the mechanism of the approved CRISPR therapy Casgevy in sickle-cell disease and beta-thalassaemia [4, 5]. Because its biology is established, the variant serves as a positive control: from the AlphaGenome scores alone, without prior knowledge of the outcome, four questions, each addressed by the analysis that fits, recover the established biology from the data.}}
+\codebox{554}{-304}{988}{32}
+\put(566,-293){\fontsize{16}{20}\selectfont\ttfamily\color{ink}library(AlphaVaR);\ \ obj <- av\_import\_csv("scores.csv")\ \ \ \textcolor{grey}{\# one import, shared by all four questions}}
+
+% Q1 (top-left): two plots (gain magnitude + enrichment), text below
+\subcard{552}{-532}{492}{218}
+\put(566,-338){\fontsize{23}{27}\selectfont\bfseries\color{brandBlue}What kind of effect?}
+\put(566,-352){\parbox[t]{464mm}{\fontsize{13}{17}\selectfont\ttfamily\color{brandBlue}av\_plot\_distribution(av\_summarize(obj, "output\_type"))\\ av\_plot\_enrichment(av\_calc\_enrichment(obj, "output\_type"))}}
+\put(566,-502){\includegraphics[width=228mm]{plots/plot_modality_gain.pdf}}
+\put(802,-502){\includegraphics[width=228mm]{plots/plot_modality.pdf}}
+\put(566,-512){\parbox[t]{464mm}{\fontsize{13}{16}\selectfont\color{ink}All 11 modalities gain (direction +1). At top-5\% rarity, chromatin and initiation lead (ATAC OR 18); splice junctions are strongly depleted (OR 0.009): a non-coding enhancer gain-of-function.}}
+% Q2 (top-right): two plots (per-modality Tau + DNase tissue ranking), text below
+\subcard{1056}{-532}{492}{218}
+\put(1070,-338){\fontsize{23}{27}\selectfont\bfseries\color{brandBlue}In which cell lineage?}
+\put(1070,-352){\parbox[t]{464mm}{\fontsize{13}{17}\selectfont\ttfamily\color{brandBlue}av\_calc\_specificity(av\_subset(obj, output\_type \%in\% SIG), "output\_type", "biosample\_name")\\ av\_plot\_distribution(av\_summarize(av\_subset(obj, output\_type=="DNASE"), "biosample\_name"))}}
+\put(1070,-502){\includegraphics[width=228mm]{plots/plot_tissue_tau.pdf}}
+\put(1306,-502){\includegraphics[width=228mm]{plots/plot_tissue.pdf}}
+\put(1070,-512){\parbox[t]{464mm}{\fontsize{13}{16}\selectfont\color{ink}DNase is the most tissue-concentrated channel (Tau 0.30); within it the hematopoietic progenitor ranks first (median 0.945), the top ten all blood-forming: an erythroid lineage.}}
+% Q3 (bottom-left): one plot + text beside
+\subcard{552}{-762}{492}{218}
+\put(566,-570){\fontsize{23}{27}\selectfont\bfseries\color{brandBlue}Which factors drive it?}
+\put(566,-584){\parbox[t]{464mm}{\fontsize{13}{17}\selectfont\ttfamily\color{brandBlue}tf <- av\_subset(obj, output\_type=="CHIP\_TF")\\ av\_plot\_distribution(av\_summarize(tf, "transcription\_factor"))}}
+\put(566,-760){\includegraphics[width=276mm]{plots/plot_tf.pdf}}
+\put(858,-616){\parbox[t]{174mm}{\fontsize{14}{18}\selectfont\color{ink}Top four = the erythroid TAL1/GATA1 complex with its ETO2 (CBFA2T3) and MTGR1 (CBFA2T2) corepressors, the master regulators occupying this enhancer, from sequence alone [3, 4].}}
+% Q4 (bottom-right): one plot + text beside
+\subcard{1056}{-762}{492}{218}
+\put(1070,-570){\fontsize{23}{27}\selectfont\bfseries\color{brandBlue}Which gene is the target?}
+\put(1070,-584){\parbox[t]{464mm}{\fontsize{13}{17}\selectfont\ttfamily\color{brandBlue}gen <- av\_subset(obj, output\_type=="RNA\_SEQ" \& hema)\\ av\_calc\_specificity(gen, "biosample\_name", "gene\_name")}}
+\put(1070,-760){\includegraphics[width=276mm]{plots/plot_gene.pdf}}
+\put(1362,-616){\parbox[t]{174mm}{\fontsize{14}{18}\selectfont\color{ink}Top gene per tissue by max score: BCL11A leads in 14/34 tissues, ahead of neighbouring pseudogenes; by mean or median in none: a peak, not the typical value.}}
+
+% ===================== 4 CONCLUSION =================
+\card{540}{-880}{1020}{100}
+\put(556,-818){\fontsize{42}{46}\selectfont\bfseries\color{brandBlue}4}
+\put(606,-818){\fontsize{34}{38}\selectfont\bfseries\color{ink}CONCLUSION}
+\put(554,-830){\color{brandBlue}\rule{988mm}{2.5mm}}
+\put(554,-852){\parbox[t]{988mm}{\fontsize{18}{23}\selectfont\color{ink}AlphaVaR is a reproducible statistical framework that converts AlphaGenome's per-track predictions into interpretable, testable evidence, through a single set of generic operations applicable to any column of the output and usable without programming. Applied to rs1427407, it reconstructs the established BCL11A biology from the scores alone: a non-coding gain-of-function enhancer (Q1), erythroid in lineage (Q2), driven by the GATA1/TAL1 complex (Q3) and targeting BCL11A (Q4). Recovering a known result from the predictions alone supports applying the same workflow to non-coding variants of uncertain significance whose biology is not yet established.}}
+
+% references footer (full width, bottom margin)
+\put(1560,-888){\makebox(0,0)[r]{\fontsize{15}{19}\selectfont\color{grey}[1] Avsec, Nature 2026 \textperiodcentered\ [2] Benjamini \& Hochberg, JRSS-B 1995 \textperiodcentered\ [3] Bauer, Science 2013 \textperiodcentered\ [4] Canver, Nature 2015 \textperiodcentered\ [5] Frangoul, NEJM 2021 \textperiodcentered\ [6] Yanai, Bioinformatics 2005 \quad\textperiodcentered\quad Open source: github.com/KarimMarhaba/AlphaVaR \textperiodcentered\ MIT \textperiodcentered\ R\,$\geq$\,4.2}}
+
+\end{picture}
+\end{document}
