@@ -22,6 +22,13 @@ README.html
 Rplots.pdf
 paper/*.log
 paper/*.pdf
+# LaTeX build artifacts under paper/ subdirs (figures, poster) - regenerated on every compile
+paper/**/*.aux
+paper/**/*.log
+paper/**/*.out
+paper/**/*.synctex.gz
+paper/**/*.fls
+paper/**/*.fdb_latexmk
 
 # Claude Code local state
 .claude/

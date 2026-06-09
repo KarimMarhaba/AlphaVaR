@@ -6,70 +6,21 @@ output: github_document
 
 **AlphaVaR** provides a robust statistical framework to analyze variant effect scores derived from AlphaGenome. It bridges the gap between raw deep learning scores and biological insight.
 
-The package covers the full workflow from data ingestion to biological insight: **Annotation** (Phase 1), **Statistical Analysis** (Phase 2), and **Visualization** (Phase 3).
+The package covers the full workflow from raw scores to biological answers: import & QC, exploratory scoping, a **statistical engine** in which each function answers one clearly formulated question, and outputs (plots, an HTML/PDF report, an interactive Shiny app).
 
 ## Workflow Overview
 
-How `AlphaVaR` processes your data:
+![AlphaVaR workflow: an AlphaGenome CSV is imported and QC'd, optionally scoped or subset, then passed through a statistical engine in which each calculation function answers one general question; the results feed plots, reports and a Shiny app.](paper/figures/figure1_overview.png)
 
-``` mermaid
-graph TD
-    %% Nodes and Styles
-    classDef input fill:#e1f5fe,stroke:#01579b,stroke-width:2px;
-    classDef object fill:#fff9c4,stroke:#fbc02d,stroke-width:2px,stroke-dasharray: 5 5;
-    classDef calc fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px;
-    classDef output fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px;
+The figure is built around the central `AlphaVarSet` object:
 
-    %% 1. INPUT
-    UserCSV[(" Input CSV<br/>(Scores, VariantID, Modality)")]:::input
-    
-    %% 2. INGESTION
-    subgraph Ingestion ["1. Ingestion"]
-        Import["av_import_csv()"]:::calc
-    end
+- **Input.** An AlphaGenome export is a table of **25 columns: 23 metadata columns** (variant, locus, modality, tissue, transcription factor, histone mark, gene, …) **plus 2 effect scores** (`raw_score` for magnitude and direction, `quantile_score` for statistical rarity).
+- **Ingest & QC.** `av_import_csv()` turns that table into the central `AlphaVarSet` object; `av_qc_summary()` / `av_qc_breakdown()` give a first overview.
+- **Explore & scope.** Data operations (`av_subset()`, `av_get_top()`, `av_as_subsets()`, …) decide *which* slice you ask about. They reshape the object and reset cached statistics, so the engine can be re-run on the new scope.
+- **Statistical engine.** Every calculation function answers one general question over a chosen variable — *where does the effect stand out?* (`av_calc_enrichment()`, `av_compare_*()`), *how specific is it?* (`av_calc_specificity()`), *which variant is the likely causal driver?* (`av_score_evidence()`). Each card is marked by what it returns: a test (p-value), a descriptor, a set, or an index.
+- **Output.** Plots, an HTML/PDF report, or the interactive Shiny app render from the object's current state.
 
-    %% 3. THE OBJECT
-    AVSet{{" AlphaVarSet Object<br/>(The Central Hub)"}}:::object
-
-    %% 4. PROCESSING & ANNOTATION
-    subgraph Processing ["2. Processing & Annotation"]
-        QC["QC & Validation<br/>av_qc_summary()"]:::calc
-        Stats["Calc Enrichment<br/>av_calc_enrichment()"]:::calc
-        Bio["Annotate Biology<br/>av_annotate_genes()"]:::calc
-    end
-
-    %% 5. OUTPUTS
-    subgraph Outputs ["3. Outputs & Insights"]
-        Report[(" HTML/PDF Report<br/>av_create_report()")]:::output
-        App[(" Shiny App Explorer<br/>av_run_shiny()")]:::output
-        Tracks[("genome.bedgraph<br/>Browser Export")]:::output
-        Plots[("📊 Plots<br/>Volcano, Ridges, Locus")]:::output
-    end
-
-    %% Connections
-    UserCSV --> Import
-    Import --> AVSet
-    
-    AVSet --> QC
-    AVSet --> Stats
-    AVSet --> Bio
-    
-    QC --> AVSet
-    Stats --> AVSet
-    Bio --> AVSet
-
-    AVSet --> Report
-    AVSet --> App
-    AVSet --> Tracks
-    AVSet --> Plots
-```
-Understanding the Workflow: The diagram illustrates the central role of the AlphaVarSet object. Think of it as the "single source of truth."
-
-Input: You start by loading raw data into this object (Blue).
-
-Cycle: You pass the object to analysis functions (Green), which add layers of information (stats, biology) and return the updated object.
-
-Output: At any point, you can generate reports or visualizations (Purple) based on the current state of the object.
+**One engine, any variable:** the same tests and metrics answer every question — you pick the `per` and `across` variables from the 23 metadata columns. The `AlphaVarSet` object is the single source of truth: analysis functions read it, write their results back into it, and the outputs render from it.
 
 ## Installation
 

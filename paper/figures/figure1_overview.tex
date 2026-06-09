@@ -1,0 +1,147 @@
+% AlphaVaR workflow overview (Figure 1) - single poster-scale master figure.
+% Scaled x3.5 so the rendered text meets the poster typography guidelines
+% (paper/poster/poster_design_guidelines.md, section 5):
+%   body / card questions = 28pt | fn names / cluster / edge labels = 24.5pt
+%   section titles = 31.5pt | figure title = 77pt   (all >= 24pt floor)
+% Native size ~ 80 x 44 cm -> place near full width on the 90 cm poster.
+% Compile: pdflatex figure1_overview.tex
+\documentclass[border=10pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{helvet}
+\renewcommand\familydefault{\sfdefault}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds,calc}
+
+\definecolor{brandBlue}{HTML}{004899}
+\definecolor{brandLt}{HTML}{EAF1F8}
+\definecolor{ink}{HTML}{1A1A1A}
+\definecolor{grey}{HTML}{5A6672}
+\definecolor{redAcc}{HTML}{E74C3C}
+\definecolor{gold}{HTML}{D9A300}
+\definecolor{secIn}{HTML}{E1EAF6}
+\definecolor{secIng}{HTML}{D8EFE9}
+\definecolor{secSco}{HTML}{FBEEDA}
+\definecolor{secEng}{HTML}{EAE8F2}
+\definecolor{secOut}{HTML}{FBE5E0}
+
+\newcommand{\qa}[2]{{\itshape #1}\\[3pt]{\color{brandBlue}\bfseries\scriptsize #2}}
+\newcommand{\qas}[2]{{\itshape #1}\\[2pt]{\color{grey}\bfseries\scriptsize #2}}
+\newcommand{\albl}[1]{{\sffamily\scriptsize #1}}
+
+\begin{document}
+\scalebox{3.5}{%
+\begin{tikzpicture}[
+  scale=1.0,
+  font=\sffamily, node distance=3mm,
+  card/.style={rounded corners=3pt, draw=brandBlue, line width=0.7pt, align=center, text width=28mm, inner sep=2.2mm, font=\footnotesize, fill=white},
+  ncard/.style={card, text width=30mm},
+  ocard/.style={card, text width=30mm},
+  ecard/.style={card, text width=30mm, minimum height=20mm},
+  scard/.style={rounded corners=3pt, draw=brandBlue, line width=0.7pt, align=center, text width=28mm, inner sep=1.4mm, font=\scriptsize, fill=white},
+  obj/.style={rounded corners=3pt, draw=gold!85!black, line width=1.4pt, fill=gold!16, align=center, text width=34mm, inner sep=2mm, font=\footnotesize},
+  inputc/.style={rounded corners=3pt, draw=brandBlue, line width=0.7pt, fill=white, align=center, text width=30mm, inner sep=2.2mm, font=\footnotesize},
+  sectitle/.style={font=\small\bfseries, text=brandBlue, inner sep=1pt},
+  alabel/.style={font=\scriptsize, text=brandBlue, inner sep=1pt},
+  flow/.style={-{Stealth[length=3mm]}, brandBlue, line width=1.7pt},
+  oline/.style={brandBlue, line width=1.7pt},
+  outflow/.style={-{Stealth[length=3mm]}, brandBlue, line width=1.7pt},
+  feeds/.style={-{Stealth[length=1.9mm]}, redAcc!75, semithick},
+  comb/.style={-{Stealth[length=3mm]}, brandBlue, line width=1.7pt},
+  busfat/.style={brandBlue, line width=1.7pt},
+  loop/.style={-{Stealth[length=1.9mm]}, grey, dashed, semithick},
+  bandbg/.style={rounded corners=3pt, draw=brandBlue!18, inner sep=3mm},
+  clusterf/.style={rounded corners=3pt, draw=brandBlue!55, line width=0.6pt, inner sep=2.4mm},
+  cltitle/.style={font=\scriptsize\bfseries, text=brandBlue, align=center},
+]
+
+% ---------- Title (kept clear of the panels below) ----------
+\node[font=\fontsize{22}{26}\selectfont\bfseries, text=brandBlue] at (0,8.4) {AlphaVaR};
+
+% ---------- Section panel titles (top-left of each section) ----------
+\node[sectitle, anchor=west] (s1) at (-11.0,7.1) {Input};
+\node[sectitle, anchor=west] (s3) at (-4.0,7.1) {Explore \& Scope};
+\node[sectitle, anchor=west] (s5) at (7.5,7.1) {Output};
+
+% ====================================================================
+% LEFT COLUMN: Input (raw file + import, one panel mirroring Output)
+% ====================================================================
+\node[inputc] (csv) at (-9.4,4.5)
+  {{\itshape AlphaGenome scoreVariant CSV}\\[3pt]
+   {\footnotesize\bfseries 23 metadata columns}\\[1pt]
+   {\scriptsize output\_type, gene\_name, ...}\\[5pt]
+   {\footnotesize\bfseries 2 score columns}\\[1pt]
+   {\scriptsize raw\_score: magnitude\\
+    quantile\_score: rarity}};
+
+\node[ncard] (imp)  at (-9.4,1.4) {\qa{Import CSV to tidy object}{av\_import\_csv()}};
+
+% ====================================================================
+% CENTRE: SCOPE -> AlphaVarSet -> ENGINE (3 symmetric, equal-size columns)
+% ====================================================================
+\node[scard] (sub)   at (-3.4,6.3) {\qas{Create subset(s)}{av\_subset()}};
+\node[scard] (top)   at ( 0.0,6.3) {\qas{Get top entries}{av\_get\_top()}};
+\node[scard] (score) at ( 3.4,6.3) {\qas{Choose score}{av\_set\_active\_score()}};
+
+\node[obj] (avset) at (0,4.4) {\textbf{AlphaVarSet}\\[1pt]{\scriptsize \$data \textperiodcentered\ \$stats \textperiodcentered\ \$meta}};
+
+\node[sectitle, anchor=west] (s4) at (-6.3,2.95) {Statistical Engine};
+\node[cltitle] (l1) at (-4.3,1.6) {Describe};
+\node[cltitle] (l2) at ( 0.0,1.6) {1-var one-vs-rest};
+\node[cltitle] (l3) at ( 4.3,1.6) {2-var conditional};
+\node[ecard] (summ) at (-4.3,0.45) {\qa{Per-group effect summary}{av\_summarize()}};
+\node[ecard] (spec) at (-4.3,-2.0) {\qa{Effect specificity across a variable}{av\_calc\_specificity()}};
+\node[ecard] (enr)  at ( 0.0,0.45) {\qa{Per-group significant hit enrichment}{av\_calc\_enrichment()}};
+\node[ecard] (shift) at (0.0,-2.0) {\qa{Every group vs the rest median shift}{av\_calc\_shift()}};
+\node[ecard] (cmpg) at (4.3,0.45) {\qa{All groups vs each other, per item comparison}{av\_compare\_groups()}};
+\node[ecard] (cmpr) at (4.3,-2.0) {\qa{Each group vs a reference, per item comparison}{av\_compare\_\\against\_reference()}};
+
+% ====================================================================
+% RIGHT COLUMN: OUTPUT (stacked)
+% ====================================================================
+\node[ocard] (plots)  at (9.4,5.2) {\qa{See it}{av\_plot\_*()}};
+\node[ocard] (report) at (9.4,3.2) {\qa{Share it}{av\_create\_report()}};
+\node[ocard] (shiny)  at (9.4,1.2) {\qa{Explore it}{av\_run\_shiny()}};
+
+% ====================================================================
+% BACKGROUNDS (one colour per section, kept soft)
+% ====================================================================
+\begin{scope}[on background layer]
+  \node[bandbg, fill=secIn!88,  fit=(csv)(imp)(s1)] (bg1) {};
+  \node[bandbg, fill=secSco!88, fit=(sub)(score)(s3)] (bg3) {};
+  % symmetric phantom pair fixes bg4 width about x=0 regardless of the left-anchored title's extent
+  % (fit value must be braced: the commas in coordinates otherwise break the key parser)
+  \node[bandbg, fill=secEng!88, fit={(s4)(l1)(l3)(summ)(spec)(enr)(shift)(cmpg)(cmpr)(-6.5,2.0)(6.5,2.0)}] (bg4) {};
+  \node[bandbg, fill=secOut!88, fit=(plots)(report)(shiny)(s5)] (bg5) {};
+  \node[clusterf, fit=(l1)(summ)(spec)] (c1f) {};
+  \node[clusterf, fit=(l2)(enr)(shift)] (c2f) {};
+  \node[clusterf, fit=(l3)(cmpg)(cmpr)] (c3f) {};
+\end{scope}
+
+% ====================================================================
+% ARROWS
+% ====================================================================
+\draw[flow] (csv.south) -- (imp.north);
+\draw[flow] (imp.east) -- (-7.1,1.4) -- (-7.1,4.4) -- (avset.west);
+\node[alabel, fill=white] at (-4.3,4.4) {creates};
+\draw[flow] ([xshift=-3mm]avset.north |- bg3.south) -- ([xshift=-3mm]avset.north) node[midway,left=1pt]{\albl{reshape}};
+\draw[loop] ([xshift=3mm]avset.north) -- ([xshift=3mm]avset.north |- bg3.south) node[midway,right=1pt]{\albl{re-scope}};
+\draw[busfat] (-4.3,2.5) -- (4.3,2.5);
+\draw[busfat,-{Stealth[length=3mm]}] (0,2.5) -- (avset.south);
+\node[alabel, fill=secEng!88] at (0,3.0) {analyze};
+\draw[comb] (-4.3,2.5) -- (c1f.north);
+\draw[comb] ( 4.3,2.5) -- (c3f.north);
+\draw[comb] ( 0.0,2.5) -- (c2f.north);
+\draw[oline] (avset.east) -- (7.1,4.4);
+\node[alabel, fill=white] at (4.3,4.4) {render};
+\draw[oline] (7.1,5.2) -- (7.1,1.2);
+\draw[outflow] (7.1,5.2) -- (plots.west);
+\draw[outflow] (7.1,3.2) -- (report.west);
+\draw[outflow] (7.1,1.2) -- (shiny.west);
+\draw[feeds] (plots.south) -- (report.north);
+\draw[feeds] (report.south) -- (shiny.north);
+
+\end{tikzpicture}%
+}
+\end{document}
