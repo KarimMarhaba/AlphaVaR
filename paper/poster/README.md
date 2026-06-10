@@ -1,68 +1,55 @@
 # Poster
 
-ESHG conference poster for AlphaVaR. Portrait, 90 x 150 cm, single page.
+Conference poster for AlphaVaR. **Landscape, 160 x 90 cm (16:9), single page.**
 Submission file: **`Marhaba_3442.pdf`** (presenter + control number, no special characters).
+
+There is a single poster source, `Marhaba_3442.tex`; it builds directly to
+`Marhaba_3442.pdf`.
 
 ## Build
 
 ```sh
 cd paper/poster
-Rscript make_plots.R        # regenerate the real figures from the shipped BCL11A data
-pdflatex poster.tex         # build poster.pdf
-cp poster.pdf Marhaba_3442.pdf
+Rscript ../../paper/poster/make_plots.R   # regenerate the figures from the shipped BCL11A data
+pdflatex Marhaba_3442.tex                  # -> Marhaba_3442.pdf
 ```
 
-- `make_plots.R` produces `plots/*.pdf` (cairo_pdf, standard sans font) and
-  `plots/rawtable.tex` from `inst/extdata/bcl11a_rs1427407_scores.csv`.
-- `poster.tex` lays out the page (LaTeX `picture` environment, Helvetica via `helvet`,
-  no special characters) and embeds those figures.
+`make_plots.R` is run from the repository root (it writes to `paper/poster/plots/`); from
+elsewhere call it as `Rscript paper/poster/make_plots.R`.
 
-## Conference constraints (met)
+- `make_plots.R` produces `plots/*.pdf` (cairo_pdf, dark text for poster legibility) from
+  `inst/extdata/bcl11a_rs1427407_scores.csv`.
+- `Marhaba_3442.tex` lays out the page (LaTeX `picture` environment, Helvetica via `helvet`)
+  and embeds the figures below.
 
-- Portrait, single page, PDF, ~130 KB (well under 2 GB).
-- Standard font (Nimbus Sans / Helvetica), embedded; no special characters.
-- File name: presenter + control number, no special characters (`Marhaba_3442.pdf`).
+## Embedded assets
 
-## Figures (real, from the verified pipeline)
-
-| File | Poster panel |
+| File | Where |
 |---|---|
-| `plots/plot_intro_volume.pdf` | Introduction: track counts per modality (data volume) |
-| `plots/rawtable.tex` | Problem: excerpt of the raw AlphaGenome table |
-| `plots/plot_modality.pdf` | Q1 modality enrichment |
-| `plots/plot_tissue.pdf` | Q2 DNase-conditioned tissue ranking |
-| `plots/plot_tf.pdf` | Q3 K562 transcription-factor ranking |
-| `plots/plot_locus.pdf` | Q4 BCL11A locus (target gene) |
+| `../figures/figure1_overview.pdf` | Section 2 workflow schema |
+| `plots/plot_modality_gain.pdf`, `plots/plot_modality.pdf` | Q1 modality gain + enrichment |
+| `plots/plot_tissue_tau.pdf`, `plots/plot_tissue.pdf` | Q2 per-modality Tau + DNase tissue ranking |
+| `plots/plot_tf.pdf` | Q3 transcription-factor ranking |
+| `plots/plot_gene.pdf` | Q4 target gene (BCL11A) |
+| `umr_logo.pdf` | Header logo |
+| `qr_github.png` | Header QR to the GitHub repo |
 
-`plots/plot_gene.pdf` (AlphaVaR Index per allele) is generated as an alternative to the
-locus panel but is not currently embedded.
+`plots/plot_intro_volume.pdf` and `plots/rawtable.tex` are also generated but not embedded in
+the current layout (kept as alternatives).
+
+The QR (`qr_github.png`) encodes `https://github.com/KarimMarhaba/AlphaVaR`. Re-generate it
+with any QR tool, e.g. the R `qrcode` package:
+`qrcode::qr_code("https://github.com/KarimMarhaba/AlphaVaR") |> qrcode::generate_svg(...)`.
 
 ## Branding (Philipps-University Marburg corporate design)
 
-- Colour: Marburg primary blue **#004899** (`brandBlue`), taken from the official template
-  theme (`UM_Wissenschaftsposter_2025-05-30`, accent1).
-- Logo: official `UniMarburg_Philipp_Sonder_blau_CMYK_DE.pdf`, copied to `umr_logo.pdf`
-  (from the `UM_Wissenschaftsposter_LaTeX_2026-04-13` template).
-- Style: white background, numbered headings with a blue rule, blue accents, logo top-right
-  (mirrors the official `umrposter` class, which itself needs tikz/noto/A0 and so is not
-  used directly here).
-- Font: Helvetica (Nimbus Sans). The CD font Noto is not installed in this TeX system;
-  Helvetica is the conference-safe standard substitute. Install the `noto` package to match
-  the CD font exactly.
-- References are cited in the body as [1]-[5] and listed in section 6.
+- Colour: Marburg primary blue **#004899** (`brandBlue`).
+- Logo: official Marburg logo as `umr_logo.pdf`.
+- Style: white cards, numbered headings with a blue rule, blue accents; logo + QR top-right.
+- Font: Helvetica (Nimbus Sans), the conference-safe standard substitute for the CD font Noto.
 
 ## Content sources
 
 - Title and framing: the submitted ESHG abstract (`paper/Abstract_ESHG_KM_AlphaVaR-1.pdf`).
-- Introduction / problem: `CLAUDE.md`.
-- Application (rs1427407 / BCL11A): `paper/BCL11A/BCL11A_case_study.md` (verified live run).
-- Workflow schema: the real R API (NAMESPACE / `R/`); the engine names the statistics per
-  question rather than function names.
-
-## Open / to provide
-
-- Marburg branding (colour + logo) is applied. If a **Center for Human Genetics** or
-  **ESHG** logo should also appear, drop the files in this folder and they can be added to
-  the header; currently those institutions are named in text only.
-- Optional: install the `noto` LaTeX package to switch the body font to the exact CD font.
-- `poster_draft_v1.svg` is an early layout-only skeleton, superseded by `poster.tex`.
+- BCL11A / rs1427407 walkthrough: `notebooks/exploration_pipeline.Rmd` (authoritative live run).
+- Package framing (Introduction / How it works / Conclusion): the real R API in `R/`.

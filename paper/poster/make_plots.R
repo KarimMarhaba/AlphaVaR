@@ -14,12 +14,14 @@ csv <- "inst/extdata/bcl11a_rs1427407_scores.csv"
 obj <- suppressMessages(av_import_csv(csv))
 
 big <- theme(
-  plot.title    = element_text(size = 26, face = "bold"),
-  plot.subtitle = element_text(size = 18),
-  axis.title    = element_text(size = 22),
-  axis.text     = element_text(size = 20),
-  legend.title  = element_text(size = 20),
-  legend.text   = element_text(size = 18),
+  # dark text colours throughout: the default light greys are too low-contrast on the poster
+  plot.title    = element_text(size = 26, face = "bold", colour = "grey10"),
+  plot.subtitle = element_text(size = 18, colour = "grey20"),
+  plot.caption  = element_text(size = 15, colour = "grey20"),
+  axis.title    = element_text(size = 22, colour = "grey10"),
+  axis.text     = element_text(size = 20, colour = "grey15"),
+  legend.title  = element_text(size = 20, colour = "grey10"),
+  legend.text   = element_text(size = 18, colour = "grey15"),
   legend.position = "bottom",
   plot.margin   = margin(6, 24, 6, 6)  # extra right margin so long axis titles are not clipped
 )
