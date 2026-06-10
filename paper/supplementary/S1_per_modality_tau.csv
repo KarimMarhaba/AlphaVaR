@@ -1,0 +1,21 @@
+"output_type","score_domain","tau","top_element","n_active","n_elements"
+"ATAC","quantile_score",0.062,"naive B cell",118,167
+"ATAC","raw_score",0.3373,"HG03469",167,167
+"CAGE","quantile_score",0.0858,"bone marrow cell",73,264
+"CAGE","raw_score",0.8625,"temporal lobe",210,264
+"CHIP_HISTONE","quantile_score",0.1533,"CD14-positive monocyte",52,219
+"CHIP_HISTONE","raw_score",0.8437,"DOHH2",219,219
+"CHIP_TF","quantile_score",0.258,"HL-60",11,163
+"CHIP_TF","raw_score",0.5255,"K562",163,163
+"CONTACT_MAPS","quantile_score",0.3114,"GM12878",0,12
+"CONTACT_MAPS","raw_score",0.2817,"GM12878",0,12
+"DNASE","quantile_score",0.2955,"hematopoietic multipotent progenitor cell",23,305
+"DNASE","raw_score",0.8372,"common myeloid progenitor, CD34-positive",305,305
+"PROCAP","quantile_score",0.188,"K562",0,6
+"PROCAP","raw_score",0.5304,"K562",2,6
+"RNA_SEQ","quantile_score",0.0559,"heart",151,285
+"RNA_SEQ","raw_score",0.7594,"GM12878",15,285
+"SPLICE_JUNCTIONS","quantile_score",0.2665,"K562",2,282
+"SPLICE_JUNCTIONS","raw_score",0.5553,"K562",0,282
+"SPLICE_SITE_USAGE","quantile_score",0.4007,"thoracic aorta",7,282
+"SPLICE_SITE_USAGE","raw_score",0.2856,"A375",0,282

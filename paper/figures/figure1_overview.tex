@@ -75,7 +75,7 @@
    {\scriptsize raw\_score: magnitude\\
     quantile\_score: rarity}};
 
-\node[ncard] (imp)  at (-9.4,1.4) {\qa{Import CSV to tidy object}{av\_import\_csv()}};
+\node[ncard, below=7mm of csv] (imp) {\qa{Import CSV to tidy object}{av\_import\_csv()}};
 
 % ====================================================================
 % CENTRE: SCOPE -> AlphaVarSet -> ENGINE (3 symmetric, equal-size columns)
@@ -87,33 +87,33 @@
 \node[obj] (avset) at (0,4.4) {\textbf{AlphaVarSet}\\[1pt]{\scriptsize \$data \textperiodcentered\ \$stats \textperiodcentered\ \$meta}};
 
 \node[sectitle, anchor=west] (s4) at (-6.3,2.95) {Statistical Engine};
-\node[cltitle] (l1) at (-4.3,1.6) {Describe};
-\node[cltitle] (l2) at ( 0.0,1.6) {1-var one-vs-rest};
-\node[cltitle] (l3) at ( 4.3,1.6) {2-var conditional};
-\node[ecard] (summ) at (-4.3,0.45) {\qa{Per-group effect summary}{av\_summarize()}};
+\node[cltitle] (l1) at (-4.3,1.45) {Describe};
+\node[cltitle] (l2) at ( 0.0,1.45) {1-var one-vs-rest};
+\node[cltitle] (l3) at ( 4.3,1.45) {2-var conditional};
+\node[ecard] (summ) at (-4.3,0.15) {\qa{Per-group effect summary}{av\_summarize()}};
 \node[ecard] (spec) at (-4.3,-2.0) {\qa{Effect specificity across a variable}{av\_calc\_specificity()}};
-\node[ecard] (enr)  at ( 0.0,0.45) {\qa{Per-group significant hit enrichment}{av\_calc\_enrichment()}};
+\node[ecard] (enr)  at ( 0.0,0.15) {\qa{Per-group significant hit enrichment}{av\_calc\_enrichment()}};
 \node[ecard] (shift) at (0.0,-2.0) {\qa{Every group vs the rest median shift}{av\_calc\_shift()}};
-\node[ecard] (cmpg) at (4.3,0.45) {\qa{All groups vs each other, per item comparison}{av\_compare\_groups()}};
+\node[ecard] (cmpg) at (4.3,0.15) {\qa{All groups vs each other, per item comparison}{av\_compare\_groups()}};
 \node[ecard] (cmpr) at (4.3,-2.0) {\qa{Each group vs a reference, per item comparison}{av\_compare\_\\against\_reference()}};
 
 % ====================================================================
 % RIGHT COLUMN: OUTPUT (stacked)
 % ====================================================================
-\node[ocard] (plots)  at (9.4,5.2) {\qa{See it}{av\_plot\_*()}};
-\node[ocard] (report) at (9.4,3.2) {\qa{Share it}{av\_create\_report()}};
-\node[ocard] (shiny)  at (9.4,1.2) {\qa{Explore it}{av\_run\_shiny()}};
+\node[ocard, anchor=north] (plots) at (9.4,0 |- csv.north) {\qa{See it}{av\_plot\_*()}};
+\node[ocard, anchor=south] (shiny) at (9.4,0 |- imp.south) {\qa{Explore it}{av\_run\_shiny()}};
+\node[ocard] (report) at ($(plots)!0.5!(shiny)$) {\qa{Share it}{av\_create\_report()}};
 
 % ====================================================================
 % BACKGROUNDS (one colour per section, kept soft)
 % ====================================================================
 \begin{scope}[on background layer]
-  \node[bandbg, fill=secIn!88,  fit=(csv)(imp)(s1)] (bg1) {};
+  \node[bandbg, fill=secIn!88,  fit={(csv)(imp)(s1)(-9.4,-3.0)}] (bg1) {};
   \node[bandbg, fill=secSco!88, fit=(sub)(score)(s3)] (bg3) {};
   % symmetric phantom pair fixes bg4 width about x=0 regardless of the left-anchored title's extent
   % (fit value must be braced: the commas in coordinates otherwise break the key parser)
   \node[bandbg, fill=secEng!88, fit={(s4)(l1)(l3)(summ)(spec)(enr)(shift)(cmpg)(cmpr)(-6.5,2.0)(6.5,2.0)}] (bg4) {};
-  \node[bandbg, fill=secOut!88, fit=(plots)(report)(shiny)(s5)] (bg5) {};
+  \node[bandbg, fill=secOut!88, fit={(plots)(report)(shiny)(s5)(9.4,-3.0)}] (bg5) {};
   \node[clusterf, fit=(l1)(summ)(spec)] (c1f) {};
   \node[clusterf, fit=(l2)(enr)(shift)] (c2f) {};
   \node[clusterf, fit=(l3)(cmpg)(cmpr)] (c3f) {};
@@ -123,7 +123,7 @@
 % ARROWS
 % ====================================================================
 \draw[flow] (csv.south) -- (imp.north);
-\draw[flow] (imp.east) -- (-7.1,1.4) -- (-7.1,4.4) -- (avset.west);
+\draw[flow] (imp.east) -- (-7.1,0 |- imp.east) -- (-7.1,4.4) -- (avset.west);
 \node[alabel, fill=white] at (-4.3,4.4) {creates};
 \draw[flow] ([xshift=-3mm]avset.north |- bg3.south) -- ([xshift=-3mm]avset.north) node[midway,left=1pt]{\albl{reshape}};
 \draw[loop] ([xshift=3mm]avset.north) -- ([xshift=3mm]avset.north |- bg3.south) node[midway,right=1pt]{\albl{re-scope}};
@@ -135,10 +135,10 @@
 \draw[comb] ( 0.0,2.5) -- (c2f.north);
 \draw[oline] (avset.east) -- (7.1,4.4);
 \node[alabel, fill=white] at (4.3,4.4) {render};
-\draw[oline] (7.1,5.2) -- (7.1,1.2);
-\draw[outflow] (7.1,5.2) -- (plots.west);
-\draw[outflow] (7.1,3.2) -- (report.west);
-\draw[outflow] (7.1,1.2) -- (shiny.west);
+\draw[oline] (7.1,0 |- plots.west) -- (7.1,0 |- shiny.west);
+\draw[outflow] (7.1,0 |- plots.west) -- (plots.west);
+\draw[outflow] (7.1,0 |- report.west) -- (report.west);
+\draw[outflow] (7.1,0 |- shiny.west) -- (shiny.west);
 \draw[feeds] (plots.south) -- (report.north);
 \draw[feeds] (report.south) -- (shiny.north);
 
