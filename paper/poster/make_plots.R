@@ -14,10 +14,11 @@ csv <- "inst/extdata/bcl11a_rs1427407_scores.csv"
 obj <- suppressMessages(av_import_csv(csv))
 
 big <- theme(
-  # dark text colours throughout: the default light greys are too low-contrast on the poster
+  # dark high-contrast text; drop the grey method footnotes (subtitle/caption) as poster clutter.
+  # axis.text stays at 20: larger squeezes the long category labels and squashes the panels.
   plot.title    = element_text(size = 26, face = "bold", colour = "grey10"),
-  plot.subtitle = element_text(size = 18, colour = "grey20"),
-  plot.caption  = element_text(size = 15, colour = "grey20"),
+  plot.subtitle = element_blank(),
+  plot.caption  = element_blank(),
   axis.title    = element_text(size = 22, colour = "grey10"),
   axis.text     = element_text(size = 20, colour = "grey15"),
   legend.title  = element_text(size = 20, colour = "grey10"),
@@ -54,11 +55,11 @@ cat("Q1 enrichment (group, or, log2OR):\n")
 print(.ft[.ft$group %in% c("ATAC", "CAGE", "CHIP_HISTONE", "SPLICE_JUNCTIONS"),
           c("group", "or", "log2OR", "p_adj")])
 p_mod <- av_plot_enrichment(obj, style = "bar")
-sv(p_mod, "plot_modality.pdf", w = 11, h = 6)  # Q1 two-up
+sv(p_mod, "plot_modality.pdf", w = 11, h = 7)  # Q1 two-up: taller so the 11 modality rows are not squashed
 # Q1 magnitude per modality (direction_sign is +1 throughout: gain of function)
 p_gain <- av_plot_distribution(obj, style = "boxplots", group_by = "output_type",
                                abs_score = TRUE, orientation = "horizontal")
-sv(p_gain, "plot_modality_gain.pdf", w = 11, h = 6)  # Q1 two-up
+sv(p_gain, "plot_modality_gain.pdf", w = 11, h = 7)  # Q1 two-up: taller so the 11 modality rows are not squashed
 
 ## --- Q2 Tissue: condition on DNase (the most tissue-specific channel) ------
 # 3b rationale: among the enriched (signal) modalities, which is most
@@ -70,7 +71,7 @@ sig_q <- av_calc_specificity(sig_q, per = "output_type", across = "biosample_nam
 cat("Q2 Tau per signal modality:\n")
 print(sig_q$stats$specificity[["biosample_name"]][, c("output_type", "specificity", "top_element")])
 p_tau <- av_plot_specificity(sig_q, style = "tau", across = "biosample_name")
-sv(p_tau, "plot_tissue_tau.pdf", w = 11, h = 6)  # Q2 two-up
+sv(p_tau, "plot_tissue_tau.pdf", w = 11, h = 7)  # Q2 two-up: match Q1 panel height
 # 3d (quantile): within DNase, blood-forming progenitors top the ranking.
 dnq <- av_calc_specificity(av_subset(obj, output_type == "DNASE"),
                            across = "biosample_name", per = "variant_id", metric = "both")
@@ -78,9 +79,9 @@ dnq <- av_summarize(dnq, group_by = "biosample_name")
 dq <- dnq$stats$summary[["biosample_name"]]; dq <- dq[order(-dq$median_score), ]
 cat("Q2 top DNase tissues (quantile):\n"); print(head(dq$biosample_name, 4))
 p_tis <- av_plot_distribution(dnq, style = "boxplots", group_by = "biosample_name",
-                              filter_groups = head(dq$biosample_name, 10),
+                              filter_groups = head(dq$biosample_name, 8),
                               abs_score = TRUE, orientation = "horizontal")
-sv(p_tis, "plot_tissue.pdf", w = 11, h = 6)  # Q2 two-up: long tissue names need some width
+sv(p_tis, "plot_tissue.pdf", w = 11, h = 7)  # Q2 two-up: same aspect as the Tau plot beside it
 
 ## --- Q3 Transcription factors: all CHIP_TF, descriptive ranking -----------
 tf <- av_subset(obj, output_type == "CHIP_TF", .description = "CHIP_TF")
@@ -89,7 +90,7 @@ tfb <- tf$stats$summary[["transcription_factor"]]
 tfb <- tfb[order(-tfb$median_score), ]
 cat("Q3 top TFs:\n"); print(head(tfb[, c("transcription_factor", "median_score")], 6))
 p_tf <- av_plot_distribution(tf, style = "boxplots", group_by = "transcription_factor",
-                             filter_groups = head(tfb$transcription_factor, 10),
+                             filter_groups = head(tfb$transcription_factor, 8),
                              abs_score = TRUE, orientation = "horizontal")
 sv(p_tf, "plot_tf.pdf", w = 11, h = 6)  # Q3 single + text beside
 
@@ -100,7 +101,7 @@ gen <- av_subset(obj, output_type == "RNA_SEQ" & biosample_name %in% HEMA, .desc
 gen <- av_calc_specificity(gen, per = "biosample_name", across = "gene_name", metric = "both")
 cat("Q4 top genes (tissues won), of", length(unique(as.character(gen$data$biosample_name))), "tissues:\n")
 print(head(sort(table(gen$stats$specificity[["gene_name"]]$top_element), decreasing = TRUE), 4))
-p_gene <- av_plot_specificity(gen, style = "top_element", across = "gene_name", top_n = 10)
+p_gene <- av_plot_specificity(gen, style = "top_element", across = "gene_name", top_n = 8)
 sv(p_gene, "plot_gene.pdf", w = 11, h = 6)  # Q4 single + text beside
 
 ## --- Problem: raw-table excerpt as a LaTeX tabular snippet -----------------
