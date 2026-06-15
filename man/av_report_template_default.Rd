@@ -10,8 +10,8 @@ av_report_template_default()
 An \code{AlphaVarReportSpec} object.
 }
 \description{
-Returns an \code{AlphaVarReportSpec} that mirrors the structure of the
-original static \code{report_master.Rmd}.
+Returns an \code{AlphaVarReportSpec} that defines the standard analysis
+report sections used by the unified modular engine.
 }
 \examples{
 spec <- av_report_template_default()

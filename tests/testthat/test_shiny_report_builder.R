@@ -339,3 +339,41 @@ test_that("loading invalid YAML triggers an error", {
   # av_report_load_template validates against registry — should error
   expect_error(av_report_load_template(tmp))
 })
+
+
+# ---------------------------------------------------------------------------
+# auto_compute semantics (Step 6)
+# ---------------------------------------------------------------------------
+
+test_that("default template carries auto_compute = TRUE", {
+  spec <- av_report_template_default()
+  expect_true(isTRUE(spec$auto_compute))
+})
+
+test_that("YAML roundtrip in Shiny context preserves auto_compute = TRUE", {
+  spec <- av_report_template_default()
+  expect_true(isTRUE(spec$auto_compute))
+
+  tmp <- tempfile(fileext = ".yaml")
+  on.exit(unlink(tmp), add = TRUE)
+
+  av_report_save_template(spec, tmp)
+  loaded <- av_report_load_template(tmp)
+
+  expect_true(isTRUE(loaded$auto_compute))
+})
+
+test_that("spec saved from Shiny then loaded has auto_compute = FALSE when original auto_compute was FALSE", {
+  # A user-built spec (not the default template) has auto_compute = FALSE,
+  # confirming that loaded specs are strict (hard-error on missing stats).
+  spec <- av_report_template_default()
+  spec$auto_compute <- FALSE
+
+  tmp <- tempfile(fileext = ".yaml")
+  on.exit(unlink(tmp), add = TRUE)
+
+  av_report_save_template(spec, tmp)
+  loaded <- av_report_load_template(tmp)
+
+  expect_false(isTRUE(loaded$auto_compute))
+})

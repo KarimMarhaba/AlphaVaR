@@ -1,16 +1,3 @@
-# ===========================================================================
-# Shiny Report Builder UI (Phase B)
-# ===========================================================================
-# Interactive block builder for AlphaVarReportSpec using bslib components.
-# Strategy: renderUI + Observer Garbage Collection.
-# Source of Truth: a single reactiveVal(AlphaVarReportSpec).
-# ===========================================================================
-
-
-# ---------------------------------------------------------------------------
-# UI Function
-# ---------------------------------------------------------------------------
-
 #' Report Builder UI
 #'
 #' Generates the UI for the modular report builder tab.
@@ -56,10 +43,6 @@ av_ui_report_builder <- function() {
   )
 }
 
-
-# ---------------------------------------------------------------------------
-# Parameter to Shiny Input Mapping
-# ---------------------------------------------------------------------------
 
 #' Convert a registry parameter to a Shiny input widget
 #'
@@ -123,9 +106,6 @@ av_ui_report_builder <- function() {
 }
 
 
-# ---------------------------------------------------------------------------
-# Block Card Renderer
-# ---------------------------------------------------------------------------
 
 #' Render a single block as a bslib card
 #'
@@ -256,9 +236,6 @@ av_ui_report_builder <- function() {
 }
 
 
-# ---------------------------------------------------------------------------
-# Server Function
-# ---------------------------------------------------------------------------
 
 #' Report Builder Server Logic
 #'

@@ -147,7 +147,7 @@ av_report_registry <- function() {
       function_name = "av_plot_interval",
       label = "Genome Browser View (Interval)",
       params = list(
-        show_genes = list(type = "logical", default = TRUE)
+        show_all_transcripts = list(type = "logical", default = FALSE)
       ),
       requires_stats = character(0)
     ),
@@ -228,11 +228,11 @@ av_report_registry <- function() {
       label = "Group Comparison Plot",
       params = list(
         label_top_n     = list(type = "integer", default = 10L),
-        plot_type       = list(type = "character", default = "boxplot"),
+        style           = list(type = "character", default = "effect_size"),
         sig_threshold   = list(type = "numeric", default = 0.05),
         comparison_name = list(type = "character", default = NULL)
       ),
-      requires_stats = character(0)
+      requires_stats = "comparisons"
     ),
 
     # prioritization / target tests
@@ -246,7 +246,7 @@ av_report_registry <- function() {
         abs_score   = list(type = "logical", default = TRUE),
         show_pvalue = list(type = "logical", default = TRUE)
       ),
-      requires_stats = character(0)
+      requires_stats = "comparisons"
     ),
 
     plot_target_vs_background = list(
@@ -260,7 +260,7 @@ av_report_registry <- function() {
         abs_score    = list(type = "logical", default = TRUE),
         show_pvalue  = list(type = "logical", default = TRUE)
       ),
-      requires_stats = character(0)
+      requires_stats = "comparisons"
     ),
 
     plot_threshold_scan = list(
@@ -308,12 +308,18 @@ av_report_registry <- function() {
 #' @param title Report title.
 #' @param blocks A list of block definitions. Each block is a named list
 #'   with at minimum `block_id` (a key from `av_report_registry()`).
+#' @param auto_compute Logical. If `TRUE`, the modular engine calls
+#'   `.ensure_block_stats()` per block instead of hard-erroring on missing
+#'   stats. Default `FALSE` (hard-error contract for user-built specs).
 #' @return An object of class \code{AlphaVarReportSpec}.
 #' @noRd
-new_report_spec <- function(title = "AlphaGenome Variant Analysis Report", blocks = list()) {
+new_report_spec <- function(title = "AlphaGenome Variant Analysis Report",
+                            blocks = list(),
+                            auto_compute = FALSE) {
   spec <- list(
-    title  = title,
-    blocks = blocks
+    title        = title,
+    blocks       = blocks,
+    auto_compute = auto_compute
   )
   class(spec) <- c("AlphaVarReportSpec", "list")
   spec
@@ -367,6 +373,35 @@ validate_report_spec <- function(spec) {
         "Block ", i, " ('", blk$block_id, "'): `params` must be a list or NULL."
       ))
     }
+
+    if (!is.null(blk$params)) {
+      reg_params <- registry[[blk$block_id]]$params
+      for (pname in names(blk$params)) {
+        if (!pname %in% names(reg_params)) {
+          rlang::abort(paste0(
+            "Block ", i, " ('", blk$block_id, "'): unknown param '", pname, "'."
+          ))
+        }
+        val <- blk$params[[pname]]
+        if (!is.null(val)) {
+          dtype <- reg_params[[pname]]$type
+          ok <- switch(dtype,
+            integer   = is.numeric(val),
+            numeric   = is.numeric(val),
+            logical   = is.logical(val),
+            character = is.character(val),
+            TRUE
+          )
+          if (!ok) {
+            rlang::abort(paste0(
+              "Block ", i, " ('", blk$block_id, "'): param '", pname,
+              "' declared type '", dtype, "' but got class '",
+              paste(class(val), collapse = "/"), "'."
+            ))
+          }
+        }
+      }
+    }
   }
 
   invisible(TRUE)
@@ -406,8 +441,8 @@ print.AlphaVarReportSpec <- function(x, ...) {
 
 #' Default Report Template
 #'
-#' Returns an \code{AlphaVarReportSpec} that mirrors the structure of the
-#' original static \code{report_master.Rmd}.
+#' Returns an \code{AlphaVarReportSpec} that defines the standard analysis
+#' report sections used by the unified modular engine.
 #'
 #' @return An \code{AlphaVarReportSpec} object.
 #' @export
@@ -416,7 +451,8 @@ print.AlphaVarReportSpec <- function(x, ...) {
 #' spec
 av_report_template_default <- function() {
   new_report_spec(
-    title = "AlphaGenome Variant Analysis Report",
+    title        = "AlphaGenome Variant Analysis Report",
+    auto_compute = TRUE,
     blocks = list(
       # 1. exec summary (QC)
       list(block_id = "section_header",
@@ -466,8 +502,7 @@ av_report_template_default <- function() {
       # 6. gene impact
       list(block_id = "section_header",
            params = list(title = "Gene Impact Analysis", level = 1L)),
-      list(block_id = "table_gene_impact",
-           params = list(method = "max")),
+      list(block_id = "table_gene_impact"),
 
       # 7. variant table
       list(block_id = "section_header",
@@ -610,8 +645,9 @@ av_report_load_template <- function(file) {
   raw <- yaml::read_yaml(file)
 
   spec <- new_report_spec(
-    title  = raw$title %||% "Untitled Report",
-    blocks = raw$blocks %||% list()
+    title        = raw$title %||% "Untitled Report",
+    blocks       = raw$blocks %||% list(),
+    auto_compute = raw$auto_compute %||% FALSE
   )
 
   validate_report_spec(spec)
@@ -647,6 +683,32 @@ av_report_load_template <- function(file) {
     }
   }
   invisible(TRUE)
+}
+
+
+#' Auto-compute required stats for a block when possible
+#'
+#' Called by `report_modular.Rmd` when `spec$auto_compute` is `TRUE`.
+#' Currently handles `comparisons.enrichment` by running
+#' `av_calc_enrichment(obj)` when the key is absent. Other stat paths
+#' are not auto-computed; missing ones produce the same hard error as
+#' `.check_required_stats()`.
+#'
+#' @param obj An \code{AlphaVarSet}.
+#' @param block_id The block identifier (for error messages on non-computable
+#'   paths).
+#' @param requires_stats Character vector of dot-separated stat paths.
+#' @return The (possibly updated) \code{AlphaVarSet}.
+#' @noRd
+.ensure_block_stats <- function(obj, block_id, requires_stats) {
+  if (length(requires_stats) == 0L) return(obj)
+
+  if ("comparisons.enrichment" %in% requires_stats &&
+      is.null(obj$stats$comparisons[["enrichment"]])) {
+    obj <- av_calc_enrichment(obj)
+  }
+
+  obj
 }
 
 
@@ -815,8 +877,10 @@ av_report_load_template <- function(file) {
 
   setup_chunk <- paste0(
     '```{r gene_dd_setup_', block_index, ', echo=FALSE, warning=FALSE, message=FALSE}\n',
+    'has_balance <- "output_type" %in% names(params$obj$data)\n',
+    'balance_arg <- if (has_balance) "output_type" else NULL\n',
     'top_genes_df <- av_summarize(params$obj, group_by = "gene_name", ',
-    'balance_by = "output_type")$stats$summary[["gene_name"]] |>\n',
+    'balance_by = balance_arg)$stats$summary[["gene_name"]] |>\n',
     '  dplyr::arrange(dplyr::desc(abs(.data[["', rank_col, '"]]))) |>\n',
     '  head(', top_n, ')\n',
     'top_gene_names <- top_genes_df$gene_name\n',

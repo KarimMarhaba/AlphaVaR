@@ -37,7 +37,6 @@ theme_set(AlphaVaR:::av_theme_alpha())
 ```
 
 ```{r reproducibility-header, results='asis'}
-# ----- Reproducibility Header -----
 cat('<div style="background-color: #f0f4f8; border-left: 4px solid #2c5282; padding: 12px 16px; margin-bottom: 20px; border-radius: 4px;">\n')
 cat('<h4 style="margin-top: 0;">Reproducibility Header</h4>\n')
 
@@ -79,22 +78,31 @@ cat('</div>\n\n')
 ```
 
 ```{r render-blocks, results='asis'}
-# ----- Dynamic Block Rendering Engine -----
 registry <- av_report_registry()
+auto <- isTRUE(params$spec$auto_compute)
+
+# knitr locks the params binding; build a mutable proxy list.
+# Child chunks evaluate via knit_child(envir = child_env) where child_env
+# has params pointing at this mutable list, so params$obj stays current.
+child_env <- new.env(parent = environment())
+child_env$params <- list(obj = params$obj, spec = params$spec)
 
 for (i in seq_along(params$spec$blocks)) {
-  block <- params$spec$blocks[[i]]
+  block <- child_env$params$spec$blocks[[i]]
   bid <- block$block_id
   reg <- registry[[bid]]
-  
-  # Hard-error on missing stats
-  AlphaVaR:::.check_required_stats(params$obj, bid, reg$requires_stats)
-  
-  # Generate Rmd string for this block
+
+  if (auto) {
+    child_env$params$obj <- AlphaVaR:::.ensure_block_stats(
+      child_env$params$obj, bid, reg$requires_stats
+    )
+  } else {
+    AlphaVaR:::.check_required_stats(child_env$params$obj, bid, reg$requires_stats)
+  }
+
   rmd_text <- AlphaVaR:::.render_block_rmd(block, i, registry)
-  
-  # Render via knit_child
-  rendered <- knitr::knit_child(text = rmd_text, envir = environment(), quiet = TRUE)
+
+  rendered <- knitr::knit_child(text = rmd_text, envir = child_env, quiet = TRUE)
   cat(rendered, sep = "\n")
 }
 ```
