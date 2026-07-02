@@ -3,11 +3,11 @@
 # Silences "no visible binding" notes from dplyr and ggplot2 NSE.
 utils::globalVariables(c(
   ".score_val", ".elem",
-  "active_score", "agg_score", "all_target_genes", "alphavar_index", "alt",
+  "active_score", "agg_score", "all_target_genes", "alt",
   "best_diff", "best_p_adj", "best_stars",
   "category", "chrom", "class", "classification",
-  "comparisons", "confidence_modifier", "Count",
-  "decay_factor", "Description",
+  "comparisons", "Count",
+  "Description",
   "direction", "direction_consistency", "direction_sign",
   "dist_to_tss", "distance_to_tss",
   "effect", "effect_size", "effect_type", "end", "epsilon_sq",
@@ -19,7 +19,7 @@ utils::globalVariables(c(
   "group", "group_1", "group_2", "group_definitions", "group_var",
   "hover_text",
   "inner_mean", "inner_median",
-  "is_extreme", "is_highlighted", "is_hit", "is_significant",
+  "is_extreme", "is_highlighted", "is_hit", "is_pareto", "is_significant",
   "item", "item_label",
   "kw_p",
   "label", "label_x", "lead_category", "level_score", "log2OR",
@@ -34,6 +34,8 @@ utils::globalVariables(c(
   "nearest_gene", "neg_log10_fdr",
   "or", "output_type",
   "p_adj", "p_raw", "p_val", "pct",
+  "pct_rank_breadth", "pct_rank_direction", "pct_rank_specificity",
+  "pct_rank_strength", "priority_rank",
   "quantile_score",
   "range_part", "raw_score", "ref", "reference_level",
   "region", "region_status", "region_type",
@@ -44,7 +46,6 @@ utils::globalVariables(c(
   "top_element", "top_tissue", "transcription_factor",
   "tx_end", "tx_name", "tx_start", "tx_width",
   "val", "var_chrom", "var_pos", "variant_id",
-  "weight_biosample", "weight_modality", "weight_region",
   "wilcox_effect_size", "wilcox_median_diff", "wilcox_p_adj", "wilcox_q", "wilcox_r", "wilcox_sig",
   "x", "y", "y_pos"
 ))

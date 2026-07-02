@@ -6,10 +6,9 @@
 #' \describe{
 #'   \item{\code{"impact"}}{(default) Scatter of each variant's maximum absolute
 #'     regulatory impact against its specificity (Tau, Yanai et al. 2005),
-#'     coloured by evidence tier. High Tau marks an element-selective effect, low
-#'     Tau a broad one. Additionally needs the evidence summary
-#'     (\code{\link{av_summarize}} +
-#'     \code{\link{av_score_evidence}}).}
+#'     coloured by Pareto membership. High Tau marks an element-selective effect,
+#'     low Tau a broad one. Additionally needs the prioritization table
+#'     (\code{\link{av_prioritize}}).}
 #'   \item{\code{"tau"}}{Bars of Tau per unit (the \code{per} unit of
 #'     \code{\link{av_calc_specificity}}), sorted. Shows how concentrated each
 #'     unit is across the \code{across} variable. Reads only the specificity
@@ -21,15 +20,15 @@
 #'
 #' @param obj An \code{AlphaVarSet} with \code{obj$stats$specificity[[across]]}
 #'   populated. \code{style = "impact"} additionally needs
-#'   \code{obj$stats$summary[["variant_id"]]} (columns \code{max_abs_score},
-#'   \code{evidence_tier}, \code{target_gene}, \code{alphavar_index}).
+#'   \code{obj$stats$prioritization[["variant_id"]]} (columns \code{max_abs_score},
+#'   \code{priority_rank}, \code{is_pareto}) from \code{\link{av_prioritize}}.
 #' @param style One of \code{"impact"} (default), \code{"tau"}, or
 #'   \code{"top_element"}. See Description.
 #' @param across Name of the specificity variable to plot. Default
 #'   \code{"biosample_name"} (tissue); must match an \code{across} passed to
 #'   \code{\link{av_calc_specificity}}.
 #' @param show_labels Logical. \code{style = "impact"} only: label the top
-#'   variants by \code{alphavar_index} (default: \code{TRUE}).
+#'   variants by \code{priority_rank} (default: \code{TRUE}).
 #' @param label_top_n Integer. \code{style = "impact"} only: number of top
 #'   variants to label when \code{show_labels = TRUE} (default: \code{5}).
 #' @param point_alpha Numeric between 0 and 1. \code{style = "impact"} only:
@@ -44,7 +43,7 @@
 #' @return A \code{ggplot2} object.
 #'
 #' @seealso \code{\link{av_calc_specificity}},
-#'   \code{\link{av_summarize}}, \code{\link{av_score_evidence}}
+#'   \code{\link{av_summarize}}, \code{\link{av_prioritize}}
 #'
 #' @eval AlphaVaR:::av_doc_plot_info("specificity")
 #'
@@ -55,7 +54,8 @@
 #' @examples
 #' \dontrun{
 #' obj <- av_import_csv("variant_scores.csv")
-#' obj <- av_summarize(obj, group_by = "variant_id", balance_by = "output_type", lead_by = "output_type")
+#' obj <- av_summarize(obj, group_by = "variant_id",
+#'                     balance_by = "output_type", lead_by = "output_type")
 #' obj <- av_calc_specificity(obj, across = "biosample_name")
 #'
 #' # Tau per variant, and the most frequently dominant tissue:
@@ -66,9 +66,8 @@
 #' obj <- av_calc_specificity(obj, per = "output_type", across = "biosample_name")
 #' av_plot_specificity(obj, style = "tau", across = "biosample_name")
 #'
-#' # The default impact scatter needs the evidence chain:
-#' obj <- av_annotate_genes(obj)
-#' obj <- av_score_evidence(obj)
+#' # The default impact scatter needs the prioritization table:
+#' obj <- av_prioritize(obj)
 #' av_plot_specificity(obj, style = "impact")
 #' }
 av_plot_specificity <- function(obj,
@@ -95,22 +94,17 @@ av_plot_specificity <- function(obj,
 #' @noRd
 .av_spec_impact <- function(obj, across, show_labels, label_top_n,
                             point_alpha, point_size) {
-  vs <- obj$stats$summary[["variant_id"]]
-  if (is.null(vs)) {
-    stop(
-      "Variant summary not found. Run ",
-      "av_summarize(group_by = \"variant_id\", balance_by = \"output_type\", lead_by = \"output_type\") ",
-      "and av_score_evidence() first.",
-      call. = FALSE
-    )
+  pr <- obj$stats$prioritization[["variant_id"]]
+  if (is.null(pr)) {
+    stop("Prioritization not found. Run av_prioritize() first.", call. = FALSE)
   }
 
-  required <- c("max_abs_score", "evidence_tier", "target_gene", "alphavar_index")
-  missing_cols <- setdiff(required, names(vs))
+  required <- c("max_abs_score", "priority_rank", "is_pareto")
+  missing_cols <- setdiff(required, names(pr))
   if (length(missing_cols) > 0) {
     stop(
-      "Missing required columns: ", paste(missing_cols, collapse = ", "),
-      ". Run av_score_evidence() first.",
+      "Missing columns in prioritization: ", paste(missing_cols, collapse = ", "),
+      ". Run av_prioritize() including the 'strength' criterion.",
       call. = FALSE
     )
   }
@@ -124,8 +118,9 @@ av_plot_specificity <- function(obj,
     )
   }
 
+  keep_pr <- intersect(c("variant_id", required, "target_gene"), names(pr))
   vs <- dplyr::left_join(
-    vs[, c("variant_id", required)],
+    pr[, keep_pr, drop = FALSE],
     spec_tbl[, c("variant_id", "specificity")],
     by = "variant_id"
   )
@@ -145,9 +140,9 @@ av_plot_specificity <- function(obj,
     ))
   }
 
-  tier_vals <- unique(as.character(plot_df[["evidence_tier"]]))
-  tier_colors <- .av_tier_colors[names(.av_tier_colors) %in% tier_vals]
-  tier_n <- table(as.character(plot_df[["evidence_tier"]]))
+  plot_df[["Pareto front"]] <- ifelse(plot_df[["is_pareto"]],
+                                      "Non-dominated", "Dominated")
+  pareto_colors <- c("Non-dominated" = "#2C7FB8", "Dominated" = "#95A5A6")
 
   is_tissue <- identical(across, "biosample_name")
   x_lab <- if (is_tissue) {
@@ -167,19 +162,18 @@ av_plot_specificity <- function(obj,
     ggplot2::aes(
       x     = .data[["specificity"]],
       y     = .data[["max_abs_score"]],
-      color = .data[["evidence_tier"]]
+      color = .data[["Pareto front"]]
     )
   ) +
     ggplot2::geom_point(alpha = point_alpha, size = point_size) +
     ggplot2::scale_color_manual(
-      values = tier_colors,
-      labels = .av_n_labels(names(tier_colors), tier_n),
+      values   = pareto_colors,
+      name     = "Pareto front",
       na.value = "#95A5A6"
     ) +
     ggplot2::labs(
       x        = x_lab,
       y        = "Max Absolute Score",
-      color    = "Evidence Tier",
       title    = plot_title,
       subtitle = sprintf("N = %s variants", scales::comma(n_after)),
       caption  = paste0("Tau: Yanai et al. 2005 | Score: ", score_mode)
@@ -188,7 +182,7 @@ av_plot_specificity <- function(obj,
 
   if (show_labels) {
     top_rows <- utils::head(
-      plot_df[order(plot_df[["alphavar_index"]], decreasing = TRUE), ],
+      plot_df[order(plot_df[["priority_rank"]], decreasing = TRUE), ],
       label_top_n
     )
 
@@ -357,105 +351,96 @@ av_plot_specificity <- function(obj,
   p
 }
 
-#' Plot Top Variants by AlphaVaR Index
+#' Plot Top Variants by Priority Rank
 #'
-#' Ranked bar chart of the top variants by their composite \code{alphavar_index},
-#' the final prioritization score from \code{\link{av_score_evidence}} that
-#' integrates regulatory impact, specificity, and gene-evidence tier. Bars are
-#' coloured by evidence tier. This is the package's variant-level (Type C)
-#' summary view, intended for multi-variant cohorts.
+#' Ranked bar chart of the top variants by \code{priority_rank}, the mean
+#' percentile across the criteria selected in \code{\link{av_prioritize}}
+#' (strength, specificity, evidence breadth). Bars on the Pareto front (variants
+#' not dominated on every criterion at once) are highlighted. Unlike a
+#' calibrated score, \code{priority_rank} orders variants without claiming a
+#' unit; the Pareto highlight marks the weight-free defensible shortlist.
 #'
-#' Requires that \code{\link{av_summarize}},
-#' \code{\link{av_annotate_genes}} and \code{\link{av_score_evidence}} have
-#' populated \code{obj$stats$summary[["variant_id"]]}.
+#' Requires that \code{\link{av_prioritize}} has populated
+#' \code{obj$stats$prioritization[["variant_id"]]}.
 #'
-#' @param obj An \code{AlphaVarSet} object with an \code{alphavar_index} column
-#'   in \code{obj$stats$summary[["variant_id"]]}.
+#' @param obj An \code{AlphaVarSet} object with a \code{priority_rank} column in
+#'   \code{obj$stats$prioritization[["variant_id"]]}.
 #' @param top_n Integer. Number of top-ranked variants to display
 #'   (default: \code{20}).
-#' @param show_tier Logical. Colour bars by evidence tier (default: \code{TRUE}).
+#' @param show_pareto Logical. Highlight bars on the Pareto front
+#'   (default: \code{TRUE}).
 #' @param orientation Either \code{"horizontal"} (default, variants on the
 #'   y-axis) or \code{"vertical"} (variants on the x-axis).
 #'
 #' @return A \code{ggplot2} object.
 #'
-#' @seealso \code{\link{av_score_evidence}}, \code{\link{av_plot_specificity}}
+#' @seealso \code{\link{av_prioritize}}, \code{\link{av_plot_specificity}}
 #'
-#' @eval AlphaVaR:::av_doc_plot_info("index")
+#' @eval AlphaVaR:::av_doc_plot_info("priority")
 #'
 #' @importFrom ggplot2 ggplot aes geom_col scale_fill_manual labs coord_flip
 #' @importFrom rlang .data
 #' @export
 #' @examples
-#' \dontrun{
-#' obj <- av_import_csv("variant_scores.csv")
-#' obj <- av_summarize(obj, group_by = "variant_id", balance_by = "output_type", lead_by = "output_type")
-#' obj <- av_annotate_genes(obj)
-#' obj <- av_score_evidence(obj)
-#' av_plot_index(obj)
-#' }
-av_plot_index <- function(obj,
-                          top_n       = 20L,
-                          show_tier   = TRUE,
-                          orientation = c("horizontal", "vertical")) {
+#' example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
+#'                             package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
+#' obj <- av_prioritize(obj)
+#' av_plot_priority(obj)
+av_plot_priority <- function(obj,
+                             top_n       = 20L,
+                             show_pareto = TRUE,
+                             orientation = c("horizontal", "vertical")) {
   validate_AlphaVarSet(obj)
   orientation <- match.arg(orientation)
 
-  vs <- obj$stats$summary[["variant_id"]]
-  if (is.null(vs) || !"alphavar_index" %in% names(vs)) {
-    stop(
-      "AlphaVaR Index not found. Run ",
-      "av_summarize(group_by = \"variant_id\", balance_by = \"output_type\", lead_by = \"output_type\"), ",
-      "av_annotate_genes() and av_score_evidence() first.",
-      call. = FALSE
-    )
+  vs <- obj$stats$prioritization[["variant_id"]]
+  if (is.null(vs) || !"priority_rank" %in% names(vs)) {
+    stop("Prioritization not found. Run av_prioritize() first.", call. = FALSE)
   }
 
   n_total <- nrow(vs)
-  # with_ties = FALSE keeps the bar count at exactly top_n when indices tie.
+  # with_ties = FALSE keeps the bar count at exactly top_n when ranks tie.
   plot_df <- dplyr::slice_max(
-    vs, order_by = .data[["alphavar_index"]], n = top_n, with_ties = FALSE
+    vs, order_by = .data[["priority_rank"]], n = top_n, with_ties = FALSE
   )
-  # Ascending factor order places the highest index at the top of a horizontal bar.
+  # Ascending factor order places the highest rank at the top of a horizontal bar.
   plot_df[["variant_id"]] <- factor(
     plot_df[["variant_id"]],
-    levels = plot_df[["variant_id"]][order(plot_df[["alphavar_index"]])]
+    levels = plot_df[["variant_id"]][order(plot_df[["priority_rank"]])]
   )
 
-  use_tier <- show_tier && "evidence_tier" %in% names(plot_df)
+  use_pareto <- show_pareto && "is_pareto" %in% names(plot_df)
 
-  if (use_tier) {
-    tier_vals <- unique(as.character(plot_df[["evidence_tier"]]))
-    tier_colors <- .av_tier_colors[names(.av_tier_colors) %in% tier_vals]
-    tier_n <- table(as.character(plot_df[["evidence_tier"]]))
+  if (use_pareto) {
+    plot_df[["Pareto front"]] <- ifelse(plot_df[["is_pareto"]],
+                                        "Non-dominated", "Dominated")
     p <- ggplot2::ggplot(
       plot_df,
       ggplot2::aes(
-        x    = .data[["alphavar_index"]],
+        x    = .data[["priority_rank"]],
         y    = .data[["variant_id"]],
-        fill = .data[["evidence_tier"]]
+        fill = .data[["Pareto front"]]
       )
     ) +
       ggplot2::geom_col(width = 0.7) +
       ggplot2::scale_fill_manual(
-        values   = tier_colors,
-        labels   = .av_n_labels(names(tier_colors), tier_n),
-        na.value = "#95A5A6",
-        name     = "Evidence Tier"
+        values = c("Non-dominated" = "#2C7FB8", "Dominated" = "#95A5A6"),
+        name   = "Pareto front"
       )
   } else {
     p <- ggplot2::ggplot(
       plot_df,
-      ggplot2::aes(x = .data[["alphavar_index"]], y = .data[["variant_id"]])
+      ggplot2::aes(x = .data[["priority_rank"]], y = .data[["variant_id"]])
     ) +
       ggplot2::geom_col(width = 0.7, fill = "#34495E")
   }
 
   p <- p +
     ggplot2::labs(
-      x        = "AlphaVaR Index",
+      x        = "Priority rank (mean percentile)",
       y        = NULL,
-      title    = "Top Variants by AlphaVaR Index",
+      title    = "Top Variants by Priority Rank",
       subtitle = sprintf("Showing top %d of %d variants", nrow(plot_df), n_total)
     ) +
     av_theme_alpha()

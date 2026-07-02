@@ -355,11 +355,11 @@ if (!is.null(cr$results_tidy)) {
 
 # 7. Causal Prioritization {.tabset}
 
-*Integrated evidence from regulatory impact, tissue specificity, and target gene mapping.*
+*Multi-criteria variant ranking: regulatory impact, tissue specificity, and evidence breadth, with a weight-free Pareto front.*
 
 ```{r check-prio, include=FALSE}
-vs        <- obj$stats$summary[["variant_id"]]
-has_prio  <- !is.null(vs) && "alphavar_index" %in% names(vs)
+pr        <- obj$stats$prioritization[["variant_id"]]
+has_prio  <- !is.null(pr) && "priority_rank" %in% names(pr)
 spec_bio  <- obj$stats$specificity[["biosample_name"]]
 has_spec  <- has_prio && !is.null(spec_bio) && "specificity" %in% names(spec_bio)
 has_biosn <- "biosample_name" %in% names(obj$data)
@@ -367,31 +367,28 @@ has_biosn <- "biosample_name" %in% names(obj$data)
 
 ```{r no-prio, results='asis', eval=!has_prio}
 cat("*Causal prioritization not computed. Run:*\n\n")
-cat("```r\nobj <- av_summarize(obj, group_by = \"variant_id\", balance_by = \"output_type\", lead_by = \"output_type\")\n")
-cat("obj <- av_calc_specificity(obj)\n")
-cat("obj <- av_annotate_genes(obj)\n")
-cat("obj <- av_score_evidence(obj)\n```\n")
+cat("```r\nobj <- av_calc_specificity(obj)\n")
+cat("obj <- av_map_targets(obj)\n")
+cat("obj <- av_prioritize(obj)\n```\n")
 ```
 
 ## Key Metrics
 
 ```{r prio-kpis, eval=has_prio, results='asis'}
-top      <- vs[which.max(vs[["alphavar_index"]]), ]
-n_t1     <- if ("evidence_tier" %in% names(vs)) sum(grepl("Tier 1", vs[["evidence_tier"]]), na.rm = TRUE) else "N/A"
-n_t2     <- if ("evidence_tier" %in% names(vs)) sum(grepl("Tier 2", vs[["evidence_tier"]]), na.rm = TRUE) else "N/A"
+top      <- pr[which.max(pr[["priority_rank"]]), ]
+n_pareto <- if ("is_pareto" %in% names(pr)) sum(pr[["is_pareto"]], na.rm = TRUE) else "N/A"
 t_gene   <- if ("target_gene"   %in% names(top)) as.character(top[["target_gene"]]) else "N/A"
+t_tier   <- if ("evidence_tier" %in% names(top)) as.character(top[["evidence_tier"]]) else "N/A"
 t_tissue <- if (!is.null(spec_bio)) {
   tt <- spec_bio[["top_element"]][spec_bio[["variant_id"]] == top[["variant_id"]]]
   if (length(tt) > 0) as.character(tt[1]) else "N/A"
 } else "N/A"
-t_tier   <- if ("evidence_tier" %in% names(top)) as.character(top[["evidence_tier"]]) else "N/A"
 cat(paste0(
   "| Metric | Value |\n|---|---|\n",
   "| Top variant | `", top[["variant_id"]], "` |\n",
   "| Target gene | ", t_gene, " (", t_tier, ") |\n",
-  "| AlphaVaR Index (max) | ", round(top[["alphavar_index"]], 4), " |\n",
-  "| Tier\u00a01 variants | ", n_t1, " |\n",
-  "| Tier\u00a02 variants | ", n_t2, " |\n",
+  "| Priority rank (max) | ", round(top[["priority_rank"]], 4), " |\n",
+  "| Pareto-front variants | ", n_pareto, " |\n",
   "| Top tissue | ", t_tissue, " |\n"
 ))
 ```
@@ -423,32 +420,36 @@ cat("*Tissue enrichment requires a `biosample_name` column.*\n")
 ## Prioritized Variants
 
 ```{r prio-table, eval=has_prio}
-dcols   <- c("variant_id", "target_gene", "evidence_tier", "alphavar_index",
-             "max_abs_score", "n_sig_tracks", "specificity",
-             "top_tissue", "distance_to_tss")
-vs_tab  <- vs
+dcols   <- c("variant_id", "target_gene", "evidence_tier", "priority_rank",
+             "is_pareto", "max_abs_score", "n_sig_tracks", "spec_tau",
+             "top_tissue")
+vs_tab  <- pr
 if (!is.null(spec_bio)) {
-  sb <- spec_bio[, c("variant_id", "specificity", "top_element")]
-  names(sb)[3] <- "top_tissue"
-  vs_tab <- dplyr::left_join(vs, sb, by = "variant_id")
+  sb <- spec_bio[, c("variant_id", "top_element")]
+  names(sb)[2] <- "top_tissue"
+  vs_tab <- dplyr::left_join(pr, sb, by = "variant_id")
 }
 disp_df <- vs_tab[, intersect(dcols, names(vs_tab)), drop = FALSE]
-disp_df <- utils::head(disp_df[order(disp_df[["alphavar_index"]], decreasing = TRUE), ], 25)
+disp_df <- utils::head(disp_df[order(disp_df[["priority_rank"]], decreasing = TRUE), ], 25)
 for (nc in names(disp_df)[vapply(disp_df, is.numeric, logical(1))])
   disp_df[[nc]] <- round(disp_df[[nc]], 4)
-DT::datatable(
+dt <- DT::datatable(
   disp_df, rownames = FALSE,
-  caption = "Top 25 prioritized variants (sorted by AlphaVaR Index)",
+  caption = "Top 25 prioritized variants (sorted by priority rank)",
   options = list(dom = "ft", pageLength = 25, scrollX = TRUE),
   class   = "compact stripe hover"
-) |>
-  DT::formatStyle(
-    "evidence_tier",
-    backgroundColor = DT::styleEqual(
-      c("Tier 1 (Direct)", "Tier 2 (Distal)"),
-      c("#d4edda", "#f8d7da")
+)
+if ("evidence_tier" %in% names(disp_df)) {
+  dt <- dt |>
+    DT::formatStyle(
+      "evidence_tier",
+      backgroundColor = DT::styleEqual(
+        c("Tier 1 (Direct)", "Tier 2 (Distal)"),
+        c("#d4edda", "#f8d7da")
+      )
     )
-  )
+}
+dt
 ```
 
 ---

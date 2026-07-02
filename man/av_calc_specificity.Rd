@@ -58,7 +58,7 @@ Specificity is a descriptive (Type-B) question: for a given unit, is
 its effect concentrated on a few elements of \code{across} or spread evenly?
 Both \code{per} (unit) and \code{across} (target variable) are
 first-class parameters. Ranking units against each other is a separate
-operation handled by \code{\link{av_score_evidence}}.
+operation handled by \code{\link{av_prioritize}}.
 
 For each \code{(per, across)} pair the per-element magnitude is the maximum
 absolute active score (non-negative by construction). Two statistics
@@ -114,5 +114,5 @@ profiles reveal expression element relationships in human tissue
 specification. \emph{Bioinformatics} 21(5), 650-659.
 }
 \seealso{
-\code{\link{av_plot_specificity}}, \code{\link{av_score_evidence}}
+\code{\link{av_plot_specificity}}, \code{\link{av_prioritize}}
 }

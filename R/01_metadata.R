@@ -233,20 +233,19 @@ av_plot_info <- list(
     )
   ),
 
-  index = list(
-    title = "AlphaVaR Index Ranking",
+  priority = list(
+    title = "Variant Prioritization",
     desc = paste(
-      "Horizontal bar chart ranking the top variants by their composite",
-      "AlphaVaR Index, the final prioritization score that combines regulatory",
-      "impact, tissue specificity, and gene-evidence tier. Bars are coloured by",
-      "evidence tier."
+      "Ranked bar chart of the top variants by priority_rank, the mean",
+      "percentile across the selected criteria (strength, specificity,",
+      "evidence breadth). Bars on the Pareto front are highlighted."
     ),
     interpretation = paste(
-      "The longest bars are the highest-priority candidate variants for",
-      "follow-up. Tier 1 (Direct) variants carry direct gene-score evidence;",
-      "Tier 2 (Distal) variants rely on proximity-based target-gene assignment",
-      "and warrant more caution at the same index value. The subtitle reports",
-      "how many of the total variants are shown."
+      "priority_rank is a transparent equal-weighted rank, not a calibrated",
+      "score: it orders variants, it does not quantify effect. Pareto-highlighted",
+      "variants are the defensible shortlist: no other variant beats them on",
+      "every criterion at once. The subtitle reports how many of the total",
+      "variants are shown."
     )
   )
 )

@@ -15,7 +15,7 @@
 #' its effect concentrated on a few elements of \code{across} or spread evenly?
 #' Both \code{per} (unit) and \code{across} (target variable) are
 #' first-class parameters. Ranking units against each other is a separate
-#' operation handled by \code{\link{av_score_evidence}}.
+#' operation handled by \code{\link{av_prioritize}}.
 #'
 #' For each \code{(per, across)} pair the per-element magnitude is the maximum
 #' absolute active score (non-negative by construction). Two statistics
@@ -74,7 +74,7 @@
 #'   profiles reveal expression element relationships in human tissue
 #'   specification. \emph{Bioinformatics} 21(5), 650-659.
 #'
-#' @seealso \code{\link{av_plot_specificity}}, \code{\link{av_score_evidence}}
+#' @seealso \code{\link{av_plot_specificity}}, \code{\link{av_prioritize}}
 #'
 #' @importFrom dplyr filter group_by summarize n
 #' @importFrom rlang .data warn
@@ -162,7 +162,7 @@ av_calc_specificity <- function(obj,
     dplyr::group_by(.data[[per]]) |>
     dplyr::summarize(
       specificity = .calc_tau(.data[["level_score"]]),
-      # >= matches the Tier 1 evidence gate in av_score_evidence()
+      # >= matches the Tier 1 evidence gate in av_map_targets()
       n_active    = sum(.data[["level_score"]] >= q_threshold),
       n_elements    = dplyr::n(),
       top_element   = as.character(

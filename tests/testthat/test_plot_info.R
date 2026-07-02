@@ -36,7 +36,7 @@ test_that("all consolidated plot functions have registry entries", {
   # plus the three annotation sub-types keyed by av_plot_annotation(type=).
   expected_ids <- c(
     "enrichment", "comparison", "distribution", "target",
-    "specificity", "index", "locus", "interval",
+    "specificity", "priority", "locus", "interval",
     "annotation_region", "annotation_tss", "annotation_custom"
   )
 

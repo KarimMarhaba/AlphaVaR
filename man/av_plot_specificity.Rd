@@ -19,8 +19,8 @@ av_plot_specificity(
 \arguments{
 \item{obj}{An \code{AlphaVarSet} with \code{obj$stats$specificity[[across]]}
 populated. \code{style = "impact"} additionally needs
-\code{obj$stats$summary[["variant_id"]]} (columns \code{max_abs_score},
-\code{evidence_tier}, \code{target_gene}, \code{alphavar_index}).}
+\code{obj$stats$prioritization[["variant_id"]]} (columns \code{max_abs_score},
+\code{priority_rank}, \code{is_pareto}) from \code{\link{av_prioritize}}.}
 
 \item{style}{One of \code{"impact"} (default), \code{"tau"}, or
 \code{"top_element"}. See Description.}
@@ -30,7 +30,7 @@ populated. \code{style = "impact"} additionally needs
 \code{\link{av_calc_specificity}}.}
 
 \item{show_labels}{Logical. \code{style = "impact"} only: label the top
-variants by \code{alphavar_index} (default: \code{TRUE}).}
+variants by \code{priority_rank} (default: \code{TRUE}).}
 
 \item{label_top_n}{Integer. \code{style = "impact"} only: number of top
 variants to label when \code{show_labels = TRUE} (default: \code{5}).}
@@ -57,10 +57,9 @@ selected with \code{style}:
 \describe{
 \item{\code{"impact"}}{(default) Scatter of each variant's maximum absolute
 regulatory impact against its specificity (Tau, Yanai et al. 2005),
-coloured by evidence tier. High Tau marks an element-selective effect, low
-Tau a broad one. Additionally needs the evidence summary
-(\code{\link{av_summarize}} +
-\code{\link{av_score_evidence}}).}
+coloured by Pareto membership. High Tau marks an element-selective effect,
+low Tau a broad one. Additionally needs the prioritization table
+(\code{\link{av_prioritize}}).}
 \item{\code{"tau"}}{Bars of Tau per unit (the \code{per} unit of
 \code{\link{av_calc_specificity}}), sorted. Shows how concentrated each
 unit is across the \code{across} variable. Reads only the specificity
@@ -78,7 +77,8 @@ In the impact scatter, variants in the upper-right quadrant (high impact, high s
 \examples{
 \dontrun{
 obj <- av_import_csv("variant_scores.csv")
-obj <- av_summarize(obj, group_by = "variant_id", balance_by = "output_type", lead_by = "output_type")
+obj <- av_summarize(obj, group_by = "variant_id",
+                    balance_by = "output_type", lead_by = "output_type")
 obj <- av_calc_specificity(obj, across = "biosample_name")
 
 # Tau per variant, and the most frequently dominant tissue:
@@ -89,13 +89,12 @@ av_plot_specificity(obj, style = "top_element")
 obj <- av_calc_specificity(obj, per = "output_type", across = "biosample_name")
 av_plot_specificity(obj, style = "tau", across = "biosample_name")
 
-# The default impact scatter needs the evidence chain:
-obj <- av_annotate_genes(obj)
-obj <- av_score_evidence(obj)
+# The default impact scatter needs the prioritization table:
+obj <- av_prioritize(obj)
 av_plot_specificity(obj, style = "impact")
 }
 }
 \seealso{
 \code{\link{av_calc_specificity}},
-\code{\link{av_summarize}}, \code{\link{av_score_evidence}}
+\code{\link{av_summarize}}, \code{\link{av_prioritize}}
 }

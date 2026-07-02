@@ -102,6 +102,23 @@ test_that("retired stats path \\$stats\\$enrichment is not written by any av_cal
 })
 
 
+test_that("retired multiplicative-AVI columns are never written to \\$stats", {
+  obj <- AlphaVarSet(.contract_fixture())
+  obj <- av_map_targets(obj)
+  obj <- suppressWarnings(av_prioritize(obj))
+
+  retired <- c("alphavar_index", "confidence_modifier", "decay_factor",
+               "weight_region", "weight_modality", "weight_biosample")
+  all_cols <- unlist(lapply(obj$stats, function(slot) {
+    if (is.list(slot)) unlist(lapply(slot, names)) else names(slot)
+  }), use.names = FALSE)
+  expect_false(
+    any(retired %in% all_cols),
+    info = "the retired composite AVI columns must never reappear in $stats"
+  )
+})
+
+
 test_that("get_sc returns the active score column name", {
   obj <- AlphaVarSet(.contract_fixture())
   expect_equal(get_sc(obj), "quantile_score")

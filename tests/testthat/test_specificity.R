@@ -329,20 +329,20 @@ test_that("style = 'top_element' respects top_n", {
 
 # av_plot_specificity: style = "impact" (default, unchanged) -------------
 
-test_that("style = 'impact' errors when the variant summary is missing", {
+test_that("style = 'impact' errors when the prioritization is missing", {
   obj <- av_calc_specificity(.create_specificity_mock())
   expect_error(av_plot_specificity(obj, style = "impact"),
-               "Variant summary not found")
+               "Prioritization not found")
 })
 
-test_that("style = 'impact' draws the tier scatter from injected stats", {
+test_that("style = 'impact' draws the Pareto scatter from injected stats", {
   obj <- av_calc_specificity(.create_specificity_mock())
-  obj$stats$summary[["variant_id"]] <- tibble::tibble(
-    variant_id     = c("var_A", "var_B"),
-    max_abs_score  = c(0.90, 0.95),
-    evidence_tier  = c("Tier 1 (Direct)", "Tier 2 (Distal)"),
-    target_gene    = c("GENE1", "GENE2"),
-    alphavar_index = c(0.50, 0.80)
+  obj$stats$prioritization[["variant_id"]] <- tibble::tibble(
+    variant_id    = c("var_A", "var_B"),
+    max_abs_score = c(0.90, 0.95),
+    priority_rank = c(0.50, 0.80),
+    is_pareto     = c(TRUE, TRUE),
+    target_gene   = c("GENE1", "GENE2")
   )
   p <- av_plot_specificity(obj, style = "impact")
   expect_s3_class(p, "ggplot")

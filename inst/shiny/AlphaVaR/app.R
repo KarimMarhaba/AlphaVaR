@@ -337,22 +337,9 @@ ui <- page_sidebar(
                        class = "btn-primary w-100 mb-3",
                        icon = icon("play")),
           helpText(
-            "Runs: Regulatory Impact \u2192 Pleiotropy \u2192",
-            "Gene Annotation \u2192 Evidence Scoring.",
-            "Heavy computation \u2014 click once, then adjust sliders."
-          ),
-          
-          hr(),
-          
-          selectInput("prio_method", "Scoring Method:",
-                      choices = c("Data-Driven (default)" = "data_driven",
-                                  "Custom Weights (Interactive)" = "weighted"),
-                      selected = "data_driven"),
-
-          # --- Weighted Mode Sliders (C2: Data-driven via renderUI) ---
-          conditionalPanel(
-            condition = "input.prio_method == 'weighted'",
-            uiOutput("prio_expert_sliders")
+            "Runs: Regulatory Impact \u2192 Specificity \u2192",
+            "Target Mapping \u2192 Multi-Criteria Prioritization.",
+            "Heavy computation \u2014 click once."
           )
         ),
         
@@ -370,8 +357,8 @@ ui <- page_sidebar(
                      " in the sidebar to compute causal evidence scores."),
               tags$p(class = "text-muted small",
                      "This runs: av_summarize (per variant) \u2192 ",
-                     "av_calc_specificity \u2192 av_annotate_genes \u2192 ",
-                     "av_score_evidence.")
+                     "av_calc_specificity \u2192 av_map_targets \u2192 ",
+                     "av_prioritize.")
             )
           )
         ),
@@ -403,8 +390,8 @@ ui <- page_sidebar(
               theme = "info"
             ),
             value_box(
-              title = "Tier 1 Variants",
-              value = textOutput("vb_tier1_count"),
+              title = "Pareto Front",
+              value = textOutput("vb_pareto_count"),
               showcase = icon("award"),
               theme = "warning"
             )
@@ -1416,8 +1403,8 @@ server <- function(input, output, session) {
   output$has_prioritization <- reactive({
     obj <- current_obj()
     if (is.null(obj)) return(FALSE)
-    vs <- obj$stats$summary[["variant_id"]]
-    !is.null(vs) && "alphavar_index" %in% names(vs)
+    pr <- obj$stats$prioritization[["variant_id"]]
+    !is.null(pr) && "priority_rank" %in% names(pr)
   })
   outputOptions(output, "has_prioritization", suspendWhenHidden = FALSE)
   
@@ -1440,35 +1427,6 @@ server <- function(input, output, session) {
   }, priority = -1)
   
   # --- Stage 1: Heavy pipeline (Button click) ---
-
-  # C2: Dynamic expert sliders — data-driven from av_get_weight_categories()
-  output$prio_expert_sliders <- renderUI({
-    obj <- current_obj()
-    req(obj)
-    cats <- av_get_weight_categories(obj)
-
-    .make_sliders <- function(weights, heading) {
-      if (length(weights) == 0) return(NULL)
-      tagList(
-        tags$h6(heading, class = "text-muted mt-2"),
-        lapply(names(weights), function(key) {
-          label <- gsub("_", " ", key)
-          label <- paste0(toupper(substring(label, 1, 1)), substring(label, 2))
-          sliderInput(
-            inputId = paste0("prio_w_", key),
-            label   = paste0(label, ":"),
-            min     = 0, max = 2.0, value = weights[[key]], step = 0.05
-          )
-        })
-      )
-    }
-
-    tagList(
-      .make_sliders(cats$region,    "Region Weights"),
-      .make_sliders(cats$modality,  "Modality Weights"),
-      .make_sliders(cats$biosample, "Biosample Weights")
-    )
-  })
 
   observeEvent(input$run_prioritization, {
     obj <- current_obj()
@@ -1505,7 +1463,11 @@ server <- function(input, output, session) {
           shiny::incProgress(0.3, detail = "Annotating genes (Bioconductor)...")
           obj <- av_annotate_genes(obj)
         }
-        
+
+        # Step 3b: Target-gene mapping (two-tier V2G annotation)
+        shiny::incProgress(0.4, detail = "Mapping target genes...")
+        obj <- av_map_targets(obj)
+
         # Step 4: State Isolation — tissue enrichment in a temp copy
         shiny::incProgress(0.6, detail = "Tissue enrichment...")
         temp_obj <- av_calc_enrichment(obj, group_by = "biosample_name")
@@ -1530,70 +1492,16 @@ server <- function(input, output, session) {
     })
   })
   
-  # --- Stage 2: Fast scoring (Triggered by method/sliders + base) ---
-  
-  # C2: Dynamic debounced expert inputs — collect all slider values by key
-  prio_inputs_d <- shiny::debounce(shiny::reactive({
-    method <- input$prio_method %||% "data_driven"
-    weights <- list(method = method)
-
-    if (method == "weighted") {
-      obj <- current_obj()
-      if (!is.null(obj)) {
-        cats <- av_get_weight_categories(obj)
-        all_keys <- c(names(cats$region), names(cats$modality), names(cats$biosample))
-        for (key in all_keys) {
-          weights[[key]] <- input[[paste0("prio_w_", key)]]
-        }
-      }
-    }
-    weights
-  }), millis = 300)
+  # --- Stage 2: Fast prioritization (reactive on cached base) ---
 
   observe({
     base <- prioritization_base()
     req(base)
 
-    params <- prio_inputs_d()
-    method <- params$method %||% "data_driven"
-
     tryCatch({
-      if (method == "weighted") {
-        # Build weight lists dynamically from slider inputs
-        cats <- av_get_weight_categories(base)
-
-        region_w <- lapply(names(cats$region), function(k) {
-          params[[k]] %||% cats$region[[k]]
-        })
-        names(region_w) <- names(cats$region)
-        region_w[["default"]] <- 0.5
-
-        modality_w <- lapply(names(cats$modality), function(k) {
-          params[[k]] %||% cats$modality[[k]]
-        })
-        names(modality_w) <- names(cats$modality)
-        modality_w[["default"]] <- 0.7
-
-        biosample_w <- lapply(names(cats$biosample), function(k) {
-          params[[k]] %||% cats$biosample[[k]]
-        })
-        names(biosample_w) <- names(cats$biosample)
-        biosample_w[["default"]] <- 0.5
-
-        scored <- av_score_evidence(
-          base,
-          method = "weighted",
-          region_weights    = region_w,
-          modality_weights  = modality_w,
-          biosample_weights = biosample_w
-        )
-      } else {
-        scored <- av_score_evidence(base, method = "data_driven")
-      }
-      
-      current_obj(scored)
+      current_obj(av_prioritize(base))
     }, error = function(e) {
-      showNotification(paste("Scoring error:", e$message),
+      showNotification(paste("Prioritization error:", e$message),
                        type = "error", duration = 8)
     })
   })
@@ -1602,53 +1510,54 @@ server <- function(input, output, session) {
   .prio_summary <- reactive({
     obj <- current_obj()
     req(obj)
-    vs <- obj$stats$summary[["variant_id"]]
-    req(vs, "alphavar_index" %in% names(vs))
-    vs
+    pr <- obj$stats$prioritization[["variant_id"]]
+    req(pr, "priority_rank" %in% names(pr))
+    pr
   })
 
-  # Variant summary joined with tissue specificity for display
-  # (specificity lives in obj$stats$specificity[["biosample_name"]]).
+  # Prioritization table joined with the winning tissue for display
+  # (top tissue lives in obj$stats$specificity[["biosample_name"]]).
   .prio_summary_full <- reactive({
     obj <- current_obj()
     req(obj)
-    vs <- .prio_summary()
+    pr <- .prio_summary()
     spec_bio <- obj$stats$specificity[["biosample_name"]]
     if (!is.null(spec_bio)) {
-      sb <- spec_bio[, intersect(c("variant_id", "specificity", "top_element"),
+      sb <- spec_bio[, intersect(c("variant_id", "top_element"),
                                  names(spec_bio)), drop = FALSE]
       names(sb)[names(sb) == "top_element"] <- "top_tissue"
-      vs <- dplyr::left_join(vs, sb, by = "variant_id")
+      pr <- dplyr::left_join(pr, sb, by = "variant_id")
     }
-    vs
+    pr
   })
   
   output$vb_top_variant <- renderText({
-    vs <- .prio_summary()
-    top <- vs[which.max(vs[["alphavar_index"]]), ]
+    pr <- .prio_summary()
+    top <- pr[which.max(pr[["priority_rank"]]), ]
     as.character(top[["variant_id"]])
   })
-  
+
   output$vb_target_gene <- renderText({
-    vs <- .prio_summary()
-    top <- vs[which.max(vs[["alphavar_index"]]), ]
+    pr <- .prio_summary()
+    if (!"target_gene" %in% names(pr)) return("N/A")
+    top <- pr[which.max(pr[["priority_rank"]]), ]
     gene <- as.character(top[["target_gene"]])
+    if (is.na(gene)) gene <- "N/A"
     tier <- as.character(top[["evidence_tier"]])
-    tier_short <- if (grepl("Tier 1", tier)) "[T1]" else "[T2]"
+    tier_short <- if (isTRUE(grepl("Tier 1", tier))) "[T1]" else "[T2]"
     paste(gene, tier_short)
   })
-  
+
   output$vb_top_tissue <- renderText({
-    vs <- .prio_summary_full()
-    top <- vs[which.max(vs[["alphavar_index"]]), ]
+    pr <- .prio_summary_full()
+    top <- pr[which.max(pr[["priority_rank"]]), ]
     if ("top_tissue" %in% names(top)) as.character(top[["top_tissue"]]) else "N/A"
   })
-  
-  output$vb_tier1_count <- renderText({
-    vs <- .prio_summary()
-    if ("evidence_tier" %in% names(vs)) {
-      n <- sum(grepl("Tier 1", vs[["evidence_tier"]]), na.rm = TRUE)
-      as.character(n)
+
+  output$vb_pareto_count <- renderText({
+    pr <- .prio_summary()
+    if ("is_pareto" %in% names(pr)) {
+      as.character(sum(pr[["is_pareto"]], na.rm = TRUE))
     } else {
       "N/A"
     }
@@ -1658,36 +1567,40 @@ server <- function(input, output, session) {
   output$prio_pleiotropy_scatter <- render_av_plotly(
     "prio_pleiotropy_scatter", {
     req(input$main_tabs == "prioritization")
-    vs <- .prio_summary_full()
-    req("specificity" %in% names(vs), "max_abs_score" %in% names(vs))
+    pr <- .prio_summary_full()
+    req("spec_tau" %in% names(pr), "max_abs_score" %in% names(pr))
 
-    plot_df <- vs[!is.na(vs[["specificity"]]), ]
+    plot_df <- pr[!is.na(pr[["spec_tau"]]), ]
     req(nrow(plot_df) > 0)
+
+    if (!"target_gene" %in% names(plot_df)) plot_df[["target_gene"]] <- NA_character_
+    plot_df[["Pareto front"]] <- ifelse(plot_df[["is_pareto"]],
+                                        "Non-dominated", "Dominated")
 
     p <- ggplot2::ggplot(
       plot_df,
       ggplot2::aes(
-        x     = .data[["specificity"]],
+        x     = .data[["spec_tau"]],
         y     = .data[["max_abs_score"]],
         text  = paste0(
           "Variant: ", .data[["variant_id"]],
           "\nTarget: ", .data[["target_gene"]],
-          "\nIndex: ", round(.data[["alphavar_index"]], 3)
+          "\nPriority: ", round(.data[["priority_rank"]], 3)
         )
       )
     ) +
       ggplot2::geom_point(
-        ggplot2::aes(color = .data[["evidence_tier"]]),
+        ggplot2::aes(color = .data[["Pareto front"]]),
         alpha = 0.7,
         size = 3
       ) +
       ggplot2::scale_color_manual(
-        values = AlphaVaR:::.av_tier_colors
+        values = c("Non-dominated" = "#2C7FB8", "Dominated" = "#95A5A6")
       ) +
       ggplot2::labs(
         x     = "Tissue Specificity (Tau)",
         y     = "Max Absolute Score",
-        color = "Evidence Tier"
+        color = "Pareto front"
       ) +
       av_theme_alpha()
     
@@ -1753,24 +1666,23 @@ server <- function(input, output, session) {
   # --- Variant Summary Data Table ---
   output$prio_summary_table <- DT::renderDT({
     req(input$main_tabs == "prioritization")
-    vs <- .prio_summary_full()
-    req(nrow(vs) > 0)
+    pr <- .prio_summary_full()
+    req(nrow(pr) > 0)
 
     # Select display columns
-    display_cols <- c("variant_id", "target_gene", "evidence_tier",
-                      "alphavar_index", "max_abs_score", "n_sig_tracks",
-                      "n_tracks", "specificity", "top_tissue",
-                      "distance_to_tss")
-    available <- display_cols[display_cols %in% names(vs)]
-    display_df <- vs[, available, drop = FALSE]
-    
+    display_cols <- c("variant_id", "priority_rank", "is_pareto",
+                      "target_gene", "evidence_tier", "max_abs_score",
+                      "spec_tau", "n_sig_tracks", "top_tissue")
+    available <- display_cols[display_cols %in% names(pr)]
+    display_df <- pr[, available, drop = FALSE]
+
     # Round numeric columns
     num_cols <- names(display_df)[vapply(display_df, is.numeric, logical(1))]
     for (nc in num_cols) {
       display_df[[nc]] <- round(display_df[[nc]], 4)
     }
-    
-    DT::datatable(
+
+    dt <- DT::datatable(
       display_df,
       selection = "single",
       rownames  = FALSE,
@@ -1778,18 +1690,22 @@ server <- function(input, output, session) {
         scrollX    = TRUE,
         pageLength = 25,
         order      = list(list(
-          which(available == "alphavar_index") - 1L, "desc"
+          which(available == "priority_rank") - 1L, "desc"
         ))
       ),
       class = "compact stripe hover"
-    ) |>
-      DT::formatStyle(
-        "evidence_tier",
-        backgroundColor = DT::styleEqual(
-          c("Tier 1 (Direct)", "Tier 2 (Distal)"),
-          c("#d4edda", "#f8d7da")
+    )
+    if ("evidence_tier" %in% names(display_df)) {
+      dt <- dt |>
+        DT::formatStyle(
+          "evidence_tier",
+          backgroundColor = DT::styleEqual(
+            c("Tier 1 (Direct)", "Tier 2 (Distal)"),
+            c("#d4edda", "#f8d7da")
+          )
         )
-      )
+    }
+    dt
   })
   
   # =========================================================================
