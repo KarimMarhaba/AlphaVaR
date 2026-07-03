@@ -25,9 +25,9 @@ app.</figcaption>
 The figure is built around the central `AlphaVarSet` object:
 
 - **Input.** An AlphaGenome export is a table of **25 columns: 23
-  metadata columns** (variant, locus, modality, tissue, transcription factor,
-  histone mark, gene, …) **plus 2 effect scores** (`raw_score` for
-  magnitude and direction, `quantile_score` for statistical rarity).
+  metadata columns** (variant, locus, modality, tissue, transcription
+  factor, histone mark, gene, …) **plus 2 effect scores** (`raw_score`
+  for magnitude and direction, `quantile_score` for statistical rarity).
 - **Ingest & QC.** `av_import_csv()` turns that table into the central
   `AlphaVarSet` object; `av_qc_summary()` / `av_qc_breakdown()` give a
   first overview.
@@ -38,9 +38,9 @@ The figure is built around the central `AlphaVarSet` object:
 - **Statistical engine.** Every calculation function answers one general
   question over a chosen variable — *where does the effect stand out?*
   (`av_calc_enrichment()`, `av_compare_*()`), *how specific is it?*
-  (`av_calc_specificity()`), *which variant is the likely causal
-  driver?* (`av_score_evidence()`). Each card is marked by what it
-  returns: a test (p-value), a descriptor, a set, or an index.
+  (`av_calc_specificity()`), *which variant should we prioritize?*
+  (`av_prioritize()`). Each card is marked by what it returns: a test
+  (p-value), a descriptor, a set, or a ranking.
 - **Output.** Plots, an HTML/PDF report, or the interactive Shiny app
   render from the object’s current state.
 

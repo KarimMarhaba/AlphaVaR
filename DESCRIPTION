@@ -7,6 +7,8 @@ Description: Transforms raw CSV outputs from AlphaGenome into biological insight
     Includes annotation, statistical enrichment calculation, quality control, 
     and report generation.
 License: MIT + file LICENSE
+Depends:
+    R (>= 4.2)
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 RoxygenNote: 7.3.3
