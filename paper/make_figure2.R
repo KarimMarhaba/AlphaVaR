@@ -30,11 +30,17 @@ fin <- function(p, legend = TRUE) {
   p
 }
 
-## A,B - Q1 modality
+## A - Q1 modality enrichment
 obj <- av_calc_enrichment(obj, group_by = "output_type")
 pA <- fin(av_plot_enrichment(obj, style = "bar"))
+
+## B - Q1 modality magnitude: absolute quantile score per modality. Direction
+## (gain) is read from the raw-score direction summary (av_summarize
+## direction_sign) in the text, not from this panel: the quantile score is
+## unsigned, so this panel shows magnitude only.
 pB <- fin(av_plot_distribution(obj, style = "boxplots", group_by = "output_type",
-                               abs_score = TRUE, orientation = "horizontal"), legend = FALSE)
+                               abs_score = TRUE, orientation = "horizontal"), legend = FALSE) +
+  ggplot2::coord_flip(ylim = c(0, 1))  # bounded [0,1] quantile range, drop axis overhang
 
 ## C,D - Q2 lineage
 SIG <- c("CHIP_HISTONE", "CAGE", "ATAC", "CHIP_TF", "DNASE")
@@ -47,14 +53,16 @@ dnq <- av_summarize(dnq, group_by = "biosample_name")
 dq  <- dnq$stats$summary[["biosample_name"]]; dq <- dq[order(-dq$median_score), ]
 pD <- fin(av_plot_distribution(dnq, style = "boxplots", group_by = "biosample_name",
                                filter_groups = head(dq$biosample_name, 10),
-                               abs_score = TRUE, orientation = "horizontal"), legend = FALSE)
+                               abs_score = TRUE, orientation = "horizontal"), legend = FALSE) +
+  ggplot2::coord_flip(ylim = c(0.6, 1))  # DNase biosamples cluster near 1; zoom in for dynamic range
 
 ## E - Q3 transcription factors
 tf  <- av_summarize(av_subset(obj, output_type == "CHIP_TF"), group_by = "transcription_factor")
 tfb <- tf$stats$summary[["transcription_factor"]]; tfb <- tfb[order(-tfb$median_score), ]
 pE <- fin(av_plot_distribution(tf, style = "boxplots", group_by = "transcription_factor",
                                filter_groups = head(tfb$transcription_factor, 10),
-                               abs_score = TRUE, orientation = "horizontal"), legend = FALSE)
+                               abs_score = TRUE, orientation = "horizontal"), legend = FALSE) +
+  ggplot2::coord_flip(ylim = c(0.6, 1))  # match panel D: top TFs cluster near 1, zoom in for dynamic range
 
 ## F - Q4 target gene
 hema_rx <- "blood|lymph|B cell|T cell|monocyt|macrophag|erythro|myelo|leukem|lymphoblast|dendritic|mast|eosinophil|basophil|neutrophil|megakaryo|hematopoiet|mononuclear|reticulocyte|GM1|HG0|K562|Karpas|THP|marrow|killer|thymocyte|HL-60|OCI|Jurkat|Langerhans|progenitor"
@@ -62,7 +70,7 @@ HEMA <- unique(obj$data$biosample_name[grepl(hema_rx, obj$data$biosample_name, i
 gen <- av_subset(obj, output_type == "RNA_SEQ" & biosample_name %in% HEMA)
 gen <- av_calc_specificity(gen, per = "biosample_name", across = "gene_name", metric = "both")
 pF <- fin(av_plot_specificity(gen, style = "top_element", across = "gene_name", top_n = 10), legend = FALSE) +
-  scale_x_continuous(expand = expansion(mult = c(0, 0.52)))  # room for the end-of-bar count labels
+  scale_x_continuous(expand = expansion(mult = c(0, 0.72)))  # room for the end-of-bar count labels (widest: BCL11A "14 (41.2%)")
 
 fig <- (pA | pB) / (pC | pD) / (pE | pF) +
   patchwork::plot_annotation(tag_levels = "A") &
