@@ -440,7 +440,10 @@ ui <- page_sidebar(
         av_ui_plot_card(
           output_id = "ridge_plot",
           plot_id = "ridges",
-          output_type = "plotly",
+          # Static: ggridges' gradient fill expands to ~9000 plotly traces and takes
+          # over four minutes to build. Rendered as an image it takes half a second
+          # and keeps the gradient.
+          output_type = "plot",
           height = "500px",
           sidebar = sidebar(
             width = 220,
@@ -681,11 +684,14 @@ server <- function(input, output, session) {
   # TASK_shiny_fixes A2: Cache enrichment for both score types → instant switch
   enrichment_cache <- reactiveValues(quantile = NULL, raw = NULL)
 
+  .cache_score_type <- function(obj) {
+    if ((obj$meta$active_score %||% "quantile_score") == "raw_score") "raw" else "quantile"
+  }
+
   # Helper: pre-compute enrichment for both score types and populate cache.
   # `obj` should already have enrichment for its current active score.
   .populate_enrichment_cache <- function(obj) {
-    current_score <- obj$meta$active_score %||% "quantile_score"
-    current_type <- if (current_score == "raw_score") "raw" else "quantile"
+    current_type <- .cache_score_type(obj)
     other_type   <- if (current_type == "quantile") "raw" else "quantile"
 
     # Store enriched object for current score type
@@ -701,6 +707,17 @@ server <- function(input, output, session) {
         enrichment_cache[[other_type]] <- NULL
       })
     }
+  }
+
+  # Helper for objects carrying stats beyond enrichment (prioritization, targets,
+  # specificity). Pre-warming the sibling score type would mean rerunning that whole
+  # pipeline, and av_set_active_score() clears $stats anyway. So the sibling entry is
+  # dropped and recomputed lazily on switch; keeping the stale one silently discarded
+  # every prioritization result the moment the user changed the score.
+  .refresh_enrichment_cache <- function(obj) {
+    current_type <- .cache_score_type(obj)
+    enrichment_cache[[current_type]] <- obj
+    enrichment_cache[[if (current_type == "quantile") "raw" else "quantile"]] <- NULL
   }
 
   # --- Filter Application Helper (reusable for apply_filters + cohort save) ---
@@ -1499,7 +1516,9 @@ server <- function(input, output, session) {
     req(base)
 
     tryCatch({
-      current_obj(av_prioritize(base))
+      res <- av_prioritize(base)
+      current_obj(res)
+      .refresh_enrichment_cache(res)
     }, error = function(e) {
       showNotification(paste("Prioritization error:", e$message),
                        type = "error", duration = 8)
@@ -1745,31 +1764,24 @@ server <- function(input, output, session) {
     updateCheckboxGroupInput(session, "ridge_filter_groups", selected = character(0))
   })
   
-  output$ridge_plot <- render_av_plotly("ridge_plot", {
+  output$ridge_plot <- render_av_plot("ridge_plot", {
     req(input$main_tabs == "enrichment")
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
-    
+
     group_by <- input$ridge_group_by
     filter_groups <- input$ridge_filter_groups
-    
+
     if (is.null(group_by) || group_by == "") {
       group_by <- if ("output_type" %in% names(obj$data)) "output_type" else names(obj$data)[1]
     }
     if (is.null(filter_groups) || length(filter_groups) == 0) {
       filter_groups <- NULL
     }
-    
-    tryCatch({
-      p <- suppressMessages(av_plot_distribution(obj, style = "ridges", abs_score = TRUE, group_by = group_by, filter_groups = filter_groups))
-      av_finalize_plotly(p)
-    },
-      error = function(e) {
-        plotly::plotly_empty() |>
-          plotly::layout(title = list(text = paste("Error:", e$message)))
-      }
-    )
-  })
+
+    suppressMessages(av_plot_distribution(obj, style = "ridges", abs_score = TRUE,
+                                          group_by = group_by, filter_groups = filter_groups))
+  }, height = 500L)
   
   # --- Volcano Plot Controls ---
   # Update group_by dropdown
@@ -2302,6 +2314,9 @@ server <- function(input, output, session) {
   
   # Update gene selector from impact data (sorted by max_abs_score)
   observe({
+    # Without this guard the observer pulls gene_impact_data() on every filter change,
+    # forcing a Fisher sweep over all genes even while the tab is closed.
+    req(input$main_tabs == "genomic_view")
     impact <- gene_impact_data()
     req(impact, nrow(impact) > 0)
     updateSelectInput(session, "gene_select", choices = impact$gene_name)

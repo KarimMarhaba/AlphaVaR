@@ -412,3 +412,194 @@ biosample_name, biosample_type, data_source, gene_name | +15 more | raw_score, q
 Figurbreite 8,6 in bei out.width = 1.14\linewidth, damit die Figur symmetrisch ueber den
 Textblock hinausragt und die Monospace-Schrift bei rund 5 pt lesbar bleibt. Zellpadding auf
 2,4 Zeichen und rechter x-expand auf 0,012 erhoeht, sonst stiess quantile_score an den Rand.
+
+## 2026-08-06 — Shiny-Performance: drei Befunde widerlegt, zwei echte Bremsen benannt
+Neun-Agenten-Verifikation am laufenden System (Messungen, nicht Code-Lesen). Ergebnis
+korrigiert die Erstdiagnose vom 03.08. an drei Stellen — dort ist bewusst KEINE Arbeit zu
+investieren:
+
+- Doppeltes av_calc_enrichment beim Start/Upload/Filter: im Code bestaetigt
+  (app.R:686-704), als Bremse widerlegt. Gemessen 0,09 s + 0,16 s. Der zweite Lauf ist der
+  gewollte Vorwaermer fuer den anderen Score-Typ und spart beim Umschalten mehr, als er
+  kostet.
+- "Vier Objektkopien / 2,0 GB RAM": widerlegt. lobstr::obj_size ueber drei AlphaVarSets =
+  12,69 MB gesamt, obj_addr der Score-Spalten ueber alle drei identisch — Copy-on-Write
+  greift vollstaendig. Die 2,0 GB stammen zu 616 MB aus den Namespaces
+  GenomicFeatures/rtracklayer (geladen vor der ersten Datenzeile) und zu ~590 MB aus dem
+  Ganzgenom-exonsBy in av_plot_interval.
+- gene_impact_data() ohne Tab-Guard: Mechanismus bestaetigt, Groesse belanglos
+  (av_element_summary 0,17 s bei 24 Genen). Skaliert aber linear mit der Genzahl, der
+  Ein-Zeilen-Guard bleibt sinnvoll.
+
+Die zwei echten Bremsen:
+- Ridge-Plot: 277 s, nicht 25 s. Ursache ist nicht ggridges, sondern
+  geom_density_ridges_gradient unter plotly (9155 Traces). render_av_plot statt
+  render_av_plotly -> 0,48 s bei erhaltenem Farbverlauf. Damit ist TASK_39 beantwortet:
+  geom_density_ridges_gradient ist nicht plotly-faehig, das ist eine Architekturgrenze,
+  kein Bug.
+- av_plot_interval: 13,9 s, weil GenomicFeatures::exonsBy(txdb, by="tx") alle 412.044
+  Transkript-Exon-Sets des Genoms laedt (121 MB), um 20 zu behalten. Analog kostet
+  av_annotate_genes 19,3 s und +720 MB durch vier Ganzgenom-Extraktionen. Beides ist
+  datenunabhaengig und damit memoisierbar.
+
+Neu gefunden, Wurzel des doppelten Renderns: .av_compute_sf() liest
+session$clientData[["output_<id>_width"]] unisoliert im Render-Ausdruck
+(R/90_utils.R:227 und :253). Shiny isoliert diese Groesse in renderPlot bewusst
+(execOnResize=FALSE -> isolate(dims())); die AlphaVaR-Wrapper heben den Schutz auf. Folge:
+jeder Plot wird zweimal gerechnet — beim ersten Mal mit Fallback-Breite, dann erneut,
+sobald der Browser die echte Breite meldet, und wieder bei jedem Resize und jedem
+Sidebar-Klappen. Zwei isolate() beheben es.
+
+Korrektheitsbug (Datenverlust, still): app.R:1497-1507 schreibt current_obj(av_prioritize(base))
+ohne .populate_enrichment_cache() nachzuziehen. Ein anschliessender Score-Wechsel laedt das
+gecachte Vor-Prioritization-Objekt (app.R:760-762), alle Prioritization-Ergebnisse
+verschwinden kommentarlos. Der naheliegende Ein-Zeilen-Fix traegt NICHT: die Helferfunktion
+baut das Zweitobjekt ueber av_set_active_score, und das loescht obj$stats
+(R/00_classes.R:149-151). Richtige Loesung: Cache bei jedem current_obj-Write invalidieren
+und beim Score-Wechsel lazy neu rechnen (0,09-0,16 s).
+
+## 2026-08-06 — Shiny-Struktur: der Paket-Workflow gibt vor, der Report folgt
+Nutzerentscheidung. Die Tab-Achse der App folgt der Aufrufkette des Pakets und den fuenf
+$stats-Schreibpfaden (comparisons / summary / specificity / targets / prioritization); der
+Report wird daran angeglichen, nicht umgekehrt.
+
+Begruendung, erhoben gegen den Code: report_modular.Rmd iteriert flach ueber spec$blocks
+und kennt selbst keine Sektionen — diese entstehen ausschliesslich durch
+section_header-Bloecke. Der Report ist also Daten (eine Spec-Liste), die App ist
+Servercode. Ihn umzuordnen kostet eine Listenaenderung, die App umzuordnen kostet Wochen.
+
+Drei Befunde, die gegen den Report als Strukturvorbild sprechen:
+- Der Block-Katalog (24 Eintraege) kennt keinen einzigen Block fuer Spezifitaet,
+  Priorisierung oder Target-Mapping, und keinen fuer den Gruppenvergleich. Er ist damit
+  eine Generation hinter dem Paket (Stand vor dem av_prioritize-Redesign).
+- Drei Registry-Parameter existieren in ihren Zielfunktionen nicht: show_genes
+  (plot_interval), plot_type (plot_comparison, dort heisst der Parameter style),
+  method="max" (table_gene_impact -> av_element_summary hat keinen method-Parameter).
+  Der Weg ueber den App-Report-Builder bricht dadurch mit "unused argument" ab.
+- Der TASK_13-Stand (eine Engine, Default-Spec, auto_compute) liegt auf dem ungemergten
+  Branch hew/report-engine; im aktuellen Checkout existiert report_master.Rmd noch samt
+  Legacy-Zweig in av_create_report(). hew/report-engine muss vor der Angleichung gemergt
+  werden.
+
+Zwei divergierende Registries sind bereits messbar auseinandergelaufen: av_plot_info
+(R/01_metadata.R, 11 Eintraege pro Funktion) und av_report_registry (24 Eintraege pro
+Funktion x Stil). Folge: 8 der 13 plot_id-Werte in app.R treffen ins Leere (stiller leerer
+Popover), und app.R liest das styles-Feld ueberhaupt nie.
+
+## 2026-08-06 — Parameter im Shiny-UI: gefiltert und gestaffelt, nicht vollstaendig
+Nutzervorgabe, praezisiert die urspruengliche Formulierung "alle argumente/optionen":
+veraenderbar sind nur die Parameter, die fachlich Sinn ergeben; davon stehen die
+haeufigsten direkt sichtbar, die selteneren unter "Erweitert".
+
+Ausgangslage, gemessen: die 9 exportierten av_plot_*-Funktionen haben 55 Parameter ohne
+obj (distribution 12, enrichment 9, target 8, specificity 8, interval 6, comparison 4,
+locus 3, priority 3, annotation 2). Davon sind heute 8 bedienbar (14,5 %). Kein einziger
+style-Parameter ist verstellbar — jeder Output pinnt einen Stil fest, wodurch
+av_plot_distribution(style="density") und av_plot_enrichment(style="threshold_scan") in der
+App unerreichbar sind. av_plot_specificity, av_plot_priority und av_plot_comparison sind
+gar nicht angebunden (0 Parameter) und werden durch drei Inline-ggplot-Konstruktionen
+ersetzt (app.R:1567-1600, :1614-1660, :2265-2280). Auf der Rechenseite sind av_prioritize
+(criteria), av_calc_specificity, av_summarize, av_map_targets und av_element_summary zu
+0 % im UI erreichbar.
+
+Drei Parameter haben keinen Signatur-Default und brauchen Sonderbehandlung:
+av_plot_target(target_col), av_plot_locus(gene_name) und av_calc_enrichment(threshold) —
+letzterer hat einen score-abhaengigen Body-Default (0,95 fuer quantile_score, 0,5 mit
+Warnung fuer raw_score), ist also reaktiv und von keinem statischen Schema abbildbar.
+av_prioritize(criteria) ist several.ok: formals() liefert 3 Werte, gueltig sind 4.
+
+## 2026-08-06 — Scope-Korrektur: Report ist von der Shiny-Ueberarbeitung getrennt
+Nutzerentscheidung. Der Umbau betrifft ausschliesslich die Shiny-App. Nicht Teil des
+Scopes: hew/report-engine mergen, die drei Phantom-Parameter der Block-Registry fixen,
+fehlende Report-Sektionen (Specificity, Prioritization, Comparison) anlegen, Angleichung
+der Report-Blockfolge an die Tab-Achse.
+
+Die Befunde dazu bleiben in DECISIONS.md dokumentiert (Eintrag "der Paket-Workflow gibt
+vor, der Report folgt" vom selben Tag) und sind spaeter aufgreifbar; nur die Umsetzung
+ruht. Der Report-Tab der App bleibt unveraendert bestehen.
+
+Konsequenz fuer die Strukturfrage: die Tab-Achse folgt allein dem Paket-Workflow und den
+fuenf $stats-Schreibpfaden. Damit entfaellt der Abgleich gegen eine zweite, veraltete
+Ordnung.
+
+Konsequenz fuer die Widget-Mechanik: das Argument "eine Quelle speist App UND Report"
+faellt weg. Der registry-getriebene Weg bleibt trotzdem tragfaehig, aber aus schwaecherem
+Grund - er traegt jetzt nur noch die Shiny-Widgets und die Hilfe-Popover
+(av_plot_info). Ausschlaggebend bleiben die 32 fehlenden Widgets, die vom Nutzer
+geforderte Sichtbarkeitsstaffelung (direkt / erweitert), die laufzeitabhaengigen
+Choice-Domaenen und der fuenffach kopierte group_by/filter_groups-Block
+(160 Server-Zeilen fuer zwei Parameter).
+
+Technisch weiter nutzbar ohne den Report anzufassen: .param_to_shiny_input()
+(R/17_shiny_report_builder.R:73-123) ist eine funktionierende generische
+Parameter-zu-Widget-Fabrik und dient als Vorlage. R/17 selbst wird nicht editiert, damit
+die 11 Section-Divider dort keinen Commit blockieren.
+
+## 2026-08-06 — min_n: Heuristik ersetzt durch mathematisch begruendete Schwellen
+Nutzerfrage: ist min_n = 5 wissenschaftlicher Standard oder eine von uns gesetzte
+Heuristik? Antwort: Heuristik. Sie steht als Setzung in CLAUDE.md:203 ("Minimum n >= 5 for
+any statistical test") und traegt nirgends eine Begruendung — obwohl CLAUDE.md:222 im
+selben Dokument verlangt, dass hartkodierte Schwellen (min_n = 5 ist dort namentlich
+genannt) eine Ein-Zeilen-Begruendung bekommen.
+
+Nachgerechnet (R 4.6.1, wilcox.test exact = TRUE, zweiseitig, alpha = 0,05):
+
+  Mann-Whitney, unabhaengige Gruppen, kleinstes erreichbares p:
+    n = 2 -> 0,3333 | n = 3 -> 0,1000 | n = 4 -> 0,0286 | n = 5 -> 0,0079
+    => Signifikanz ist ab n = 4 ueberhaupt erst moeglich.
+
+  Wilcoxon signed-rank, gepaart, kleinstes erreichbares p:
+    n = 3 -> 0,2500 | n = 4 -> 0,1250 | n = 5 -> 0,0625 | n = 6 -> 0,0313
+    => Signifikanz ist ab n = 6 ueberhaupt erst moeglich.
+
+Konsequenz, die die urspruengliche Frage umdreht: min_n = 5 ist im GEPAARTEN Fall zu
+NIEDRIG, nicht zu hoch. Der gepaarte Pfad ist dabei der Standardfall — er greift immer,
+wenn eine Auswertungseinheit ueber mehrere Elemente der getesteten Spalte streut, also bei
+output_type und biosample_name. Die App rechnet dort heute Tests mit n = 5, die per
+Konstruktion nie signifikant werden koennen.
+
+Entscheidung: min_n wird testabhaengig. 4 fuer die unabhaengigen Pfade
+(Mann-Whitney/Kruskal-Wallis), 6 fuer die gepaarten (Wilcoxon signed-rank/Friedman). Beide
+Zahlen sind die exakte Grenze, ab der der jeweilige Test bei alpha = 0,05 ueberhaupt ein
+signifikantes Ergebnis liefern kann, und werden mit dieser Begruendung dokumentiert.
+
+Zum BCL11A-Fall (GATA1/TAL1, je n = 4, vgl. [[project_minn_coverage_artifact]]): auch mit
+min_n = 4 bleibt der Befund nicht haltbar. Bei n = 4 ist das kleinste erreichbare p 0,0286;
+nach BH-Korrektur ueberlebt das nur als EINZIGER Test (q = 0,0286), schon bei zwei Tests
+faellt es durch (q = 0,0572), bei zehn Tests q = 0,2860. Der damals gewaehlte Weg — statt
+des Tests die deskriptive av_summarize-Rangliste als Entdeckungslinse — war also nicht ein
+Behelf, sondern die einzig tragfaehige Antwort. Die App bietet ihn kuenftig ausdruecklich
+an: fuer Gruppen unterhalb der Testschwelle erscheint die deskriptive Rangliste mit dem
+Vermerk, dass sie nicht getestet ist.
+
+Ausserdem: die dropped_groups-Liste, die av_compare_groups und Verwandte bereits
+zurueckgeben (CLAUDE.md:109), wird in der App angezeigt. Heute wird sie berechnet und
+verschwiegen.
+
+## 2026-08-06 — Verfahrens-Ausgleich (balance_by): nur 6 von 18 Funktionen koennen ihn
+Nutzerannahme war, jede Berechnungsfunktion habe bereits ein balance_by-Argument. Geprueft:
+
+  MIT balance_by (6): av_summarize, av_calc_shift, av_compare_target,
+                      av_element_summary, av_prioritize, av_get_intersection,
+                      av_overview_summary
+  OHNE balance_by:    av_compare_groups, av_compare_against_reference,
+                      av_calc_enrichment, av_calc_specificity, av_get_top,
+                      av_map_targets, av_overview_breakdown, av_annotate_*
+
+Die Luecke trifft die beiden zentralen item-stratifizierten Vergleichstests und den
+Fisher-Test. Beim Fisher ist die Pseudoreplikation dasselbe Problem wie bei den
+Rangtests: tausende Einzelvorhersagen derselben Variante gehen als ebenso viele
+unabhaengige Beobachtungen in die Vierfeldertafel ein.
+
+Entscheidung fuer den laufenden Shiny-Umbau (Scope: nur App): der Ausgleich wird ueberall
+dort voreingestellt, wo die Funktion ihn kennt; die uebrigen Karten vermerken sichtbar,
+dass dieser Test die Verfahrens-Unbalance nicht korrigiert. Die Paket-Erweiterung
+(balance_by fuer av_compare_groups, av_compare_against_reference, av_calc_enrichment) ist
+als eigener Punkt ausserhalb des Shiny-Scopes notiert.
+
+## 2026-08-06 — Trefferschwelle global 0,95
+Nutzerentscheidung. Bisher widerspruechlich: av_calc_enrichment, av_summarize,
+av_calc_specificity und av_map_targets rechnen mit 0,95 (oberste fuenf Prozent),
+av_get_top mit 0,5. Dieselben Daten liefern damit je nach Karte verschiedene
+Trefferzahlen, ohne dass das sichtbar wird. Kuenftig: eine globale Voreinstellung von 0,95,
+in jeder Karte angezeigt, die sie verwendet; bewusste Abweichung pro Karte moeglich.

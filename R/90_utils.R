@@ -44,7 +44,7 @@ NULL
 #' @return A \code{ggplot2::theme} object.
 #' @export
 #' @importFrom ggplot2 theme_minimal theme element_text element_line
-#'   element_blank margin unit
+#' @importFrom ggplot2 element_blank margin unit
 av_theme_alpha <- function(base_size = 13, base_family = "sans", scale_factor = 1) {
   # Option takes precedence over explicit parameter
   sf <- getOption("av_scale_factor", default = scale_factor)
@@ -183,8 +183,11 @@ get_sc <- function(obj) {
 #' @keywords internal
 .av_compute_sf <- function(output_id) {
   session <- shiny::getDefaultReactiveDomain()
+  # clientData is reactive: reading it unisolated inside a render expression makes
+  # every plot recompute once the browser reports its real width, and again on each
+  # resize. shiny::renderPlot isolates the same value for this reason.
   w <- if (!is.null(session)) {
-    session$clientData[[paste0("output_", output_id, "_width")]]
+    shiny::isolate(session$clientData[[paste0("output_", output_id, "_width")]])
   } else {
     NULL
   }
