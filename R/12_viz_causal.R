@@ -48,7 +48,7 @@
 #' @eval AlphaVaR:::av_doc_plot_info("specificity")
 #'
 #' @importFrom ggplot2 ggplot aes geom_point geom_col scale_color_manual
-#'   scale_y_discrete labs geom_text theme coord_flip
+#' @importFrom ggplot2 scale_y_discrete labs geom_text theme coord_flip
 #' @importFrom rlang .data warn
 #' @export
 #' @examples

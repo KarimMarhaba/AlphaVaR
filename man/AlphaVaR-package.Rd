@@ -19,5 +19,10 @@ Useful links:
 \author{
 \strong{Maintainer}: Karim Marhaba \email{ka.marhaba@gmx.de}
 
+Authors:
+\itemize{
+  \item Karim Marhaba \email{ka.marhaba@gmx.de}
+}
+
 }
 \keyword{internal}

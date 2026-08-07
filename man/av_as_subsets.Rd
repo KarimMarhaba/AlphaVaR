@@ -12,7 +12,7 @@ av_as_subsets(obj, group_col)
 \item{group_col}{Character. Column name to split by.}
 }
 \value{
-A named list of \code{AlphaVarSet} objects, one per group level.
+A named list of \code{AlphaVarSet} objects, one per group element.
 Each sub-object:
 \itemize{
 \item Inherits all metadata from the parent.
@@ -23,7 +23,7 @@ Each sub-object:
 }
 \description{
 Splits an \code{AlphaVarSet} into a named list of valid \code{AlphaVarSet}
-objects based on the levels of a grouping column.
+objects based on the elements of a grouping column.
 }
 \examples{
 \dontrun{

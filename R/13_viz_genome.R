@@ -86,7 +86,7 @@ parse_variant_position <- function(variant_id_vec) {
 #' @eval AlphaVaR:::av_doc_plot_info("locus")
 #' @importFrom dplyr filter bind_cols group_by summarize n
 #' @importFrom ggplot2 ggplot aes geom_segment geom_point facet_wrap labs
-#'   theme_minimal theme element_blank scale_size_continuous scale_x_continuous
+#' @importFrom ggplot2 theme_minimal theme element_blank scale_size_continuous scale_x_continuous
 #' @importFrom stringr str_match
 #' @importFrom scales comma
 #' @export
@@ -351,8 +351,8 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "output_type"
 #' @eval AlphaVaR:::av_doc_plot_info("interval")
 #' @importFrom dplyr filter mutate arrange distinct group_by slice_max ungroup
 #' @importFrom ggplot2 ggplot aes geom_rect geom_segment geom_point geom_text
-#'   scale_y_continuous scale_x_continuous labs theme_minimal theme
-#'   element_blank element_text coord_cartesian annotate
+#' @importFrom ggplot2 scale_y_continuous scale_x_continuous labs theme_minimal theme
+#' @importFrom ggplot2 element_blank element_text coord_cartesian annotate
 #' @importFrom stringr str_match
 #' @importFrom scales comma
 #' @export
@@ -729,8 +729,8 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE,
 #' @eval AlphaVaR:::av_doc_plot_info("annotation_region")
 #' @export
 #' @importFrom ggplot2 ggplot aes geom_bar geom_histogram coord_flip labs
-#'   theme_minimal theme element_text scale_fill_manual scale_x_continuous
-#'   annotate geom_vline geom_col after_stat
+#' @importFrom ggplot2 theme_minimal theme element_text scale_fill_manual scale_x_continuous
+#' @importFrom ggplot2 annotate geom_vline geom_col after_stat
 #' @importFrom dplyr filter mutate count summarize across any_of n
 #' @importFrom tidyr pivot_longer
 #' @importFrom rlang .data warn %||%

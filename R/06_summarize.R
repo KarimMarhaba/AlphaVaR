@@ -49,7 +49,7 @@
 #' }
 #'
 #' @importFrom dplyr group_by summarize mutate select left_join slice_max
-#'   ungroup case_when if_else any_of n n_distinct
+#' @importFrom dplyr ungroup case_when if_else any_of n n_distinct
 #' @importFrom rlang sym
 #' @importFrom stats median
 #' @export

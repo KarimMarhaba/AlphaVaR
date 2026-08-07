@@ -14,7 +14,7 @@ av_recode_groups(obj, source_col, new_col, mapping)
 \item{new_col}{Character. Name of the new column to create.}
 
 \item{mapping}{A named list where names are the new group labels and values
-are character vectors of original levels to collapse. E.g.,
+are character vectors of original elements to collapse. E.g.,
 \code{list(Regulatory = c("Promoter", "Enhancer"), Other = c("Intergenic"))}.}
 }
 \value{
@@ -25,7 +25,7 @@ The updated \code{AlphaVarSet} object with:
 }
 }
 \description{
-Creates a new categorical column by recoding (collapsing) levels from an
+Creates a new categorical column by recoding (collapsing) elements from an
 existing column. The mapping is stored in \code{obj$meta$group_definitions}
 for full reproducibility.
 }

@@ -120,7 +120,7 @@
 #' @keywords internal
 #' @noRd
 #' @importFrom ggplot2 ggplot aes geom_boxplot geom_jitter geom_hline coord_flip
-#'   scale_fill_viridis_d scale_x_discrete labs theme element_text
+#' @importFrom ggplot2 scale_fill_viridis_d scale_x_discrete labs theme element_text
 #' @importFrom dplyr slice_sample
 #' @importFrom rlang arg_match
 .av_dist_ranking <- function(obj, abs_score = TRUE, group_by = "output_type",
@@ -188,7 +188,7 @@
 #' @keywords internal
 #' @noRd
 #' @importFrom ggplot2 ggplot aes stat_ecdf scale_color_viridis_d
-#'   labs guide_legend
+#' @importFrom ggplot2 labs guide_legend
 .av_dist_ecdf <- function(obj, abs_score = TRUE, group_by = "output_type",
                           filter_groups = NULL, drop_na = TRUE) {
   plot_dat <- .av_prep_distribution_data(
@@ -228,7 +228,7 @@
 #' @keywords internal
 #' @noRd
 #' @importFrom ggplot2 ggplot aes geom_histogram scale_fill_gradient2 facet_wrap
-#'   labs theme geom_vline scale_y_continuous label_wrap_gen element_text
+#' @importFrom ggplot2 labs theme geom_vline scale_y_continuous label_wrap_gen element_text
 .av_dist_directionality <- function(obj, group_by = "output_type",
                                     filter_groups = NULL,
                                     loss_color = "#B22222",
@@ -323,10 +323,10 @@
 #' }
 #'
 #' @importFrom ggplot2 ggplot aes geom_boxplot geom_text facet_wrap labs
-#'   theme_minimal theme scale_fill_viridis_d scale_color_viridis_d element_text
-#'   coord_flip geom_point geom_segment geom_vline
+#' @importFrom ggplot2 theme_minimal theme scale_fill_viridis_d scale_color_viridis_d element_text
+#' @importFrom ggplot2 coord_flip geom_point geom_segment geom_vline
 #' @importFrom dplyr filter mutate arrange desc slice_head left_join case_when
-#'   distinct pull select
+#' @importFrom dplyr distinct pull select
 #' @eval AlphaVaR:::av_doc_plot_info("comparison")
 #' @export
 av_plot_comparison <- function(obj, label_top_n = 10,
@@ -597,8 +597,8 @@ av_plot_comparison <- function(obj, label_top_n = 10,
 #' @return A ggplot object.
 #'
 #' @importFrom ggplot2 ggplot aes geom_violin geom_boxplot stat_ecdf
-#'   geom_density scale_fill_manual scale_color_manual labs theme annotate
-#'   element_text
+#' @importFrom ggplot2 geom_density scale_fill_manual scale_color_manual labs theme annotate
+#' @importFrom ggplot2 element_text
 #' @importFrom rlang arg_match
 #' @eval AlphaVaR:::av_doc_plot_info("target")
 #' @export
@@ -794,7 +794,7 @@ av_plot_target <- function(obj, target_col, target_value = TRUE,
 #' @keywords internal
 #' @noRd
 #' @importFrom ggplot2 ggplot aes geom_line geom_point geom_hline
-#'   scale_color_viridis_d labs
+#' @importFrom ggplot2 scale_color_viridis_d labs
 #' @importFrom dplyr bind_rows group_by summarise arrange desc slice_head pull filter
 .av_enrich_scan <- function(obj, thresholds = seq(0.5, 0.95, 0.05),
                             group_by = "output_type", top_n = NULL) {

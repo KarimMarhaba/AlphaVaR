@@ -1,3 +1,25 @@
+# Rebuild an AlphaVarSet from a filtered data frame: append one step to the
+# breadcrumb history and clear $stats (the invalidation contract). The shared
+# tail of av_subset(), av_get_top() and av_as_subsets(); av_as_subsets() calls
+# it once per element, which is the literal "for each element an av_subset".
+.av_respawn <- function(obj, new_data, description) {
+  history <- obj$meta$filter_history %||% list()
+
+  new_meta <- obj$meta
+  new_meta$filter_history <- c(history, list(list(
+    step        = length(history) + 1,
+    description = description,
+    n_before    = nrow(obj$data),
+    n_after     = nrow(new_data),
+    timestamp   = Sys.time()
+  )))
+
+  new_obj <- new_AlphaVarSet(data = new_data, meta = new_meta)
+  new_obj$stats <- list()
+  validate_AlphaVarSet(new_obj)
+}
+
+
 #' Subset an AlphaVarSet Object
 #'
 #' Filter the data in an AlphaVarSet while tracking filter history and clearing
@@ -67,27 +89,7 @@ av_subset <- function(obj, ..., .description = NULL) {
     )
   }
 
-  history <- obj$meta$filter_history %||% list()
-
-  new_step <- list(
-    step = length(history) + 1,
-    description = .description,
-    n_before = nrow(obj$data),
-    n_after = nrow(filtered_data),
-    timestamp = Sys.time()
-  )
-  history <- c(history, list(new_step))
-
-  new_meta <- obj$meta
-  new_meta$filter_history <- history
-
-  new_obj <- new_AlphaVarSet(
-    data = filtered_data,
-    meta = new_meta
-  )
-  new_obj$stats <- list()
-
-  validate_AlphaVarSet(new_obj)
+  .av_respawn(obj, filtered_data, .description)
 }
 
 
@@ -160,8 +162,6 @@ av_get_top <- function(obj, n = 10, by = NULL, group_by = NULL,
     stop(paste("Column", by, "not found in data."))
   }
 
-  history <- obj$meta$filter_history %||% list()
-
   if (is.null(group_by)) {
     n_na <- sum(is.na(obj$data[[by]]))
     if (n_na > 0) {
@@ -214,25 +214,7 @@ av_get_top <- function(obj, n = 10, by = NULL, group_by = NULL,
     description <- paste0("Top ", min(n, nrow(sum_tbl)), " ", group_by, " by ", method)
   }
 
-  new_step <- list(
-    step = length(history) + 1,
-    description = description,
-    n_before = nrow(obj$data),
-    n_after = nrow(top_data),
-    timestamp = Sys.time()
-  )
-  history <- c(history, list(new_step))
-
-  new_meta <- obj$meta
-  new_meta$filter_history <- history
-
-  new_obj <- new_AlphaVarSet(
-    data = top_data,
-    meta = new_meta
-  )
-  new_obj$stats <- list()
-
-  validate_AlphaVarSet(new_obj)
+  .av_respawn(obj, top_data, description)
 }
 
 
@@ -316,12 +298,12 @@ av_print_breadcrumbs <- function(obj) {
 #' Split AlphaVarSet into Subsets by Group
 #'
 #' Splits an \code{AlphaVarSet} into a named list of valid \code{AlphaVarSet}
-#' objects based on the levels of a grouping column.
+#' objects based on the elements of a grouping column.
 #'
 #' @param obj An \code{AlphaVarSet} object.
 #' @param group_col Character. Column name to split by.
 #'
-#' @return A named list of \code{AlphaVarSet} objects, one per group level.
+#' @return A named list of \code{AlphaVarSet} objects, one per group element.
 #'   Each sub-object:
 #'   \itemize{
 #'     \item Inherits all metadata from the parent.
@@ -347,41 +329,23 @@ av_as_subsets <- function(obj, group_col) {
     stop(paste("Column", sQuote(group_col), "not found in data."))
   }
 
-  levels <- unique(obj$data[[group_col]])
-  levels <- levels[!is.na(levels)]
-  levels <- sort(levels)
+  elements <- unique(obj$data[[group_col]])
+  elements <- elements[!is.na(elements)]
+  elements <- sort(elements)
 
-  history <- obj$meta$filter_history %||% list()
-
-  result <- stats::setNames(
-    lapply(levels, function(lvl) {
+  stats::setNames(
+    lapply(elements, function(lvl) {
       sub_data <- dplyr::filter(obj$data, .data[[group_col]] == lvl)
-
-      new_meta <- obj$meta
-      new_step <- list(
-        step = length(history) + 1,
-        description = paste0("Split by ", group_col, " == ", lvl),
-        n_before = nrow(obj$data),
-        n_after = nrow(sub_data),
-        timestamp = Sys.time()
-      )
-      new_meta$filter_history <- c(history, list(new_step))
-
-      sub_obj <- new_AlphaVarSet(data = sub_data, meta = new_meta)
-      sub_obj$stats <- list()
-      validate_AlphaVarSet(sub_obj)
-      sub_obj
+      .av_respawn(obj, sub_data, paste0("Split by ", group_col, " == ", lvl))
     }),
-    levels
+    elements
   )
-
-  result
 }
 
 
 #' Recode Groups for Comparison Analysis
 #'
-#' Creates a new categorical column by recoding (collapsing) levels from an
+#' Creates a new categorical column by recoding (collapsing) elements from an
 #' existing column. The mapping is stored in \code{obj$meta$group_definitions}
 #' for full reproducibility.
 #'
@@ -389,7 +353,7 @@ av_as_subsets <- function(obj, group_col) {
 #' @param source_col Character. Name of the source column to recode.
 #' @param new_col Character. Name of the new column to create.
 #' @param mapping A named list where names are the new group labels and values
-#'   are character vectors of original levels to collapse. E.g.,
+#'   are character vectors of original elements to collapse. E.g.,
 #'   \code{list(Regulatory = c("Promoter", "Enhancer"), Other = c("Intergenic"))}.
 #'
 #' @return The updated \code{AlphaVarSet} object with:
@@ -486,7 +450,7 @@ av_recode_groups <- function(obj, source_col, new_col, mapping) {
 #'   each group before ranking. One of \code{"max"} (default, single highest
 #'   impact), \code{"median"} (robust central tendency), or \code{"mean"}
 #'   (average impact).
-#' @param balance_by Column name whose levels are equalized before computing
+#' @param balance_by Column name whose elements are equalized before computing
 #'   \code{"mean"} or \code{"median"}, correcting modality-track imbalance
 #'   (e.g. CHIP_HISTONE contributing far more tracks than CAGE) via a two-step
 #'   weighted mean. Default \code{"output_type"}. Ignored for

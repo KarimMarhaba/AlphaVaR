@@ -31,7 +31,7 @@ each group before ranking. One of \code{"max"} (default, single highest
 impact), \code{"median"} (robust central tendency), or \code{"mean"}
 (average impact).}
 
-\item{balance_by}{Column name whose levels are equalized before computing
+\item{balance_by}{Column name whose elements are equalized before computing
 \code{"mean"} or \code{"median"}, correcting modality-track imbalance
 (e.g. CHIP_HISTONE contributing far more tracks than CAGE) via a two-step
 weighted mean. Default \code{"output_type"}. Ignored for
