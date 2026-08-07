@@ -28,6 +28,29 @@ devtools::load_all(); av_run_shiny()
 devtools::load_all(); av_explore("path/to/scores.csv")
 ```
 
+```bash
+# Full verification (test suite + R CMD check, ~15 min) — the one command that
+# replaces the devtools::test/check steps removed from the pre-commit hook.
+# Exit 0 = green, 1 = tests red, 2 = check errors, 3 = check warnings.
+tools/check_full.sh          # both stages
+tools/check_full.sh --tests  # test suite only (~4 min)
+tools/check_full.sh --check  # R CMD check only (~11 min)
+```
+
+Run `tools/check_full.sh` before pushing and before any release. The pre-commit
+hook no longer runs these; it only covers the fast checks (README sync, lintr as
+a warning, AI patterns, roxygen sync, package size). Measured after the change:
+0.03 s for a commit without R files, 28 s for a commit with one.
+
+An optional pre-push safety net exists but is deliberately not installed:
+`tools/hooks/pre-push` runs the test suite before a push and refuses a red one.
+Install with `cp tools/hooks/pre-push .git/hooks/pre-push && chmod +x .git/hooks/pre-push`.
+
+Two hook details worth knowing: step 3 runs `devtools::document()` and stages the
+regenerated `man/`+`NAMESPACE` into the same commit instead of rejecting it, so a
+roxygen drift never blocks; and `AV_FULL=1 git commit ...` runs
+`tools/check_full.sh` as part of that one commit when you do want the long check.
+
 ## Project Context
 
 AlphaVaR is an R package for a Dr. med. thesis targeting high-impact publication (three planned papers: the tool, HAR biology, clinical neuropsychiatric application). Publication quality is non-negotiable — every function must be scientifically defensible.
@@ -254,3 +277,10 @@ Only then propose an implementation. Apply this at idea time, not code-review ti
 | `support/admin/tasklist.md`                        | Active and completed task queue                                           |
 | `support/admin/MISSION.md`                         | Paper roadmap and scientific decision log. Consult only when paper scope or a past decision is relevant — not a day-to-day reference. |
 | `support/ARCHIVE/`                                 | Completed task prompts and history logs                                   |
+
+## Projektgedächtnis (Index)
+
+| Document | Purpose |
+| --- | --- |
+| `DECISIONS.md` | Append-only, datiert: gesetzte Entscheidungen/Erkenntnisse (Paket-Ebene). |
+| `ROADMAP.md`   | Lebend: aktueller Fokus, nächste Schritte, offene Fragen. |

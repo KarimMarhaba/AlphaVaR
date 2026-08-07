@@ -80,7 +80,7 @@ scan_hardcoded_score() {
   local hits
   hits=$(awk '
     /^[[:space:]]*#'\''/ { next }
-    /\$score[^A-Za-z_0-9]|dplyr::(select|filter|mutate|arrange|rename)\([^)]*"score"/ {
+    /\$score([^A-Za-z_0-9]|$)|dplyr::(select|filter|mutate|arrange|rename)\([^)]*"score"/ {
       if ($0 ~ /get_sc\(|stop\(|warning\(|message\(|rlang::(abort|warn|inform)\(/) next
       printf "%d\t%s\n", NR, $0
     }
@@ -104,7 +104,7 @@ for file in "$@"; do
   scan_rule "$file" 'hedging-comment'             '^[[:space:]]*#[[:space:]]*(Note:|Important:|Caveat:|Warning:|It'\''s worth noting|This elegantly|Production-ready|Robustly handles)'
   scan_rule "$file" 'first-person-plural-comment' '^[[:space:]]*#[[:space:]]+(We|Our)([^A-Za-z]|$)'
   scan_rule "$file" 'section-divider'             '^[[:space:]]*#[[:space:]]*(={4,}|-{4,}|\*{4,})'
-  scan_rule "$file" 'retired-stats-path'          '\$stats\$enrichment[^A-Za-z_0-9]'
+  scan_rule "$file" 'retired-stats-path'          '\$stats\$enrichment([^A-Za-z_0-9]|$)'
   scan_hardcoded_score "$file"
   scan_magic_numbers "$file"
 done

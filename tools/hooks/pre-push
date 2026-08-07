@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# AlphaVaR pre-push safety net. NOT ACTIVE until you install it:
+#
+#   cp tools/hooks/pre-push .git/hooks/pre-push && chmod +x .git/hooks/pre-push
+#
+# To remove it again:
+#
+#   rm .git/hooks/pre-push
+#
+# What it does: runs the test suite (about 4 minutes) before a push leaves the
+# machine, and refuses the push if a test is red. It does not run R CMD check;
+# that belongs in CI (.github/workflows/R-CMD-check.yaml) or in a deliberate
+# tools/check_full.sh run.
+#
+# Why push and not commit: a commit is a private intermediate step, a push is
+# the moment the work becomes visible to others. Four minutes at that point is
+# affordable; four minutes on every commit is not.
+#
+# Escape hatches:
+#   AV_SKIP_TESTS=1 git push ...   skip this hook
+#   git push --no-verify           skip it (git built-in)
+
+set -u
+
+if [ "${AV_SKIP_TESTS:-0}" = "1" ]; then
+  printf 'pre-push: skipped (AV_SKIP_TESTS=1).\n'
+  exit 0
+fi
+
+printf 'pre-push: running the test suite (about 4 minutes). Ctrl-C aborts the push.\n\n'
+
+tools/check_full.sh --tests
+status=$?
+
+if [ "$status" -ne 0 ]; then
+  printf '\npre-push: push refused. Fix the tests, or push anyway with --no-verify.\n' >&2
+  exit 1
+fi

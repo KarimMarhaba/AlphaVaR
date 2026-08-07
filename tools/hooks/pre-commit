@@ -1,26 +1,31 @@
 #!/usr/bin/env bash
-# AlphaVaR pre-commit enforcement.
+# AlphaVaR pre-commit enforcement (fast lane).
 #
-# Steps:
-#   0. README sync (existing).
-#   1. lintr on staged R files.
-#   2. AI-pattern regex script on staged R files.
-#   3. roxygen-sync (devtools::document leaves no diff).
-#   4. package size <= 10 MB (Bioconductor limit).
-#   5. devtools::test() — full test suite.
-#   6. devtools::check() — 0 errors, 0 warnings, NOTEs allowed.
+# Steps, all together well under a minute:
+#   0. README sync.
+#   1. lintr on staged R files. Advisory: prints findings, never blocks.
+#   2. AI-pattern regex on staged R files. Blocks.
+#   3. roxygen sync: runs devtools::document() and stages man/ + NAMESPACE.
+#      Blocks only if document() itself fails.
+#   4. package size <= 10 MB (Bioconductor limit). Blocks.
 #
-# Escape hatches:
-#   AV_SKIP_SLOW=1 git commit ...  → skip steps 5 and 6.
-#   git commit --no-verify         → skip everything (git built-in).
+# devtools::test() and devtools::check() no longer run here. They cost about
+# 15 minutes per commit, also on commits that touch no R file at all. Run them
+# deliberately instead:
+#   tools/check_full.sh            both stages, about 15 minutes
+#   AV_FULL=1 git commit ...       run them as part of this commit
+#
+# Escape hatch: git commit --no-verify skips this hook entirely.
+# AV_SKIP_SLOW is obsolete; nothing slow is left to skip.
 
 set -u
 
-red=$'\033[31m'; green=$'\033[32m'; reset=$'\033[0m'
+red=$'\033[31m'; green=$'\033[32m'; yellow=$'\033[33m'; reset=$'\033[0m'
 fail() { printf "%sFAIL%s %s\n" "$red" "$reset" "$1" >&2; exit 1; }
 ok()   { printf "%sOK%s   %s\n" "$green" "$reset" "$1"; }
+warn() { printf "%sWARN%s %s\n" "$yellow" "$reset" "$1"; }
 
-# ---------- Step 0: README sync (preserved verbatim) ----------
+# ---------- Step 0: README sync ----------
 README=($(git diff --cached --name-only | grep -Ei '^README\.[R]?md$' || true))
 if [ "${#README[@]}" -gt 0 ]; then
   if [[ README.Rmd -nt README.md ]]; then
@@ -34,26 +39,44 @@ ok "step 0: README sync"
 # ---------- Determine staged R files (used in 1, 2, 3) ----------
 STAGED_R=$(git diff --cached --name-only --diff-filter=ACM -- 'R/*.R' 'R/*.r' || true)
 
-# ---------- Step 1: lintr ----------
+has_pkg() {
+  Rscript -e "quit(status = if (requireNamespace('$1', quietly = TRUE)) 0L else 1L)" \
+    >/dev/null 2>&1
+}
+
+# ---------- Step 1: lintr (advisory) ----------
+# Style findings never make a result wrong, so they report instead of blocking.
+# A missing lintr installation is a missing tool, not a violation: skip it.
 if [ -n "$STAGED_R" ]; then
-  files_r=$(printf '%s\n' "$STAGED_R" | sed 's/.*/"&"/' | paste -sd, -)
-  Rscript -e "
-    files <- c($files_r)
-    staged_base <- basename(files)
-    flat <- unlist(lapply(files, lintr::lint), recursive = FALSE)
-    keep <- vapply(flat, function(l) basename(l\$filename) %in% staged_base, logical(1))
-    flat <- flat[keep]
-    if (length(flat) > 0) {
+  if has_pkg lintr; then
+    files_r=$(printf '%s\n' "$STAGED_R" | sed 's/.*/"&"/' | paste -sd, -)
+    lint_out=$(Rscript -e "
+      files <- c($files_r)
+      staged_base <- basename(files)
+      flat <- unlist(lapply(files, lintr::lint), recursive = FALSE)
+      keep <- vapply(flat, function(l) basename(l\$filename) %in% staged_base, logical(1))
+      flat <- flat[keep]
       for (l in flat) cat(format(l), '\n')
-      quit(save = 'no', status = 1)
-    }
-  " || fail "step 1: lintr violations (above). Fix or use 'git commit --no-verify'."
-  ok "step 1: lintr"
+    " 2>&1)
+    lint_status=$?
+    if [ "$lint_status" -ne 0 ]; then
+      warn "step 1: lintr could not run (advisory, commit continues)"
+    elif [ -n "$lint_out" ]; then
+      printf '%s\n' "$lint_out"
+      warn "step 1: lintr findings above (advisory, commit continues)"
+    else
+      ok "step 1: lintr"
+    fi
+  else
+    warn "step 1: lintr not installed, skipped. install.packages('lintr')"
+  fi
 else
   ok "step 1: lintr (no staged R files)"
 fi
 
 # ---------- Step 2: AI-pattern regex ----------
+# Two of its rules catch real defects no test sees: reads of the retired
+# $stats$enrichment path, and hardcoded "score" instead of get_sc(obj).
 if [ -n "$STAGED_R" ]; then
   # shellcheck disable=SC2086
   tools/hooks/check_ai_patterns.sh $STAGED_R || fail "step 2: AI-pattern violations (above)."
@@ -63,17 +86,33 @@ else
 fi
 
 # ---------- Step 3: roxygen sync ----------
+# document() runs anyway, so the regenerated man/ and NAMESPACE are staged
+# rather than reported. Blocking on drift used to reject commits over .Rd files
+# belonging to R files the commit never touched (e.g. after a roxygen2 update).
 if [ -n "$STAGED_R" ]; then
-  Rscript -e 'suppressMessages(devtools::document())' >/dev/null 2>&1 \
-    || fail "step 3: devtools::document() failed"
-  drift=$(git diff --name-only -- man/ NAMESPACE)
-  if [ -n "$drift" ]; then
-    printf "%sdrift detected:%s\n%s\n" "$red" "$reset" "$drift" >&2
-    fail "step 3: man/ or NAMESPACE out of date. Run devtools::document() locally, stage the changes, and commit again."
+  if has_pkg devtools && has_pkg roxygen2; then
+    doc_log=$(mktemp)
+    if Rscript -e 'suppressMessages(devtools::document())' >"$doc_log" 2>&1; then
+      drift=$( { git diff --name-only -- man/ NAMESPACE
+                 git ls-files --others --exclude-standard -- man/ NAMESPACE; } | sort -u)
+      if [ -n "$drift" ]; then
+        git add -A -- man/ NAMESPACE
+        printf '%s\n' "$drift" | sed 's/^/       staged: /'
+        ok "step 3: roxygen sync (regenerated files staged, see above)"
+      else
+        ok "step 3: roxygen sync"
+      fi
+    else
+      cat "$doc_log" >&2
+      rm -f "$doc_log"
+      fail "step 3: devtools::document() failed (output above)"
+    fi
+    rm -f "$doc_log"
+  else
+    warn "step 3: devtools/roxygen2 not installed, skipped. man/ may go stale"
   fi
-  ok "step 3: roxygen sync"
 else
-  ok "step 3: roxygen sync (skipped)"
+  ok "step 3: roxygen sync (no staged R files)"
 fi
 
 # ---------- Step 4: package size ----------
@@ -86,20 +125,11 @@ if [ "$PKG_SIZE_KB" -gt "$LIMIT_KB" ]; then
 fi
 ok "step 4: package size ($((PKG_SIZE_KB / 1024)) MB)"
 
-# ---------- Slow steps (5, 6) ----------
-if [ "${AV_SKIP_SLOW:-0}" = "1" ]; then
-  printf "%sSKIP%s steps 5+6 (AV_SKIP_SLOW=1).\n" "$red" "$reset"
-  exit 0
+# ---------- Optional: full verification on request ----------
+if [ "${AV_FULL:-0}" = "1" ]; then
+  printf "\nAV_FULL=1: running tools/check_full.sh (about 15 minutes).\n\n"
+  tools/check_full.sh || fail "tools/check_full.sh failed (summary above)"
 fi
 
-# ---------- Step 5: tests ----------
-Rscript -e 'suppressMessages(devtools::test(reporter = "minimal"))' \
-  || fail "step 5: devtools::test() reported failures"
-ok "step 5: tests"
-
-# ---------- Step 6: check ----------
-Rscript -e 'res <- devtools::check(quiet = TRUE, args = "--no-manual", error_on = "warning"); invisible(NULL)' \
-  || fail "step 6: devtools::check() reported errors or warnings"
-ok "step 6: check"
-
-printf "\n%sAll pre-commit checks passed.%s\n" "$green" "$reset"
+printf "\n%sPre-commit checks passed.%s Run tools/check_full.sh before pushing.\n" \
+  "$green" "$reset"

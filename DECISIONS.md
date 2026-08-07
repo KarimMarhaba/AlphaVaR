@@ -603,3 +603,78 @@ av_calc_specificity und av_map_targets rechnen mit 0,95 (oberste fuenf Prozent),
 av_get_top mit 0,5. Dieselben Daten liefern damit je nach Karte verschiedene
 Trefferzahlen, ohne dass das sichtbar wird. Kuenftig: eine globale Voreinstellung von 0,95,
 in jeder Karte angezeigt, die sie verwendet; bewusste Abweichung pro Karte moeglich.
+
+## 2026-08-07 — Teure Pruefungen verlassen den pre-commit-Hook
+
+Anlass: ein einzelner Commit lief in dieser Sitzung ueber 10 Minuten und dann in ein
+Timeout, zusaetzlich blockierte der Hook mehrfach aus Gruenden, die nichts mit dem
+jeweiligen Commit zu tun hatten.
+
+Gemessen auf diesem Rechner (14 Kerne, R 4.6.1), jeder Hook-Schritt isoliert: ein Commit,
+der eine R-Datei beruehrt, kostet insgesamt rund 905 s = 15,1 min. Davon entfallen 878 s
+= 97,0 Prozent auf die beiden letzten Schritte: devtools::test() 239 s und
+devtools::check() 639 s. Die ersten fuenf Schritte zusammen kosten rund 27 s. Verschaerft
+wird das dadurch, dass 19 der letzten 60 Commits (32 Prozent) gar keine R-Datei anfassen,
+also Paper-, Poster- und Doku-Commits sind: sie ueberspringen die R-spezifischen Schritte
+und zahlen die 878 s trotzdem, obwohl sich am Paket nichts geaendert hat.
+
+Entscheidung: devtools::test() und devtools::check() werden aus dem pre-commit-Hook
+entfernt. Nicht weil sie entbehrlich waeren, im Gegenteil, sie sind die wertvollsten
+Pruefungen des Projekts, sondern weil der Commit der falsche Zeitpunkt fuer sie ist. Ein
+Commit ist ein Zwischenstand; die Frage "ist das Paket einreichungsfaehig" gehoert an den
+Punkt, an dem etwas nach aussen geht. Die schnellen Schritte (README-Sync, AI-Muster,
+Paketgroesse, roxygen-Sync, lintr) bleiben im Hook, zusammen unter 30 s.
+
+Ersatz, dreifach abgesichert, weil das Projekt bis heute keine CI hatte und die Pruefungen
+sonst nur noch beim manuellen /av-finish gelaufen waeren:
+
+- tools/check_full.sh: der eine lokale Befehl, ohne Argumente aufrufbar. Fuehrt beide
+  Stufen aus, erklaert vorab was er tut und wie lange er braucht, gibt eine Zusammenfassung
+  (bestanden / Fehler / Warnungen / Notes) und einen sprechenden Exit-Code aus
+  (0 gruen, 1 Tests rot, 2 check-Fehler, 3 check-Warnungen, 4 Werkzeug fehlt). Schreibt
+  nichts im Repository um; --tests und --check fuehren die Stufen einzeln aus.
+- .github/workflows/R-CMD-check.yaml: Vorschlag, noch nicht committet und daher noch nicht
+  aktiv. Laesst R CMD check bei jedem Push auf Githubs Rechnern laufen, mit derselben
+  Schwelle wie der frueherer Hook-Schritt (0 Fehler, 0 Warnungen, Notes erlaubt). Das ist
+  der eigentliche Ersatz fuer den entfernten check-Schritt: die 11 Minuten kosten dort
+  keine Wartezeit, und das Ergebnis haengt als gruener oder roter Haken am Commit.
+- CLAUDE.md, Abschnitt Commands: nennt tools/check_full.sh, damit kuenftige Sitzungen den
+  Befehl finden und nicht davon ausgehen, der Hook pruefe noch alles.
+
+Risiko und wie es getragen wird: ohne den Workflow laeuft R CMD check nur noch, wenn
+jemand den Befehl bewusst startet. Fuer ein Paket mit Bioconductor-Ziel ist das zu wenig,
+deshalb ist das Aktivieren des Workflows (einmal committen und pushen) der offene Punkt
+dieser Entscheidung, nicht ein optionales Extra.
+
+## 2026-08-07 — Umbau des pre-commit-Hooks umgesetzt und abgenommen
+
+Umsetzung der Entscheidung von oben, im Hook selbst (tools/hooks/pre-commit, identische
+Kopie in .git/hooks/pre-commit):
+
+- Schritt 5 (devtools::test) und Schritt 6 (devtools::check) entfernt. Neu: AV_FULL=1
+  vor dem git-commit ruft tools/check_full.sh auf, wenn man sie doch im Commit haben will.
+  AV_SKIP_SLOW ist damit gegenstandslos und im Kopfkommentar als obsolet vermerkt.
+- Schritt 1 (lintr) meldet seine Befunde nur noch als WARN und laesst den Commit durch.
+  Vorab requireNamespace: fehlt lintr, wird uebersprungen statt faelschlich "Verstoss"
+  gemeldet. Genau dieser Fall hat nach dem Wechsel auf R 4.6.1 blockiert.
+- Schritt 3 (roxygen) fuehrt document() weiter aus, staged danach aber man/ und NAMESPACE
+  in denselben Commit (git add -A), statt abzubrechen. Abgebrochen wird nur noch, wenn
+  document() selbst einen Fehler wirft. Damit ist die Blockade weg, die in ac7f7de das
+  Zuschneiden des Commits diktiert hat.
+- Schritt 0, 2, 4 unveraendert und weiterhin blockierend.
+
+Begleitend zwei Reparaturen, ohne die Schritt 2 seinen Zweck nicht erfuellt:
+
+- Die 11 Section-Divider in R/17_shiny_report_builder.R sind geloescht (nur Kommentar- und
+  Leerzeilen, 20 Zeilen). Damit entfaellt der Grund, diese Datei nicht mehr zu editieren
+  (siehe Eintrag weiter oben in dieser Datei).
+- tools/hooks/check_ai_patterns.sh: die Regeln retired-stats-path und hardcoded-score
+  haben einen Treffer am Zeilenende nicht erkannt, weil sie ein Folgezeichen verlangten.
+  obj$stats$enrichment als letztes Wort einer Zeile lief also durch. Regex um |$ ergaenzt,
+  beide Faelle nachgestellt und bestaetigt; das ganze Paket bleibt unter der schaerferen
+  Regel sauber.
+
+Abnahme gemessen: Commit ohne R-Datei 0,03 s (vorher 878 s), Commit mit R-Datei plus
+kuenstlich erzeugtem roxygen-Drift 27,7 s, wobei der Hook man/av_calc_specificity.Rd
+selbst regeneriert, nachgestaged und mitcommittet hat. Hook mit leerer R-Bibliothek:
+zwei WARN, Exit 0. Echter Defekt (retired-stats-path): weiterhin Exit 1.
