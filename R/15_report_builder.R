@@ -808,7 +808,11 @@ av_report_load_template <- function(file) {
            "  result\n",
            "}\n")
   } else {
-    paste0(call_str, "\n")
+    # The call assigns, and knitr prints nothing for an assignment. Without the
+    # bare `result` every plot block rendered as an empty section: the figure was
+    # built and then dropped. Table blocks never showed it because they end on a
+    # DT::datatable() expression.
+    paste0(call_str, "\nresult\n")
   }
 }
 
@@ -885,6 +889,9 @@ av_report_load_template <- function(file) {
     'balance_arg <- if (has_balance) "output_type" else NULL\n',
     'top_genes_df <- av_summarize(params$obj, group_by = "gene_name", ',
     'balance_by = balance_arg)$stats$summary[["gene_name"]] |>\n',
+    # Rows without a gene assignment aggregate into a group literally named NA,
+    # which outranks real genes and renders as a deep-dive section for "NA".
+    '  dplyr::filter(!is.na(.data[["gene_name"]])) |>\n',
     '  dplyr::arrange(dplyr::desc(abs(.data[["', rank_col, '"]]))) |>\n',
     '  head(', top_n, ')\n',
     'top_gene_names <- top_genes_df$gene_name\n',
