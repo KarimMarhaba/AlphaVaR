@@ -469,11 +469,20 @@ ui <- page_sidebar(
             actionButton("volcano_select_all", "Select All", class = "btn-sm btn-outline-secondary mb-1"),
             actionButton("volcano_select_none", "Select None", class = "btn-sm btn-outline-secondary"),
             hr(),
-            sliderInput("volcano_threshold", "Score Threshold:", 
-                        min = 0, max = 1, value = 0.5, step = 0.05),
-            sliderInput("volcano_fdr", "FDR Cutoff:", 
+            # 0.95 is the package-wide hit definition (top 5% of the quantile
+            # distribution) used by av_calc_enrichment(), av_summarize(),
+            # av_calc_specificity() and av_map_targets(). Keeping the app on the
+            # same value makes in-app results reproducible outside the app.
+            sliderInput("volcano_threshold", "Score Threshold:",
+                        min = 0, max = 1, value = 0.95, step = 0.05),
+            sliderInput("volcano_fdr", "FDR Cutoff:",
                         min = 0.01, max = 0.2, value = 0.05, step = 0.01),
-            helpText("Threshold: defines 'high-scoring' variants for Fisher test.")
+            helpText("Threshold: quantile-score cutoff that defines a",
+                     "'high-scoring' variant for the Fisher test. Default 0.95",
+                     "matches the scripted pipeline; the value in use is printed",
+                     "in the plot title of both enrichment cards.",
+                     "Both cards require the quantile score: raw_score is",
+                     "unbounded and has no defensible absolute hit threshold.")
           )
         )
       ),
@@ -740,9 +749,11 @@ server <- function(input, output, session) {
             obj <- av_subset(obj, .data[[col]] == val,
                              .description = paste0(col, " = ", val))
         } else if (type == "threshold") {
-          thresh <- input[[paste0(f$id, "_threshold")]] %||% 0.5
-          obj <- av_subset(obj, abs(score) >= thresh,
-                           .description = paste0("score >= ", thresh))
+          # Same hit definition as the rest of the package (top 5% quantile rarity).
+          thresh <- input[[paste0(f$id, "_threshold")]] %||% 0.95
+          score_col <- get_sc(obj)
+          obj <- av_subset(obj, abs(.data[[score_col]]) >= thresh,
+                           .description = paste0("|", score_col, "| >= ", thresh))
         }
       }, error = function(e) {
         showNotification(paste("Filter error:", e$message), type = "error")
@@ -865,7 +876,7 @@ server <- function(input, output, session) {
       n = 10,
       method = "max",
       value = NULL,
-      threshold = 0.5
+      threshold = 0.95
     )
     filters(c(current_filters, list(new_filter)))
   })
@@ -1141,58 +1152,68 @@ server <- function(input, output, session) {
   })
   
   # --- Interval Plot (UCSC-style genome browser view) ---
+  p_dashboard_interval <- function() {
+    obj <- current_obj()
+    # Same column requirement the card body reports on screen: the export must
+    # stay silent here rather than hand ggsave an error.
+    req(obj, nrow(obj$data) > 0,
+        all(c("scored_interval", "variant_id") %in% names(obj$data)))
+
+    txdb <- if (requireNamespace("TxDb.Hsapiens.UCSC.hg38.knownGene", quietly = TRUE)) {
+      TxDb.Hsapiens.UCSC.hg38.knownGene::TxDb.Hsapiens.UCSC.hg38.knownGene
+    } else {
+      NULL
+    }
+    av_plot_interval(obj, txdb = txdb, show_all_transcripts = FALSE)
+  }
+
   output$dashboard_interval <- render_av_plot("dashboard_interval", {
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
-    
-    has_interval <- "scored_interval" %in% names(obj$data)
-    has_variant <- "variant_id" %in% names(obj$data)
 
-    if (!has_interval || !has_variant) {
+    if (!all(c("scored_interval", "variant_id") %in% names(obj$data))) {
       plot.new()
       text(0.5, 0.5, "Interval view requires 'scored_interval' and 'variant_id' columns",
            col = "grey50", cex = 1.1)
       return()
     }
-    
-    tryCatch({
-      # Try to load TxDb if available
-      txdb <- NULL
-      if (requireNamespace("TxDb.Hsapiens.UCSC.hg38.knownGene", quietly = TRUE)) {
-        txdb <- TxDb.Hsapiens.UCSC.hg38.knownGene::TxDb.Hsapiens.UCSC.hg38.knownGene
-      }
-      
-      av_plot_interval(obj, txdb = txdb, show_all_transcripts = FALSE)
-    }, error = function(e) {
+
+    tryCatch(p_dashboard_interval(), error = function(e) {
       plot.new()
       text(0.5, 0.5, paste("Error:", e$message), col = "red")
     })
   })
-  
+
+  av_server_plot_download("dashboard_interval", p_dashboard_interval, input, output, session)
+
   # --- TASK_10: Saturation QC Plot ---
+  p_dashboard_saturation <- function() {
+    obj <- current_obj()
+    req(obj, nrow(obj$data) > 0,
+        all(c("quantile_score", "raw_score") %in% names(obj$data)))
+    av_plot_distribution(obj, style = "calibration")
+  }
+
   output$dashboard_saturation <- render_av_plot("dashboard_saturation", {
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
-    
-    has_both_scores <- all(c("quantile_score", "raw_score") %in% names(obj$data))
 
-    if (!has_both_scores) {
+    if (!all(c("quantile_score", "raw_score") %in% names(obj$data))) {
       plot.new()
       text(0.5, 0.5,
            "Saturation check requires both 'quantile_score' and 'raw_score' columns.",
            col = "grey50", cex = 1.1)
       return()
     }
-    
-    tryCatch(
-      av_plot_distribution(obj, style = "calibration"),
-      error = function(e) {
-        plot.new()
-        text(0.5, 0.5, paste("Error:", e$message), col = "red")
-      }
-    )
+
+    tryCatch(p_dashboard_saturation(), error = function(e) {
+      plot.new()
+      text(0.5, 0.5, paste("Error:", e$message), col = "red")
+    })
   })
-  
+
+  av_server_plot_download("dashboard_saturation", p_dashboard_saturation, input, output, session)
+
   # --- Available Categorical Columns for Plot Grouping ---
   categorical_columns <- reactive({
     obj <- current_obj()
@@ -1244,37 +1265,41 @@ server <- function(input, output, session) {
     updateCheckboxGroupInput(session, "ecdf_filter_groups", selected = character(0))
   })
   
-  output$dashboard_ecdf <- render_av_plotly("dashboard_ecdf", {
+  p_dashboard_ecdf <- function() {
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
-    
+
     group_by <- input$ecdf_group_by
-    filter_groups <- input$ecdf_filter_groups
-    
-    # Use defaults if inputs not yet initialized
+    # Inputs are still empty on the first flush, before the observers above fire.
     if (is.null(group_by) || group_by == "") {
       group_by <- if ("output_type" %in% names(obj$data)) "output_type" else names(obj$data)[1]
     }
-    if (is.null(filter_groups) || length(filter_groups) == 0) {
-      filter_groups <- NULL
-    }
-    
-    tryCatch({
-      p <- av_plot_distribution(obj, style = "ecdf", abs_score = TRUE,
-                                group_by = group_by, filter_groups = filter_groups)
-      plotly::ggplotly(p, tooltip = "all") |>
+    filter_groups <- input$ecdf_filter_groups
+    if (length(filter_groups) == 0) filter_groups <- NULL
+
+    av_plot_distribution(obj, style = "ecdf", abs_score = TRUE,
+                         group_by = group_by, filter_groups = filter_groups)
+  }
+
+  output$dashboard_ecdf <- render_av_plotly("dashboard_ecdf", {
+    obj <- current_obj()
+    req(obj, nrow(obj$data) > 0)
+
+    tryCatch(
+      plotly::ggplotly(p_dashboard_ecdf(), tooltip = "all") |>
         plotly::layout(
           margin = list(b = 80),
           legend = list(orientation = "h", y = -0.25, yanchor = "top")
-        )
-    },
+        ),
       error = function(e) {
         plotly::plotly_empty() |>
           plotly::layout(title = paste("Error:", e$message))
       }
     )
   })
-  
+
+  av_server_plot_download("dashboard_ecdf", p_dashboard_ecdf, input, output, session)
+
   # --- Directionality Plot Controls ---
   observe({
     cols <- categorical_columns()
@@ -1308,31 +1333,37 @@ server <- function(input, output, session) {
     updateCheckboxGroupInput(session, "dir_filter_groups", selected = character(0))
   })
   
-  output$dashboard_directionality <- render_av_plotly("dashboard_directionality", {
+  p_dashboard_directionality <- function() {
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
-    
+
     facet_by <- input$dir_facet_by
-    filter_groups <- input$dir_filter_groups
-    
     if (is.null(facet_by) || facet_by == "") {
       facet_by <- if ("output_type" %in% names(obj$data)) "output_type" else names(obj$data)[1]
     }
-    if (is.null(filter_groups) || length(filter_groups) == 0) {
-      filter_groups <- NULL
-    }
-    
-    tryCatch({
-      p <- av_plot_distribution(obj, style = "directionality", group_by = facet_by, filter_groups = filter_groups)
-      av_finalize_plotly(p)
-    },
+    filter_groups <- input$dir_filter_groups
+    if (length(filter_groups) == 0) filter_groups <- NULL
+
+    av_plot_distribution(obj, style = "directionality",
+                         group_by = facet_by, filter_groups = filter_groups)
+  }
+
+  output$dashboard_directionality <- render_av_plotly("dashboard_directionality", {
+    obj <- current_obj()
+    req(obj, nrow(obj$data) > 0)
+
+    tryCatch(
+      av_finalize_plotly(p_dashboard_directionality()),
       error = function(e) {
         plotly::plotly_empty() |>
           plotly::layout(title = list(text = paste("Error:", e$message)))
       }
     )
   })
-  
+
+  av_server_plot_download("dashboard_directionality", p_dashboard_directionality,
+                          input, output, session)
+
   # =========================================================================
   # Tab 2: BIOLOGICAL LANDSCAPE (TASK_14)
   # =========================================================================
@@ -1373,45 +1404,60 @@ server <- function(input, output, session) {
   })
   outputOptions(output, "has_genes", suspendWhenHidden = FALSE)
   
+  p_landscape_region <- function() {
+    obj <- current_obj()
+    req(obj, "region_type" %in% names(obj$data))
+    av_plot_annotation(obj, type = "region")
+  }
+
   output$landscape_region <- render_av_plot("landscape_region", {
     req(input$main_tabs == "landscape")
     obj <- current_obj()
     req(obj, "region_type" %in% names(obj$data))
-    tryCatch(
-      av_plot_annotation(obj, type = "region"),
-      error = function(e) {
-        plot.new()
-        text(0.5, 0.5, paste("Error:", e$message), col = "red")
-      }
-    )
+    tryCatch(p_landscape_region(), error = function(e) {
+      plot.new()
+      text(0.5, 0.5, paste("Error:", e$message), col = "red")
+    })
   })
-  
+
+  av_server_plot_download("landscape_region", p_landscape_region, input, output, session)
+
+  p_landscape_tss <- function() {
+    obj <- current_obj()
+    req(obj, "dist_to_tss" %in% names(obj$data))
+    av_plot_annotation(obj, type = "tss")
+  }
+
   output$landscape_tss <- render_av_plot("landscape_tss", {
     req(input$main_tabs == "landscape")
     obj <- current_obj()
     req(obj, "dist_to_tss" %in% names(obj$data))
-    tryCatch(
-      av_plot_annotation(obj, type = "tss"),
-      error = function(e) {
-        plot.new()
-        text(0.5, 0.5, paste("Error:", e$message), col = "red")
-      }
-    )
+    tryCatch(p_landscape_tss(), error = function(e) {
+      plot.new()
+      text(0.5, 0.5, paste("Error:", e$message), col = "red")
+    })
   })
-  
+
+  av_server_plot_download("landscape_tss", p_landscape_tss, input, output, session)
+
+  p_landscape_custom <- function() {
+    obj <- current_obj()
+    req(obj, nrow(obj$data) > 0)
+    av_plot_annotation(obj, type = "custom")
+  }
+
   output$landscape_custom <- render_av_plot("landscape_custom", {
     req(input$main_tabs == "landscape")
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
-    tryCatch(
-      av_plot_annotation(obj, type = "custom"),
-      error = function(e) {
-        plot.new()
-        text(0.5, 0.5, paste("Error:", e$message), col = "red")
-      }
-    )
+    tryCatch(p_landscape_custom(), error = function(e) {
+      plot.new()
+      text(0.5, 0.5, paste("Error:", e$message), col = "red")
+    })
   })
-  
+
+  av_server_plot_download("landscape_custom", p_landscape_custom, input, output, session)
+
   # =========================================================================
   # Tab 2b: CAUSAL PRIORITIZATION (TASK_shiny_tab_prioritization)
   # =========================================================================
@@ -1672,7 +1718,11 @@ server <- function(input, output, session) {
       ggplot2::labs(
         x = expression(-log[10](p[adj])),
         y = NULL,
-        title = NULL
+        # The hit definition is a package default here, not a widget: printing it
+        # keeps this card as readable as the enrichment cards, which carry it in
+        # their plot title.
+        title = paste0("Hit definition: ", enr$params$score_col,
+                       " \u2265 ", enr$params$threshold)
       ) +
       av_theme_alpha()
     
@@ -1764,25 +1814,28 @@ server <- function(input, output, session) {
     updateCheckboxGroupInput(session, "ridge_filter_groups", selected = character(0))
   })
   
-  output$ridge_plot <- render_av_plot("ridge_plot", {
-    req(input$main_tabs == "enrichment")
+  p_ridge <- function() {
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
 
     group_by <- input$ridge_group_by
-    filter_groups <- input$ridge_filter_groups
-
     if (is.null(group_by) || group_by == "") {
       group_by <- if ("output_type" %in% names(obj$data)) "output_type" else names(obj$data)[1]
     }
-    if (is.null(filter_groups) || length(filter_groups) == 0) {
-      filter_groups <- NULL
-    }
+    filter_groups <- input$ridge_filter_groups
+    if (length(filter_groups) == 0) filter_groups <- NULL
 
     suppressMessages(av_plot_distribution(obj, style = "ridges", abs_score = TRUE,
                                           group_by = group_by, filter_groups = filter_groups))
+  }
+
+  output$ridge_plot <- render_av_plot("ridge_plot", {
+    req(input$main_tabs == "enrichment")
+    p_ridge()
   }, height = 500L)
-  
+
+  av_server_plot_download("ridge_plot", p_ridge, input, output, session)
+
   # --- Volcano Plot Controls ---
   # Update group_by dropdown
   observe({
@@ -1824,8 +1877,9 @@ server <- function(input, output, session) {
     req(obj, nrow(obj$data) > 0)
     
     threshold <- volcano_threshold_d()
-    if (is.null(threshold)) threshold <- 0.5
-    
+    # Same package-wide hit definition as the slider default it stands in for.
+    if (is.null(threshold)) threshold <- 0.95
+
     group_by <- input$volcano_group_by
     if (is.null(group_by) || group_by == "") group_by <- "output_type"
     
@@ -1836,22 +1890,48 @@ server <- function(input, output, session) {
     )
   })
   
-  output$volcano_plot <- render_av_plotly("volcano_plot", {
-    req(input$main_tabs == "enrichment")
+  # Enrichment results restricted to the groups ticked in the volcano sidebar.
+  volcano_enrichment_shown <- reactive({
     obj <- volcano_enrichment_obj()
     req(obj, !is.null(obj$stats$comparisons[["enrichment"]]))
+
+    selected_groups <- input$volcano_filter_groups
+    if (length(selected_groups) > 0) {
+      obj$stats$comparisons[["enrichment"]]$fisher_tidy <-
+        obj$stats$comparisons[["enrichment"]]$fisher_tidy |>
+        dplyr::filter(group %in% selected_groups)
+    }
+    obj
+  })
+
+  # The threshold slider is bounded to 0..1, which only defines a hit on the
+  # quantile scale. raw_score is unbounded (|raw_score| reaches ~16,000), so any
+  # slider value would be an arbitrary hit definition: block the Fisher cards
+  # instead of drawing a number that cannot be reproduced from the package.
+  .enrichment_score_ok <- function(obj) identical(get_sc(obj), "quantile_score")
+
+  .enrichment_score_msg <- paste(
+    "Fisher enrichment is defined on quantile_score.",
+    "Switch the score mode in the sidebar."
+  )
+
+  p_volcano <- function() {
+    obj <- volcano_enrichment_shown()
+    req(.enrichment_score_ok(obj))
+    req(nrow(obj$stats$comparisons[["enrichment"]]$fisher_tidy) > 0)
 
     fdr_cutoff <- volcano_fdr_d()
     if (is.null(fdr_cutoff)) fdr_cutoff <- 0.05
 
-    # Get selected groups to highlight/filter
-    selected_groups <- input$volcano_filter_groups
+    av_plot_enrichment(obj, style = "volcano", fdr_threshold = fdr_cutoff)
+  }
 
-    # Filter enrichment results to selected groups only
-    if (!is.null(selected_groups) && length(selected_groups) > 0) {
-      obj$stats$comparisons[["enrichment"]]$fisher_tidy <-
-        obj$stats$comparisons[["enrichment"]]$fisher_tidy |>
-        dplyr::filter(group %in% selected_groups)
+  output$volcano_plot <- render_av_plotly("volcano_plot", {
+    req(input$main_tabs == "enrichment")
+    obj <- volcano_enrichment_shown()
+    if (!.enrichment_score_ok(obj)) {
+      return(plotly::plotly_empty() |>
+               plotly::layout(title = .enrichment_score_msg))
     }
 
     fisher_tidy <- obj$stats$comparisons[["enrichment"]]$fisher_tidy
@@ -1861,16 +1941,28 @@ server <- function(input, output, session) {
     }
 
     tryCatch(
-      av_finalize_plotly(av_plot_enrichment(obj, style = "volcano", fdr_threshold = fdr_cutoff)),
+      av_finalize_plotly(p_volcano()),
       error = function(e) plotly::plotly_empty()
     )
   })
 
+  av_server_plot_download("volcano_plot", p_volcano, input, output, session)
+
   # --- Enrichment Bar Chart (TASK_17) ---
+  p_enrichment_bar <- function() {
+    obj <- volcano_enrichment_obj()
+    req(obj, .enrichment_score_ok(obj), !is.null(obj$stats$comparisons[["enrichment"]]))
+    av_plot_enrichment(obj, style = "bar")
+  }
+
   output$enrichment_bar_plot <- render_av_plotly("enrichment_bar_plot", {
     req(input$main_tabs == "enrichment")
     obj <- volcano_enrichment_obj()
     req(obj, !is.null(obj$stats$comparisons[["enrichment"]]))
+    if (!.enrichment_score_ok(obj)) {
+      return(plotly::plotly_empty() |>
+               plotly::layout(title = .enrichment_score_msg))
+    }
 
     fisher_tidy <- obj$stats$comparisons[["enrichment"]]$fisher_tidy
     if (is.null(fisher_tidy) || nrow(fisher_tidy) == 0) {
@@ -1879,10 +1971,12 @@ server <- function(input, output, session) {
     }
 
     tryCatch(
-      av_finalize_plotly(av_plot_enrichment(obj, style = "bar")),
+      av_finalize_plotly(p_enrichment_bar()),
       error = function(e) plotly::plotly_empty()
     )
   })
+
+  av_server_plot_download("enrichment_bar_plot", p_enrichment_bar, input, output, session)
 
   # =========================================================================
   # Tab 3: SINGLE-GROUP ENRICHMENT - Boxplot (TASK_11)
@@ -1907,8 +2001,7 @@ server <- function(input, output, session) {
     updateSelectizeInput(session, "bp_filter", choices = groups, selected = NULL)
   })
 
-  output$bp_plot <- render_av_plotly("bp_plot", {
-    req(input$main_tabs == "enrichment")
+  p_bp <- function() {
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0)
 
@@ -1916,32 +2009,33 @@ server <- function(input, output, session) {
     if (is.null(group_by) || group_by == "") {
       group_by <- if ("output_type" %in% names(obj$data)) "output_type" else names(obj$data)[1]
     }
-
     filter_groups <- input$bp_filter
-    if (is.null(filter_groups) || length(filter_groups) == 0) {
-      filter_groups <- NULL
-    }
+    if (length(filter_groups) == 0) filter_groups <- NULL
 
-    orientation <- input$bp_orient %||% "horizontal"
-    add_jitter <- isTRUE(input$bp_jitter)
-    abs_score <- isTRUE(input$bp_abs_score)
+    av_plot_distribution(obj,
+                         style = "boxplots",
+                         abs_score = isTRUE(input$bp_abs_score),
+                         group_by = group_by,
+                         filter_groups = filter_groups,
+                         orientation = input$bp_orient %||% "horizontal",
+                         add_jitter = isTRUE(input$bp_jitter))
+  }
 
-    tryCatch({
-      p <- av_plot_distribution(obj,
-                      style = "boxplots",
-                      abs_score = abs_score,
-                      group_by = group_by,
-                      filter_groups = filter_groups,
-                      orientation = orientation,
-                      add_jitter = add_jitter)
-      av_finalize_plotly(p)
-    },
+  output$bp_plot <- render_av_plotly("bp_plot", {
+    req(input$main_tabs == "enrichment")
+    obj <- current_obj()
+    req(obj, nrow(obj$data) > 0)
+
+    tryCatch(
+      av_finalize_plotly(p_bp()),
       error = function(e) {
         plotly::plotly_empty() |>
           plotly::layout(title = list(text = paste("Error:", e$message)))
       }
     )
   })
+
+  av_server_plot_download("bp_plot", p_bp, input, output, session)
 
   # =========================================================================
   # Tab 3b: GROUP COMPARISON - Differential Analysis (Phase B)
@@ -2094,6 +2188,17 @@ server <- function(input, output, session) {
                  tags$strong("Run Analysis"), "to begin."),
           tags$p(class = "small",
                  "Supports Pairwise (All vs All) and Reference-based comparisons.")
+        )
+      } else if (nrow(res$results_tidy) == 0) {
+        # A result with zero rows means every group fell below min_n. Without this
+        # branch the whole panel stays blank and the reason never reaches the user.
+        tags$div(
+          class = "text-center text-muted py-5",
+          icon("filter-circle-xmark", class = "fa-3x mb-3"),
+          tags$p("No group reached the minimum sample size",
+                 tags$strong(paste0("(min_n = ", res$params$min_n, ")")), "."),
+          tags$p(class = "small",
+                 "Lower 'Min. items per group' or choose a coarser item column.")
         )
       }
     }
@@ -2302,7 +2407,7 @@ server <- function(input, output, session) {
   gene_impact_data <- reactive({
     obj <- current_obj()
     req(obj, "gene_name" %in% names(obj$data))
-    tryCatch(
+    res <- tryCatch(
       av_element_summary(
         obj, element = "gene_name",
         balance_by = if ("output_type" %in% names(obj$data)) "output_type" else NULL,
@@ -2310,6 +2415,10 @@ server <- function(input, output, session) {
       ),
       error = function(e) NULL
     )
+    # Tracks without a gene assignment collapse into a gene_name = NA row. It is
+    # not a gene, and selecting it breaks the locus and target cards.
+    if (!is.null(res)) res <- res[!is.na(res$gene_name), , drop = FALSE]
+    res
   })
   
   # Update gene selector from impact data (sorted by max_abs_score)
@@ -2365,48 +2474,58 @@ server <- function(input, output, session) {
   })
   
   # --- Locus Plot (dynamic height, ncol=1 facets by modality) ---
+  p_locus <- function() {
+    obj <- current_obj()
+    gene <- input$gene_select
+    req(obj, gene, "gene_name" %in% names(obj$data))
+    av_plot_locus(obj, gene_name = gene)
+  }
+
   output$locus_plot <- render_av_plot("locus_plot", {
     req(input$main_tabs == "genomic_view")
     obj <- current_obj()
-    gene <- input$gene_select
-    
-    req(obj, gene, "gene_name" %in% names(obj$data))
-    
-    tryCatch(
-      av_plot_locus(obj, gene_name = gene),
-      error = function(e) {
-        plot.new()
-        text(0.5, 0.5, paste("Error:", e$message), col = "red")
-      }
-    )
+    req(obj, input$gene_select, "gene_name" %in% names(obj$data))
+
+    tryCatch(p_locus(), error = function(e) {
+      plot.new()
+      text(0.5, 0.5, paste("Error:", e$message), col = "red")
+    })
   }, height = function() {
     obj <- current_obj()
     # ncol=1 facets → each modality needs its own row (~150px each)
     .av_estimate_height(obj, base_height = 200L, per_element = 150L,
                         count_col = "output_type")
   })
-  
+
+  av_server_plot_download("locus_plot", p_locus, input, output, session)
+
   # --- Gene vs Background Density Plot (TASK_18) ---
+  p_gene_vs_bg <- function() {
+    obj <- current_obj()
+    gene <- input$gene_select
+    req(obj, gene, "gene_name" %in% names(obj$data))
+
+    obj <- av_compare_target(obj, target_col = "gene_name", target_value = gene)
+    av_plot_target(obj, target_col = "gene_name", target_value = gene,
+                   style = "density")
+  }
+
   output$gene_vs_bg_plot <- render_av_plotly("gene_vs_bg_plot", {
     req(input$main_tabs == "genomic_view")
     obj <- current_obj()
-    gene <- input$gene_select
-    
-    req(obj, gene, "gene_name" %in% names(obj$data))
-    
-    tryCatch({
-      obj <- av_compare_target(obj, target_col = "gene_name", target_value = gene)
-      p <- av_plot_target(obj, target_col = "gene_name", target_value = gene,
-                          style = "density")
-      av_finalize_plotly(p)
-    },
+    req(obj, input$gene_select, "gene_name" %in% names(obj$data))
+
+    tryCatch(
+      av_finalize_plotly(p_gene_vs_bg()),
       error = function(e) {
         plotly::plotly_empty() |>
           plotly::layout(title = list(text = paste("Error:", e$message)))
       }
     )
   })
-  
+
+  av_server_plot_download("gene_vs_bg_plot", p_gene_vs_bg, input, output, session)
+
   # =========================================================================
   # Tab 5: DATA EXPLORER
   # =========================================================================

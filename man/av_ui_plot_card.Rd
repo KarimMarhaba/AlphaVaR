@@ -12,7 +12,8 @@ av_ui_plot_card(
   output_type = c("plot", "plotly"),
   full_screen = TRUE,
   footer = NULL,
-  sidebar = NULL
+  sidebar = NULL,
+  export = TRUE
 )
 }
 \arguments{
@@ -33,6 +34,11 @@ When set, the card becomes scrollable if content exceeds this height.}
 \item{footer}{Optional. A \code{shiny::tags} element to add as card footer.}
 
 \item{sidebar}{Optional. A \code{bslib::sidebar()} element for plot controls.}
+
+\item{export}{Logical. Append a collapsed figure-export block (size, dpi,
+format, download button) to the card footer (default TRUE). The matching
+server handler is \code{av_server_plot_download(output_id, ...)}; without
+it the download button stays dead.}
 }
 \value{
 A \code{bslib::card()} shiny.tag.

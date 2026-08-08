@@ -48,6 +48,10 @@ orientation (+ strand: gene start; - strand: gene end).
 logic: \code{"cds"} > \code{"5utr"} > \code{"3utr"} > \code{"intron"} >
 \code{"promoter"} > \code{"intergenic"}.
 }
+
+The four whole-genome TxDb extractions (genes, CDS, 5' UTR, 3' UTR) depend on
+the annotation database only, so they are cached per TxDb for the duration of
+the R session. The first call pays the full lookup cost, later calls do not.
 }
 \details{
 Assigns biological context to variants by identifying the nearest gene (TSS),

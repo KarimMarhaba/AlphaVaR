@@ -240,6 +240,9 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "output_type"
 #' error or no overlapping transcripts, returns \code{NULL} and emits a
 #' diagnostic warning so the caller can fall back to a no-gene-models plot.
 #'
+#' The result depends on the TxDb and the window only, not on the variant data,
+#' so it is cached per (TxDb, window, show_all_transcripts) for the session.
+#'
 #' @param txdb A TxDb object.
 #' @param chrom Character. Sequence name of the interval.
 #' @param start,end Integer. 1-based interval bounds.
@@ -251,6 +254,21 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "output_type"
 #' @keywords internal
 #' @noRd
 .av_fetch_transcripts_in_interval <- function(txdb, chrom, start, end, show_all_transcripts = FALSE) {
+  key <- paste("tx_window", .av_txdb_key(txdb), chrom, start, end,
+               show_all_transcripts, sep = "|")
+  .av_cache_fetch(key, function() {
+    .av_query_transcripts_in_interval(txdb, chrom, start, end, show_all_transcripts)
+  })
+}
+
+
+#' Uncached TxDb query behind .av_fetch_transcripts_in_interval()
+#'
+#' @inheritParams .av_fetch_transcripts_in_interval
+#' @return See \code{.av_fetch_transcripts_in_interval()}.
+#' @keywords internal
+#' @noRd
+.av_query_transcripts_in_interval <- function(txdb, chrom, start, end, show_all_transcripts = FALSE) {
   gene_data <- NULL
 
   interval_gr <- GenomicRanges::GRanges(
@@ -259,18 +277,38 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "output_type"
   )
 
   tryCatch({
-    tx <- GenomicFeatures::transcripts(txdb, columns = c("tx_id", "tx_name", "gene_id"))
-    tx_overlap <- IRanges::subsetByOverlaps(tx, interval_gr)
+    tx_overlap <- GenomicFeatures::transcriptsByOverlaps(
+      txdb, interval_gr, columns = c("tx_id", "tx_name", "gene_id")
+    )
 
     if (length(tx_overlap) > 0) {
-      exons_by_tx <- GenomicFeatures::exonsBy(txdb, by = "tx", use.names = TRUE)
-      tx_names    <- S4Vectors::mcols(tx_overlap)$tx_name
-      exons_by_tx <- exons_by_tx[names(exons_by_tx) %in% tx_names]
+      tx_names <- unique(S4Vectors::mcols(tx_overlap)$tx_name)
 
-      if (length(exons_by_tx) > 0) {
-        tx_data_list <- lapply(names(exons_by_tx), function(tx_name) {
-          exons   <- exons_by_tx[[tx_name]]
+      # Exons are pulled for the overlapping transcripts only: exonsBy() would
+      # materialise the exon sets of all transcripts in the genome first.
+      exons_gr <- GenomicFeatures::exons(
+        txdb, columns = "tx_name", filter = list(tx_name = tx_names)
+      )
+      exon_tx <- S4Vectors::mcols(exons_gr)$tx_name
+      exon_map <- data.frame(
+        tx_name = unlist(exon_tx, use.names = FALSE),
+        idx     = rep(seq_along(exons_gr), lengths(exon_tx)),
+        stringsAsFactors = FALSE
+      )
+      # An exon shared with a transcript outside the window comes back tagged
+      # with that transcript too.
+      exon_map <- exon_map[exon_map$tx_name %in% tx_names, ]
+      exon_idx_by_tx <- split(exon_map$idx, exon_map$tx_name)
+      tx_names <- tx_names[tx_names %in% names(exon_idx_by_tx)]
+
+      if (length(tx_names) > 0) {
+        tx_data_list <- lapply(tx_names, function(tx_name) {
           tx_info <- tx_overlap[S4Vectors::mcols(tx_overlap)$tx_name == tx_name]
+          tx_strand <- as.character(GenomicRanges::strand(tx_info))[1]
+
+          idx <- exon_idx_by_tx[[tx_name]]
+          idx <- idx[order(GenomicRanges::start(exons_gr)[idx],
+                           decreasing = tx_strand == "-")]
 
           gene_ids <- S4Vectors::mcols(tx_info)$gene_id
           gene_id <- if (length(gene_ids) > 0 && !is.null(gene_ids[[1]])) {
@@ -285,9 +323,9 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "output_type"
             tx_start   = min(GenomicRanges::start(tx_info)),
             tx_end     = max(GenomicRanges::end(tx_info)),
             tx_width   = max(GenomicRanges::end(tx_info)) - min(GenomicRanges::start(tx_info)),
-            exon_start = GenomicRanges::start(exons),
-            exon_end   = GenomicRanges::end(exons),
-            strand     = as.character(GenomicRanges::strand(tx_info))[1]
+            exon_start = GenomicRanges::start(exons_gr)[idx],
+            exon_end   = GenomicRanges::end(exons_gr)[idx],
+            strand     = tx_strand
           )
         })
 
@@ -334,6 +372,10 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "output_type"
 #' Creates a multi-track visualization of the scored genomic interval similar to
 #' the UCSC Genome Browser or AlphaGenome's native view. Shows the scored interval
 #' with gene transcripts and variant positions.
+#'
+#' The transcript models are a function of the TxDb and the plotted window only,
+#' so they are cached for the session: replotting the same interval after a
+#' filter or a score switch does not query the TxDb again.
 #'
 #' @param obj An \code{AlphaVarSet} object.
 #' @param txdb A TxDb object for transcript annotations (e.g., TxDb.Hsapiens.UCSC.hg38.knownGene).

@@ -19,3 +19,7 @@
 ^notebooks$
 ^\.lintr$
 ^data-raw$
+^\.zenodo\.json$
+^CITATION\.cff$
+^DECISIONS\.md$
+^ROADMAP\.md$

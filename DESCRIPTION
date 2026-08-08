@@ -37,6 +37,7 @@ Imports:
     GenomicFeatures,
     GenomicRanges,
     ggplot2,
+    grDevices,
     ggrepel,
     ggridges,
     IRanges,

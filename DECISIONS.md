@@ -678,3 +678,149 @@ Abnahme gemessen: Commit ohne R-Datei 0,03 s (vorher 878 s), Commit mit R-Datei 
 kuenstlich erzeugtem roxygen-Drift 27,7 s, wobei der Hook man/av_calc_specificity.Rd
 selbst regeneriert, nachgestaged und mitcommittet hat. Hook mit leerer R-Bibliothek:
 zwei WARN, Exit 0. Echter Defekt (retired-stats-path): weiterhin Exit 1.
+
+## 2026-08-08 — Zenodo: Testdaten werden zusaetzlich archiviert, nicht aus dem Paket entfernt
+
+Ausgangsfrage war, die Testdaten fuer die Publikation aus dem Paket zu nehmen und auf
+Zenodo zu legen. Die Author Guidelines von Bioinformatics verlangen das Gegenteil einer
+Entfernung. Abschnitt Software, woertlich: "ensure that the submitted software version
+and test data are also archived at dedicated repositories such as Zenodo, Figshare,
+Software Heritage, CRAN, and Bioconductor and provide the corresponding URL in the
+availability section of the abstract" und "provide a self-contained and easy-to-use
+implementation of the software together with appropriate test data". Also: zusaetzlich
+archivieren, und das Paket bleibt selbsttragend.
+
+Daraus gesetzt:
+
+- Die Beispieldatei inst/extdata/bcl11a_rs1427407_example.csv (777 KB, 2.676 Zeilen)
+  bleibt im Paket. Sie versorgt rund 20 @examples-Bloecke, die Vignette und drei
+  Testdateien. Ohne sie waeren Beispiele auf einen Netzwerkzugriff angewiesen, was
+  R CMD check --as-cran und BiocCheck nicht garantieren, und "self-contained" waere
+  verletzt. 777 KB liegen weit unter dem 10-MB-Limit; das Entfernen haette Compliance
+  gekostet, ohne Platz zu sparen.
+- Die Vollversion (20 MB, 71.420 Zeilen) war ohnehin schon git- und build-ignoriert.
+  Sie ist aber die Datei, aus der jede Manuskriptfigur gebaut wird, und niemand ausser
+  dem Erstautor hatte sie. Das war der eigentliche Reproduzierbarkeitsbruch, nicht die
+  Paketgroesse.
+- Zwei getrennte DOIs, weil die Guidelines Software und Testdaten getrennt fordern:
+  Software ueber den GitHub-Release-Hook (.zenodo.json), Datensatz als eigener Deposit
+  (paper/zenodo/).
+
+Code Ocean geprueft und verworfen: es steht nur unter "we encourage", nicht in der
+verpflichtenden "ensure"-Liste. Eine Docker-Capsule mit TxDb.Hsapiens.UCSC.hg38.knownGene
+(~1 GB) waere erheblicher Aufwand fuer null zusaetzliche Compliance. Spaeter als
+freiwilliger Bonus moeglich, nicht als Ersatz fuer Zenodo.
+
+Umgesetzt: .zenodo.json, CITATION.cff, paper/_data.R (Aufloesung lokal -> Cache ->
+Zenodo-Download mit SHA-256-Pruefung), paper/zenodo/ (Bundle-Bau, Draft-Upload,
+Checkliste), fuenf Figurenskripte plus zwei Notebooks von harten Pfaden befreit,
+Datensatz- und Software-Eintrag in references.bib, Abstract- und Data-Availability-Passage
+im Manuskript korrigiert. Die Data-Availability-Passage war faktisch falsch: sie sagte,
+die analysierten Scores laegen dem Paket bei, tatsaechlich liegt nur der Subset bei.
+
+Bewusst offen gelassen, weil nach aussen wirkend und schwer rueckrollbar: der Upload
+selbst (upload_dataset.sh erzeugt nur einen Draft, das Publish bleibt manuell), die
+Autorenliste der Zenodo-Records (aktuell die vier Manuskriptautoren, DESCRIPTION nennt
+nur einen), ORCIDs (nicht geraten), die Datensatzlizenz (CC BY 4.0 vorbelegt) und der
+Versionssprung auf 1.0.0 samt Tag.
+
+Nebenbefund: data-raw/make_example.R ist im Arbeitsverzeichnis geloescht, in HEAD aber
+vorhanden. Das Skript erzeugt die Beispieldatei seeded (set.seed(20260605)) aus der
+Vollversion und ist damit der Reproduzierbarkeitsnachweis fuer den Subset. make_deposit.sh
+holt es aus HEAD, falls es im Arbeitsverzeichnis fehlt. Vor der Einreichung sollte es
+zurueck in den Baum.
+
+---
+
+## 2026-08-08 — Shiny-App submissionsfaehig: sechs Korrekturen, eine bewusste Sperre
+
+**Anlass:** Systematische Pruefung der App gegen die Paketaufrufe (Kriterium: bricht
+etwas ab, oder zeigt die App eine andere bzw. falsch beschriftete Zahl als der direkte
+Paketaufruf). Das Manuskript behauptet, der Workflow sei "also available through the
+Shiny dashboard", die App muss also dasselbe rechnen wie das Paket.
+
+**Behoben (alle klein, alle verifiziert):**
+
+- Report-Export ging gar nicht: `plot_interval` deklarierte `show_genes` statt
+  `label_genes`, und der Default-Vorlagenblock `table_gene_impact` uebergab ein
+  `method`-Argument, das `av_element_summary()` nicht hat. Die Vorlage rendert jetzt
+  durch. Ohne das war die Manuskriptaussage "any analysis can be saved as a
+  reproducible report" nicht einloesbar.
+- `table_gene_impact` rechnete mit Trefferschwelle 0,5, die Gen-Bestenliste der App und
+  der Paketaufruf mit 0,95. Registry-Default auf NULL gesetzt, damit
+  `av_element_summary()` seine eigene Schwelle waehlt: Report, App und Paket liefern
+  jetzt dieselben Fisher-Zahlen (geprueft, `fisher_n_hits` identisch mit und ohne
+  `balance_by`).
+- Gen-Bestenliste enthielt eine `gene_name = NA`-Zeile (Tracks ohne Genzuordnung) mit
+  echtem Maximalwert und war vorausgewaehlt, wodurch zwei Karten des Genomic-View-Tabs
+  mit Fehlertext starteten. Zeile wird verworfen.
+- Referenz-Modus des Vergleichstabs blieb komplett leer, wenn alle Gruppen unter
+  `min_n` fielen (Ergebnis existiert, hat aber null Zeilen). Eigener Leer-Zustand mit
+  Nennung von `min_n`.
+- Beschriftungen in `R/11_viz_statistical.R`: "Red line = Global Median" war bei
+  gesetztem `filter_groups` der Median der Teilmenge (0,743 statt 0,344); der
+  Directionality-Untertitel behauptete "Global:" fuer die gezeigten Facetten (519/2333
+  statt 10.941/60.479); die Kalibrierungs-Caption nannte Tracks "variant(s)" und gab
+  den Bereich der 10.000er-Stichprobe als Datenbereich aus. Alle drei wirken auch
+  ausserhalb der App, also in Manuskriptfiguren.
+
+**Bewusste Sperre statt Notloesung:** Die Fisher-Anreicherung ist im Raw-Score-Modus
+jetzt gesperrt (Hinweistext statt Diagramm). Der Schieberegler laeuft von 0 bis 1,
+`|raw_score|` reicht bis 16.052 und ist je Modalitaet anders skaliert. Sowohl
+"raw_score >= 0,95" (App bisher) als auch der Paket-Notdefault 0,5 sind willkuerliche
+Trefferdefinitionen; das Paket warnt an dieser Stelle selbst, es gebe keinen
+verteidigbaren Default. Eine gepoolte Perzentil-Schwelle waere ebenfalls schwach, weil
+dann die Modalitaet mit den groessten Rohwerten fast alle Treffer stellt. Die
+verteidigbare Variante (Perzentil je Modalitaet) ist kein Ein-Zeilen-Fix und beruehrt
+das Paket. Entscheidung liegt beim Nutzer, dokumentiert in
+`support/admin/shiny_todo.md`, Abschnitt A1.
+
+**Nicht angefasst, weil keine falsche Zahl entsteht:** `min_n = 5` (der gepaarte
+Wilcoxon-Pfad wird in der App nie erreicht, weil `av_compare_groups()` und
+`av_compare_against_reference()` kein `balance_by` haben), fehlender
+Verfahrens-Ausgleich in den Vergleichsfunktionen, `av_get_top(threshold = 0.5)`, die
+drei Inline-ggplots im Prioritisierungs-Tab, Annotationsverlust beim Filtern,
+tote Filtermethode "Sum". Vollstaendige Liste mit Belegen und Fixvorschlaegen in
+`support/admin/shiny_todo.md` (plus PDF).
+
+**Stand nach den Aenderungen:** `devtools::load_all()` ok, `parse(app.R)` ok,
+`devtools::test()` 1418 Tests, 0 Fehler.
+
+## 2026-08-08 — Nachtrag: Beispieldaten sind echt, Autorenaufteilung, ORCIDs
+
+Rueckfrage war, ob die @examples mit synthetischen Daten arbeiten und die Beispieldatei
+deshalb entfallen kann. Geprueft und widerlegt: inst/extdata/bcl11a_rs1427407_example.csv
+ist ein stratifizierter Downsample der Vollversion, kein generierter Datensatz. Belegt
+ueber denselben Parser fuer beide Dateien: alle 2.676 Zeilen der Beispieldatei kommen
+woertlich in den 71.420 Zeilen der Vollversion vor, 0 ohne Entsprechung; 25 Spalten,
+11 Modalitaeten, 6 biosample_type-Stufen und beide Allele identisch erhalten.
+
+Ein naiver Textvergleich (comm/sort) meldet faelschlich 2.676 Abweichungen. Ursache ist
+allein die Schreibkonvention: readr schreibt leere Felder als NA und Boolesche als
+TRUE/FALSE, pandas laesst Felder leer und schreibt True/False. Kein inhaltlicher
+Unterschied. In DATASET_README.md dokumentiert, damit ein Reviewer nicht denselben
+Fehlschluss zieht.
+
+Folge: Die Beispieldatei bleibt, make_example.R wird nicht neu ausgefuehrt. Die
+Vollversion kann sie nicht ersetzen, weil 20 MB ueber dem 10-MB-BiocCheck-Limit liegen.
+
+Autorschaft getrennt gesetzt, auf Ansage:
+- Software-Record (.zenodo.json, CITATION.cff, @misc{alphavar_software}): Karim Marhaba
+  allein, konsistent mit DESCRIPTION.
+- Datensatz-Record (dataset_metadata.json, @misc{alphavar_dataset}): die vier
+  Manuskriptautoren, weil der Datensatz das analysierte Material des Papers ist.
+
+ORCIDs ueber die oeffentliche ORCID-API verifiziert, nicht aus einer Websuche uebernommen:
+jeweils Name plus Marburg-Affiliation auf dem Record geprueft. Carlo Maj
+0000-0002-9559-1725 (Center for Human Genetics, Head of Bioinformatics, ab 2022),
+Johannes Schumacher 0000-0001-9217-6457 (Institute for Human Genetics, Director, ab 2018),
+Pouria Dasmeh 0000-0002-4527-5302 (Group Leader, ab 2023). Fuer Karim Marhaba existiert
+noch keine; die Guidelines verlangen sie ("Submitting authors are required to provide an
+ORCiD iD at submission"), also vor Einreichung anzulegen.
+
+Versionierung umgestellt: 1.0.0 wird erst gesetzt, nachdem das Paket auf GitHub liegt und
+ein Aussenstehender es per remotes::install_github installieren und benutzen kann. Bis
+dahin behaupten CITATION.cff und references.bib keine Release-Version; die DOI-Felder in
+CITATION.cff sind auskommentiert statt mit einem nicht aufloesenden Platzhalter gefuellt.
+Der Installationstest steht als Teil 0 in paper/zenodo/RELEASE_CHECKLIST.md vor allem
+anderen.

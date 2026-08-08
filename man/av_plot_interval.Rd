@@ -41,6 +41,11 @@ Creates a multi-track visualization of the scored genomic interval similar to
 the UCSC Genome Browser or AlphaGenome's native view. Shows the scored interval
 with gene transcripts and variant positions.
 }
+\details{
+The transcript models are a function of the TxDb and the plotted window only,
+so they are cached for the session: replotting the same interval after a
+filter or a score switch does not query the TxDb again.
+}
 \section{Interpretation}{
 
 This view provides genomic context for the scored region. Variant markers (red diamonds) show the exact positions of scored variants relative to gene structures (exons, introns, UTRs). Variants falling within exons may affect protein coding; variants in promoters or UTRs may affect gene regulation. Strand arrows indicate transcription direction.

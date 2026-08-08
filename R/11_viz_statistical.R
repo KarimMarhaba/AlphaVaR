@@ -138,7 +138,14 @@
 
   axis_labels <- .av_n_labels(levels(plot_dat$group_var), table(plot_dat$group_var))
 
+  # The line is drawn on the data actually plotted, so it stops being the global
+  # median as soon as filter_groups restricts the panel. Label it accordingly.
   global_med <- stats::median(plot_dat$val, na.rm = TRUE)
+  med_label <- if (is.null(filter_groups)) {
+    "Red line = Global Median"
+  } else {
+    "Red line = Median of shown groups"
+  }
 
   score_col <- get_sc(obj)
   score_mode <- if (score_col == "raw_score") "Raw Score" else "Quantile Score"
@@ -154,7 +161,7 @@
     ggplot2::scale_x_discrete(labels = axis_labels) +
     ggplot2::labs(
       title = "Effect Size Ranking",
-      subtitle = paste0("Grouped by: ", group_by, " | Red line = Global Median"),
+      subtitle = paste0("Grouped by: ", group_by, " | ", med_label),
       x = NULL,
       y = y_label
     ) +
@@ -250,8 +257,16 @@
   loss_str <- if (is.na(pct_loss)) "NA%" else paste0(pct_loss, "%")
   gain_str <- if (is.na(pct_gain)) "NA%" else paste0(pct_gain, "%")
 
+  # Counts come from plot_dat, which filter_groups has already reduced: only an
+  # unfiltered call may claim the global loss/gain balance.
   n_panels <- length(unique(plot_dat$group_var))
-  scope_prefix <- if (n_panels > 1L) "Global: " else ""
+  scope_prefix <- if (!is.null(filter_groups)) {
+    "Shown groups: "
+  } else if (n_panels > 1L) {
+    "Global: "
+  } else {
+    ""
+  }
 
   score_col <- get_sc(obj)
   score_mode <- if (score_col == "raw_score") "Raw Score" else "Quantile Score"
@@ -940,6 +955,10 @@ av_plot_target <- function(obj, target_col, target_value = TRUE,
     ))
   }
 
+  # Captured before down-sampling so the caption reports the data range, not the
+  # range of the drawn sample.
+  raw_range <- range(plot_dat$raw_score, na.rm = TRUE)
+
   n_total <- nrow(plot_dat)
   sampled <- FALSE
   if (n_total > max_points) {
@@ -996,8 +1015,10 @@ av_plot_target <- function(obj, target_col, target_value = TRUE,
         shape = 4, size = 1.4, color = "grey25", alpha = 0.8, inherit.aes = FALSE
       )
       caption <- sprintf(
-        "%d variant(s) beyond axis (raw range [%.2g, %.2g]) shown as x at the margin",
-        nrow(off), min(plot_dat$raw_score), max(plot_dat$raw_score)
+        "%d plotted track(s) beyond axis (full raw range [%s, %s]) shown as x at the margin",
+        nrow(off),
+        format(signif(raw_range[1], 5), scientific = FALSE),
+        format(signif(raw_range[2], 5), scientific = FALSE)
       )
     }
     p <- p + ggplot2::coord_cartesian(xlim = c(lo, hi))

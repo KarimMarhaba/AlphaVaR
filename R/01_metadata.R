@@ -373,6 +373,10 @@ av_ui_plot_header <- function(plot_id) {
 #' @param full_screen Logical. Enable fullscreen toggle on the card (default TRUE).
 #' @param footer Optional. A \code{shiny::tags} element to add as card footer.
 #' @param sidebar Optional. A \code{bslib::sidebar()} element for plot controls.
+#' @param export Logical. Append a collapsed figure-export block (size, dpi,
+#'   format, download button) to the card footer (default TRUE). The matching
+#'   server handler is \code{av_server_plot_download(output_id, ...)}; without
+#'   it the download button stays dead.
 #'
 #' @return A \code{bslib::card()} shiny.tag.
 #' @export
@@ -386,7 +390,8 @@ av_ui_plot_card <- function(output_id,
                             output_type = c("plot", "plotly"),
                             full_screen = TRUE,
                             footer = NULL,
-                            sidebar = NULL) {
+                            sidebar = NULL,
+                            export = TRUE) {
 
   output_type <- match.arg(output_type)
 
@@ -422,12 +427,77 @@ av_ui_plot_card <- function(output_id,
     card_parts[["max_height"]] <- max_height
   }
 
-  # Add footer if provided
-  if (!is.null(footer)) {
-    card_parts <- c(card_parts, list(bslib::card_footer(footer)))
+  footer_content <- if (export) {
+    shiny::tagList(footer, av_ui_export_panel(output_id))
+  } else {
+    footer
+  }
+
+  if (!is.null(footer_content)) {
+    card_parts <- c(card_parts, list(bslib::card_footer(footer_content)))
   }
 
   do.call(bslib::card, card_parts)
+}
+
+
+# UI Helper: av_ui_export_panel()
+
+#' Create the Collapsed Figure-Export Block of a Plot Card
+#'
+#' Renders the geometry controls (width and height in cm, resolution in dpi,
+#' file format) plus the download button that
+#' \code{av_server_plot_download()} serves. Collapsed by default so the card
+#' keeps its plotting area. Widget ids come from
+#' \code{av_export_input_ids(output_id)}.
+#'
+#' @param output_id Character. The Shiny output id of the plot.
+#'
+#' @return A \code{bslib::accordion()} shiny.tag.
+#' @export
+#' @keywords internal
+#' @importFrom bslib accordion accordion_panel
+#' @importFrom shiny numericInput selectInput downloadButton tags icon
+#' @examples
+#' av_ui_export_panel("dashboard_ecdf")
+av_ui_export_panel <- function(output_id) {
+  ids <- av_export_input_ids(output_id)
+  defaults <- .AV_EXPORT_DEFAULTS
+
+  bslib::accordion(
+    open = FALSE,
+    class = "av-export-accordion",
+    bslib::accordion_panel(
+      title = "Export figure",
+      icon = shiny::icon("download"),
+      shiny::tags$div(
+        class = "row g-2",
+        shiny::tags$div(
+          class = "col-6",
+          shiny::numericInput(ids$width, "Width (cm)", value = defaults$width_cm,
+                              min = 2, max = 50, step = 0.5, width = "100%")
+        ),
+        shiny::tags$div(
+          class = "col-6",
+          shiny::numericInput(ids$height, "Height (cm)", value = defaults$height_cm,
+                              min = 2, max = 50, step = 0.5, width = "100%")
+        ),
+        shiny::tags$div(
+          class = "col-6",
+          shiny::numericInput(ids$dpi, "Resolution (dpi)", value = defaults$dpi,
+                              min = 72, max = 1200, step = 50, width = "100%")
+        ),
+        shiny::tags$div(
+          class = "col-6",
+          shiny::selectInput(ids$format, "Format",
+                             choices = c(PNG = "png", PDF = "pdf"),
+                             selected = defaults$format, width = "100%")
+        )
+      ),
+      shiny::downloadButton(ids$download, "Download figure",
+                            class = "btn-sm btn-outline-primary w-100")
+    )
+  )
 }
 
 

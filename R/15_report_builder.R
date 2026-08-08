@@ -147,7 +147,7 @@ av_report_registry <- function() {
       function_name = "av_plot_interval",
       label = "Genome Browser View (Interval)",
       params = list(
-        show_genes = list(type = "logical", default = TRUE)
+        label_genes = list(type = "logical", default = TRUE)
       ),
       requires_stats = character(0)
     ),
@@ -203,7 +203,10 @@ av_report_registry <- function() {
       params = list(
         element    = list(type = "character", default = "gene_name"),
         tests      = list(type = "character", default = "enrichment"),
-        threshold  = list(type = "numeric", default = 0.5),
+        # NULL keeps av_element_summary() on its own hit threshold (0.95 for
+        # quantile_score), so the report table and the in-app gene leaderboard
+        # report the same Fisher numbers.
+        threshold  = list(type = "numeric", default = NULL),
         fdr_cutoff = list(type = "numeric", default = 0.05)
       ),
       requires_stats = character(0)
@@ -466,8 +469,7 @@ av_report_template_default <- function() {
       # 6. gene impact
       list(block_id = "section_header",
            params = list(title = "Gene Impact Analysis", level = 1L)),
-      list(block_id = "table_gene_impact",
-           params = list(method = "max")),
+      list(block_id = "table_gene_impact"),
 
       # 7. variant table
       list(block_id = "section_header",

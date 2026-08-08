@@ -24,6 +24,10 @@
 #'     \code{"promoter"} > \code{"intergenic"}.
 #' }
 #'
+#' The four whole-genome TxDb extractions (genes, CDS, 5' UTR, 3' UTR) depend on
+#' the annotation database only, so they are cached per TxDb for the duration of
+#' the R session. The first call pays the full lookup cost, later calls do not.
+#'
 #' @param obj An object of class \code{AlphaVarSet}. Must carry a
 #'   \code{variant_id} column in the AlphaGenome format \code{chr:pos:REF>ALT}.
 #' @param txdb_package Character string. Name of the TxDb package to use
@@ -68,9 +72,13 @@ av_annotate_genes <- function(obj, txdb_package = "TxDb.Hsapiens.UCSC.hg38.known
   variants_gr <- .parse_variant_to_gr(unique_vids)
 
   rlang::inform("Extracting gene information from annotation database...")
-  genes_gr <- GenomicFeatures::genes(txdb)
-  # Keep only standard chromosomes (chr1-22, chrX, chrY, chrM).
-  genes_gr <- GenomeInfoDb::keepStandardChromosomes(genes_gr, pruning.mode = "coarse")
+  genes_gr <- .av_cache_fetch(paste0("genes|", .av_txdb_key(txdb)), function() {
+    # Keep only standard chromosomes (chr1-22, chrX, chrY, chrM).
+    GenomeInfoDb::keepStandardChromosomes(
+      GenomicFeatures::genes(txdb),
+      pruning.mode = "coarse"
+    )
+  })
 
   off_chrom <- !(as.character(GenomicRanges::seqnames(variants_gr)) %in%
                    GenomeInfoDb::seqlevels(genes_gr))
@@ -395,24 +403,28 @@ av_annotate_regions <- function(obj, regions, label = "in_region") {
 #'
 #' Wraps feature extraction in tryCatch to handle TxDb objects that may not
 #' support all feature types. Returns an unlisted, standard-chromosome GRanges
-#' or NULL on failure.
+#' or NULL on failure. The extraction spans the whole genome and depends on the
+#' TxDb alone, so the result is cached per TxDb for the session.
 #'
 #' @param txdb A TxDb object.
 #' @param feature_type One of \code{"cds"}, \code{"5utr"}, \code{"3utr"}.
 #' @return A \code{GRanges} object or \code{NULL} if extraction fails.
 #' @noRd
 .safe_extract_features <- function(txdb, feature_type) {
-  tryCatch({
-    gr <- switch(feature_type,
-      "cds"  = GenomicFeatures::cdsBy(txdb, by = "tx", use.names = FALSE),
-      "5utr" = GenomicFeatures::fiveUTRsByTranscript(txdb, use.names = FALSE),
-      "3utr" = GenomicFeatures::threeUTRsByTranscript(txdb, use.names = FALSE),
-      stop("Unknown feature_type: ", feature_type)
-    )
-    gr_unlisted <- unlist(gr)
-    GenomeInfoDb::keepStandardChromosomes(gr_unlisted, pruning.mode = "coarse")
-  }, error = function(e) {
-    rlang::warn(paste0("Could not extract ", feature_type, " features: ", e$message))
-    NULL
+  key <- paste0(feature_type, "|", .av_txdb_key(txdb))
+  .av_cache_fetch(key, function() {
+    tryCatch({
+      gr <- switch(feature_type,
+        "cds"  = GenomicFeatures::cdsBy(txdb, by = "tx", use.names = FALSE),
+        "5utr" = GenomicFeatures::fiveUTRsByTranscript(txdb, use.names = FALSE),
+        "3utr" = GenomicFeatures::threeUTRsByTranscript(txdb, use.names = FALSE),
+        stop("Unknown feature_type: ", feature_type)
+      )
+      gr_unlisted <- unlist(gr)
+      GenomeInfoDb::keepStandardChromosomes(gr_unlisted, pruning.mode = "coarse")
+    }, error = function(e) {
+      rlang::warn(paste0("Could not extract ", feature_type, " features: ", e$message))
+      NULL
+    })
   })
 }
