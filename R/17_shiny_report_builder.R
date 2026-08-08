@@ -1,10 +1,3 @@
-# Shiny Report Builder UI (Phase B)
-# Interactive block builder for AlphaVarReportSpec using bslib components.
-# Strategy: renderUI + Observer Garbage Collection.
-# Source of Truth: a single reactiveVal(AlphaVarReportSpec).
-
-# UI Function
-
 #' Report Builder UI
 #'
 #' Generates the UI for the modular report builder tab.
@@ -50,7 +43,6 @@ av_ui_report_builder <- function() {
   )
 }
 
-# Parameter to Shiny Input Mapping
 
 #' Convert a registry parameter to a Shiny input widget
 #'
@@ -113,7 +105,7 @@ av_ui_report_builder <- function() {
   )
 }
 
-# Block Card Renderer
+
 
 #' Render a single block as a bslib card
 #'
@@ -243,7 +235,7 @@ av_ui_report_builder <- function() {
   )
 }
 
-# Server Function
+
 
 #' Report Builder Server Logic
 #'
@@ -399,6 +391,7 @@ av_server_report_builder <- function(input, output, session, current_obj) {
     shiny::tagList(cards)
   })
 
+
   # --- Add Block Modal ---
   shiny::observeEvent(input$rb_add_block, {
     registry <- av_report_registry()
@@ -433,6 +426,7 @@ av_server_report_builder <- function(input, output, session, current_obj) {
     }
   })
 
+
   # --- Download Report ---
   output$rb_download_report <- shiny::downloadHandler(
     filename = function() {
@@ -454,6 +448,7 @@ av_server_report_builder <- function(input, output, session, current_obj) {
     }
   )
 
+
   # --- Save YAML ---
   output$rb_save_yaml <- shiny::downloadHandler(
     filename = function() {
@@ -464,6 +459,7 @@ av_server_report_builder <- function(input, output, session, current_obj) {
       av_report_save_template(spec, file)
     }
   )
+
 
   # --- Load YAML ---
   shiny::observeEvent(input$rb_load_yaml, {
@@ -482,6 +478,7 @@ av_server_report_builder <- function(input, output, session, current_obj) {
       )
     })
   })
+
 
   # Return reactive for testing / external access
   invisible(list(

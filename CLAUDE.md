@@ -102,7 +102,7 @@ The retired path `$stats$enrichment` (Fisher, pre-March-2026) is no longer popul
 | `av_tag_cohort()` | Cohort assignment changes group structure |
 | `av_set_active_score()` | Score column switch (only fires on actual change) |
 
-The modular reporting engine raises an explicit error on missing stats; the legacy engine auto-computes with default parameters.
+`av_create_report(obj)` (NULL dispatch) auto-computes missing stats via `auto_compute = TRUE` on the default spec; user-built or loaded specs hard-error on missing stats unless their spec explicitly carries `auto_compute = TRUE`.
 
 ### Comparison Naming & Schema
 
@@ -167,7 +167,7 @@ Evidence columns appended to `$stats$summary[["variant_id"]]` by `av_score_evide
 | `11_viz_statistical.R` | `av_plot_distribution()`, `av_plot_comparison()`, `av_plot_target()`, `av_plot_enrichment()` |
 | `12_viz_causal.R` | `av_plot_specificity()`, `av_plot_index()` |
 | `13_viz_genome.R` | `av_plot_locus()`, `av_plot_interval()`, `av_plot_annotation()` (region/tss/custom) |
-| `14_report.R` | `av_create_report()` dispatch layer (legacy vs. modular), `av_export_pdf()` |
+| `14_report.R` | `av_create_report()` unified dispatch (NULL/spec/YAML/Rmd), `av_export_pdf()` |
 | `15_report_builder.R` | `AlphaVarReportSpec` class, block registry, console API |
 | `16_shiny.R` | `av_run_shiny()`, `av_explore()` |
 | `17_shiny_report_builder.R` | Report Builder tab UI + server logic |
@@ -193,10 +193,16 @@ Both reactiveVals reset to `NULL` on any filter change (`priority = -1`).
 
 ### Reporting Engine
 
-`av_create_report(obj, custom_template = ...)` dispatches on template type:
-- `NULL` → legacy `report_master.Rmd` (auto-computes missing stats)
-- `AlphaVarReportSpec` or `.yaml` → modular `report_modular.Rmd` (hard error on missing stats — user must run `av_calc_*()` first)
-- `.Rmd` path → direct render
+`av_create_report(obj, custom_template = ...)` dispatches on `custom_template`:
+
+| `custom_template` | spec source | `auto_compute` | engine |
+|---|---|---|---|
+| `NULL` | `av_report_template_default()` | **TRUE** | `report_modular.Rmd` |
+| `AlphaVarReportSpec` | the object | per spec (default FALSE) | `report_modular.Rmd` |
+| `.yaml`/`.yml` path | `av_report_load_template()` | per spec (default FALSE) | `report_modular.Rmd` |
+| `.Rmd`/`.rmd` path | n/a | n/a | render that Rmd directly |
+
+`report_modular.Rmd` is the only rendering template. When `auto_compute = TRUE` on the spec, the engine calls `.ensure_block_stats()` per block before rendering; when `FALSE`, it hard-errors on missing stats.
 
 ### Context-Aware Plot Scaling
 

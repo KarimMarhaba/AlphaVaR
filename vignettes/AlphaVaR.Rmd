@@ -242,6 +242,14 @@ av_create_report(obj, output_file = "alphavar_report.html", top_n_genes = 5)
 av_export_pdf(obj, output_file = "alphavar_report.pdf")
 ```
 
+`av_create_report(obj)` is zero-setup: the default spec (`av_report_template_default()`)
+carries `auto_compute = TRUE`, so missing statistics are computed automatically before
+each block renders. For custom reports, build an `AlphaVarReportSpec` interactively in the
+Shiny **Report Builder** tab (which provides block-by-block controls and YAML export), or
+construct one programmatically with `av_report_add_block()`. Loaded YAML specs have
+`auto_compute = FALSE` by default, so the required `av_calc_*()` calls must be made
+before rendering — this guards against silently stale statistics.
+
 ## Interactive Exploration
 
 Launch the Shiny dashboard for interactive analysis:

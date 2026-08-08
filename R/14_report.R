@@ -2,92 +2,70 @@
 #'
 #' Generates a comprehensive HTML report from an \code{AlphaVarSet} object.
 #'
-#' The \code{custom_template} parameter supports three modes:
+#' The \code{custom_template} parameter supports four modes:
 #' \describe{
-#'   \item{NULL (default)}{Uses the legacy static \code{report_master.Rmd} and
-#'     auto-computes enrichment stats if missing.}
-#'   \item{YAML file (.yaml / .yml)}{Loads an \code{AlphaVarReportSpec} and
-#'     renders via the modular engine (\code{report_modular.Rmd}). Missing
-#'     stats cause a hard error — no auto-computation.}
-#'   \item{Rmd file (.Rmd / .rmd)}{Legacy fallback — uses the raw Rmd directly.}
+#'   \item{NULL (default)}{Builds the report from the default spec
+#'     (\code{av_report_template_default()}, which has \code{auto_compute = TRUE}).
+#'     Missing enrichment stats are computed automatically — no prior call to
+#'     \code{av_calc_*()} is required. The \code{top_n_genes} argument is
+#'     injected into every \code{gene_deep_dive} block.}
+#'   \item{AlphaVarReportSpec object}{Validates the spec and renders via the
+#'     modular engine (\code{report_modular.Rmd}). Missing stats cause a hard
+#'     error unless the spec carries \code{auto_compute = TRUE}.}
+#'   \item{YAML file (.yaml / .yml)}{Loads an \code{AlphaVarReportSpec} from
+#'     disk and renders via the modular engine. The same
+#'     auto-compute/hard-error contract applies.}
+#'   \item{Rmd file (.Rmd / .rmd)}{Renders the supplied Rmd directly with
+#'     \code{params = list(obj = obj, top_n_genes = top_n_genes)}. No spec
+#'     validation is performed.}
 #' }
-#'
-#' You may also pass an \code{AlphaVarReportSpec} object directly.
 #'
 #' @param obj An \code{AlphaVarSet} object.
 #' @param output_file Path where the HTML file should be saved.
 #' @param open Logical. Open the file in browser after creating?
-#' @param custom_template Path to a YAML template, an Rmd file, or an
-#'   \code{AlphaVarReportSpec} object. \code{NULL} uses the legacy report.
-#' @param top_n_genes Integer. Number of top genes for the Gene Deep-Dive
-#'   in legacy mode (default 5). Ignored when using a YAML/spec template.
+#' @param custom_template One of: \code{NULL} (default spec); an
+#'   \code{AlphaVarReportSpec} object; a path to a \code{.yaml}/\code{.yml}
+#'   spec file; or a path to a \code{.Rmd}/\code{.rmd} file for direct
+#'   rendering. See Details for the behaviour of each mode.
+#' @param top_n_genes Integer. Number of top genes shown in Gene Deep-Dive
+#'   blocks when \code{custom_template} is \code{NULL} (default 5). Passed
+#'   as-is for \code{.Rmd} passthrough; ignored for spec/YAML templates.
 #'
 #' @return The path to the created file (invisibly).
 #' @importFrom rmarkdown render
 #' @importFrom tools file_path_as_absolute
 #' @export
-av_create_report <- function(obj, output_file = "AlphaVariant_Report.html", open = TRUE, custom_template = NULL, top_n_genes = 5) {
+av_create_report <- function(obj, output_file = "AlphaVariant_Report.html",
+                              open = TRUE, custom_template = NULL, top_n_genes = 5) {
   validate_AlphaVarSet(obj)
 
-  use_modular <- FALSE
-  spec <- NULL
-
   if (inherits(custom_template, "AlphaVarReportSpec")) {
-    # Direct spec object passed
     spec <- custom_template
     validate_report_spec(spec)
-    use_modular <- TRUE
+    .render_modular(obj, spec, output_file)
 
   } else if (is.character(custom_template) && length(custom_template) == 1L) {
     ext <- tolower(tools::file_ext(custom_template))
+
     if (ext %in% c("yaml", "yml")) {
-      # YAML template file
       spec <- av_report_load_template(custom_template)
-      use_modular <- TRUE
+      .render_modular(obj, spec, output_file)
+
+    } else {
+      message(paste("Rendering report to:", output_file))
+      rmarkdown::render(
+        input      = custom_template,
+        output_file = basename(output_file),
+        output_dir  = dirname(output_file),
+        params      = list(obj = obj, top_n_genes = top_n_genes),
+        quiet       = TRUE
+      )
     }
-    # else: .Rmd or other extension falls through to legacy path below
-  }
-
-  if (use_modular) {
-    template_path <- .locate_modular_template()
-
-    if (template_path == "" || !file.exists(template_path)) {
-      stop("Modular report template (report_modular.Rmd) not found. ",
-           "Try reinstalling the package.")
-    }
-
-    message(paste("Rendering modular report to:", output_file))
-
-    rmarkdown::render(
-      input = template_path,
-      output_file = basename(output_file),
-      output_dir = dirname(output_file),
-      params = list(obj = obj, spec = spec),
-      quiet = TRUE
-    )
 
   } else {
-    if (is.null(obj$stats$comparisons[["enrichment"]])) {
-      message("Enrichment statistics not found. Computing now (defaults)...")
-      obj <- av_calc_enrichment(obj)
-    }
-
-    template_path <- .locate_legacy_template(custom_template)
-
-    if (template_path == "" || !file.exists(template_path)) {
-      stop("Report template not found. Try reinstalling the package ",
-           "or providing 'custom_template'.")
-    }
-
-    message(paste("Rendering report to:", output_file))
-
-    rmarkdown::render(
-      input = template_path,
-      output_file = basename(output_file),
-      output_dir = dirname(output_file),
-      params = list(obj = obj, top_n_genes = top_n_genes),
-      quiet = TRUE
-    )
+    spec <- av_report_template_default()
+    spec <- .inject_top_n_genes(spec, top_n_genes)
+    .render_modular(obj, spec, output_file)
   }
 
   if (open) {
@@ -99,6 +77,42 @@ av_create_report <- function(obj, output_file = "AlphaVariant_Report.html", open
   }
 
   invisible(output_file)
+}
+
+
+#' Inject top_n_genes into all gene_deep_dive blocks of a spec
+#' @noRd
+.inject_top_n_genes <- function(spec, top_n_genes) {
+  spec$blocks <- lapply(spec$blocks, function(blk) {
+    if (identical(blk$block_id, "gene_deep_dive")) {
+      blk$params <- blk$params %||% list()
+      blk$params$top_n_genes <- as.integer(top_n_genes)
+    }
+    blk
+  })
+  spec
+}
+
+
+#' Route a spec through the modular Rmd engine
+#' @noRd
+.render_modular <- function(obj, spec, output_file) {
+  template_path <- .locate_modular_template()
+
+  if (template_path == "" || !file.exists(template_path)) {
+    stop("Modular report template (report_modular.Rmd) not found. ",
+         "Try reinstalling the package.")
+  }
+
+  message(paste("Rendering modular report to:", output_file))
+
+  rmarkdown::render(
+    input       = template_path,
+    output_file = basename(output_file),
+    output_dir  = dirname(output_file),
+    params      = list(obj = obj, spec = spec),
+    quiet       = TRUE
+  )
 }
 
 
@@ -117,24 +131,6 @@ av_create_report <- function(obj, output_file = "AlphaVariant_Report.html", open
   path
 }
 
-
-#' Locate the legacy (static) Rmd template
-#' @param custom_template Path provided by user, or NULL.
-#' @noRd
-.locate_legacy_template <- function(custom_template = NULL) {
-  if (!is.null(custom_template)) return(custom_template)
-
-  path <- system.file("rmd", "report_master.Rmd", package = "AlphaVaR")
-  if (path == "") {
-    candidates <- c(
-      "inst/rmd/report_master.Rmd",
-      "../../inst/rmd/report_master.Rmd"
-    )
-    found <- Filter(file.exists, candidates)
-    if (length(found) > 0L) path <- found[1L]
-  }
-  path
-}
 
 #' Export HTML Report as PDF
 #'

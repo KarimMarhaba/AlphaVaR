@@ -19,11 +19,14 @@ av_create_report(
 
 \item{open}{Logical. Open the file in browser after creating?}
 
-\item{custom_template}{Path to a YAML template, an Rmd file, or an
-\code{AlphaVarReportSpec} object. \code{NULL} uses the legacy report.}
+\item{custom_template}{One of: \code{NULL} (default spec); an
+\code{AlphaVarReportSpec} object; a path to a \code{.yaml}/\code{.yml}
+spec file; or a path to a \code{.Rmd}/\code{.rmd} file for direct
+rendering. See Details for the behaviour of each mode.}
 
-\item{top_n_genes}{Integer. Number of top genes for the Gene Deep-Dive
-in legacy mode (default 5). Ignored when using a YAML/spec template.}
+\item{top_n_genes}{Integer. Number of top genes shown in Gene Deep-Dive
+blocks when \code{custom_template} is \code{NULL} (default 5). Passed
+as-is for \code{.Rmd} passthrough; ignored for spec/YAML templates.}
 }
 \value{
 The path to the created file (invisibly).
@@ -32,15 +35,21 @@ The path to the created file (invisibly).
 Generates a comprehensive HTML report from an \code{AlphaVarSet} object.
 }
 \details{
-The \code{custom_template} parameter supports three modes:
+The \code{custom_template} parameter supports four modes:
 \describe{
-\item{NULL (default)}{Uses the legacy static \code{report_master.Rmd} and
-auto-computes enrichment stats if missing.}
-\item{YAML file (.yaml / .yml)}{Loads an \code{AlphaVarReportSpec} and
-renders via the modular engine (\code{report_modular.Rmd}). Missing
-stats cause a hard error — no auto-computation.}
-\item{Rmd file (.Rmd / .rmd)}{Legacy fallback — uses the raw Rmd directly.}
+\item{NULL (default)}{Builds the report from the default spec
+(\code{av_report_template_default()}, which has \code{auto_compute = TRUE}).
+Missing enrichment stats are computed automatically — no prior call to
+\code{av_calc_*()} is required. The \code{top_n_genes} argument is
+injected into every \code{gene_deep_dive} block.}
+\item{AlphaVarReportSpec object}{Validates the spec and renders via the
+modular engine (\code{report_modular.Rmd}). Missing stats cause a hard
+error unless the spec carries \code{auto_compute = TRUE}.}
+\item{YAML file (.yaml / .yml)}{Loads an \code{AlphaVarReportSpec} from
+disk and renders via the modular engine. The same
+auto-compute/hard-error contract applies.}
+\item{Rmd file (.Rmd / .rmd)}{Renders the supplied Rmd directly with
+\code{params = list(obj = obj, top_n_genes = top_n_genes)}. No spec
+validation is performed.}
 }
-
-You may also pass an \code{AlphaVarReportSpec} object directly.
 }
