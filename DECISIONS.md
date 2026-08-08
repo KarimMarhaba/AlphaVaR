@@ -824,3 +824,28 @@ dahin behaupten CITATION.cff und references.bib keine Release-Version; die DOI-F
 CITATION.cff sind auskommentiert statt mit einem nicht aufloesenden Platzhalter gefuellt.
 Der Installationstest steht als Teil 0 in paper/zenodo/RELEASE_CHECKLIST.md vor allem
 anderen.
+
+## 2026-08-08 — Fisher-Anreicherung im Rohwert-Modus: Sperre auf Nutzerwunsch zurueckgenommen
+Das Submissions-Gate hatte die beiden Fisher-Karten (Volcano, Enrichment Bar) im
+Rohwert-Modus gesperrt. Begruendung damals: der Schwellenregler laeuft von 0 bis 1, waehrend
+|raw_score| im Beispieldatensatz bis 16.052 reicht und das 95. Perzentil bei 356 liegt.
+"raw_score >= 0,95" erklaerte damit etwa jeden zehnten Track zum Treffer.
+av_calc_enrichment() selbst setzt an dieser Stelle keinen Default und warnt
+(.enrich_default_threshold, R/05_inferential.R); die App umging die Warnung, weil sie immer
+explizit einen Wert uebergibt.
+
+Der Nutzer hat die Sperre nach Vorlage der Fakten ausdruecklich zurueckgenommen (08.08.).
+Die Karten rechnen im Rohwert-Modus wieder mit dem Reglerwert. Der Hilfetext im Enrichment-
+Tab benennt jetzt, dass die Trefferdefinition dort explorativ und nicht mit dem
+Seltenheits-Score vergleichbar ist; der verwendete Wert steht wie zuvor im Plottitel.
+
+Chronologie zur Einordnung: der Zustand war nie richtig. Bis zum 06.08. rechnete die App im
+Rohwert-Modus "raw_score >= 0,5", danach durch die Schwellen-Vereinheitlichung
+"raw_score >= 0,95" - beide Werte sind auf einer unbeschraenkten Skala gleichermassen
+willkuerlich. Die Sperre war der erste Eingriff, der das Problem ueberhaupt benannt hat.
+
+Offen als Aufgabe 9 der Task-Liste: dieselbe Frage stellt sich fuer Tau, das im
+Rohwert-Modus ebenfalls weitergerechnet wird. Die wissenschaftlich saubere Loesung waere
+eine Trefferdefinition je Messverfahren (oberste fuenf Prozent innerhalb der eigenen
+Modalitaet), weil jede Modalitaet ihre eigene Groessenordnung hat; ein gepooltes Perzentil
+waere es nicht, weil Histonmarkierungen rund 30-mal mehr Tracks liefern als CAGE.

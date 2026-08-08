@@ -481,8 +481,10 @@ ui <- page_sidebar(
                      "'high-scoring' variant for the Fisher test. Default 0.95",
                      "matches the scripted pipeline; the value in use is printed",
                      "in the plot title of both enrichment cards.",
-                     "Both cards require the quantile score: raw_score is",
-                     "unbounded and has no defensible absolute hit threshold.")
+                     "In raw-score mode the slider still spans 0 to 1 while",
+                     "|raw_score| reaches four digits, so the resulting hit",
+                     "definition is exploratory and not comparable to the",
+                     "quantile-score result.")
           )
         )
       ),
@@ -1904,20 +1906,8 @@ server <- function(input, output, session) {
     obj
   })
 
-  # The threshold slider is bounded to 0..1, which only defines a hit on the
-  # quantile scale. raw_score is unbounded (|raw_score| reaches ~16,000), so any
-  # slider value would be an arbitrary hit definition: block the Fisher cards
-  # instead of drawing a number that cannot be reproduced from the package.
-  .enrichment_score_ok <- function(obj) identical(get_sc(obj), "quantile_score")
-
-  .enrichment_score_msg <- paste(
-    "Fisher enrichment is defined on quantile_score.",
-    "Switch the score mode in the sidebar."
-  )
-
   p_volcano <- function() {
     obj <- volcano_enrichment_shown()
-    req(.enrichment_score_ok(obj))
     req(nrow(obj$stats$comparisons[["enrichment"]]$fisher_tidy) > 0)
 
     fdr_cutoff <- volcano_fdr_d()
@@ -1929,11 +1919,6 @@ server <- function(input, output, session) {
   output$volcano_plot <- render_av_plotly("volcano_plot", {
     req(input$main_tabs == "enrichment")
     obj <- volcano_enrichment_shown()
-    if (!.enrichment_score_ok(obj)) {
-      return(plotly::plotly_empty() |>
-               plotly::layout(title = .enrichment_score_msg))
-    }
-
     fisher_tidy <- obj$stats$comparisons[["enrichment"]]$fisher_tidy
     if (is.null(fisher_tidy) || nrow(fisher_tidy) == 0) {
       return(plotly::plotly_empty() |>
@@ -1951,7 +1936,7 @@ server <- function(input, output, session) {
   # --- Enrichment Bar Chart (TASK_17) ---
   p_enrichment_bar <- function() {
     obj <- volcano_enrichment_obj()
-    req(obj, .enrichment_score_ok(obj), !is.null(obj$stats$comparisons[["enrichment"]]))
+    req(obj, !is.null(obj$stats$comparisons[["enrichment"]]))
     av_plot_enrichment(obj, style = "bar")
   }
 
@@ -1959,11 +1944,6 @@ server <- function(input, output, session) {
     req(input$main_tabs == "enrichment")
     obj <- volcano_enrichment_obj()
     req(obj, !is.null(obj$stats$comparisons[["enrichment"]]))
-    if (!.enrichment_score_ok(obj)) {
-      return(plotly::plotly_empty() |>
-               plotly::layout(title = .enrichment_score_msg))
-    }
-
     fisher_tidy <- obj$stats$comparisons[["enrichment"]]$fisher_tidy
     if (is.null(fisher_tidy) || nrow(fisher_tidy) == 0) {
       return(plotly::plotly_empty() |>
