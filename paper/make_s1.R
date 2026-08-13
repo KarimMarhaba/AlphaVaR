@@ -2,7 +2,8 @@
 # on both score domains. per = output_type, across = biosample_name (the panel-C scan).
 suppressMessages(devtools::load_all(".", quiet = TRUE))
 suppressMessages(library(dplyr))
-csv <- "inst/extdata/bcl11a_rs1427407_scores.csv"
+source("paper/_data.R")
+csv <- bcl11a_scores()
 
 tau_table <- function(domain) {
   o <- av_import_csv(csv, verbose = FALSE)

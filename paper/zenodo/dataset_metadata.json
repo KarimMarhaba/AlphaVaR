@@ -1,0 +1,57 @@
+{
+  "metadata": {
+    "title": "AlphaGenome variant-effect scores for rs1427407 (BCL11A erythroid enhancer, GRCh38)",
+    "upload_type": "dataset",
+    "description": "<p>AlphaGenome (Google DeepMind) variant-effect predictions for rs1427407, the lead common variant of the BCL11A erythroid enhancer, scored on GRCh38 over a 1 Mb context for both dbSNP alternate alleles (T&gt;C and T&gt;G) with all recommended variant scorers.</p><p>The deposit contains the full scoring run (71,420 rows across 11 genomic modalities, long format, 25 columns), the stratified subset distributed with the AlphaVaR R package as example data, and the scripts that regenerate both. This is the dataset analysed in the Bioinformatics application note describing AlphaVaR; see DATASET_README.md for the full schema, per-modality track counts and checksums.</p>",
+    "access_right": "open",
+    "license": "cc-by-4.0",
+    "language": "eng",
+    "version": "1.0.0",
+    "creators": [
+      {
+        "name": "Marhaba, Karim",
+        "affiliation": "Center for Human Genetics, Philipps University of Marburg, Marburg, Germany",
+        "orcid": "0009-0006-3451-6752"
+      },
+      {
+        "name": "Maj, Carlo",
+        "affiliation": "Center for Human Genetics, Philipps University of Marburg, Marburg, Germany",
+        "orcid": "0000-0002-9559-1725"
+      },
+      {
+        "name": "Schumacher, Johannes",
+        "affiliation": "Center for Human Genetics, Philipps University of Marburg, Marburg, Germany",
+        "orcid": "0000-0001-9217-6457"
+      },
+      {
+        "name": "Dasmeh, Pouria",
+        "affiliation": "Center for Human Genetics, Philipps University of Marburg, Marburg, Germany",
+        "orcid": "0000-0002-4527-5302"
+      }
+    ],
+    "keywords": [
+      "AlphaGenome",
+      "variant effect prediction",
+      "regulatory genomics",
+      "BCL11A",
+      "rs1427407",
+      "fetal haemoglobin",
+      "erythroid enhancer",
+      "GRCh38",
+      "non-coding variants"
+    ],
+    "related_identifiers": [
+      {
+        "identifier": "https://github.com/KarimMarhaba/AlphaVaR",
+        "relation": "isSupplementTo",
+        "scheme": "url"
+      },
+      {
+        "identifier": "10.1038/s41586-025-10014-0",
+        "relation": "isDerivedFrom",
+        "scheme": "doi"
+      }
+    ],
+    "notes": "Scores depend on the AlphaGenome model version served by the API at the time of generation. The files deposited here are the exact ones the manuscript figures were built on."
+  }
+}

@@ -30,7 +30,8 @@ Pro Frage genau die Analyse, die der echten Biologie am nächsten kommt; jede Ze
 ## 1 Import & QC
 
 ```{r import}
-CSV <- "/home/karim/Documents/AlphaVaR/inst/extdata/bcl11a_rs1427407_scores.csv"
+source(if (file.exists("paper/_data.R")) "paper/_data.R" else "../paper/_data.R")
+CSV <- bcl11a_scores()
 obj <- av_import_csv(CSV)
 # hämatopoetische Gewebe (für Q4 5c) — grober Klassifikator, kein av_-Primitiv
 hema_rx <- "blood|lymph|B cell|T cell|monocyt|macrophag|erythro|myelo|leukem|lymphoblast|dendritic|mast|eosinophil|basophil|neutrophil|megakaryo|hematopoiet|mononuclear|reticulocyte|GM1|HG0|K562|Karpas|THP|marrow|killer|thymocyte|HL-60|OCI|Jurkat|Langerhans|progenitor"

@@ -1,0 +1,38 @@
+{
+  "title": "AlphaVaR: an R framework for the statistical interpretation of AlphaGenome variant-effect predictions",
+  "description": "<p>AlphaVaR is an R package that gives the output of AlphaGenome (Google DeepMind) a typed structure together with the statistical methods and visualizations needed to interpret it. AlphaGenome scores a single variant across thousands of functional tracks spanning eleven genomic modalities; AlphaVaR turns that output into testable regulatory hypotheses.</p><p>The package provides localization tests with Benjamini-Hochberg correction and effect sizes (Fisher's exact, Wilcoxon-Mann-Whitney, Kruskal-Wallis), a specificity index measuring how far an effect concentrates on a few elements of a chosen variable, a transparent multi-criteria variant prioritization with two-tier variant-to-gene mapping, a plot library, reproducible reports, and a code-free Shiny application.</p><p>This record archives the software version accompanying the Bioinformatics application note. The AlphaGenome variant-effect scores analysed in that note are archived separately as a dataset; see the related identifiers.</p>",
+  "upload_type": "software",
+  "license": "mit",
+  "access_right": "open",
+  "creators": [
+    {
+      "name": "Marhaba, Karim",
+      "affiliation": "Center for Human Genetics, Philipps University of Marburg, Marburg, Germany",
+      "orcid": "0009-0006-3451-6752"
+    }
+  ],
+  "keywords": [
+    "AlphaGenome",
+    "variant effect prediction",
+    "regulatory genomics",
+    "non-coding variants",
+    "R package",
+    "Bioconductor",
+    "tissue specificity",
+    "variant prioritization",
+    "BCL11A"
+  ],
+  "language": "eng",
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/KarimMarhaba/AlphaVaR",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://karimmarhaba.github.io/AlphaVaR/",
+      "relation": "isDocumentedBy",
+      "scheme": "url"
+    }
+  ]
+}

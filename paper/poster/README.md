@@ -17,8 +17,8 @@ pdflatex Marhaba_3442.tex                  # -> Marhaba_3442.pdf
 `make_plots.R` is run from the repository root (it writes to `paper/poster/plots/`); from
 elsewhere call it as `Rscript paper/poster/make_plots.R`.
 
-- `make_plots.R` produces `plots/*.pdf` (cairo_pdf, dark text for poster legibility) from
-  `inst/extdata/bcl11a_rs1427407_scores.csv`.
+- `make_plots.R` produces `plots/*.pdf` (cairo_pdf, dark text for poster legibility) from the
+  BCL11A score table, resolved through `paper/_data.R` (local copy, else the Zenodo deposit).
 - `Marhaba_3442.tex` lays out the page (LaTeX `picture` environment, Helvetica via `helvet`)
   and embeds the figures below.
 

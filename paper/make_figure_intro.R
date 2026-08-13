@@ -7,7 +7,8 @@ suppressMessages({
   library(grid); library(gridExtra)
 })
 
-csv <- "inst/extdata/bcl11a_rs1427407_scores.csv"
+source("paper/_data.R")
+csv <- bcl11a_scores()
 obj <- suppressMessages(av_import_csv(csv))
 d   <- obj$data
 n_rows <- nrow(d); n_cols <- ncol(d)

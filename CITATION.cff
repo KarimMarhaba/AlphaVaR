@@ -1,0 +1,63 @@
+cff-version: 1.2.0
+message: "If you use AlphaVaR, please cite both the software and the application note."
+title: "AlphaVaR: an R framework for the statistical interpretation of AlphaGenome variant-effect predictions"
+type: software
+license: MIT
+repository-code: "https://github.com/KarimMarhaba/AlphaVaR"
+url: "https://karimmarhaba.github.io/AlphaVaR/"
+
+# Tracks DESCRIPTION. Both are bumped to the release version at tagging time,
+# not before: a version number should name something a user can install.
+version: 0.0.0.9000
+
+# ACTIVATE AT RELEASE: the tag date, and the Zenodo concept DOI (the one that
+# always resolves to the newest version). Both stay commented out until they
+# exist, so this file never claims an identifier that does not resolve.
+# date-released: "YYYY-MM-DD"
+# doi: 10.5281/zenodo.XXXXXXX
+
+# Software authorship follows DESCRIPTION and is deliberately narrower than the
+# manuscript author list.
+authors:
+  - family-names: Marhaba
+    given-names: Karim
+    affiliation: "Center for Human Genetics, Philipps University of Marburg, Marburg, Germany"
+    email: Marhaba@students.uni-marburg.de
+    orcid: "https://orcid.org/0009-0006-3451-6752"
+
+keywords:
+  - AlphaGenome
+  - variant effect prediction
+  - regulatory genomics
+  - non-coding variants
+  - R package
+  - tissue specificity
+  - variant prioritization
+
+abstract: >-
+  AlphaGenome predicts the regulatory effect of a DNA variant across many
+  genomic modalities at single-base resolution, scoring thousands of functional
+  tracks per variant. AlphaVaR gives that output a typed structure and the
+  statistical methods and visualizations to interpret it: localization tests
+  with Benjamini-Hochberg correction and effect sizes, a specificity index, a
+  transparent multi-criteria prioritization with variant-to-gene mapping, a plot
+  library, reproducible reports, and a code-free Shiny application.
+
+references:
+  - type: dataset
+    title: "AlphaGenome variant-effect scores for rs1427407 (BCL11A erythroid enhancer, GRCh38)"
+    year: 2026
+    # ACTIVATE once the dataset deposit is published.
+    # doi: 10.5281/zenodo.YYYYYYY
+    authors:
+      - family-names: Marhaba
+        given-names: Karim
+      - family-names: Maj
+        given-names: Carlo
+        orcid: "https://orcid.org/0000-0002-9559-1725"
+      - family-names: Schumacher
+        given-names: Johannes
+        orcid: "https://orcid.org/0000-0001-9217-6457"
+      - family-names: Dasmeh
+        given-names: Pouria
+        orcid: "https://orcid.org/0000-0002-4527-5302"
