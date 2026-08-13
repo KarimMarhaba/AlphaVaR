@@ -1,0 +1,139 @@
+url: https://karimmarhaba.github.io/AlphaVaR/
+
+# Not the pkgdown default of docs/: that directory already holds internal design
+# and planning notes, which would be published along with the site.
+destination: pkgdown-site
+
+template:
+  bootstrap: 5
+  bslib:
+    primary: "#1f4e79"
+
+home:
+  title: Statistical interpretation of AlphaGenome variant-effect predictions
+  description: >
+    AlphaVaR gives the output of AlphaGenome a typed structure together with the
+    statistical methods and visualizations needed to interpret it: localization
+    tests with multiple-testing correction and effect sizes, a specificity index,
+    and a transparent multi-criteria variant prioritization.
+
+navbar:
+  structure:
+    left:  [intro, reference, articles]
+    right: [search, github]
+
+# Grouped the way the package is organised in R/, so the reference reads as the
+# analysis workflow rather than as an alphabetical dump.
+reference:
+  - title: Import and the AlphaVarSet object
+    desc: >
+      An AlphaGenome CSV becomes a typed object; every other function takes that
+      object and returns an updated one.
+    contents:
+      - av_import_csv
+      - av_set_active_score
+      - av_get_scores
+      - av_overview_summary
+      - av_overview_breakdown
+      - print.AlphaVarSet
+      - print.AlphaVarOverview
+      - print.AlphaVarReportSpec
+
+  - title: Annotation
+    desc: Attach gene and region context to the scored tracks.
+    contents:
+      - av_annotate_genes
+      - av_annotate_regions
+
+  - title: Localization tests
+    desc: >
+      Where does the effect stand out? Each returns a p-value with an effect size,
+      Benjamini-Hochberg corrected, written to `$stats$comparisons`.
+    contents:
+      - av_calc_enrichment
+      - av_compare_groups
+      - av_compare_against_reference
+      - av_compare_target
+      - av_calc_shift
+
+  - title: Descriptive metrics
+    desc: >
+      How large, how typical, how concentrated is the effect? Summaries and the
+      specificity index, without a test.
+    contents:
+      - av_summarize
+      - av_calc_specificity
+      - av_element_summary
+
+  - title: Prioritization and target genes
+    desc: Which variant should be followed up, and which gene does it act on?
+    contents:
+      - av_prioritize
+      - av_map_targets
+
+  - title: Data operations
+    desc: >
+      Choose the slice to ask about. These change the data basis and therefore
+      reset cached statistics.
+    contents:
+      - av_subset
+      - av_get_top
+      - av_as_subsets
+      - av_tag_cohort
+      - av_recode_groups
+      - av_get_intersection
+      - av_get_filter_history
+      - av_print_breadcrumbs
+      - av_export_input_ids
+
+  - title: Visualization
+    desc: Plots render from the object's current state.
+    contents:
+      - av_plot_distribution
+      - av_plot_comparison
+      - av_plot_target
+      - av_plot_enrichment
+      - av_plot_specificity
+      - av_plot_priority
+      - av_plot_locus
+      - av_plot_interval
+      - av_plot_annotation
+
+  - title: Reporting
+    desc: Reproducible HTML/PDF reports, from the default template or a custom spec.
+    contents:
+      - av_create_report
+      - av_export_pdf
+      - av_report_template_default
+      - av_report_add_block
+      - av_report_remove_block
+      - av_report_registry
+      - av_report_save_template
+      - av_report_load_template
+      - validate_report_spec
+
+  - title: Interactive app
+    desc: The code-free route through the same functions.
+    contents:
+      - av_run_shiny
+      - av_explore
+
+  - title: Theming and plot helpers
+    desc: Used by the app and the plot functions; rarely called directly.
+    contents:
+      - av_theme_alpha
+      - render_av_plot
+      - render_av_plotly
+      - av_finalize_plotly
+
+  - title: Shiny building blocks
+    desc: UI and server components of the app.
+    contents:
+      - av_ui_tab_intro
+      - av_ui_plot_card
+      - av_ui_plot_header
+      - av_ui_help_popover
+      - av_ui_export_panel
+      - av_ui_report_builder
+      - av_server_plot_download
+      - av_server_report_builder

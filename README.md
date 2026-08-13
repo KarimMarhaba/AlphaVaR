@@ -12,8 +12,12 @@ which each function answers one clearly formulated question, and outputs
 
 ## Workflow Overview
 
+<!-- man/figures/ is the only image location pkgdown can use for the site; the file
+     is a copy of paper/figures/figure1_overview.png, rebuilt by
+     `pdflatex paper/figures/figure1_overview.tex`. -->
+
 <figure>
-<img src="paper/figures/figure1_overview.png"
+<img src="man/figures/README-workflow.png"
 alt="AlphaVaR workflow: an AlphaGenome CSV is imported and QC’d, optionally scoped or subset, then passed through a statistical engine in which each calculation function answers one general question; the results feed plots, reports and a Shiny app." />
 <figcaption aria-hidden="true">AlphaVaR workflow: an AlphaGenome CSV is
 imported and QC’d, optionally scoped or subset, then passed through a
@@ -29,8 +33,8 @@ The figure is built around the central `AlphaVarSet` object:
   factor, histone mark, gene, …) **plus 2 effect scores** (`raw_score`
   for magnitude and direction, `quantile_score` for statistical rarity).
 - **Ingest & QC.** `av_import_csv()` turns that table into the central
-  `AlphaVarSet` object; `av_qc_summary()` / `av_qc_breakdown()` give a
-  first overview.
+  `AlphaVarSet` object; `av_overview_summary()` /
+  `av_overview_breakdown()` give a first overview.
 - **Explore & scope.** Data operations (`av_subset()`, `av_get_top()`,
   `av_as_subsets()`, …) decide *which* slice you ask about. They reshape
   the object and reset cached statistics, so the engine can be re-run on
@@ -52,34 +56,55 @@ the outputs render from it.
 
 ## Installation
 
-You can install the development version directly from GitHub. Because
-`AlphaVaR` depends on Bioconductor packages, dependencies will be
-handled automatically via the `Remotes` field.
+AlphaVaR requires R 4.2 or newer and is installed from GitHub. Its
+Bioconductor dependencies are resolved automatically through the
+`Remotes` field of `DESCRIPTION`, so no separate `BiocManager` step is
+needed.
 
 ``` r
 # install.packages("devtools")
 devtools::install_github("KarimMarhaba/AlphaVaR", dependencies = TRUE)
 ```
 
-**Note:** Ensure you have configured your GitHub Personal Access Token
-(PAT) if this is a private repository.
-
 ## Quick Start
+
+The package ships with a real AlphaGenome output — a stratified subset
+of the scores for rs1427407, preserving all 11 modalities and the full
+25-column schema — so this runs as written, without downloading
+anything:
 
 ``` r
 library(AlphaVaR)
 
-# 1. Import Data
-av_set <- av_import_csv("path/to/your_scores.csv")
+scores <- system.file("extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR")
 
-# 2. Run Analysis Pipeline
-av_set <- av_set %>%
-  av_calc_enrichment() %>%
-  av_annotate_genes(txdb_package = "TxDb.Hsapiens.UCSC.hg38.knownGene")
+# 1. Import: an AlphaGenome CSV becomes an AlphaVarSet
+obj <- av_import_csv(scores)
+obj
 
-# 3. Create Report
-av_create_report(av_set, output_file = "Analysis_Report.html")
+# 2. Ask a question: which modalities carry more extreme scores than the rest?
+obj <- av_calc_enrichment(obj, group_by = "output_type")
+obj$stats$comparisons[["enrichment"]]$fisher_tidy
+
+# 3. Plot and report
+av_plot_enrichment(obj, style = "bar")
+av_create_report(obj, output_file = "AlphaVaR_report.html")
 ```
 
-For more details, see
-`vignette("workflow_tutorial", package = "AlphaVaR")`.
+To explore the same data in the browser instead, one call opens the
+Shiny app:
+
+``` r
+av_explore(scores)
+```
+
+## Documentation
+
+- Rendered reference and articles:
+  <https://karimmarhaba.github.io/AlphaVaR/>
+- The worked example in R: `vignette("AlphaVaR")`
+- Per-function help: `?av_import_csv`, `?av_calc_specificity`,
+  `?av_prioritize`, …
+- Reproducing the figures of the application note: Supplementary Note S2
+  of the paper, built from
+  [`paper/supplementary.Rmd`](paper/supplementary.Rmd)
