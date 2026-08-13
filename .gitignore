@@ -49,6 +49,8 @@ ROADMAP.md
 paper/AVI_literature_grounding.md
 paper/competitor_landscape_*.md
 paper/competitor_landscape_*.pdf
+# Submitted conference abstract: belongs to the conference record, not to the software
+paper/poster/Abstract_ESHG_*.pdf
 
 # Large data files and generated R objects (not tracked in git)
 inst/extdata/archive/
