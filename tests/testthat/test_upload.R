@@ -91,13 +91,13 @@ test_that("av_explore() passes max_upload_mb through", {
   mockery::stub(av_explore, "av_import_csv", function(...) {
     AlphaVarSet(
       data = tibble::tibble(
-        variant_id = "v1",
+        variant_id = av_real("variant_id", n = 1),
         quantile_score = 0.5,
         raw_score = 0.5,
-        output_type = "test"
+        output_type = av_real("output_type", n = 1)
       ),
       meta = list(
-        filename = "test.csv",
+        filename = basename(av_test_path()),
         imported_at = Sys.time(),
         active_score = "quantile_score"
       )

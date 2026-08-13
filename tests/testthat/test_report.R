@@ -7,15 +7,7 @@ test_that("NULL-path zero-setup: av_create_report(obj) works on fresh obj and HT
     skip("Pandoc not found - skipping report generation test.")
   }
 
-  dat <- dplyr::tibble(
-    variant_id      = paste0("chr1:", 100 + seq_len(20), ":A>T"),
-    quantile_score  = runif(20),
-    raw_score       = rnorm(20),
-    output_type     = rep(c("ATAC", "CAGE"), each = 10),
-    gene_name       = rep(paste0("G", seq_len(5)), 4),
-    scored_interval = "chr1:100-200"
-  )
-  obj <- AlphaVarSet(dat)
+  obj <- av_test_obj()
 
   tmp_file <- tempfile(fileext = ".html")
   on.exit(unlink(tmp_file), add = TRUE)
@@ -38,14 +30,7 @@ test_that(".Rmd passthrough: av_create_report with custom_template .Rmd renders 
     skip("Pandoc not found - skipping .Rmd passthrough test.")
   }
 
-  dat <- dplyr::tibble(
-    variant_id     = paste0("chr1:", 100 + seq_len(5), ":A>T"),
-    quantile_score = runif(5),
-    raw_score      = rnorm(5),
-    output_type    = "ATAC",
-    gene_name      = paste0("G", seq_len(5))
-  )
-  obj <- AlphaVarSet(dat)
+  obj <- av_test_obj()
 
   rmd_path <- tempfile(fileext = ".Rmd")
   writeLines(c(

@@ -3,7 +3,7 @@ test_that("av_annotate_genes adds correct columns and identifies regions", {
   mock_data <- tibble::tibble(
     variant_id = c("chr17:7661779:A>C", "chr1:1:A>C"),
     quantile_score = c(0.9, 0.1),
-    output_type = c("H3K27ac", "H3K27ac"),
+    output_type = c("CHIP_HISTONE", "CHIP_HISTONE"),
     gene_name = c(NA, NA),
     scored_interval = c("chr17:7661779-7661779", "chr1:1-1")
   )

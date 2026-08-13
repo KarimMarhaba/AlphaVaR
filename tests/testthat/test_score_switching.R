@@ -1,14 +1,20 @@
 # Tests for TASK_09: Score Switching (Quantile vs Raw)
+#
+# Every fixture draws its vocabulary from the shipped AlphaGenome example:
+# real output_type modalities (ATAC, CHIP_HISTONE, ...), the two real
+# rs1427407 alleles, real gene symbols. Scores are hand-set through
+# av_test_fixture() where an assertion depends on their exact values, so no
+# test here depends on an unseeded random draw.
 
 # --- av_get_scores() accessor --------------------------------------------------
 
 test_that("av_get_scores returns quantile scores by default", {
-  test_data <- tibble::tibble(
-    variant_id = c("chr1:100:A>G", "chr1:200:C>T", "chr1:300:G>A"),
-    quantile_score = c(-0.5, 0.8, 0.3),
-    raw_score = c(-2.1, 4.5, 1.0)
+  obj <- av_test_fixture(
+    modalities = c("ATAC", "CHIP_TF", "CAGE"),
+    scores     = c(-0.5, 0.8, 0.3),
+    raw_scores = c(-2.1, 4.5, 1.0),
+    variants   = av_real("variant_id")[1]
   )
-  obj <- AlphaVarSet(test_data, meta = list(filename = "test.csv"))
 
   result <- av_get_scores(obj)
   expect_equal(result, c(-0.5, 0.8, 0.3))
@@ -17,12 +23,12 @@ test_that("av_get_scores returns quantile scores by default", {
 })
 
 test_that("av_get_scores returns raw scores after switching", {
-  test_data <- tibble::tibble(
-    variant_id = c("chr1:100:A>G", "chr1:200:C>T"),
-    quantile_score = c(-0.5, 0.8),
-    raw_score = c(-2.1, 4.5)
+  obj <- av_test_fixture(
+    modalities = c("ATAC", "CHIP_TF"),
+    scores     = c(-0.5, 0.8),
+    raw_scores = c(-2.1, 4.5),
+    variants   = av_real("variant_id")[1]
   )
-  obj <- AlphaVarSet(test_data, meta = list(filename = "test.csv"))
   obj <- av_set_active_score(obj, "raw")
 
   expect_equal(av_get_scores(obj), c(-2.1, 4.5))
@@ -33,11 +39,11 @@ test_that("av_get_scores errors on invalid object", {
 })
 
 test_that("av_get_scores errors when active column is missing", {
-  test_data <- tibble::tibble(
-    variant_id = c("chr1:100:A>G"),
-    quantile_score = 0.5
+  obj <- av_test_fixture(
+    modalities = "ATAC",
+    scores     = 0.5,
+    variants   = av_real("variant_id")[1]
   )
-  obj <- AlphaVarSet(test_data, meta = list(filename = "test.csv"))
 
   obj$meta$active_score <- "raw_score"
 
@@ -48,23 +54,25 @@ test_that("av_get_scores errors when active column is missing", {
 
 test_that("AlphaVarSet constructor defaults active_score to 'quantile_score'", {
   test_data <- tibble::tibble(
-    variant_id = c("chr1:100:A>G", "chr1:200:C>T"),
+    variant_id     = av_real("variant_id"),
+    output_type    = c("ATAC", "CHIP_HISTONE"),
     quantile_score = c(-0.5, 0.8)
   )
 
-  obj <- AlphaVarSet(test_data, meta = list(filename = "test.csv"))
+  obj <- AlphaVarSet(test_data, meta = list(filename = basename(av_test_path())))
 
   expect_equal(obj$meta$active_score, "quantile_score")
 })
 
 test_that("get_sc returns active_score from meta", {
   test_data <- tibble::tibble(
-    variant_id = c("chr1:100:A>G", "chr1:200:C>T"),
+    variant_id     = av_real("variant_id"),
+    output_type    = c("ATAC", "CHIP_HISTONE"),
     quantile_score = c(-0.5, 0.8),
-    raw_score = c(-0.3, 0.6)
+    raw_score      = c(-0.3, 0.6)
   )
 
-  obj <- AlphaVarSet(test_data, meta = list(filename = "test.csv"))
+  obj <- AlphaVarSet(test_data, meta = list(filename = basename(av_test_path())))
 
   expect_equal(get_sc(obj), "quantile_score")
 
@@ -74,24 +82,24 @@ test_that("get_sc returns active_score from meta", {
 
 test_that("get_sc errors when meta$active_score is unset", {
   test_data <- tibble::tibble(
-    variant_id = c("chr1:100:A>G", "chr1:200:C>T"),
+    variant_id     = av_real("variant_id"),
+    output_type    = c("ATAC", "CHIP_HISTONE"),
     quantile_score = c(-0.5, 0.8)
   )
 
-  obj <- AlphaVarSet(test_data, meta = list(filename = "test.csv"))
+  obj <- AlphaVarSet(test_data, meta = list(filename = basename(av_test_path())))
   obj$meta$active_score <- NULL
 
   expect_error(get_sc(obj), "meta\\$active_score")
 })
 
 test_that("av_set_active_score switches to raw mode", {
-  test_data <- tibble::tibble(
-    variant_id = c("chr1:100:A>G", "chr1:200:C>T"),
-    quantile_score = c(-0.5, 0.8),
-    raw_score = c(-0.3, 0.6)
+  obj <- av_test_fixture(
+    modalities = c("ATAC", "CHIP_HISTONE"),
+    scores     = c(-0.5, 0.8),
+    raw_scores = c(-0.3, 0.6),
+    variants   = av_real("variant_id")[1]
   )
-
-  obj <- AlphaVarSet(test_data, meta = list(filename = "test.csv"))
 
   obj <- av_set_active_score(obj, "raw")
 
@@ -99,13 +107,12 @@ test_that("av_set_active_score switches to raw mode", {
 })
 
 test_that("av_set_active_score switches back to quantile mode", {
-  test_data <- tibble::tibble(
-    variant_id = c("chr1:100:A>G", "chr1:200:C>T"),
-    quantile_score = c(-0.5, 0.8),
-    raw_score = c(-0.3, 0.6)
+  obj <- av_test_fixture(
+    modalities = c("ATAC", "CHIP_HISTONE"),
+    scores     = c(-0.5, 0.8),
+    raw_scores = c(-0.3, 0.6),
+    variants   = av_real("variant_id")[1]
   )
-
-  obj <- AlphaVarSet(test_data, meta = list(filename = "test.csv"))
   obj$meta$active_score <- "raw_score"
 
   obj <- av_set_active_score(obj, "quantile")
@@ -114,14 +121,14 @@ test_that("av_set_active_score switches back to quantile mode", {
 })
 
 test_that("av_set_active_score clears stats when switching", {
-  test_data <- tibble::tibble(
-    variant_id = paste0("chr1:", seq(100, 600, by = 100), ":A>G"),
-    quantile_score = c(-0.2, 0.3, -0.6, 0.7, -0.4, 0.5),
-    raw_score = c(-0.1, 0.2, -0.4, 0.5, -0.3, 0.4),
-    output_type = rep(c("ATAC", "H3K27ac"), 3)
+  # Three tracks per modality, so both Fisher arms are populated.
+  obj <- av_test_fixture(
+    modalities  = c("ATAC", "CHIP_HISTONE"),
+    n_per_group = 3L,
+    scores      = c(-0.2, -0.6, -0.4, 0.3, 0.7, 0.5),
+    raw_scores  = c(-0.1, -0.4, -0.3, 0.2, 0.5, 0.4),
+    variants    = av_real("variant_id")[1]
   )
-
-  obj <- AlphaVarSet(test_data, meta = list(filename = "test.csv"))
 
   obj <- av_calc_enrichment(obj, group_by = "output_type", threshold = 0.3)
   expect_true(length(obj$stats) > 0)
@@ -132,12 +139,11 @@ test_that("av_set_active_score clears stats when switching", {
 })
 
 test_that("av_set_active_score errors when raw_score missing", {
-  test_data <- tibble::tibble(
-    variant_id = c("chr1:100:A>G", "chr1:200:C>T"),
-    quantile_score = c(-0.5, 0.8)
+  obj <- av_test_fixture(
+    modalities = c("ATAC", "CHIP_HISTONE"),
+    scores     = c(-0.5, 0.8),
+    variants   = av_real("variant_id")[1]
   )
-
-  obj <- AlphaVarSet(test_data, meta = list(filename = "test.csv"))
 
   expect_error(
     av_set_active_score(obj, "raw"),
@@ -146,14 +152,13 @@ test_that("av_set_active_score errors when raw_score missing", {
 })
 
 test_that("av_set_active_score does not clear stats when mode unchanged", {
-  test_data <- tibble::tibble(
-    variant_id = paste0("chr1:", seq(100, 600, by = 100), ":A>G"),
-    quantile_score = c(-0.2, 0.3, -0.6, 0.7, -0.4, 0.5),
-    raw_score = c(-0.1, 0.2, -0.4, 0.5, -0.3, 0.4),
-    output_type = rep(c("ATAC", "H3K27ac"), 3)
+  obj <- av_test_fixture(
+    modalities  = c("ATAC", "CHIP_HISTONE"),
+    n_per_group = 3L,
+    scores      = c(-0.2, -0.6, -0.4, 0.3, 0.7, 0.5),
+    raw_scores  = c(-0.1, -0.4, -0.3, 0.2, 0.5, 0.4),
+    variants    = av_real("variant_id")[1]
   )
-
-  obj <- AlphaVarSet(test_data, meta = list(filename = "test.csv"))
   obj <- av_calc_enrichment(obj, group_by = "output_type", threshold = 0.3)
 
   n_stats_before <- length(obj$stats)
@@ -164,14 +169,16 @@ test_that("av_set_active_score does not clear stats when mode unchanged", {
 })
 
 test_that("av_calc_enrichment uses active quantile_score column", {
-  test_data <- tibble::tibble(
-    variant_id = paste0("chr1:", seq(100, 1000, by = 100), ":A>G"),
-    quantile_score = c(-0.2, 0.3, -0.6, 0.7, -0.4, 0.5, -0.8, 0.9, -0.1, 0.2),
-    raw_score = c(-5, 1, -10, 2, -3, 4, -15, 8, -1, 0.5),
-    output_type = rep(c("ATAC", "H3K27ac"), 5)
+  # Scores chosen so the two score columns disagree on which modality is
+  # enriched: on |quantile| >= 0.5 ATAC has 2/5 hits and CHIP_HISTONE 3/5,
+  # on |raw| >= 5 it is 3/5 versus 1/5.
+  obj <- av_test_fixture(
+    modalities  = c("ATAC", "CHIP_HISTONE"),
+    n_per_group = 5L,
+    scores      = c(-0.2, -0.6, -0.4, -0.8, -0.1, 0.3, 0.7, 0.5, 0.9, 0.2),
+    raw_scores  = c(-5, -10, -3, -15, -1, 1, 2, 4, 8, 0.5),
+    variants    = av_real("variant_id")[1]
   )
-
-  obj <- AlphaVarSet(test_data, meta = list(filename = "test.csv"))
 
   obj_q <- av_calc_enrichment(obj, group_by = "output_type", threshold = 0.5)
 
@@ -183,43 +190,38 @@ test_that("av_calc_enrichment uses active quantile_score column", {
     obj_r$stats$comparisons[["enrichment"]]$fisher_tidy
   ))
 
+  expect_equal(obj_q$stats$comparisons[["enrichment"]]$fisher_tidy$n_hits, c(2L, 3L))
+  expect_equal(obj_r$stats$comparisons[["enrichment"]]$fisher_tidy$n_hits, c(3L, 1L))
+
+  expect_equal(obj_q$stats$comparisons[["enrichment"]]$params$score_col, "quantile_score")
   expect_equal(obj_r$stats$comparisons[["enrichment"]]$params$score_col, "raw_score")
 })
 
 test_that("av_import_csv imports raw_score when present", {
-  test_file <- system.file("extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR")
-  skip_if(!file.exists(test_file), "Example file not found")
+  obj <- av_import_csv(av_test_path(), verbose = FALSE)
 
-  obj <- av_import_csv(test_file, verbose = FALSE)
-
+  expect_true("raw_score" %in% names(obj$data))
   expect_equal(obj$meta$active_score, "quantile_score")
 })
 
 test_that("av_get_top by gene_name uses active score column", {
-  test_data <- tibble::tibble(
-    variant_id = paste0("chr1:", 1:10, ":A>G"),
-    quantile_score = c(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0),
-    raw_score = c(1, 2, 3, 4, 5, 6, 7, 8, 9, 10),
-    gene_name = rep(c("GENE1", "GENE2"), 5)
-  )
-
-  obj <- AlphaVarSet(test_data, meta = list(filename = "test.csv"))
+  obj <- av_test_obj()
 
   sum_q <- av_summarize(obj, group_by = "gene_name")$stats$summary[["gene_name"]]
 
   obj_r <- av_set_active_score(obj, "raw")
   sum_r <- av_summarize(obj_r, group_by = "gene_name")$stats$summary[["gene_name"]]
 
+  expect_equal(sum_q$gene_name, sum_r$gene_name)
   expect_false(identical(sum_q$max_abs_score, sum_r$max_abs_score))
 })
 
 test_that("av_plot_distribution calibration requires both score columns", {
-  test_data <- tibble::tibble(
-    variant_id = c("chr1:100:A>G", "chr1:200:C>T"),
-    quantile_score = c(-0.5, 0.8)
+  obj <- av_test_fixture(
+    modalities = c("ATAC", "CHIP_HISTONE"),
+    scores     = c(-0.5, 0.8),
+    variants   = av_real("variant_id")[1]
   )
-
-  obj <- AlphaVarSet(test_data, meta = list(filename = "test.csv"))
 
   expect_error(
     av_plot_distribution(obj, style = "calibration"),
@@ -228,14 +230,7 @@ test_that("av_plot_distribution calibration requires both score columns", {
 })
 
 test_that("av_plot_distribution calibration creates plot with both scores", {
-  test_data <- tibble::tibble(
-    variant_id = paste0("chr1:", 1:100, ":A>G"),
-    quantile_score = runif(100, -1, 1),
-    raw_score = rnorm(100, 0, 5),
-    output_type = sample(c("ATAC", "H3K27ac"), 100, replace = TRUE)
-  )
-
-  obj <- AlphaVarSet(test_data, meta = list(filename = "test.csv"))
+  obj <- av_test_obj()
 
   p <- av_plot_distribution(obj, style = "calibration")
 
@@ -245,29 +240,21 @@ test_that("av_plot_distribution calibration creates plot with both scores", {
 })
 
 test_that("av_plot_distribution calibration plots by group", {
-  test_data <- tibble::tibble(
-    variant_id = paste0("chr1:", 1:100, ":A>G"),
-    quantile_score = runif(100, -1, 1),
-    raw_score = rnorm(100, 0, 5),
-    output_type = sample(c("ATAC", "H3K27ac"), 100, replace = TRUE)
-  )
+  obj <- av_test_obj()
 
-  obj <- AlphaVarSet(test_data, meta = list(filename = "test.csv"))
-
-  p <- av_plot_distribution(obj, style = "calibration")
+  p <- av_plot_distribution(obj, style = "calibration", group_by = "output_type")
 
   expect_s3_class(p, "gg")
+  # One colour per modality present in the example file.
+  drawn <- ggplot2::ggplot_build(p)$data[[1]]
+  expect_equal(
+    length(unique(drawn$colour)),
+    length(unique(as.character(obj$data$output_type)))
+  )
 })
 
 test_that("av_plot_distribution (ridges) uses active quantile_score column", {
-  test_data <- tibble::tibble(
-    variant_id = paste0("chr1:", 1:100, ":A>G"),
-    quantile_score = runif(100, -1, 1),
-    raw_score = rnorm(100, 0, 5),
-    output_type = sample(c("ATAC", "H3K27ac", "DNase"), 100, replace = TRUE)
-  )
-
-  obj <- AlphaVarSet(test_data, meta = list(filename = "test.csv"))
+  obj <- av_test_obj()
 
   p1 <- av_plot_distribution(obj, style = "ridges", group_by = "output_type")
   expect_s3_class(p1, "gg")

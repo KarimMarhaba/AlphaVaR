@@ -8,10 +8,13 @@ test_that("av_export_pdf generates a PDF file", {
   # Setup minimal object
   obj <- new_AlphaVarSet(
     dplyr::tibble(
-      variant_id = "v1", quantile_score = 0.9, output_type = "Seq",
-      gene_name = "BRCA1", scored_interval = "chr1:100"
+      variant_id      = av_real("variant_id", n = 1),
+      quantile_score  = 0.9,
+      output_type     = av_real("output_type", n = 1),
+      gene_name       = av_real("gene_name", n = 1),
+      scored_interval = av_real("scored_interval", n = 1)
     ),
-    meta = list(filename = "test.csv")
+    meta = list(filename = basename(av_test_path()))
   )
   
   # Define output file

@@ -24,3 +24,5 @@
 ^DECISIONS\.md$
 ^ROADMAP\.md$
 ^docs$
+^pkgdown-site$
+^_pkgdown\.yml$

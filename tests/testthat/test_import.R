@@ -1,12 +1,28 @@
+# The parser is exercised on genuine AlphaGenome rows, written back out to disk.
+# Every value av_import_csv() sees here (variant_id "chr2:60490908:T>C",
+# output_type "ATAC"/"DNASE"/"RNA_SEQ", ENCODE biosample names, the full
+# CenterMaskScorer strings) is one the real tool emits. The earlier fixtures fed
+# it output_type "Brain" and output_type "H3K27ac", neither of which can reach
+# the importer in production, so they proved nothing about it.
+#
+# `cols` selects which canonical columns survive into the file. That is how the
+# missing-column error paths are reached without inventing a schema.
+.av_import_test_csv <- function(cols, modalities = "ATAC", n_each = 1L) {
+  d <- av_test_data()
+  rows <- unlist(lapply(modalities, function(m) {
+    utils::head(which(as.character(d$output_type) == m), n_each)
+  }))
+  f <- tempfile(fileext = ".csv")
+  utils::write.csv(dplyr::select(d[rows, ], dplyr::all_of(cols)), f, row.names = FALSE)
+  f
+}
+
+
 test_that("Import creates a valid AlphaVarSet object", {
-  dummy_file <- tempfile(fileext = ".csv")
-  write.csv(data.frame(
-    variant_id = c("var1", "var2"),
-    quantile_score = c(0.5, 0.9),
-    output_type = c("ATAC", "DNASE"),
-    gene_name = c("GENE1", "GENE2"),
-    scored_interval = c("chr1:100-200", "chr1:300-400")
-  ), dummy_file, row.names = FALSE)
+  dummy_file <- .av_import_test_csv(
+    c("variant_id", "quantile_score", "output_type", "gene_name", "scored_interval"),
+    modalities = c("ATAC", "RNA_SEQ")
+  )
 
   obj <- av_import_csv(dummy_file, verbose = FALSE)
 
@@ -21,11 +37,7 @@ test_that("Import creates a valid AlphaVarSet object", {
 })
 
 test_that("Import fails gracefully when quantile_score columns are missing", {
-  dummy_file <- tempfile(fileext = ".csv")
-  write.csv(data.frame(
-    variant_id = c("var1"),
-    output_type = c("Brain")
-  ), dummy_file, row.names = FALSE)
+  dummy_file <- .av_import_test_csv(c("variant_id", "output_type"))
 
   expect_error(
     av_import_csv(dummy_file, verbose = FALSE),
@@ -36,11 +48,7 @@ test_that("Import fails gracefully when quantile_score columns are missing", {
 })
 
 test_that("Import fails when variant_id is missing", {
-  dummy_file <- tempfile(fileext = ".csv")
-  write.csv(data.frame(
-    quantile_score = 0.5,
-    output_type = "ATAC"
-  ), dummy_file, row.names = FALSE)
+  dummy_file <- .av_import_test_csv(c("quantile_score", "output_type"))
 
   expect_error(
     av_import_csv(dummy_file, verbose = FALSE),
@@ -51,11 +59,10 @@ test_that("Import fails when variant_id is missing", {
 })
 
 test_that("Import succeeds with only required columns", {
-  dummy_file <- tempfile(fileext = ".csv")
-  write.csv(data.frame(
-    variant_id = c("var1", "var2"),
-    quantile_score = c(0.5, 0.8)
-  ), dummy_file, row.names = FALSE)
+  dummy_file <- .av_import_test_csv(
+    c("variant_id", "quantile_score"),
+    modalities = c("ATAC", "DNASE")
+  )
 
   obj <- av_import_csv(dummy_file, verbose = FALSE)
   expect_s3_class(obj, "AlphaVarSet")
@@ -69,15 +76,13 @@ test_that("Import succeeds with only required columns", {
 })
 
 test_that("Import preserves AlphaGenome column names verbatim", {
-  dummy_file <- tempfile(fileext = ".csv")
-  write.csv(data.frame(
-    variant_id = "var1",
-    quantile_score = 0.5,
-    raw_score = 1.2,
-    output_type = "ATAC",
-    gene_name = "G1",
-    scored_interval = "chr1:1-2"
-  ), dummy_file, row.names = FALSE)
+  # RNA_SEQ rather than ATAC because gene_name is populated only for the
+  # gene-linked modalities, so the column arrives as real text, not all-NA.
+  dummy_file <- .av_import_test_csv(
+    c("variant_id", "quantile_score", "raw_score", "output_type",
+      "gene_name", "scored_interval"),
+    modalities = "RNA_SEQ"
+  )
 
   obj <- av_import_csv(dummy_file, verbose = FALSE)
 
@@ -90,12 +95,7 @@ test_that("Import preserves AlphaGenome column names verbatim", {
 })
 
 test_that("Import defaults meta$active_score to 'quantile_score'", {
-  dummy_file <- tempfile(fileext = ".csv")
-  write.csv(data.frame(
-    variant_id = "var1",
-    quantile_score = 0.5,
-    raw_score = 1.2
-  ), dummy_file, row.names = FALSE)
+  dummy_file <- .av_import_test_csv(c("variant_id", "quantile_score", "raw_score"))
 
   obj <- av_import_csv(dummy_file, verbose = FALSE)
   expect_equal(obj$meta$active_score, "quantile_score")
@@ -104,11 +104,7 @@ test_that("Import defaults meta$active_score to 'quantile_score'", {
 })
 
 test_that("Import falls back to 'raw_score' when quantile_score absent", {
-  dummy_file <- tempfile(fileext = ".csv")
-  write.csv(data.frame(
-    variant_id = "var1",
-    raw_score = 1.2
-  ), dummy_file, row.names = FALSE)
+  dummy_file <- .av_import_test_csv(c("variant_id", "raw_score"))
 
   obj <- av_import_csv(dummy_file, verbose = FALSE)
   expect_equal(obj$meta$active_score, "raw_score")
@@ -117,11 +113,7 @@ test_that("Import falls back to 'raw_score' when quantile_score absent", {
 })
 
 test_that("Import with verbose = FALSE produces no inform messages", {
-  dummy_file <- tempfile(fileext = ".csv")
-  write.csv(data.frame(
-    variant_id = "var1",
-    quantile_score = 0.5
-  ), dummy_file, row.names = FALSE)
+  dummy_file <- .av_import_test_csv(c("variant_id", "quantile_score"))
 
   expect_no_message(av_import_csv(dummy_file, verbose = FALSE))
 
@@ -129,11 +121,7 @@ test_that("Import with verbose = FALSE produces no inform messages", {
 })
 
 test_that("Import does not write col_map_used to meta", {
-  dummy_file <- tempfile(fileext = ".csv")
-  write.csv(data.frame(
-    variant_id = "var1",
-    quantile_score = 0.5
-  ), dummy_file, row.names = FALSE)
+  dummy_file <- .av_import_test_csv(c("variant_id", "quantile_score"))
 
   obj <- av_import_csv(dummy_file, verbose = FALSE)
   expect_null(obj$meta$col_map_used)
@@ -142,17 +130,12 @@ test_that("Import does not write col_map_used to meta", {
 })
 
 test_that("Import converts target metadata columns to factor", {
-  dummy_file <- tempfile(fileext = ".csv")
-  write.csv(data.frame(
-    variant_id = paste0("var", 1:6),
-    quantile_score = seq(0.1, 0.6, by = 0.1),
-    output_type = rep(c("ATAC", "DNASE"), 3),
-    track_name = rep(c("track_A", "track_B"), 3),
-    biosample_name = rep("K562", 6),
-    biosample_type = rep("cell_line", 6),
-    data_source = rep("ENCODE", 6),
-    variant_scorer = rep("AlphaGenome", 6)
-  ), dummy_file, row.names = FALSE)
+  dummy_file <- .av_import_test_csv(
+    c("variant_id", "quantile_score", "output_type", "track_name",
+      "biosample_name", "biosample_type", "data_source", "variant_scorer"),
+    modalities = c("ATAC", "DNASE"),
+    n_each = 3L
+  )
 
   obj <- av_import_csv(dummy_file, verbose = FALSE)
 
@@ -171,12 +154,11 @@ test_that("Import converts target metadata columns to factor", {
 })
 
 test_that("Factor columns work correctly with dplyr filter operations", {
-  dummy_file <- tempfile(fileext = ".csv")
-  write.csv(data.frame(
-    variant_id = paste0("var", 1:4),
-    quantile_score = c(0.1, 0.5, 0.8, 0.9),
-    output_type = c("ATAC", "DNASE", "ATAC", "DNASE")
-  ), dummy_file, row.names = FALSE)
+  dummy_file <- .av_import_test_csv(
+    c("variant_id", "quantile_score", "output_type"),
+    modalities = c("ATAC", "DNASE"),
+    n_each = 2L
+  )
 
   obj <- av_import_csv(dummy_file, verbose = FALSE)
   expect_true(is.factor(obj$data$output_type))
@@ -190,25 +172,16 @@ test_that("Factor columns work correctly with dplyr filter operations", {
 test_that("Factor casting reduces memory footprint for redundant metadata", {
   skip_if_not_installed("lobstr")
 
-  n <- 1000
-  dummy_file_char <- tempfile(fileext = ".csv")
-  write.csv(data.frame(
-    variant_id = paste0("var", seq_len(n)),
-    quantile_score = runif(n),
-    output_type = sample(c("ATAC", "DNASE", "H3K27ac"), n, replace = TRUE),
-    biosample_name = sample(c("K562", "GM12878", "HepG2"), n, replace = TRUE),
-    track_name = sample(paste0("track_", 1:5), n, replace = TRUE)
-  ), dummy_file_char, row.names = FALSE)
-
-  obj_factor <- av_import_csv(dummy_file_char, verbose = FALSE)
-
-  raw_data <- readr::read_delim(dummy_file_char, delim = ",", show_col_types = FALSE)
+  # Measured on the shipped file itself rather than a synthetic redundancy
+  # pattern: the claim under test is that importing a real AlphaGenome table
+  # costs less RAM than reading it with readr alone. The two objects differ only
+  # in the factor cast, since av_import_csv() keeps every column.
+  obj_factor <- av_test_obj()
+  raw_data <- readr::read_delim(av_test_path(), delim = ",", show_col_types = FALSE)
 
   size_factor <- lobstr::obj_size(obj_factor$data)
   size_char <- lobstr::obj_size(raw_data)
 
   expect_true(size_factor <= size_char,
               label = paste0("Factor (", size_factor, ") should be <= Character (", size_char, ")"))
-
-  unlink(dummy_file_char)
 })

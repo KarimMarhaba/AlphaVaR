@@ -137,6 +137,10 @@
   agg$.arm <- ifelse(agg$.arm == "in", "arm_in", "arm_out")
   wide <- tidyr::pivot_wider(agg, id_cols = ".unit", names_from = ".arm",
                              values_from = "mean_score")
+  # An element whose rows were all removed upstream (NA in balance_by or per)
+  # reaches this point with one arm only, so pivot_wider omits that column.
+  # Drop the element like any other undersized one instead of indexing NULL.
+  if (!all(c("arm_in", "arm_out") %in% names(wide))) return(NULL)
   wide <- wide[!is.na(wide$arm_in) & !is.na(wide$arm_out), , drop = FALSE]
   n_pairs <- nrow(wide)
   if (n_pairs < min_n) return(NULL)

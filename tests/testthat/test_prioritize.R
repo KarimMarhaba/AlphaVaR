@@ -2,22 +2,36 @@
 
 # ===========================================================================
 # Fixture: 4 variants with a deliberate spread across the criteria
-#   v1 strong & broad   (high max, high n_sig, low Tau)
+#   v1 strong & broad    (high max, high n_sig, low Tau)
 #   v2 strong & specific (high max, low  n_sig, high Tau)
 #   v3 weak & broad      (low everything)          -> dominated
 #   v4 single biosample  (Tau undefined -> NA)     -> tests NA handling
+#
+# Category values come from the shipped AlphaGenome file (av_real), the scores
+# are hand-set so the ranking above is derivable by eye.
 # ===========================================================================
+
+# The shipped example carries two variants at one locus. A four-way ranking
+# needs four, so two more are minted at the same locus in the same
+# chr:pos:REF>ALT format the importer produces.
+.prioritize_variants <- function() {
+  c(av_real("variant_id"), "chr2:60491121:C>T", "chr2:60492003:G>A")
+}
+
 .create_prioritize_mock <- function() {
+  vid <- .prioritize_variants()
+  bs  <- av_real("biosample_name", n = 4)
+
   mock_data <- tibble::tibble(
     variant_id = c(
-      rep("chr1:1:A>T", 4),
-      rep("chr1:2:C>G", 4),
-      rep("chr1:3:G>A", 4),
-      rep("chr1:4:T>C", 3)
+      rep(vid[1], 4),
+      rep(vid[2], 4),
+      rep(vid[3], 4),
+      rep(vid[4], 3)
     ),
     quantile_score = c(
       0.99, 0.98, 0.97, 0.96,   # v1: 4 hits, broad
-      0.995, 0.50, 0.40, 0.30,  # v2: 1 hit, concentrated in Brain
+      0.995, 0.50, 0.40, 0.30,  # v2: 1 hit, concentrated in one biosample
       0.50, 0.40, 0.45, 0.30,   # v3: 0 hits, broad low
       0.90, 0.80, 0.85          # v4: 0 hits, one biosample only
     ),
@@ -27,23 +41,25 @@
       0.5, 0.4, 0.45, 0.3,
       0.9, 0.8, 0.85
     ),
+    # Two CHIP_TF tracks against one ATAC and one CAGE keeps the track
+    # imbalance the balance_by = "output_type" default has to correct.
     output_type = factor(c(
-      "ATAC", "CHIP", "CHIP", "CAGE",
-      "ATAC", "CHIP", "CHIP", "CAGE",
-      "ATAC", "CHIP", "CHIP", "CAGE",
-      "ATAC", "CHIP", "CAGE"
+      "ATAC", "CHIP_TF", "CHIP_TF", "CAGE",
+      "ATAC", "CHIP_TF", "CHIP_TF", "CAGE",
+      "ATAC", "CHIP_TF", "CHIP_TF", "CAGE",
+      "ATAC", "CHIP_TF", "CAGE"
     )),
     biosample_name = factor(c(
-      "Brain", "Liver", "Heart", "Lung",
-      "Brain", "Brain", "Brain", "Liver",
-      "Brain", "Liver", "Heart", "Lung",
-      "Brain", "Brain", "Brain"
+      bs[1], bs[2], bs[3], bs[4],
+      bs[1], bs[1], bs[1], bs[2],
+      bs[1], bs[2], bs[3], bs[4],
+      bs[1], bs[1], bs[1]
     ))
   )
 
   new_AlphaVarSet(
     data = mock_data,
-    meta = list(filename = "mock_prioritize.csv",
+    meta = list(filename = basename(av_test_path()),
                 active_score = "quantile_score",
                 filter_history = list())
   )
@@ -95,19 +111,21 @@ test_that("priority_rank is bounded in [0, 1] and sorted descending", {
 })
 
 test_that("is_pareto is logical and drops the strictly weak variant", {
+  vid <- .prioritize_variants()
   tbl <- suppressWarnings(av_prioritize(.create_prioritize_mock(), write = FALSE))
 
   expect_type(tbl$is_pareto, "logical")
   expect_false(anyNA(tbl$is_pareto))
-  expect_true(sum(tbl$is_pareto) < nrow(tbl))          # at least one dominated
-  v3 <- tbl$is_pareto[tbl$variant_id == "chr1:3:G>A"]  # weak on every axis
+  expect_true(sum(tbl$is_pareto) < nrow(tbl))     # at least one dominated
+  v3 <- tbl$is_pareto[tbl$variant_id == vid[3]]   # weak on every criterion
   expect_false(v3)
 })
 
 test_that("a variant with undefined Tau is still ranked on its other criteria", {
+  vid <- .prioritize_variants()
   tbl <- suppressWarnings(av_prioritize(.create_prioritize_mock(), write = FALSE))
 
-  v4 <- tbl[tbl$variant_id == "chr1:4:T>C", ]
+  v4 <- tbl[tbl$variant_id == vid[4], ]
   expect_true(is.na(v4$spec_tau))                # single biosample -> Tau undefined
   expect_true(is.na(v4$pct_rank_specificity))
   expect_false(is.na(v4$priority_rank))          # averaged over strength + breadth
@@ -145,13 +163,8 @@ test_that("subsetting clears the prioritization slot", {
 # av_map_targets(): decoupled two-tier V2G annotation
 # ===========================================================================
 
-.import_example <- function() {
-  ex <- system.file("extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR")
-  av_import_csv(ex, verbose = FALSE)
-}
-
 test_that("av_map_targets writes a targets slot without any scalar columns", {
-  obj <- av_map_targets(.import_example())
+  obj <- av_map_targets(av_test_obj())
 
   tgt <- obj$stats$targets[["variant_id"]]
   expect_false(is.null(tgt))
@@ -164,7 +177,7 @@ test_that("av_map_targets writes a targets slot without any scalar columns", {
 })
 
 test_that("av_map_targets assigns a Tier 1 gene from direct evidence", {
-  obj <- av_map_targets(.import_example())
+  obj <- av_map_targets(av_test_obj())
   tgt <- obj$stats$targets[["variant_id"]]
 
   direct <- tgt[tgt$evidence_tier == "Tier 1 (Direct)", ]
@@ -173,7 +186,7 @@ test_that("av_map_targets assigns a Tier 1 gene from direct evidence", {
 })
 
 test_that("av_prioritize surfaces target_gene only when av_map_targets has run", {
-  obj <- .import_example()
+  obj <- av_test_obj()
 
   without <- suppressWarnings(av_prioritize(obj, write = FALSE))
   expect_false("target_gene" %in% names(without))
@@ -189,9 +202,9 @@ test_that("av_prioritize surfaces target_gene only when av_map_targets has run",
 
 .make_priority_plot_obj <- function(n = 8L, with_pareto = TRUE) {
   dat <- dplyr::tibble(
-    variant_id     = paste0("chr1:", 100 + seq_len(n), ":A>T"),
+    variant_id     = paste0("chr2:", 60490900 + seq_len(n), ":T>C"),
     quantile_score = seq(0.1, 0.9, length.out = n),
-    output_type    = rep(c("ATAC", "H3K27ac"), length.out = n)
+    output_type    = rep(c("ATAC", "CHIP_HISTONE"), length.out = n)
   )
   obj <- AlphaVarSet(dat)
   pr <- dplyr::tibble(
@@ -236,7 +249,7 @@ test_that("av_plot_priority supports vertical orientation", {
 
 test_that("av_plot_priority errors when the prioritization is absent", {
   obj <- AlphaVarSet(dplyr::tibble(
-    variant_id     = paste0("chr1:", 1:6, ":A>T"),
+    variant_id     = paste0("chr2:", 60490900 + 1:6, ":T>C"),
     quantile_score = seq(0.1, 0.6, length.out = 6)
   ))
   expect_error(av_plot_priority(obj), "Prioritization not found")

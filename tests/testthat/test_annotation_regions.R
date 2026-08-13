@@ -3,8 +3,8 @@ test_that("av_annotate_regions flags variants in custom regions", {
   mock_data <- tibble::tibble(
     variant_id = c("chr1:100:A>C", "chr1:500:A>C"),
     quantile_score = c(0.9, 0.1),
-    output_type = c("test", "test"),
-    gene_name = c("A", "B"),
+    output_type = rep(av_real("output_type", n = 1), 2),
+    gene_name = av_real("gene_name", n = 2),
     scored_interval = c("chr1:100-100", "chr1:500-500")
   )
   obj <- new_AlphaVarSet(mock_data)

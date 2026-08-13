@@ -1,26 +1,17 @@
-.contract_fixture <- function(seed = 1L, per_cell = 8L) {
-  set.seed(seed)
-  genes <- c("GENE1", "GENE2", "GENE3")
-  outs <- c("ATAC", "DNASE", "CHIP_HISTONE")
-  bios <- c("Brain", "Heart", "Liver")
-  grid <- expand.grid(gene_name = genes, output_type = outs, stringsAsFactors = FALSE)
-  rows <- lapply(seq_len(nrow(grid)), function(i) {
-    dplyr::tibble(
-      gene_name = grid$gene_name[i],
-      output_type = grid$output_type[i],
-      biosample_name = sample(bios, per_cell, replace = TRUE),
-      quantile_score = stats::rnorm(per_cell, mean = 0.5, sd = 0.15),
-      raw_score = stats::rnorm(per_cell, mean = 0, sd = 1)
-    )
-  })
-  out <- dplyr::bind_rows(rows)
-  out$variant_id <- paste0("v", seq_len(nrow(out)))
-  out
-}
+# Contract tests run on the shipped AlphaGenome file (av_test_obj(), 2676 rows).
+# They assert schema, storage paths and key naming, none of which depend on
+# hand-set numbers, so there is nothing to gain from a synthetic table and
+# everything to lose: the previous fixture crossed invented biosample names
+# ("Brain", "Heart", "Liver") with gene_name, a pairing AlphaGenome never emits.
+#
+# The stratification used below is biosample_type x output_type. gene_name is
+# deliberately not the compare_by column: in real output it is populated only for
+# the gene-linked modalities (RNA_SEQ, SPLICE_*), so crossing it with output_type
+# leaves most cells below the min_n = 5 guard.
 
 
 test_that("AlphaVarSet structural invariant", {
-  obj <- AlphaVarSet(.contract_fixture())
+  obj <- av_test_obj()
   expect_s3_class(obj, "AlphaVarSet")
   expect_s3_class(obj$data, "tbl_df")
   expect_type(obj$stats, "list")
@@ -31,8 +22,18 @@ test_that("AlphaVarSet structural invariant", {
 
 
 test_that("comparison results carry raw and adjusted p-values plus effect size", {
-  obj <- AlphaVarSet(.contract_fixture())
-  res <- av_compare_groups(obj, group_by = "output_type", compare_by = "gene_name")
+  obj <- av_test_obj()
+  # Both warnings are contract-mandated on this file: 4 rows carry NA metadata,
+  # and CONTACT_MAPS/SPLICE_SITES fall under min_n = 5. Asserting them keeps the
+  # NA-reporting requirement under test instead of letting it drift.
+  res <- NULL
+  expect_warning(
+    expect_warning(
+      res <- av_compare_groups(obj, group_by = "biosample_type", compare_by = "output_type"),
+      "Dropped 4 of 2676 rows"
+    ),
+    "insufficient sample size"
+  )
   comp <- res$stats$comparisons[[1L]]
 
   required <- c("p_val", "p_adj", "n_1", "n_2", "effect_size", "method")
@@ -46,12 +47,19 @@ test_that("comparison results carry raw and adjusted p-values plus effect size",
 
 
 test_that("av_compare_against_reference results carry adjusted p plus effect size", {
-  obj <- AlphaVarSet(.contract_fixture())
-  res <- av_compare_against_reference(
-    obj,
-    group_by = "output_type",
-    reference_level = "ATAC",
-    compare_by = "gene_name"
+  obj <- av_test_obj()
+  res <- NULL
+  expect_warning(
+    expect_warning(
+      res <- av_compare_against_reference(
+        obj,
+        group_by = "biosample_type",
+        reference_level = "cell_line",
+        compare_by = "output_type"
+      ),
+      "Dropped 4 of 2676 rows"
+    ),
+    "reference group n < 5"
   )
   comp <- res$stats$comparisons[[1L]]
   required <- c("p_val", "p_adj", "n_1", "n_2", "effect_size", "method")
@@ -64,7 +72,7 @@ test_that("av_compare_against_reference results carry adjusted p plus effect siz
 
 
 test_that("Fisher enrichment results carry log2OR, raw and adjusted p", {
-  obj <- AlphaVarSet(.contract_fixture())
+  obj <- av_test_obj()
   res <- av_calc_enrichment(obj, group_by = "output_type", threshold = 0.5)
   fish <- res$stats$comparisons[["enrichment"]]
   required <- c("group", "n_obs", "n_hits", "log2OR", "p_raw", "p_adj")
@@ -77,9 +85,11 @@ test_that("Fisher enrichment results carry log2OR, raw and adjusted p", {
 
 
 test_that("comparison keys follow naming convention", {
-  obj <- AlphaVarSet(.contract_fixture())
-  obj <- av_compare_groups(obj, group_by = "output_type", compare_by = "gene_name")
-  obj <- av_compare_against_reference(obj, group_by = "output_type", reference_level = "ATAC", compare_by = "gene_name")
+  obj <- av_test_obj()
+  # The NA-drop and min_n warnings these two emit are asserted in the tests
+  # above; here only the key names are under test.
+  obj <- suppressWarnings(av_compare_groups(obj, group_by = "biosample_type", compare_by = "output_type"))
+  obj <- suppressWarnings(av_compare_against_reference(obj, group_by = "biosample_type", reference_level = "cell_line", compare_by = "output_type"))
   obj <- av_calc_enrichment(obj, group_by = "output_type", threshold = 0.5)
 
   key_re <- "^([a-z_]+)_by_([a-z_]+)$|^([a-z_]+)_vs_([A-Za-z0-9_]+)_by_([a-z_]+)$|^enrichment$"
@@ -93,7 +103,7 @@ test_that("comparison keys follow naming convention", {
 
 
 test_that("retired stats path \\$stats\\$enrichment is not written by any av_calc_* function", {
-  obj <- AlphaVarSet(.contract_fixture())
+  obj <- av_test_obj()
   obj <- av_calc_enrichment(obj, group_by = "output_type", threshold = 0.5)
   expect_false(
     "enrichment" %in% names(obj$stats),
@@ -103,7 +113,7 @@ test_that("retired stats path \\$stats\\$enrichment is not written by any av_cal
 
 
 test_that("retired multiplicative-AVI columns are never written to \\$stats", {
-  obj <- AlphaVarSet(.contract_fixture())
+  obj <- av_test_obj()
   obj <- av_map_targets(obj)
   obj <- suppressWarnings(av_prioritize(obj))
 
@@ -120,7 +130,7 @@ test_that("retired multiplicative-AVI columns are never written to \\$stats", {
 
 
 test_that("get_sc returns the active score column name", {
-  obj <- AlphaVarSet(.contract_fixture())
+  obj <- av_test_obj()
   expect_equal(get_sc(obj), "quantile_score")
   obj2 <- av_set_active_score(obj, "raw")
   expect_equal(get_sc(obj2), "raw_score")

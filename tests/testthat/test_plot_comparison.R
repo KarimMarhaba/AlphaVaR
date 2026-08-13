@@ -1,18 +1,19 @@
 # Tests for av_plot_comparison styles (effect_size / boxplots / ridges).
+#
+# The fixture is the shipped AlphaGenome example rather than a synthetic table:
+# the two real alleles at chr2:60490908 are the compared groups and the 11 real
+# output_type modalities are the stratifying items, so the plot is exercised on
+# the same vocabulary the parser produces.
 
 make_comp_obj <- function() {
-  withr::with_seed(1, {
-    dat <- dplyr::tibble(
-      variant_id     = paste0("v", seq_len(90)),
-      quantile_score = c(stats::rnorm(30, 0.9, 0.05),
-                         stats::rnorm(30, 0.5, 0.05),
-                         stats::rnorm(30, 0.1, 0.05)),
-      gene_name      = rep(rep(paste0("GENE", 1:3), each = 10), 3),
-      tissue         = rep(c("Brain", "Heart", "Liver"), each = 30)
-    )
-  })
-  obj <- AlphaVarSet(dat)
-  av_compare_groups(obj, group_by = "tissue", compare_by = "gene_name")
+  # SPLICE_SITES carries 4 tracks and is dropped at min_n = 5. That warning is a
+  # property of the real file, so assert it here instead of muffling it.
+  expect_warning(
+    obj <- av_compare_groups(av_test_obj(), group_by = "variant_id",
+                             compare_by = "output_type"),
+    "SPLICE_SITES"
+  )
+  obj
 }
 
 geom_classes <- function(p) vapply(p$layers, function(l) class(l$geom)[1], character(1))
@@ -38,11 +39,7 @@ test_that("av_plot_comparison defaults to the effect_size style", {
 })
 
 test_that("av_plot_comparison requires comparison stats", {
-  dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:20), quantile_score = stats::runif(20),
-    gene_name = rep("GENE1", 20), tissue = rep(c("A", "B"), 10)
-  )
-  obj <- AlphaVarSet(dat)
+  obj <- av_test_obj()
   expect_error(av_plot_comparison(obj), "comparison|av_compare_groups", ignore.case = TRUE)
 })
 
@@ -52,17 +49,10 @@ test_that("av_plot_comparison rejects an unknown style", {
 })
 
 test_that("av_plot_comparison effect_size renders an av_calc_shift sweep (one-vs-rest)", {
-  withr::with_seed(2, {
-    dat <- dplyr::tibble(
-      variant_id     = paste0("v", seq_len(90)),
-      quantile_score = c(stats::rnorm(30, 0.9, 0.05),
-                         stats::rnorm(30, 0.5, 0.05),
-                         stats::rnorm(30, 0.1, 0.05)),
-      output_type    = rep(c("ATAC", "DNase", "H3K27ac"), each = 30)
-    )
-  })
-  obj <- AlphaVarSet(dat)
-  obj <- av_calc_shift(obj, group_by = "output_type")
+  expect_warning(
+    obj <- av_calc_shift(av_test_obj(), group_by = "output_type"),
+    "SPLICE_SITES"
+  )
   key <- "output_type_vs_rest"
 
   p <- av_plot_comparison(obj, comparison_name = key, style = "effect_size")

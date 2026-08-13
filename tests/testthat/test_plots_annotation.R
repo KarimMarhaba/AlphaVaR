@@ -1,124 +1,116 @@
-# Tests for av_plot_annotation (TASK_14: Biological Landscape)
+# Tests for av_plot_annotation (region / tss / custom).
+#
+# The "region" and "tss" panels read columns that av_annotate_genes() derives
+# from a ~1 GB TxDb, so those columns are filled here on top of the shipped
+# example table: real variant ids, real modalities, real gene symbols, with
+# region_type and dist_to_tss laid down deterministically rather than sampled.
+# The "custom" panel needs no TxDb, so it runs the real av_annotate_regions()
+# against genuine chr2 windows around the BCL11A enhancer variant.
 
-# --- Helper: Create annotated mock object ---
-.make_annotated_obj <- function(n = 30, add_custom = TRUE) {
-  dat <- dplyr::tibble(
-    variant_id = paste0("v", seq_len(n)),
-    quantile_score = runif(n, 0, 1),
-    output_type = rep(c("ATAC", "DNase", "H3K27ac"), length.out = n),
-    gene_name = rep(c("NPAS3", "FOXP2", "SHANK3"), each = n / 3),
-    scored_interval = paste0("chr6:", 125000000 + seq_len(n), "-", 125000000 + seq_len(n) + 100),
-    # Annotation columns (as produced by av_annotate_genes)
-    region_type = sample(
-      c("cds", "5utr", "3utr", "intron", "promoter", "intergenic"),
-      n, replace = TRUE, prob = c(0.05, 0.05, 0.05, 0.30, 0.25, 0.30)
-    ),
-    dist_to_tss = sample(c(-50000:-1, 0, 1:50000), n, replace = TRUE),
-    nearest_gene = paste0("gene_", seq_len(n)),
-    gene_symbol = rep(c("NPAS3", "FOXP2", "SHANK3"), each = n / 3)
-  )
+make_annot_obj <- function(n = NULL) {
+  obj <- av_test_obj()
+  if (!is.null(n)) obj$data <- utils::head(obj$data, n)
+  n_rows <- nrow(obj$data)
 
-  if (add_custom) {
-    dat$is_HAR <- sample(c(TRUE, FALSE), n, replace = TRUE, prob = c(0.3, 0.7))
-    dat$in_peak <- sample(c(TRUE, FALSE), n, replace = TRUE, prob = c(0.4, 0.6))
-  }
+  # Repeating pattern rather than a weighted draw, at the proportions
+  # av_annotate_genes() produces on a regulatory locus: intron and intergenic
+  # dominate, promoter is a sizeable minority, the coding classes are rare.
+  region_pattern <- c(rep("intron", 6), rep("intergenic", 6), rep("promoter", 5),
+                      "cds", "5utr", "3utr")
 
-  AlphaVarSet(dat)
+  obj$data$region_type <- rep_len(region_pattern, n_rows)
+  obj$data$dist_to_tss <- round(seq(-50000, 50000, length.out = n_rows))
+  # av_annotate_genes() also adds nearest_gene (an Entrez ID); no annotation
+  # plot reads it, so only the symbol column is reproduced here.
+  obj$data$gene_symbol <- rep_len(av_real("gene_name", n = 4), n_rows)
+  obj
 }
 
-# ==========================================================================
-# type = "region"
-# ==========================================================================
+bare_obj <- function(n = 10L) {
+  AlphaVarSet(dplyr::select(utils::head(av_test_data(), n),
+                            "variant_id", "quantile_score"))
+}
 
 test_that("av_plot_annotation(type='region') returns a ggplot", {
-
-  obj <- .make_annotated_obj()
-  p <- av_plot_annotation(obj, type = "region")
+  p <- av_plot_annotation(make_annot_obj(), type = "region")
   expect_true(inherits(p, "ggplot"))
 })
 
 test_that("av_plot_annotation(type='region') errors without region_type column", {
-  dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:10),
-    quantile_score = runif(10)
-  )
-  obj <- AlphaVarSet(dat)
-  expect_error(av_plot_annotation(obj, type = "region"), "region_type")
+  expect_error(av_plot_annotation(bare_obj(), type = "region"), "region_type")
 })
 
 test_that("av_plot_annotation(type='region') handles all region types", {
-  obj <- .make_annotated_obj(n = 60)
+  obj <- make_annot_obj(n = 60)
   p <- av_plot_annotation(obj, type = "region")
 
-  # Build plot to access data
   build <- ggplot2::ggplot_build(p)
-  expect_true(nrow(build$data[[1]]) > 0)
+  # 60 rows over the 20-element pattern hit every one of the six classes, and
+  # every annotated entry lands in exactly one bar.
+  expect_equal(nrow(build$data[[1]]), 6L)
+  expect_equal(sum(build$data[[1]]$y), 60)
 })
 
-# ==========================================================================
-# type = "tss"
-# ==========================================================================
-
 test_that("av_plot_annotation(type='tss') returns a ggplot", {
-  obj <- .make_annotated_obj()
-  p <- av_plot_annotation(obj, type = "tss")
+  p <- av_plot_annotation(make_annot_obj(), type = "tss")
   expect_true(inherits(p, "ggplot"))
 })
 
 test_that("av_plot_annotation(type='tss') errors without dist_to_tss column", {
-  dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:10),
-    quantile_score = runif(10),
-    region_type = rep("intergenic", 10)
-  )
-  obj <- AlphaVarSet(dat)
+  obj <- bare_obj()
+  obj$data$region_type <- "intergenic"
   expect_error(av_plot_annotation(obj, type = "tss"), "dist_to_tss")
 })
 
 test_that("av_plot_annotation(type='tss') handles zero and negative distances", {
-  dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:20),
-    quantile_score = runif(20),
-    dist_to_tss = c(0, -100, 100, -50000, 50000, rep(c(-500, 500), 7), 0)
+  dat <- utils::head(av_test_data(), 20)
+  dat$dist_to_tss <- c(0, -100, 100, -50000, 50000, rep(c(-500, 500), 7), 0)
+  p <- av_plot_annotation(AlphaVarSet(dat), type = "tss")
+  expect_true(inherits(p, "ggplot"))
+  # 18 of the 20 distances sit inside the default 2 kb promoter window; only the
+  # two 50 kb entries fall outside it.
+  expect_match(p$labels$subtitle, "18 within \u{00b1}2,000 bp of TSS \\(90%\\)")
+})
+
+test_that("av_plot_annotation(type='custom') counts overlaps with annotated regions", {
+  windows <- GenomicRanges::GRanges(
+    seqnames = "chr2",
+    ranges   = IRanges::IRanges(
+      start = c(60489908, 60590000),
+      end   = c(60491908, 60592000)
+    )
   )
-  obj <- AlphaVarSet(dat)
-  p <- av_plot_annotation(obj, type = "tss")
-  expect_true(inherits(p, "ggplot"))
-})
+  obj <- av_annotate_regions(av_test_obj(), windows[1], label = "is_variant_window")
+  obj <- av_annotate_regions(obj, windows[2], label = "is_control_window")
 
-# ==========================================================================
-# type = "custom"
-# ==========================================================================
-
-test_that("av_plot_annotation(type='custom') returns ggplot with custom regions", {
-  obj <- .make_annotated_obj(add_custom = TRUE)
   p <- av_plot_annotation(obj, type = "custom")
   expect_true(inherits(p, "ggplot"))
+  expect_true(inherits(p$layers[[1]]$geom, "GeomCol"))
+  # Both alleles sit at chr2:60490908, inside the first window and outside the
+  # second, so every track counts for one bar and none for the other.
+  expect_equal(unname(p$data$n_overlap[p$data$label == "is_variant_window"]), 2676L)
+  expect_equal(unname(p$data$n_overlap[p$data$label == "is_control_window"]), 0L)
 })
 
-test_that("av_plot_annotation(type='custom') returns informative message when no custom cols", {
-  obj <- .make_annotated_obj(add_custom = FALSE)
-  p <- av_plot_annotation(obj, type = "custom")
-  # Should return a ggplot with an informative "no data" message
-
+test_that("av_plot_annotation(type='custom') falls back to a message when nothing is annotated", {
+  p <- av_plot_annotation(av_test_obj(), type = "custom")
   expect_true(inherits(p, "ggplot"))
+  expect_equal(p$labels$title, "Custom Region Overlap")
+  # The placeholder is a single annotate("text") layer, not a bar chart.
+  expect_true(inherits(p$layers[[1]]$geom, "GeomText"))
 })
-
-# ==========================================================================
-# Input validation
-# ==========================================================================
 
 test_that("av_plot_annotation validates input class", {
   expect_error(av_plot_annotation(list(), type = "region"), "AlphaVarSet")
 })
 
 test_that("av_plot_annotation validates type argument", {
-  obj <- .make_annotated_obj()
-  expect_error(av_plot_annotation(obj, type = "invalid"), "should be one of")
+  expect_error(av_plot_annotation(make_annot_obj(), type = "invalid"),
+               "should be one of")
 })
 
 test_that("av_plot_annotation works with all valid type values", {
-  obj <- .make_annotated_obj()
+  obj <- make_annot_obj()
   for (t in c("region", "tss", "custom")) {
     p <- av_plot_annotation(obj, type = t)
     expect_true(inherits(p, "ggplot"), info = paste("Failed for type:", t))

@@ -37,6 +37,8 @@ paper/**/*.fdb_latexmk
 inst/extdata/archive/
 inst/extdata/bcl11a_rs1427407_scores.csv
 paper/figures/*.rds
+# Assembled Zenodo upload bundle (copies of the above; rebuilt by make_deposit.sh)
+paper/zenodo/dist/
 /doc/
 /Meta/
 paper/style_analysis/corpus/
@@ -49,3 +51,6 @@ paper/style_analysis/all_extractions.json
 paper/style_analysis/download_errors.tsv
 paper/style_analysis/extractions/
 paper/style_analysis/shards/
+
+# pkgdown output (built by .github/workflows/pkgdown.yaml, never committed)
+pkgdown-site/

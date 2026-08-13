@@ -1,46 +1,46 @@
 # Tests for av_summarize()
-# TASK: Implement Prioritization Engine
 
-# ===========================================================================
-# Test Fixtures
-# ===========================================================================
+# Fixtures -----------------------------------------------------------------
 
-#' Create a controlled mock object with known values for mathematical verification.
-#' 2 variants × 3 modalities, with INTENTIONAL imbalance:
-#'   - ATAC: 1 track per variant (sparse)
-#'   - CHIP: 4 tracks per variant (dense)
-#'   - CAGE: 1 track per variant (sparse)
-#' Total: 6 tracks for variant A, 6 tracks for variant B.
+#' Controlled table with hand-set scores but real AlphaGenome vocabulary.
+#'
+#' 2 real variants x 3 real modalities, with INTENTIONAL track imbalance:
+#'   ATAC:    1 track per variant (sparse)
+#'   CHIP_TF: 4 tracks per variant (dense)
+#'   CAGE:    1 track per variant (sparse)
+#' Total: 6 tracks per variant. The imbalance is the point of the fixture: it is
+#' exactly what balance_by has to correct. Scores stay hand-set so every
+#' expectation below is computable on paper; only the category values are drawn
+#' from the shipped file.
 .create_summarize_mock <- function(include_raw = TRUE) {
+  variants <- av_real("variant_id")
+  tissues  <- av_real("biosample_name", n = 5)
+
   mock_data <- tibble::tibble(
-    variant_id = c(
-      # Variant A: 6 tracks
-      rep("chrX:100:A>T", 6),
-      # Variant B: 6 tracks
-      rep("chrX:200:G>C", 6)
-    ),
+    variant_id = rep(variants, each = 6),
     quantile_score = c(
-      # Variant A: ATAC=0.98, CHIP=0.40,0.42,0.44,0.46, CAGE=0.80
+      # Variant 1: ATAC=0.98, CHIP_TF=0.40,0.42,0.44,0.46, CAGE=0.80
       0.98, 0.40, 0.42, 0.44, 0.46, 0.80,
-      # Variant B: ATAC=0.50, CHIP=0.90,0.91,0.92,0.93, CAGE=0.60
+      # Variant 2: ATAC=0.50, CHIP_TF=0.90,0.91,0.92,0.93, CAGE=0.60
       0.50, 0.90, 0.91, 0.92, 0.93, 0.60
     ),
-    output_type = factor(c(
-      "ATAC", "CHIP", "CHIP", "CHIP", "CHIP", "CAGE",
-      "ATAC", "CHIP", "CHIP", "CHIP", "CHIP", "CAGE"
-    )),
-    biosample_name = factor(c(
-      "Brain", "Liver", "Kidney", "Heart", "Lung", "Brain",
-      "Liver", "Brain", "Heart", "Lung", "Kidney", "Brain"
-    ))
+    output_type = factor(
+      rep(c("ATAC", "CHIP_TF", "CHIP_TF", "CHIP_TF", "CHIP_TF", "CAGE"), 2),
+      levels = c("ATAC", "CHIP_TF", "CAGE")
+    ),
+    # 5 distinct biosamples over 6 tracks per variant; the repeat is what makes
+    # n_tissues (5) differ from n_tracks (6).
+    biosample_name = factor(
+      c(tissues[c(1, 2, 3, 4, 5, 1)], tissues[c(2, 1, 4, 5, 3, 1)]),
+      levels = tissues
+    )
   )
 
   if (include_raw) {
-    # Variant A: mostly negative (loss), Variant B: mostly positive (gain)
     mock_data$raw_score <- c(
-      # Variant A: 5 negative, 1 positive -> dominant sign = -1, prop = 5/6
+      # Variant 1: 5 negative, 1 positive -> dominant sign = -1, prop = 5/6
       -3.5, -1.2, -0.8, -1.5, -0.9, 0.3,
-      # Variant B: all positive -> dominant sign = +1, prop = 6/6 = 1.0
+      # Variant 2: all positive -> dominant sign = +1, prop = 6/6 = 1.0
       1.0, 2.5, 2.8, 3.0, 2.9, 1.5
     )
   }
@@ -48,34 +48,29 @@
   new_AlphaVarSet(
     data = mock_data,
     meta = list(
-      filename = "mock_summarize.csv",
+      filename = basename(av_test_path()),
       active_score = "quantile_score",
       filter_history = list()
     )
   )
 }
 
-#' Mock without output_type column (edge case)
-.create_summarize_mock_no_modality <- function() {
-  mock_data <- tibble::tibble(
-    variant_id = c("v1", "v1", "v2"),
-    quantile_score = c(0.9, 0.5, 0.7)
-  )
-
+#' Real data stripped down to the two required columns (edge case: no
+#' biosample_name, so n_tissues cannot be computed).
+.create_summarize_obj_no_biosample <- function() {
   new_AlphaVarSet(
-    data = mock_data,
-    meta = list(filename = "mock.csv", active_score = "quantile_score",
+    data = dplyr::select(av_test_data(),
+                         dplyr::all_of(c("variant_id", "quantile_score"))),
+    meta = list(filename = basename(av_test_path()),
+                active_score = "quantile_score",
                 filter_history = list())
   )
 }
 
-# ===========================================================================
-# av_summarize: Basic Functionality
-# ===========================================================================
+# av_summarize: Basic Functionality -----------------------------------------
 
 test_that("av_summarize returns an AlphaVarSet with summary in $stats", {
-  obj <- .create_summarize_mock()
-  res <- av_summarize(obj, group_by = "variant_id")
+  res <- av_summarize(av_test_obj(), group_by = "variant_id")
 
   expect_s3_class(res, "AlphaVarSet")
   expect_true("summary" %in% names(res$stats))
@@ -84,52 +79,53 @@ test_that("av_summarize returns an AlphaVarSet with summary in $stats", {
 })
 
 test_that("av_summarize groups correctly by variant_id", {
-  obj <- .create_summarize_mock()
-  res <- av_summarize(obj, group_by = "variant_id")
+  res <- av_summarize(av_test_obj(), group_by = "variant_id")
   tbl <- res$stats$summary[["variant_id"]]
 
-  # 2 unique variants -> 2 rows
-
+  # The shipped file carries exactly the two rs1427407 alleles.
   expect_equal(nrow(tbl), 2)
-  expect_true(all(c("chrX:100:A>T", "chrX:200:G>C") %in% tbl$variant_id))
+  expect_true(all(av_real("variant_id") %in% tbl$variant_id))
 })
 
 test_that("av_summarize computes max_abs_score correctly", {
+  variants <- av_real("variant_id")
   obj <- .create_summarize_mock()
   res <- av_summarize(obj, group_by = "variant_id")
   tbl <- res$stats$summary[["variant_id"]]
 
-  row_a <- tbl[tbl$variant_id == "chrX:100:A>T", ]
-  row_b <- tbl[tbl$variant_id == "chrX:200:G>C", ]
+  row_a <- tbl[tbl$variant_id == variants[1], ]
+  row_b <- tbl[tbl$variant_id == variants[2], ]
 
-  # Variant A max abs: max(0.98, 0.40, 0.42, 0.44, 0.46, 0.80) = 0.98
+  # Variant 1 max abs: max(0.98, 0.40, 0.42, 0.44, 0.46, 0.80) = 0.98
   expect_equal(row_a$max_abs_score, 0.98)
-  # Variant B max abs: max(0.50, 0.90, 0.91, 0.92, 0.93, 0.60) = 0.93
+  # Variant 2 max abs: max(0.50, 0.90, 0.91, 0.92, 0.93, 0.60) = 0.93
   expect_equal(row_b$max_abs_score, 0.93)
 })
 
 test_that("av_summarize computes n_tracks correctly", {
+  variants <- av_real("variant_id")
   obj <- .create_summarize_mock()
   res <- av_summarize(obj, group_by = "variant_id")
   tbl <- res$stats$summary[["variant_id"]]
 
   # Both variants have 6 tracks each
-  expect_equal(tbl$n_tracks[tbl$variant_id == "chrX:100:A>T"], 6L)
-  expect_equal(tbl$n_tracks[tbl$variant_id == "chrX:200:G>C"], 6L)
+  expect_equal(tbl$n_tracks[tbl$variant_id == variants[1]], 6L)
+  expect_equal(tbl$n_tracks[tbl$variant_id == variants[2]], 6L)
 })
 
 test_that("av_summarize computes n_tissues correctly", {
+  variants <- av_real("variant_id")
   obj <- .create_summarize_mock()
   res <- av_summarize(obj, group_by = "variant_id")
   tbl <- res$stats$summary[["variant_id"]]
 
-  row_a <- tbl[tbl$variant_id == "chrX:100:A>T", ]
-  # Variant A tissues: Brain, Liver, Kidney, Heart, Lung, Brain -> 5 unique
+  row_a <- tbl[tbl$variant_id == variants[1], ]
+  # Variant 1 biosamples: tissues 1,2,3,4,5,1 -> 5 unique
   expect_equal(row_a$n_tissues, 5L)
 })
 
 test_that("av_summarize returns NA for n_tissues when biosample_name absent", {
-  obj <- .create_summarize_mock_no_modality()
+  obj <- .create_summarize_obj_no_biosample()
   res <- av_summarize(obj, group_by = "variant_id")
   tbl <- res$stats$summary[["variant_id"]]
 
@@ -137,33 +133,33 @@ test_that("av_summarize returns NA for n_tissues when biosample_name absent", {
 })
 
 test_that("av_summarize computes n_sig_tracks with q_threshold", {
+  variants <- av_real("variant_id")
   obj <- .create_summarize_mock()
-  # threshold = 0.90 -> Variant A: quantile_score >= 0.90 -> only 0.98 -> 1
-  # Variant B: 0.90, 0.91, 0.92, 0.93 -> 4
+  # threshold = 0.90 -> Variant 1: quantile_score >= 0.90 -> only 0.98 -> 1
+  # Variant 2: 0.90, 0.91, 0.92, 0.93 -> 4
   res <- av_summarize(obj, group_by = "variant_id", q_threshold = 0.90)
   tbl <- res$stats$summary[["variant_id"]]
 
-  expect_equal(tbl$n_sig_tracks[tbl$variant_id == "chrX:100:A>T"], 1L)
-  expect_equal(tbl$n_sig_tracks[tbl$variant_id == "chrX:200:G>C"], 4L)
+  expect_equal(tbl$n_sig_tracks[tbl$variant_id == variants[1]], 1L)
+  expect_equal(tbl$n_sig_tracks[tbl$variant_id == variants[2]], 4L)
 })
 
-# ===========================================================================
-# av_summarize: Direction Consistency
-# ===========================================================================
+# av_summarize: Direction Consistency ---------------------------------------
 
 test_that("direction_consistency computes correct proportion and sign", {
+  variants <- av_real("variant_id")
   obj <- .create_summarize_mock(include_raw = TRUE)
   res <- av_summarize(obj, group_by = "variant_id")
   tbl <- res$stats$summary[["variant_id"]]
 
-  row_a <- tbl[tbl$variant_id == "chrX:100:A>T", ]
-  row_b <- tbl[tbl$variant_id == "chrX:200:G>C", ]
+  row_a <- tbl[tbl$variant_id == variants[1], ]
+  row_b <- tbl[tbl$variant_id == variants[2], ]
 
-  # Variant A: 5 negative, 1 positive -> dominant = -1, proportion = 5/6
+  # Variant 1: 5 negative, 1 positive -> dominant = -1, proportion = 5/6
   expect_equal(row_a$direction_sign, -1)
   expect_equal(row_a$direction_consistency, 5 / 6, tolerance = 1e-6)
 
-  # Variant B: 6 positive, 0 negative -> dominant = +1, proportion = 1.0
+  # Variant 2: 6 positive, 0 negative -> dominant = +1, proportion = 1.0
   expect_equal(row_b$direction_sign, 1)
   expect_equal(row_b$direction_consistency, 1.0)
 })
@@ -179,13 +175,14 @@ test_that("direction_consistency returns NA when raw_score is missing", {
 
 test_that("direction_sign is NA when positive and negative track counts tie", {
   mock_data <- tibble::tibble(
-    variant_id = rep("v_tie", 6),
+    variant_id = rep(av_real("variant_id")[1], 6),
     quantile_score = rep(0.5, 6),
     raw_score = c(1, 1, 1, -1, -1, -1)
   )
   obj <- new_AlphaVarSet(
     data = mock_data,
-    meta = list(filename = "mock_tie.csv", active_score = "quantile_score",
+    meta = list(filename = basename(av_test_path()),
+                active_score = "quantile_score",
                 filter_history = list())
   )
   res <- av_summarize(obj, group_by = "variant_id")
@@ -197,13 +194,14 @@ test_that("direction_sign is NA when positive and negative track counts tie", {
 
 test_that("direction_sign is NA when raw_score has no signed values", {
   mock_data <- tibble::tibble(
-    variant_id = rep("v_zero", 4),
+    variant_id = rep(av_real("variant_id")[1], 4),
     quantile_score = c(0.3, 0.4, 0.5, 0.6),
     raw_score = c(0, 0, 0, 0)
   )
   obj <- new_AlphaVarSet(
     data = mock_data,
-    meta = list(filename = "mock_zero.csv", active_score = "quantile_score",
+    meta = list(filename = basename(av_test_path()),
+                active_score = "quantile_score",
                 filter_history = list())
   )
   res <- av_summarize(obj, group_by = "variant_id")
@@ -213,30 +211,29 @@ test_that("direction_sign is NA when raw_score has no signed values", {
   expect_true(is.na(row$direction_consistency))
 })
 
-# ===========================================================================
-# av_summarize: lead_by parameter
-# ===========================================================================
+# av_summarize: lead_by parameter -------------------------------------------
 
 test_that("lead_category identifies correct output_type for max track", {
+  variants <- av_real("variant_id")
   obj <- .create_summarize_mock()
   res <- av_summarize(obj, group_by = "variant_id", lead_by = "output_type")
   tbl <- res$stats$summary[["variant_id"]]
 
-  # Variant A max = 0.98 is in ATAC
+  # Variant 1 max = 0.98 is in ATAC
   expect_equal(
-    tbl$lead_category[tbl$variant_id == "chrX:100:A>T"],
+    tbl$lead_category[tbl$variant_id == variants[1]],
     "ATAC"
   )
-  # Variant B max = 0.93 is in CHIP
+  # Variant 2 max = 0.93 is in CHIP_TF
   expect_equal(
-    tbl$lead_category[tbl$variant_id == "chrX:200:G>C"],
-    "CHIP"
+    tbl$lead_category[tbl$variant_id == variants[2]],
+    "CHIP_TF"
   )
 })
 
 test_that("lead_category is character (not factor)", {
-  obj <- .create_summarize_mock()
-  res <- av_summarize(obj, group_by = "variant_id", lead_by = "output_type")
+  res <- av_summarize(av_test_obj(), group_by = "variant_id",
+                      lead_by = "output_type")
   tbl <- res$stats$summary[["variant_id"]]
 
   expect_type(tbl$lead_category, "character")
@@ -250,14 +247,13 @@ test_that("lead_category is NULL column when lead_by not specified", {
   expect_false("lead_category" %in% names(tbl))
 })
 
-# ===========================================================================
-# av_summarize: balance_by logic (THE CRITICAL TEST)
-# ===========================================================================
+# av_summarize: balance_by logic (THE CRITICAL TEST) ------------------------
 
 test_that("balance_by equalizes sparse vs dense modalities for mean_score", {
+  variants <- av_real("variant_id")
   obj <- .create_summarize_mock()
 
-  # Without balance_by: CHIP (4 tracks) dominates the mean
+  # Without balance_by: CHIP_TF (4 tracks) dominates the mean
   res_naive <- av_summarize(obj, group_by = "variant_id")
   tbl_naive <- res_naive$stats$summary[["variant_id"]]
 
@@ -266,12 +262,12 @@ test_that("balance_by equalizes sparse vs dense modalities for mean_score", {
                                balance_by = "output_type")
   tbl_balanced <- res_balanced$stats$summary[["variant_id"]]
 
-  # For Variant A:
+  # For Variant 1:
   # Naive mean = mean(0.98, 0.40, 0.42, 0.44, 0.46, 0.80) = 0.5833...
-  # Balanced: ATAC mean=0.98, CHIP mean=mean(0.40,0.42,0.44,0.46)=0.43,
+  # Balanced: ATAC mean=0.98, CHIP_TF mean=mean(0.40,0.42,0.44,0.46)=0.43,
   #           CAGE mean=0.80 -> balanced mean = mean(0.98, 0.43, 0.80) = 0.7367
-  row_a_naive <- tbl_naive[tbl_naive$variant_id == "chrX:100:A>T", ]
-  row_a_balanced <- tbl_balanced[tbl_balanced$variant_id == "chrX:100:A>T", ]
+  row_a_naive <- tbl_naive[tbl_naive$variant_id == variants[1], ]
+  row_a_balanced <- tbl_balanced[tbl_balanced$variant_id == variants[1], ]
 
   expect_equal(row_a_naive$mean_score,
                mean(c(0.98, 0.40, 0.42, 0.44, 0.46, 0.80)),
@@ -285,6 +281,7 @@ test_that("balance_by equalizes sparse vs dense modalities for mean_score", {
 })
 
 test_that("balance_by does NOT affect max_abs_score", {
+  variants <- av_real("variant_id")
   obj <- .create_summarize_mock()
 
   res_naive <- av_summarize(obj, group_by = "variant_id")
@@ -296,12 +293,13 @@ test_that("balance_by does NOT affect max_abs_score", {
 
   # max must be identical regardless of balance_by
   expect_equal(
-    tbl_n$max_abs_score[tbl_n$variant_id == "chrX:100:A>T"],
-    tbl_b$max_abs_score[tbl_b$variant_id == "chrX:100:A>T"]
+    tbl_n$max_abs_score[tbl_n$variant_id == variants[1]],
+    tbl_b$max_abs_score[tbl_b$variant_id == variants[1]]
   )
 })
 
 test_that("balance_by does NOT affect n_sig_tracks", {
+  variants <- av_real("variant_id")
   obj <- .create_summarize_mock()
 
   res_naive <- av_summarize(obj, group_by = "variant_id", q_threshold = 0.90)
@@ -313,12 +311,13 @@ test_that("balance_by does NOT affect n_sig_tracks", {
 
   # n_sig_tracks must be identical (raw count, not balanced)
   expect_equal(
-    tbl_n$n_sig_tracks[tbl_n$variant_id == "chrX:200:G>C"],
-    tbl_b$n_sig_tracks[tbl_b$variant_id == "chrX:200:G>C"]
+    tbl_n$n_sig_tracks[tbl_n$variant_id == variants[2]],
+    tbl_b$n_sig_tracks[tbl_b$variant_id == variants[2]]
   )
 })
 
 test_that("balance_by does NOT affect lead_category", {
+  variants <- av_real("variant_id")
   obj <- .create_summarize_mock()
 
   res_balanced <- av_summarize(obj, group_by = "variant_id",
@@ -327,24 +326,20 @@ test_that("balance_by does NOT affect lead_category", {
 
   # lead_category should still reflect the single max track, not balanced
   expect_equal(
-    tbl$lead_category[tbl$variant_id == "chrX:100:A>T"],
+    tbl$lead_category[tbl$variant_id == variants[1]],
     "ATAC"
   )
 })
 
-# ===========================================================================
-# av_summarize: Edge cases
-# ===========================================================================
+# av_summarize: Edge cases --------------------------------------------------
 
 test_that("av_summarize errors on missing group_by column", {
-  obj <- .create_summarize_mock()
-  expect_error(av_summarize(obj, group_by = "nonexistent"), "not found")
+  expect_error(av_summarize(av_test_obj(), group_by = "nonexistent"), "not found")
 })
 
 test_that("av_summarize errors on missing balance_by column", {
-  obj <- .create_summarize_mock()
   expect_error(
-    av_summarize(obj, group_by = "variant_id", balance_by = "nonexistent"),
+    av_summarize(av_test_obj(), group_by = "variant_id", balance_by = "nonexistent"),
     "not found"
   )
 })
@@ -354,27 +349,28 @@ test_that("av_summarize works with different group_by columns", {
   res <- av_summarize(obj, group_by = "output_type")
   tbl <- res$stats$summary[["output_type"]]
 
-  expect_equal(nrow(tbl), 3)  # ATAC, CHIP, CAGE
+  expect_equal(nrow(tbl), 3)  # ATAC, CHIP_TF, CAGE
   expect_true("output_type" %in% names(tbl))
 })
 
 test_that("av_summarize respects active quantile_score via get_sc()", {
+  variants <- av_real("variant_id")
   obj <- .create_summarize_mock(include_raw = TRUE)
   obj$meta$active_score <- "raw_score"
 
   res <- av_summarize(obj, group_by = "variant_id")
   tbl <- res$stats$summary[["variant_id"]]
 
-  # Variant A raw scores: -3.5, -1.2, -0.8, -1.5, -0.9, 0.3
+  # Variant 1 raw scores: -3.5, -1.2, -0.8, -1.5, -0.9, 0.3
   # max abs = 3.5
-  row_a <- tbl[tbl$variant_id == "chrX:100:A>T", ]
+  row_a <- tbl[tbl$variant_id == variants[1], ]
   expect_equal(row_a$max_abs_score, 3.5)
 })
 
 # Canonical per-variant prioritization recipe (ex av_summarize_regulatory_impact):
 # av_summarize grouped by variant_id, balanced and led by output_type.
 test_that("per-variant recipe summarizes one row per variant with lead_category", {
-  obj <- .create_summarize_mock()
+  obj <- av_test_obj()
   res <- av_summarize(obj, group_by = "variant_id",
                       balance_by = "output_type", lead_by = "output_type")
   tbl <- res$stats$summary[["variant_id"]]

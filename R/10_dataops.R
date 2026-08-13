@@ -47,15 +47,20 @@
 #' \code{av_calc_enrichment()} after subsetting to compute fresh statistics.
 #'
 #' @examples
-#' \dontrun{
-#' # Filter to a specific assay output_type
-#' atac_obj <- av_subset(obj, output_type == "ATAC", .description = "ATAC tracks")
+#' example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
+#'                             package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
 #'
-#' # Chain filters for drill-down
-#' atac_high <- obj |>
-#'   av_subset(output_type == "ATAC", .description = "ATAC") |>
-#'   av_subset(abs(quantile_score) > 0.8, .description = "High scores")
-#' }
+#' atac <- av_subset(obj, output_type == "ATAC", .description = "ATAC tracks")
+#' nrow(atac$data)
+#'
+#' # The score column is metadata, so inject it instead of naming it literally.
+#' sc <- obj$meta$active_score
+#' strong_atac <- av_subset(atac, !!rlang::sym(sc) > 0.9,
+#'                          .description = "quantile > 0.9")
+#' nrow(strong_atac$data)
+#'
+#' av_get_filter_history(strong_atac)
 #'
 #' @importFrom dplyr filter
 #' @importFrom rlang enquos expr_deparse
@@ -135,17 +140,20 @@ av_subset <- function(obj, ..., .description = NULL) {
 #' filtered to the variants belonging to the top \code{n} groups.
 #'
 #' @examples
-#' \dontrun{
-#' # Get top 20 individual entries
-#' top_entries <- av_get_top(obj, n = 20)
+#' example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
+#'                             package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
 #'
-#' # Get entries from the top 10 genes (by max score)
-#' top_gene_entries <- av_get_top(obj, n = 10, group_by = "gene_name")
+#' top_tracks <- av_get_top(obj, n = 20)
+#' top_tracks$data[, c("output_type", "biosample_name", obj$meta$active_score)]
 #'
-#' # Get entries from top 5 genes by hit count
-#' top_hit_genes <- av_get_top(obj, n = 5, group_by = "gene_name",
-#'                             method = "count_hits", threshold = 0.7)
-#' }
+#' top_modalities <- av_get_top(obj, n = 3, group_by = "output_type", method = "max")
+#' unique(top_modalities$data$output_type)
+#'
+#' # Ranking by hit count picks different modalities than the single peak track.
+#' most_hits <- av_get_top(obj, n = 3, group_by = "output_type",
+#'                         method = "count_hits", threshold = 0.9)
+#' unique(most_hits$data$output_type)
 #'
 #' @importFrom dplyr arrange desc slice_head filter
 #' @export
@@ -227,13 +235,17 @@ av_get_top <- function(obj, n = 10, by = NULL, group_by = NULL,
 #'   Returns an empty tibble (0 rows) if no filters have been applied.
 #'
 #' @examples
-#' \dontrun{
-#' filtered_obj <- obj |>
-#'   av_subset(output_type == "ATAC") |>
-#'   av_get_top(n = 10, group_by = "gene_name")
+#' example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
+#'                             package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
 #'
-#' av_get_filter_history(filtered_obj)
-#' }
+#' filtered <- obj |>
+#'   av_subset(output_type == "ATAC", .description = "ATAC tracks") |>
+#'   av_get_top(n = 50)
+#'
+#' av_get_filter_history(filtered)
+#'
+#' av_get_filter_history(obj)
 #'
 #' @importFrom tibble tibble
 #' @importFrom dplyr bind_rows
@@ -264,10 +276,16 @@ av_get_filter_history <- function(obj) {
 #' @return Invisibly returns the object.
 #'
 #' @examples
-#' \dontrun{
-#' filtered_obj |> av_print_breadcrumbs()
-#' # Output: All Data (43952) -> ATAC (12000) -> Top 10 genes (850)
-#' }
+#' example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
+#'                             package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
+#'
+#' av_print_breadcrumbs(obj)
+#'
+#' obj |>
+#'   av_subset(biosample_type == "primary_cell", .description = "primary cells") |>
+#'   av_get_top(n = 100) |>
+#'   av_print_breadcrumbs()
 #'
 #' @export
 av_print_breadcrumbs <- function(obj) {
@@ -313,11 +331,15 @@ av_print_breadcrumbs <- function(obj) {
 #'   }
 #'
 #' @examples
-#' \dontrun{
-#' subsets <- av_as_subsets(obj, "tissue")
-#' names(subsets)
-#' subsets$Brain
-#' }
+#' example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
+#'                             package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
+#'
+#' by_type <- av_as_subsets(obj, "biosample_type")
+#' names(by_type)
+#' vapply(by_type, function(x) nrow(x$data), integer(1))
+#'
+#' by_type$tissue
 #'
 #' @importFrom rlang .data
 #' @importFrom dplyr filter
@@ -368,19 +390,24 @@ av_as_subsets <- function(obj, group_col) {
 #' explicitly defined groups are included in downstream comparisons.
 #'
 #' @examples
-#' \dontrun{
+#' example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
+#'                             package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
+#'
 #' obj <- av_recode_groups(
 #'   obj,
-#'   source_col = "region_type",
-#'   new_col = "region_class",
+#'   source_col = "biosample_type",
+#'   new_col = "sample_class",
 #'   mapping = list(
-#'     Regulatory = c("promoter", "5utr"),
-#'     Background = c("intergenic", "intron")
+#'     Cultured = c("cell_line", "in_vitro_differentiated_cells", "organoid"),
+#'     Primary  = c("primary_cell", "tissue")
 #'   )
 #' )
-#' # Then compare:
-#' obj <- av_compare_groups(obj, group_by = "region_class", compare_by = "gene_name")
-#' }
+#' table(obj$data$sample_class, useNA = "ifany")
+#' obj$meta$group_definitions$sample_class
+#'
+#' obj <- av_compare_target(obj, target_col = "sample_class", target_value = "Primary")
+#' obj$stats$comparisons[["sample_class=Primary"]]$results_tidy
 #'
 #' @importFrom dplyr mutate
 #' @importFrom rlang warn
@@ -476,19 +503,22 @@ av_recode_groups <- function(obj, source_col, new_col, mapping) {
 #' by \code{\link{av_summarize}}.
 #'
 #' @examples
-#' \dontrun{
-#' result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene_name", n = 20)
-#' result$shared
-#' result$unique_per_group
+#' example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
+#'                             package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
 #'
-#' # Use median aggregation for robust ranking
-#' result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene_name",
-#'                               aggregation_method = "median")
+#' # Which biosamples respond to both alternate alleles at this position?
+#' top_shared <- av_get_intersection(obj, group_by = "variant_id",
+#'                                   compare_by = "biosample_name", n = 20)
+#' top_shared$groups
+#' top_shared$shared
+#' lengths(top_shared$unique_per_group)
 #'
-#' # Disable modality balancing for mean aggregation
-#' result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene_name",
-#'                               aggregation_method = "mean", balance_by = NULL)
-#' }
+#' balanced <- av_get_intersection(obj, group_by = "variant_id",
+#'                                 compare_by = "biosample_name", n = 50,
+#'                                 aggregation_method = "mean",
+#'                                 balance_by = "output_type")
+#' balanced$shared
 #'
 #' @importFrom dplyr filter group_by summarise arrange desc slice_head pull mutate
 #' @export
@@ -601,7 +631,7 @@ av_get_intersection <- function(obj, group_by, compare_by, n = 50, abs_score = T
 #'     are tagged (matched via composite key: \code{variant_id} + \code{modality}
 #'     + any shared character/factor columns).
 #'   \item \code{"variants"}: All rows whose \code{variant_id} appears in
-#'     \code{filtered_obj$data} are tagged — including modalities not present
+#'     \code{filtered_obj$data} are tagged, including modalities not present
 #'     in the filtered subset.
 #' }
 #'
@@ -624,11 +654,22 @@ av_get_intersection <- function(obj, group_by, compare_by, n = 50, abs_score = T
 #'   summary) survive and remain valid.
 #'
 #' @examples
-#' \dontrun{
-#' brain_atac <- obj |> av_subset(modality == "ATAC" & score > 0.8)
-#' obj <- av_tag_cohort(obj, brain_atac, "Brain_High_ATAC", scope = "variants")
-#' obj <- av_compare_groups(obj, group_by = "custom_cohort", compare_by = "gene_name")
-#' }
+#' example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
+#'                             package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
+#'
+#' ctcf <- av_subset(obj, output_type == "CHIP_TF", transcription_factor == "CTCF",
+#'                   .description = "CTCF ChIP tracks")
+#'
+#' # scope = "rows" tags only the CTCF tracks; scope = "variants" would tag every
+#' # track of the two alleles, which here is the whole dataset.
+#' obj <- av_tag_cohort(obj, ctcf, "CTCF_sites", scope = "rows")
+#' table(obj$data$custom_cohort)
+#' attr(obj, "cohort_overwrite_count")
+#'
+#' obj <- av_compare_target(obj, target_col = "custom_cohort",
+#'                          target_value = "CTCF_sites")
+#' obj$stats$comparisons[["custom_cohort=CTCF_sites"]]$results_tidy
 #'
 #' @importFrom dplyr semi_join mutate
 #' @export

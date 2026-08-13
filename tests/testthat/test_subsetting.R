@@ -1,32 +1,36 @@
-# Test file for TASK_01_SUBSETTING: Flexible Data Architecture & Subsetting Engine
-# Following TDD principles - tests first
+# Flexible data architecture and subsetting engine.
+#
+# Every category value below comes from the shipped AlphaGenome file via
+# av_real() / av_test_fixture(), so a fixture cannot drift into a vocabulary the
+# parser will never see. Columns invented on purpose (to prove that user columns
+# survive) carry a "user_" prefix and are called out in a comment.
 
 # ==============================================================================
 # PART A: Flexible Data Ingestion Tests
 # ==============================================================================
 
 test_that("av_import_csv preserves ALL columns from input CSV", {
-  # Create a CSV with extra columns beyond the standard mapping
-
-csv_content <- "variant_id,quantile_score,output_type,gene_name,scored_interval,tissue,variant_scorer,custom_col
-v1,0.5,Brain,GENE1,chr1:100-200,Cortex,scorer_A,extra1
-v2,0.8,Heart,GENE2,chr2:300-400,Ventricle,scorer_B,extra2
-v3,0.3,Brain,GENE1,chr1:150-250,Hippocampus,scorer_C,extra3"
+  # Round-trip the real file with one column appended: this proves both that the
+  # 25 AlphaGenome columns survive import and that a column outside the schema
+  # is carried through untouched.
+  raw <- readr::read_csv(av_test_path(), show_col_types = FALSE)
+  raw$user_annotation <- paste0("note_", seq_len(nrow(raw)))
 
   tmp_file <- tempfile(fileext = ".csv")
-  writeLines(csv_content, tmp_file)
+  readr::write_csv(raw, tmp_file)
 
-  obj <- av_import_csv(tmp_file)
+  obj <- av_import_csv(tmp_file, verbose = FALSE)
 
   # Core columns should be mapped correctly
   expect_true("variant_id" %in% names(obj$data))
   expect_true("quantile_score" %in% names(obj$data))
   expect_true("output_type" %in% names(obj$data))
 
-  # ALL additional columns should be preserved
-  expect_true("tissue" %in% names(obj$data))
+  # ALL additional columns should be preserved: two real optional AlphaGenome
+  # fields and the user column that is not part of the schema at all.
+  expect_true("gtex_tissue" %in% names(obj$data))
   expect_true("variant_scorer" %in% names(obj$data))
-  expect_true("custom_col" %in% names(obj$data))
+  expect_true("user_annotation" %in% names(obj$data))
 
   unlink(tmp_file)
 })
@@ -35,7 +39,7 @@ test_that("validator only requires variant_id and quantile_score (output_type is
 {
   # This tests the updated validator behavior
   dat_minimal <- dplyr::tibble(
-    variant_id = c("v1", "v2", "v3"),
+    variant_id = rep(av_real("variant_id"), length.out = 3),
     quantile_score = c(0.5, 0.8, 0.3)
   )
 
@@ -45,7 +49,7 @@ test_that("validator only requires variant_id and quantile_score (output_type is
 
 test_that("validator requires numeric quantile_score column", {
   dat_bad_score <- dplyr::tibble(
-    variant_id = c("v1", "v2"),
+    variant_id = av_real("variant_id"),
     quantile_score = c("high", "low")  # non-numeric
   )
 
@@ -56,10 +60,12 @@ test_that("validator requires numeric quantile_score column", {
 })
 
 test_that("validator rejects missing required columns", {
+  mods <- av_real("output_type", n = 2)  # ATAC, CAGE
+
   # Missing variant_id
   dat_no_id <- dplyr::tibble(
     quantile_score = c(0.5, 0.8),
-    output_type = c("Brain", "Heart")
+    output_type = mods
   )
 
   expect_error(
@@ -69,8 +75,8 @@ test_that("validator rejects missing required columns", {
 
   # Missing quantile_score
   dat_no_score <- dplyr::tibble(
-    variant_id = c("v1", "v2"),
-    output_type = c("Brain", "Heart")
+    variant_id = av_real("variant_id"),
+    output_type = mods
   )
 
   expect_error(
@@ -84,31 +90,36 @@ test_that("validator rejects missing required columns", {
 # ==============================================================================
 
 test_that("av_subset works with custom columns", {
+  mods    <- av_real("output_type", n = 2)     # ATAC, CAGE
+  samples <- av_real("biosample_name", n = 4)  # A172, A375, A549, A673
   dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:20),
+    variant_id = rep(av_real("variant_id"), each = 10),
     quantile_score = c(rep(0.1, 10), rep(0.9, 10)),
-    output_type = c(rep("Brain", 10), rep("Heart", 10)),
-    tissue = c(rep("Cortex", 5), rep("Hippocampus", 5),
-               rep("Ventricle", 5), rep("Atrium", 5)),
-    variant_scorer = rep(c("scorer_A", "scorer_B"), 10)
+    output_type = rep(mods, each = 10),
+    biosample_name = rep(samples, each = 5),
+    # user_cohort is deliberately not an AlphaGenome field: it stands in for the
+    # arbitrary annotation columns users bolt onto their exports.
+    user_cohort = rep(c("cohort_A", "cohort_B"), 10)
   )
   obj <- AlphaVarSet(dat)
 
-  # Filter by custom 'tissue' column
-  cortex_obj <- av_subset(obj, tissue == "Cortex")
-  expect_equal(nrow(cortex_obj$data), 5)
-  expect_true(all(cortex_obj$data$tissue == "Cortex"))
+  # Filter by the optional 'biosample_name' column
+  first_sample <- samples[1]
+  sample_obj <- av_subset(obj, biosample_name == first_sample)
+  expect_equal(nrow(sample_obj$data), 5)
+  expect_true(all(sample_obj$data$biosample_name == first_sample))
 
-  # Filter by custom 'variant_scorer' column
-  scorer_a_obj <- av_subset(obj, variant_scorer == "scorer_A")
-  expect_equal(nrow(scorer_a_obj$data), 10)
+  # Filter by the off-schema 'user_cohort' column
+  cohort_a_obj <- av_subset(obj, user_cohort == "cohort_A")
+  expect_equal(nrow(cohort_a_obj$data), 10)
 })
 
 test_that("av_subset sets $stats to NULL (lazy stats pattern)", {
+  mods <- av_real("output_type", n = 2)
   dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:20),
+    variant_id = rep(av_real("variant_id"), each = 10),
     quantile_score = c(rep(0.1, 10), rep(0.9, 10)),
-    output_type = c(rep("Brain", 10), rep("Heart", 10))
+    output_type = rep(mods, each = 10)
   )
   obj <- AlphaVarSet(dat)
 
@@ -117,21 +128,22 @@ test_that("av_subset sets $stats to NULL (lazy stats pattern)", {
   expect_true(length(obj$stats) > 0)
 
   # After subset, stats MUST be NULL/empty
-  subset_obj <- av_subset(obj, output_type == "Brain")
+  subset_obj <- av_subset(obj, output_type == mods[1])
   expect_equal(length(subset_obj$stats), 0)
   expect_null(subset_obj$stats$comparisons)
 })
 
 test_that("av_subset appends to $meta$filter_history", {
+  mods <- av_real("output_type", n = 2)
   dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:20),
-    quantile_score = runif(20),
-    output_type = rep(c("A", "B"), 10)
+    variant_id = rep(av_real("variant_id"), each = 10),
+    quantile_score = seq(0.05, 0.95, length.out = 20),
+    output_type = rep(mods, 10)
   )
   obj <- AlphaVarSet(dat)
 
   # First filter
-  obj1 <- av_subset(obj, output_type == "A")
+  obj1 <- av_subset(obj, output_type == mods[1])
   expect_equal(length(obj1$meta$filter_history), 1)
 
   # Second filter (chained)
@@ -149,35 +161,37 @@ test_that("av_subset appends to $meta$filter_history", {
 # ==============================================================================
 
 test_that("av_calc_enrichment works with any grouping column", {
+  mods    <- av_real("output_type", n = 3)     # ATAC, CAGE, CHIP_HISTONE
+  samples <- av_real("biosample_name", n = 6)
   dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:60),
+    variant_id = rep(av_real("variant_id"), each = 30),
     quantile_score = c(rep(0.9, 20), rep(0.5, 20), rep(0.1, 20)),
-    output_type = rep(c("Brain", "Heart", "Liver"), each = 20),
-    tissue = rep(c("Cortex", "Hippocampus", "Ventricle",
-                   "Atrium", "Lobe_L", "Lobe_R"), each = 10),
-    variant_scorer = rep(c("AlphaGenome_v1", "AlphaGenome_v2"), 30)
+    output_type = rep(mods, each = 20),
+    biosample_name = rep(samples, each = 10),
+    # off-schema column, kept to prove grouping is not restricted to AlphaGenome fields
+    user_batch = rep(c("batch_1", "batch_2"), 30)
   )
   obj <- AlphaVarSet(dat)
 
   # Group by default (output_type)
-  obj_mod <- av_calc_enrichment(obj, group_by = "output_type")
+  obj_mod <- av_calc_enrichment(obj, group_by = "output_type", threshold = 0.5)
   expect_true("enrichment" %in% names(obj_mod$stats$comparisons))
   expect_equal(nrow(obj_mod$stats$comparisons[["enrichment"]]$fisher_tidy), 3)  # 3 modalities
 
-  # Group by custom column 'tissue'
-  obj_tissue <- av_calc_enrichment(obj, group_by = "tissue")
-  expect_equal(nrow(obj_tissue$stats$comparisons[["enrichment"]]$fisher_tidy), 6)  # 6 tissues
+  # Group by the optional column 'biosample_name'
+  obj_sample <- av_calc_enrichment(obj, group_by = "biosample_name", threshold = 0.5)
+  expect_equal(nrow(obj_sample$stats$comparisons[["enrichment"]]$fisher_tidy), 6)  # 6 biosamples
 
-  # Group by custom column 'variant_scorer'
-  obj_scorer <- av_calc_enrichment(obj, group_by = "variant_scorer")
-  expect_equal(nrow(obj_scorer$stats$comparisons[["enrichment"]]$fisher_tidy), 2)  # 2 scorers
+  # Group by the off-schema column 'user_batch'
+  obj_batch <- av_calc_enrichment(obj, group_by = "user_batch", threshold = 0.5)
+  expect_equal(nrow(obj_batch$stats$comparisons[["enrichment"]]$fisher_tidy), 2)  # 2 batches
 })
 
 test_that("av_calc_enrichment handles small/empty subsets gracefully", {
   dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:10),
+    variant_id = rep(av_real("variant_id"), each = 5),
     quantile_score = rep(0.1, 10),  # All low scores, no hits
-    output_type = rep(c("A", "B"), 5)
+    output_type = rep(av_real("output_type", n = 2), 5)
   )
   obj <- AlphaVarSet(dat)
 
@@ -187,9 +201,9 @@ test_that("av_calc_enrichment handles small/empty subsets gracefully", {
 
 test_that("av_calc_enrichment errors on non-existent grouping column", {
   dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:10),
-    quantile_score = runif(10),
-    output_type = rep("A", 10)
+    variant_id = rep(av_real("variant_id"), each = 5),
+    quantile_score = seq(0.05, 0.95, length.out = 10),
+    output_type = rep(av_real("output_type", n = 1), 10)
   )
   obj <- AlphaVarSet(dat)
 
@@ -204,61 +218,46 @@ test_that("av_calc_enrichment errors on non-existent grouping column", {
 # ==============================================================================
 
 test_that("full workflow: import -> subset -> calc_enrichment", {
-  csv_content <- "variant_id,quantile_score,output_type,gene_name,scored_interval,tissue,variant_scorer
-v1,0.9,Brain,GENE1,chr1:100-200,Cortex,scorer_A
-v2,0.8,Brain,GENE1,chr1:150-250,Cortex,scorer_A
-v3,0.7,Brain,GENE2,chr2:100-200,Hippocampus,scorer_B
-v4,0.6,Heart,GENE3,chr3:100-200,Ventricle,scorer_A
-v5,0.5,Heart,GENE3,chr3:150-250,Ventricle,scorer_B
-v6,0.4,Liver,GENE4,chr4:100-200,Lobe,scorer_A
-v7,0.3,Liver,GENE4,chr4:150-250,Lobe,scorer_B
-v8,0.2,Liver,GENE5,chr5:100-200,Lobe,scorer_A
-v9,0.1,Liver,GENE5,chr5:150-250,Lobe,scorer_B
-v10,0.05,Liver,GENE5,chr5:200-300,Lobe,scorer_A"
+  obj <- av_import_csv(av_test_path(), verbose = FALSE)
 
-  tmp_file <- tempfile(fileext = ".csv")
-  writeLines(csv_content, tmp_file)
-
-  # Import
-  obj <- av_import_csv(tmp_file)
-
-  # Check all columns preserved
-  expect_true("tissue" %in% names(obj$data))
+  # Optional AlphaGenome columns survive import alongside the core three
+  expect_true("gtex_tissue" %in% names(obj$data))
   expect_true("variant_scorer" %in% names(obj$data))
 
-  # Subset by tissue
-  cortex_obj <- obj |>
-    av_subset(tissue == "Cortex", .description = "Cortex tissue")
+  # Subset by biosample_type, the real column that carries the tissue/cell-line
+  # distinction (there is no "tissue" column in the schema)
+  tissue_obj <- obj |>
+    av_subset(biosample_type == "tissue", .description = "tissue biosamples")
 
   # Stats should be empty after subset
-  expect_equal(length(cortex_obj$stats), 0)
+  expect_equal(length(tissue_obj$stats), 0)
 
-  # Now calculate enrichment by gene_name
-  cortex_obj <- av_calc_enrichment(cortex_obj, group_by = "gene_name")
-  expect_true("enrichment" %in% names(cortex_obj$stats$comparisons))
+  # Now calculate enrichment by modality on the subset
+  tissue_obj <- av_calc_enrichment(tissue_obj, group_by = "output_type",
+                                   threshold = 0.95)
+  expect_true("enrichment" %in% names(tissue_obj$stats$comparisons))
 
   # Filter history should be tracked
-  history <- av_get_filter_history(cortex_obj)
+  history <- av_get_filter_history(tissue_obj)
   expect_equal(nrow(history), 1)
-  expect_equal(history$description[1], "Cortex tissue")
-
-  unlink(tmp_file)
+  expect_equal(history$description[1], "tissue biosamples")
 })
 
-test_that("workflow: user can drill down by tissue then by gene_name", {
-  dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:100),
-    quantile_score = runif(100, 0, 1),
-    output_type = rep(c("Brain", "Heart"), 50),
-    tissue = rep(c("Cortex", "Hippocampus", "Ventricle", "Atrium"), 25),
-    gene_name = rep(paste0("GENE", 1:10), 10)
-  )
-  obj <- AlphaVarSet(dat)
+test_that("workflow: user can drill down by biosample then by gene_name", {
+  obj <- av_test_obj()
+  top_sample <- names(sort(table(av_test_data()$biosample_name),
+                           decreasing = TRUE))[1]  # HepG2, the densest biosample
 
-  # User workflow: subset by tissue, then calc enrichment by gene_name
-  result <- obj |>
-    av_subset(tissue == "Cortex") |>
-    av_calc_enrichment(group_by = "gene_name")
+  # Most tracks are not gene-linked, so grouping by gene_name must announce the
+  # NA rows it drops rather than silently shrinking the table.
+  result <- NULL
+  expect_warning(
+    result <- obj |>
+      av_subset(biosample_name == top_sample,
+                .description = paste("biosample", top_sample)) |>
+      av_calc_enrichment(group_by = "gene_name", threshold = 0.95),
+    "Dropped"
+  )
 
   # Should have enrichment stats
   expect_true("enrichment" %in% names(result$stats$comparisons))
@@ -268,5 +267,5 @@ test_that("workflow: user can drill down by tissue then by gene_name", {
 
   # Breadcrumbs should work
   output <- capture.output(av_print_breadcrumbs(result))
-  expect_true(grepl("Cortex", output))
+  expect_true(grepl(top_sample, output))
 })

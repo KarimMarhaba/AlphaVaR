@@ -1,11 +1,11 @@
+# Visualization tests run on the shipped AlphaGenome example (av_test_obj()), so
+# the vocabulary under test is the one the parser actually sees: 11 real
+# output_type modalities, ENCODE biosample terms, no invented "tissue" column.
+# Where an assertion depends on exact counts, av_test_fixture() keeps the numbers
+# hand-set while still drawing every category value from the real file.
+
 test_that("Visualization functions return ggplots", {
-  # Mock Data
-  dat <- dplyr::tibble(
-    variant_id = 1:20,
-    quantile_score = runif(20),
-    output_type = rep(c("A", "B"), 10)
-  )
-  obj <- AlphaVarSet(dat)
+  obj <- av_test_obj()
 
   # Test Ridge (without stats)
   p1 <- av_plot_distribution(obj, style = "ridges")
@@ -21,22 +21,20 @@ test_that("Visualization functions return ggplots", {
 })
 
 test_that("av_plot_distribution (ecdf) supports group_by parameter", {
-  dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:30),
-    quantile_score = runif(30, -1, 1),
-    output_type = rep(c("ATAC", "DNase", "H3K27ac"), 10),
-    gene_name = rep(c("NPAS3", "FOXP2", "SHANK3"), each = 10)
-  )
-  obj <- AlphaVarSet(dat)
+  obj <- av_test_obj()
 
   # Default grouping by output_type
   p1 <- av_plot_distribution(obj, style = "ecdf")
   expect_true(inherits(p1, "ggplot"))
 
-  # Group by gene_name
-  p2 <- av_plot_distribution(obj, style = "ecdf", group_by = "gene_name")
+  # Group by biosample_type. The four tracks without a biosample annotation are
+  # dropped, and the drop must be announced rather than silent.
+  expect_warning(
+    p2 <- av_plot_distribution(obj, style = "ecdf", group_by = "biosample_type"),
+    "Dropped 4 of 2676"
+  )
   expect_true(inherits(p2, "ggplot"))
-  expect_true(grepl("gene_name", p2$labels$subtitle))
+  expect_true(grepl("biosample_type", p2$labels$subtitle))
 
   # Invalid column should error
 
@@ -44,45 +42,42 @@ test_that("av_plot_distribution (ecdf) supports group_by parameter", {
 })
 
 test_that("av_plot_distribution (ecdf) supports filter_groups parameter", {
-  dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:30),
-    quantile_score = runif(30, -1, 1),
-    output_type = rep(c("ATAC", "DNase", "H3K27ac"), 10),
-    gene_name = rep(c("NPAS3", "FOXP2", "SHANK3"), each = 10)
-  )
-  obj <- AlphaVarSet(dat)
+  obj <- av_test_obj()
 
   # Filter to specific groups
-  p <- av_plot_distribution(obj, style = "ecdf", group_by = "gene_name", filter_groups = c("NPAS3", "FOXP2"))
+  p <- av_plot_distribution(obj, style = "ecdf", group_by = "biosample_type",
+                            filter_groups = c("cell_line", "tissue"))
   expect_true(inherits(p, "ggplot"))
 
   # Check that only filtered groups are in the plot data
   plot_data <- ggplot2::ggplot_build(p)$data[[1]]
-  # Should have 2 groups (NPAS3, FOXP2)
+  # Should have 2 groups (cell_line, tissue)
   expect_equal(length(unique(plot_data$colour)), 2)
 
-  # Empty filter should warn
+  # Empty filter should warn, both about the unknown value and the empty result
   expect_warning(
-    av_plot_distribution(obj, style = "ecdf", group_by = "gene_name", filter_groups = c("NONEXISTENT")),
-    "ignoring unknown"
+    expect_warning(
+      av_plot_distribution(obj, style = "ecdf", group_by = "biosample_type",
+                           filter_groups = c("NONEXISTENT")),
+      "ignoring unknown"
+    ),
+    "No data remaining"
   )
 })
 
 test_that("av_plot_distribution (ridges) supports group_by and filter_groups", {
-  dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:40),
-    quantile_score = runif(40, -1, 1),
-    output_type = rep(c("ATAC", "DNase"), 20),
-    tissue = rep(c("Brain", "Liver", "Heart", "Kidney"), each = 10)
-  )
-  obj <- AlphaVarSet(dat)
+  obj <- av_test_obj()
 
-  # Group by tissue
-  p1 <- av_plot_distribution(obj, style = "ridges", group_by = "tissue")
+  # Group by biosample_type (the real column; AlphaGenome emits no "tissue" field)
+  expect_warning(
+    p1 <- av_plot_distribution(obj, style = "ridges", group_by = "biosample_type"),
+    "Dropped 4 of 2676"
+  )
   expect_true(inherits(p1, "ggplot"))
 
-  # Filter to specific tissues
-  p2 <- av_plot_distribution(obj, style = "ridges", group_by = "tissue", filter_groups = c("Brain", "Liver"))
+  # Filter to specific biosample types
+  p2 <- av_plot_distribution(obj, style = "ridges", group_by = "biosample_type",
+                             filter_groups = c("cell_line", "primary_cell"))
   expect_true(inherits(p2, "ggplot"))
 
   # Invalid column should error
@@ -90,30 +85,24 @@ test_that("av_plot_distribution (ridges) supports group_by and filter_groups", {
 })
 
 test_that("av_plot_distribution (boxplots) supports group_by and filter_groups", {
-  dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:30),
-    quantile_score = runif(30, -1, 1),
-    output_type = rep(c("A", "B", "C"), 10),
-    category = rep(c("X", "Y", "Z"), each = 10)
-  )
-  obj <- AlphaVarSet(dat)
+  obj <- av_test_obj()
+  # user_cohort is deliberately not an AlphaGenome field: it proves the plot
+  # groups by columns the user attaches, not only by the shipped schema.
+  obj$data$user_cohort <- rep(c("cohort_A", "cohort_B", "cohort_C"),
+                              length.out = nrow(obj$data))
 
-  # Group by category
-  p1 <- av_plot_distribution(obj, style = "boxplots", group_by = "category")
+  # Group by the user column
+  p1 <- av_plot_distribution(obj, style = "boxplots", group_by = "user_cohort")
   expect_true(inherits(p1, "ggplot"))
 
   # Filter groups
-  p2 <- av_plot_distribution(obj, style = "boxplots", group_by = "category", filter_groups = c("X", "Y"))
+  p2 <- av_plot_distribution(obj, style = "boxplots", group_by = "user_cohort",
+                             filter_groups = c("cohort_A", "cohort_B"))
   expect_true(inherits(p2, "ggplot"))
 })
 
 test_that("av_plot_distribution (boxplots) supports orientation parameter", {
-  dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:30),
-    quantile_score = runif(30, -1, 1),
-    output_type = rep(c("A", "B", "C"), 10)
-  )
-  obj <- AlphaVarSet(dat)
+  obj <- av_test_obj()
 
   # Default = horizontal (backwards compatible with existing coord_flip)
   p_h <- av_plot_distribution(obj, style = "boxplots", orientation = "horizontal")
@@ -128,12 +117,7 @@ test_that("av_plot_distribution (boxplots) supports orientation parameter", {
 })
 
 test_that("av_plot_distribution (boxplots) supports add_jitter parameter", {
-  dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:30),
-    quantile_score = runif(30, -1, 1),
-    output_type = rep(c("A", "B", "C"), 10)
-  )
-  obj <- AlphaVarSet(dat)
+  obj <- av_test_obj()
 
   # With jitter (default FALSE for backwards compat)
   p_jitter <- av_plot_distribution(obj, style = "boxplots", add_jitter = TRUE)
@@ -153,12 +137,7 @@ test_that("av_plot_distribution (boxplots) supports add_jitter parameter", {
 })
 
 test_that("av_plot_distribution (boxplots) backwards compatible with old signature", {
-  dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:20),
-    quantile_score = runif(20, 0, 1),
-    output_type = rep(c("A", "B"), 10)
-  )
-  obj <- AlphaVarSet(dat)
+  obj <- av_test_obj()
 
   # Old-style call (no orientation, no jitter) still works
 
@@ -171,33 +150,29 @@ test_that("av_plot_distribution (boxplots) backwards compatible with old signatu
 })
 
 test_that("av_plot_distribution (directionality) supports filter_groups", {
-  dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:40),
-    quantile_score = runif(40, -1, 1),
-    output_type = rep(c("A", "B", "C", "D"), 10)
-  )
-  obj <- AlphaVarSet(dat)
+  obj <- av_test_obj()
 
   # Default
   p1 <- av_plot_distribution(obj, style = "directionality")
   expect_true(inherits(p1, "ggplot"))
 
   # Filter to specific modalities
-  p2 <- av_plot_distribution(obj, style = "directionality", group_by = "output_type", filter_groups = c("A", "B"))
+  p2 <- av_plot_distribution(obj, style = "directionality", group_by = "output_type",
+                             filter_groups = c("ATAC", "CHIP_TF"))
   expect_true(inherits(p2, "ggplot"))
 
-  # Empty filter should warn
+  # Empty filter should warn, both about the unknown value and the empty result
   expect_warning(
-    av_plot_distribution(obj, style = "directionality", filter_groups = c("NONEXISTENT")),
-    "ignoring unknown"
+    expect_warning(
+      av_plot_distribution(obj, style = "directionality", filter_groups = c("NONEXISTENT")),
+      "ignoring unknown"
+    ),
+    "No data remaining"
   )
 })
 
 test_that("Volcano plot handles missing stats", {
-  dat <- dplyr::tibble(
-    variant_id = 1:10, quantile_score = 0.5, output_type = "A"
-  )
-  obj <- AlphaVarSet(dat)
+  obj <- av_test_obj()
 
   # Must fail because av_calc_enrichment wasn't run
   expect_error(av_plot_enrichment(obj, style = "volcano"), "Please run av_calc_enrichment")
@@ -209,12 +184,7 @@ test_that("Volcano plot handles missing stats", {
 })
 
 test_that("Volcano plot includes hover text for plotly", {
-  dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:100),
-    quantile_score = c(runif(50, 0.8, 1), runif(50, -1, -0.8)),
-    output_type = rep(c("ATAC", "DNase"), 50)
-  )
-  obj <- AlphaVarSet(dat)
+  obj <- av_test_obj()
   obj <- av_calc_enrichment(obj, group_by = "output_type", threshold = 0.5)
 
   p <- av_plot_enrichment(obj, style = "volcano")
@@ -231,13 +201,18 @@ test_that("Volcano plot includes hover text for plotly", {
 })
 
 test_that("Volcano color logic uses p_adj only, not |log2OR| > 1", {
-  # Create data where log2OR is between 0 and 1 but p_adj is significant
-  dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:200),
-    quantile_score = c(runif(100, 0.6, 0.7), runif(100, 0, 0.1)),
-    output_type = rep(c("High", "Low"), each = 100)
+  # Hit counts are hand-picked so log2OR really does land inside (0, 1) while the
+  # Fisher test stays significant, the situation the colour rule must survive.
+  # Per modality across both variants: CHIP_TF 240/400 hits, CHIP_HISTONE 190/400.
+  # log2OR(CHIP_TF) = log2((240 * 210) / (160 * 190)) = log2(50400 / 30400) = 0.7294.
+  obj <- av_test_fixture(
+    modalities  = c("CHIP_TF", "CHIP_HISTONE"),
+    n_per_group = 200L,
+    # Grid order is rep_id, then modality, then variant, so this 400-value block
+    # is the per-variant pattern and recycles unchanged onto the second variant.
+    scores      = c(rep(0.9, 120), rep(0.1, 80),
+                    rep(0.9, 95), rep(0.1, 105))
   )
-  obj <- AlphaVarSet(dat)
   obj <- av_calc_enrichment(obj, group_by = "output_type", threshold = 0.5)
 
   p <- av_plot_enrichment(obj, style = "volcano")
@@ -245,18 +220,14 @@ test_that("Volcano color logic uses p_adj only, not |log2OR| > 1", {
   # Significant points with positive log2OR should be "Enriched" even if |log2OR| < 1
   plot_data <- p$data
   sig_positive <- plot_data[plot_data$p_adj < 0.05 & plot_data$log2OR > 0, ]
-  if (nrow(sig_positive) > 0) {
-    expect_true(all(sig_positive$class == "Enriched"))
-  }
+  expect_equal(nrow(sig_positive), 1L)
+  expect_equal(sig_positive$log2OR, log2(50400 / 30400), tolerance = 1e-6)
+  expect_true(all(abs(sig_positive$log2OR) < 1))
+  expect_true(all(sig_positive$class == "Enriched"))
 })
 
 test_that("Volcano title includes quantile_score mode and threshold", {
-  dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:50),
-    quantile_score = runif(50),
-    output_type = rep(c("A", "B"), 25)
-  )
-  obj <- AlphaVarSet(dat)
+  obj <- av_test_obj()
   obj <- av_calc_enrichment(obj, threshold = 0.6)
 
   p <- av_plot_enrichment(obj, style = "volcano")
@@ -270,20 +241,12 @@ test_that("Volcano title includes quantile_score mode and threshold", {
 # ===========================================================================
 
 test_that("av_plot_enrichment (bar) handles missing stats", {
-  dat <- dplyr::tibble(
-    variant_id = 1:10, quantile_score = 0.5, output_type = "A"
-  )
-  obj <- AlphaVarSet(dat)
+  obj <- av_test_obj()
   expect_error(av_plot_enrichment(obj, style = "bar"), "Please run av_calc_enrichment")
 })
 
 test_that("av_plot_enrichment (bar) returns a ggplot", {
-  dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:100),
-    quantile_score = c(runif(50, 0.8, 1), runif(50, -1, -0.8)),
-    output_type = rep(c("ATAC", "DNase"), 50)
-  )
-  obj <- AlphaVarSet(dat)
+  obj <- av_test_obj()
   obj <- av_calc_enrichment(obj, group_by = "output_type", threshold = 0.5)
 
   p <- av_plot_enrichment(obj, style = "bar")
@@ -298,29 +261,24 @@ test_that("av_plot_enrichment (bar) returns a ggplot", {
 })
 
 test_that("av_plot_enrichment (bar) respects top_n", {
-  dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:500),
-    quantile_score = runif(500, -1, 1),
-    output_type = sample(LETTERS[1:15], 500, replace = TRUE)
+  obj <- av_test_obj()
+  # biosample_name carries 620 non-missing elements, far past both cutoffs, so
+  # truncation is actually exercised instead of being masked by a short list.
+  expect_warning(
+    obj <- av_calc_enrichment(obj, group_by = "biosample_name", threshold = 0.3),
+    "Dropped 4 of 2676"
   )
-  obj <- AlphaVarSet(dat)
-  obj <- av_calc_enrichment(obj, group_by = "output_type", threshold = 0.3)
 
   p_5 <- av_plot_enrichment(obj, style = "bar", top_n = 5)
   p_all <- av_plot_enrichment(obj, style = "bar", top_n = 20)
 
-  # The top_n = 5 plot should have at most 5 groups
-  expect_true(nrow(p_5$data) <= 5)
-  expect_true(nrow(p_all$data) <= 20)
+  # The top_n = 5 plot should have exactly 5 groups
+  expect_equal(nrow(p_5$data), 5L)
+  expect_equal(nrow(p_all$data), 20L)
 })
 
 test_that("av_plot_enrichment (bar) title includes quantile_score mode and threshold", {
-  dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:50),
-    quantile_score = runif(50),
-    output_type = rep(c("A", "B"), 25)
-  )
-  obj <- AlphaVarSet(dat)
+  obj <- av_test_obj()
   obj <- av_calc_enrichment(obj, threshold = 0.7)
 
   p <- av_plot_enrichment(obj, style = "bar")
@@ -354,12 +312,7 @@ test_that("av_theme_alpha respects custom base_size", {
 })
 
 test_that("av_plot_distribution (ecdf) basic functionality", {
-  dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:30),
-    quantile_score = runif(30, 0.01, 1),
-    output_type = rep(c("A", "B", "C"), 10)
-  )
-  obj <- AlphaVarSet(dat)
+  obj <- av_test_obj()
 
   # Default call
   p1 <- av_plot_distribution(obj, style = "ecdf")
@@ -367,17 +320,12 @@ test_that("av_plot_distribution (ecdf) basic functionality", {
 
   # With filter_groups
   p2 <- av_plot_distribution(obj, style = "ecdf", abs_score = TRUE, group_by = "output_type",
-                     filter_groups = c("A", "B"))
+                     filter_groups = c("ATAC", "DNASE"))
   expect_true(inherits(p2, "ggplot"))
 })
 
 test_that("av_plot_distribution (ecdf) uses step geom without text aesthetic", {
-  dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:30),
-    quantile_score = runif(30, -1, 1),
-    output_type = rep(c("ATAC", "DNase", "H3K27ac"), 10)
-  )
-  obj <- AlphaVarSet(dat)
+  obj <- av_test_obj()
 
   p <- av_plot_distribution(obj, style = "ecdf")
 
@@ -391,12 +339,7 @@ test_that("av_plot_distribution (ecdf) uses step geom without text aesthetic", {
 
 test_that("all av_plot_* functions use av_theme_alpha", {
   # Verify theme consistency across all main plot functions
-  dat <- dplyr::tibble(
-    variant_id = paste0("v", 1:20),
-    quantile_score = runif(20, -1, 1),
-    output_type = rep(c("A", "B"), 10)
-  )
-  obj <- AlphaVarSet(dat)
+  obj <- av_test_obj()
 
   plots <- list(
     ridges = av_plot_distribution(obj, style = "ridges"),

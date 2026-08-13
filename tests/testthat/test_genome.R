@@ -49,22 +49,24 @@ test_that("Locus plot generation works", {
 test_that("Locus plot catches missing gene_name column", {
   # Mock data WITHOUT gene_name column
   dat <- dplyr::tibble(
-    variant_id = "chr1:1000:A>T",
+    variant_id = av_real("variant_id", n = 1),
     quantile_score = 0.5,
-    output_type = "A"
+    output_type = av_real("output_type", n = 1)
   )
   obj <- AlphaVarSet(dat)
-  
-  expect_error(av_plot_locus(obj, "G"), "No 'gene_name' column found")
+
+  expect_error(av_plot_locus(obj, av_real("gene_name", n = 1)),
+               "No 'gene_name' column found")
 })
 
 test_that("Locus plot catches unparseable variant_id", {
   # Mock data with old rsID format (not parseable)
   dat <- dplyr::tibble(
+    # rsIDs are the point here: they are deliberately not in chr:pos:ref>alt form.
     variant_id = c("rs123", "rs456"),
     quantile_score = c(0.8, 0.5),
-    output_type = c("A", "A"),
-    gene_name = c("G", "G")
+    output_type = rep(av_real("output_type", n = 1), 2),
+    gene_name = rep(av_real("gene_name", n = 1), 2)
   )
   obj <- AlphaVarSet(dat)
 
@@ -72,7 +74,8 @@ test_that("Locus plot catches unparseable variant_id", {
   # stops with the message below. Assert both: the warning is part of the
   # contract, the error is the user-facing failure mode.
   expect_warning(
-    expect_error(av_plot_locus(obj, "G"), "Could not parse variant positions"),
+    expect_error(av_plot_locus(obj, av_real("gene_name", n = 1)),
+                 "Could not parse variant positions"),
     "could not be parsed"
   )
 })

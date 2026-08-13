@@ -2,7 +2,8 @@ Package: AlphaVaR
 Title: Analysis and Visualization of AlphaGenome Variant Effect Scores
 Version: 0.0.0.9000
 Authors@R: 
-    person("Karim", "Marhaba", , "ka.marhaba@gmx.de", role = c("aut", "cre"))
+    person("Karim", "Marhaba", , "ka.marhaba@gmx.de", role = c("aut", "cre"),
+           comment = c(ORCID = "0009-0006-3451-6752"))
 Description: Transforms raw CSV outputs from AlphaGenome into biological insights. 
     Includes annotation, statistical enrichment calculation, quality control, 
     and report generation.
@@ -65,6 +66,7 @@ Remotes:
     bioc::rtracklayer,
     bioc::GenomeInfoDb
 VignetteBuilder: knitr
-URL: https://github.com/KarimMarhaba/AlphaVaR
+URL: https://github.com/KarimMarhaba/AlphaVaR,
+    https://karimmarhaba.github.io/AlphaVaR/
 BugReports: https://github.com/KarimMarhaba/AlphaVaR/issues
 biocViews: Software

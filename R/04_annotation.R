@@ -51,11 +51,25 @@
 #' @importFrom rlang .data
 #'
 #' @examples
-#' \dontrun{
-#' obj <- av_import_csv("variant_scores.csv")
-#' obj <- av_annotate_genes(obj, txdb_package = "TxDb.Hsapiens.UCSC.hg38.knownGene")
-#' table(obj$data$region_type)
-#' head(obj$data[, c("nearest_gene", "gene_symbol", "dist_to_tss", "region_type")])
+#' example_file <- system.file(
+#'   "extdata", "bcl11a_rs1427407_example.csv",
+#'   package = "AlphaVaR"
+#' )
+#' obj <- av_import_csv(example_file)
+#'
+#' # TxDb.Hsapiens.UCSC.hg38.knownGene is a ~1 GB Suggests package.
+#' if (requireNamespace("TxDb.Hsapiens.UCSC.hg38.knownGene", quietly = TRUE)) {
+#'   obj <- av_annotate_genes(
+#'     obj,
+#'     txdb_package = "TxDb.Hsapiens.UCSC.hg38.knownGene"
+#'   )
+#'
+#'   print(table(obj$data$region_type))
+#'
+#'   # One annotation row per variant, repeated across all its tracks.
+#'   print(unique(
+#'     obj$data[, c("variant_id", "gene_symbol", "dist_to_tss", "region_type")]
+#'   ))
 #' }
 av_annotate_genes <- function(obj, txdb_package = "TxDb.Hsapiens.UCSC.hg38.knownGene",
                               promoter_upstream = 2000, promoter_downstream = 200) {
@@ -209,6 +223,28 @@ av_annotate_genes <- function(obj, txdb_package = "TxDb.Hsapiens.UCSC.hg38.known
 #' @importFrom GenomicRanges findOverlaps GRanges
 #' @importFrom S4Vectors queryHits
 #' @importFrom methods is
+#'
+#' @examples
+#' example_file <- system.file(
+#'   "extdata", "bcl11a_rs1427407_example.csv",
+#'   package = "AlphaVaR"
+#' )
+#' obj <- av_import_csv(example_file)
+#'
+#' # Two windows on chr2; only the first covers the BCL11A intronic variant.
+#' regions <- GenomicRanges::GRanges(
+#'   seqnames = "chr2",
+#'   ranges = IRanges::IRanges(
+#'     start = c(60490000, 60600000),
+#'     end   = c(60491500, 60601500)
+#'   )
+#' )
+#'
+#' obj <- av_annotate_regions(obj, regions, label = "in_enhancer")
+#' print(table(obj$data$in_enhancer))
+#'
+#' # The label is registered so downstream plots can discover the column.
+#' print(obj$meta$custom_regions)
 av_annotate_regions <- function(obj, regions, label = "in_region") {
 
   if (!inherits(obj, "AlphaVarSet")) stop("Input must be an AlphaVarSet object.")

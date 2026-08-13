@@ -1,25 +1,20 @@
 # Tests for the consolidated av_plot_distribution dispatcher.
-
-make_dist_obj <- function(with_raw = FALSE, n = 30L) {
-  dat <- dplyr::tibble(
-    variant_id     = paste0("v", seq_len(n)),
-    quantile_score = stats::runif(n, -1, 1),
-    output_type    = rep(c("ATAC", "DNase", "H3K27ac"), length.out = n)
-  )
-  if (with_raw) dat$raw_score <- dat$quantile_score * 2
-  AlphaVarSet(dat)
-}
+#
+# The fixture is the shipped AlphaGenome example: 2,676 tracks across the 11 real
+# output_type modalities, with both score columns present and no missing values.
+# Scores are only edited where a test needs a value the real file does not
+# contain, and the edit is a fixed row index rather than a random draw.
 
 test_that("av_plot_distribution returns a ggplot for every group-based style", {
-  obj <- make_dist_obj()
+  obj <- av_test_obj()
   for (st in c("density", "ecdf", "directionality", "ridges", "boxplots")) {
-    p <- suppressWarnings(av_plot_distribution(obj, style = st))
+    p <- av_plot_distribution(obj, style = st)
     expect_s3_class(p, "ggplot")
   }
 })
 
 test_that("av_plot_distribution dispatches the expected geom per style", {
-  obj <- make_dist_obj()
+  obj <- av_test_obj()
   expect_true(inherits(av_plot_distribution(obj, style = "density")$layers[[1]]$geom,
                        "GeomDensity"))
   expect_true(inherits(av_plot_distribution(obj, style = "boxplots")$layers[[1]]$geom,
@@ -30,52 +25,46 @@ test_that("av_plot_distribution dispatches the expected geom per style", {
 })
 
 test_that("av_plot_distribution calibration requires raw_score", {
-  obj <- make_dist_obj(with_raw = FALSE)
+  obj <- av_test_obj()
+  obj$data$raw_score <- NULL
   expect_error(av_plot_distribution(obj, style = "calibration"),
                "requires both 'raw_score'")
 })
 
 test_that("av_plot_distribution calibration clips and annotates outliers", {
-  dat <- dplyr::tibble(
-    variant_id     = paste0("v", 1:100),
-    quantile_score = stats::runif(100, -1, 1),
-    raw_score      = c(stats::rnorm(98, 0, 0.1), 100, -100),
-    output_type    = rep(c("ATAC", "DNase"), 50)
-  )
-  obj <- AlphaVarSet(dat)
+  # The real raw_score spans [-0.16, 10198], so the default 0.5/99.5 percentile
+  # clip already leaves 28 of 2,676 tracks outside the axis: 1% of the rows, no
+  # synthetic outlier injection needed.
+  obj <- av_test_obj()
   p <- av_plot_distribution(obj, style = "calibration", outlier_handling = "clip")
   expect_s3_class(p, "ggplot")
-  expect_true(grepl("beyond axis", p$labels$caption))
+  expect_match(p$labels$caption, "^28 plotted track\\(s\\) beyond axis")
   expect_true(inherits(p$coordinates, "CoordCartesian"))
 })
 
 test_that("av_plot_distribution calibration supports pseudolog", {
-  obj <- make_dist_obj(with_raw = TRUE, n = 40L)
-  p <- av_plot_distribution(obj, style = "calibration", outlier_handling = "pseudolog")
+  p <- av_plot_distribution(av_test_obj(), style = "calibration",
+                            outlier_handling = "pseudolog")
   expect_s3_class(p, "ggplot")
   expect_true(grepl("pseudo-log", p$labels$caption))
 })
 
 test_that("av_plot_distribution calibration warns on NA score rows dropped", {
-  dat <- dplyr::tibble(
-    variant_id     = paste0("v", 1:30),
-    quantile_score = c(NA, NA, stats::runif(28, -1, 1)),
-    raw_score      = c(stats::rnorm(28, 0, 0.2), NA, NA),
-    output_type    = rep(c("ATAC", "DNase"), 15)
-  )
-  obj <- AlphaVarSet(dat)
+  # The shipped file has no missing scores, so the NA guard needs cells blanked
+  # explicitly. Four distinct rows, two per score column.
+  obj <- av_test_obj()
+  obj$data$quantile_score[1:2] <- NA_real_
+  obj$data$raw_score[3:4] <- NA_real_
   expect_warning(av_plot_distribution(obj, style = "calibration"),
-                 "Dropped .* rows with NA")
+                 "Dropped 4 of 2676 rows with NA")
 })
 
 test_that("av_plot_distribution exposes max_points for calibration sampling", {
-  obj <- make_dist_obj(with_raw = TRUE, n = 40L)
-  p <- av_plot_distribution(obj, style = "calibration", max_points = 10L)
+  p <- av_plot_distribution(av_test_obj(), style = "calibration", max_points = 10L)
   expect_s3_class(p, "ggplot")
-  expect_true(grepl("Showing 10 of 40", p$labels$caption))
+  expect_true(grepl("Showing 10 of 2,676 rows", p$labels$caption))
 })
 
 test_that("av_plot_distribution rejects an unknown style", {
-  obj <- make_dist_obj()
-  expect_error(av_plot_distribution(obj, style = "bogus"))
+  expect_error(av_plot_distribution(av_test_obj(), style = "bogus"))
 })

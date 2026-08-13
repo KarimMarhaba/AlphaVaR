@@ -126,10 +126,20 @@ print.AlphaVarSet <- function(x, ...) {
 #' @return The modified \code{AlphaVarSet} with updated \code{meta$active_score}.
 #' @export
 #' @examples
-#' \dontrun{
-#' obj <- av_import_csv("variant_scores.csv")
+#' example_file <- system.file(
+#'   "extdata", "bcl11a_rs1427407_example.csv",
+#'   package = "AlphaVaR"
+#' )
+#' obj <- av_import_csv(example_file)
+#' obj$meta$active_score
+#'
+#' obj <- av_calc_enrichment(obj, group_by = "output_type")
+#' names(obj$stats)
+#'
+#' # The switch invalidates every cached result computed on the old column.
 #' obj <- av_set_active_score(obj, "raw")
-#' }
+#' obj$meta$active_score
+#' length(obj$stats)
 av_set_active_score <- function(obj, score_type = c("quantile", "raw")) {
   validate_AlphaVarSet(obj)
   score_type <- match.arg(score_type)
@@ -167,10 +177,17 @@ av_set_active_score <- function(obj, score_type = c("quantile", "raw")) {
 #' @return A numeric vector of length \code{nrow(obj$data)}.
 #' @export
 #' @examples
-#' \dontrun{
-#' obj <- av_import_csv("variant_scores.csv")
-#' head(av_get_scores(obj))
-#' }
+#' example_file <- system.file(
+#'   "extdata", "bcl11a_rs1427407_example.csv",
+#'   package = "AlphaVaR"
+#' )
+#' obj <- av_import_csv(example_file)
+#' summary(av_get_scores(obj))
+#'
+#' # quantile_score is a bounded rarity measure, raw_score an unbounded
+#' # directional effect, so the same call returns a different scale per mode.
+#' obj_raw <- av_set_active_score(obj, "raw")
+#' summary(av_get_scores(obj_raw))
 av_get_scores <- function(obj) {
   validate_AlphaVarSet(obj)
   obj$data[[get_sc(obj)]]

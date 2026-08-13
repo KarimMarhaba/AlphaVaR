@@ -106,12 +106,7 @@ test_that(".av_scaled_size with default factor 1", {
 # --- av_plot_distribution no longer takes scale_factor ---
 
 test_that("av_plot_distribution works without scale_factor param", {
-  test_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
-                           package = "AlphaVaR")
-  skip_if(!nzchar(test_file) || !file.exists(test_file),
-          "Example CSV not available in inst/extdata")
-  obj <- av_import_csv(test_file, verbose = FALSE)
-  p <- av_plot_distribution(obj, style = "ecdf")
+  p <- av_plot_distribution(av_test_obj(), style = "ecdf")
   expect_s3_class(p, "gg")
 })
 
@@ -126,50 +121,46 @@ test_that(".av_estimate_height returns base_height for non-AlphaVarSet input", {
 })
 
 test_that(".av_estimate_height calculates correctly with modalities", {
-  candidates <- system.file("extdata", package = "AlphaVaR") |>
-    list.files(pattern = "\\.csv$", full.names = TRUE)
-  skip_if(length(candidates) == 0, "No test CSV available in extdata")
+  obj <- av_test_obj()
 
-  obj <- av_import_csv(candidates[1], verbose = FALSE)
-  h <- .av_estimate_height(obj, base_height = 400, per_element = 120)
-  n_mod <- dplyr::n_distinct(obj$data$output_type, na.rm = TRUE)
-  expect_equal(h, as.integer(400 + n_mod * 120))
+  # The shipped file covers all 11 AlphaGenome modalities, so the height is
+  # pinned to a literal rather than recomputed from the same expression.
+  expect_equal(dplyr::n_distinct(obj$data$output_type, na.rm = TRUE), 11L)
+  expect_equal(.av_estimate_height(obj, base_height = 400, per_element = 120),
+               1720L)
 })
 
 test_that(".av_estimate_height works with custom count_col", {
+  genes <- av_real("gene_name", n = 2)
   obj <- new_AlphaVarSet(
     data = dplyr::tibble(
-      variant_id = paste0("v", 1:10),
-      quantile_score = runif(10),
-      gene_name = rep(c("A", "B"), each = 5)
+      variant_id = rep(av_real("variant_id"), each = 5),
+      quantile_score = seq(0.05, 0.95, length.out = 10),
+      gene_name = rep(genes, each = 5)
     ),
     meta = list(
-      source_file = "test",
-      n_original = 10L,
-      import_time = Sys.time(),
-      filter_history = list(),
-      active_score = "quantile_score"
+      filename = basename(av_test_path()),
+      active_score = "quantile_score",
+      filter_history = list()
     )
   )
 
   h <- .av_estimate_height(obj, base_height = 300, per_element = 100,
                            count_col = "gene_name")
-  # 2 unique genes
-  expect_equal(h, as.integer(300 + 2 * 100))
+  expect_equal(length(genes), 2L)
+  expect_equal(h, 500L)
 })
 
 test_that(".av_estimate_height returns base_height when count_col missing", {
   obj <- new_AlphaVarSet(
     data = dplyr::tibble(
-      variant_id = "v1",
+      variant_id = av_real("variant_id")[1],
       quantile_score = 0.5
     ),
     meta = list(
-      source_file = "test",
-      n_original = 1L,
-      import_time = Sys.time(),
-      filter_history = list(),
-      active_score = "quantile_score"
+      filename = basename(av_test_path()),
+      active_score = "quantile_score",
+      filter_history = list()
     )
   )
 
@@ -180,16 +171,14 @@ test_that(".av_estimate_height returns base_height when count_col missing", {
 test_that(".av_estimate_height returns integer", {
   obj <- new_AlphaVarSet(
     data = dplyr::tibble(
-      variant_id = "v1",
+      variant_id = av_real("variant_id")[1],
       quantile_score = 0.5,
       output_type = "ATAC"
     ),
     meta = list(
-      source_file = "test",
-      n_original = 1L,
-      import_time = Sys.time(),
-      filter_history = list(),
-      active_score = "quantile_score"
+      filename = basename(av_test_path()),
+      active_score = "quantile_score",
+      filter_history = list()
     )
   )
 

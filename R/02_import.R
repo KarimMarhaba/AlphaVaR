@@ -15,9 +15,22 @@
 #' @importFrom rlang inform abort warn
 #' @export
 #' @examples
-#' \dontrun{
-#' obj <- av_import_csv("variant_scores.csv")
-#' }
+#' example_file <- system.file(
+#'   "extdata", "bcl11a_rs1427407_example.csv",
+#'   package = "AlphaVaR"
+#' )
+#' obj <- av_import_csv(example_file, verbose = FALSE)
+#' obj
+#'
+#' # All 25 AlphaGenome columns survive import. Only low-cardinality metadata
+#' # is cast to factor, which keeps large score tables in memory.
+#' dim(obj$data)
+#' levels(obj$data$output_type)
+#'
+#' # quantile_score becomes the active score whenever the CSV carries it.
+#' obj$meta$active_score
+#' av_set_active_score(obj, "raw")$meta$active_score
+#' head(av_get_scores(obj))
 av_import_csv <- function(file, sep = ",", verbose = TRUE) {
   if (!file.exists(file)) {
     rlang::abort(paste("File not found:", file))

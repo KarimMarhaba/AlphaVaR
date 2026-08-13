@@ -1,9 +1,18 @@
+# Tests for av_overview_summary(), av_overview_breakdown() and
+# av_calc_enrichment().
+#
+# Category values come from the shipped example file (av_real()); scores are
+# hand-set or a fixed sequence so every expectation is computable on paper and
+# identical on every run.
+
 test_that("av_overview_summary returns AlphaVarOverview with correct structure", {
   dat <- dplyr::tibble(
-    variant_id = 1:10,
-    quantile_score      = c(rep(0.1, 5), rep(0.9, 5)),
-    output_type   = c(rep("A", 5), rep("B", 5)),
-    gene_name       = "G1"
+    # The example locus carries two alleles at one position, so 10 rows hold
+    # 2 distinct variant_ids.
+    variant_id     = rep(av_real("variant_id"), each = 5),
+    quantile_score = c(rep(0.1, 5), rep(0.9, 5)),
+    output_type    = c(rep("ATAC", 5), rep("CHIP_HISTONE", 5)),
+    gene_name      = "BCL11A"
   )
   obj <- AlphaVarSet(dat)
   qc  <- av_overview_summary(obj)
@@ -25,9 +34,9 @@ test_that("av_overview_summary returns AlphaVarOverview with correct structure",
   expect_equal(entries$n_missing[[1L]], 0L)
   expect_equal(entries$n_empty[[1L]],   0L)
 
-  # variant_id row: 10 distinct (all unique)
+  # variant_id row: 2 distinct alleles across the 10 rows
   vid <- qc$summary[qc$summary$field == "variant_id", ]
-  expect_equal(vid$n_unique[[1L]], 10L)
+  expect_equal(vid$n_unique[[1L]], 2L)
 
   # output_type row: 2 distinct values
   mod <- qc$summary[qc$summary$field == "output_type", ]
@@ -46,23 +55,23 @@ test_that("av_overview_summary returns AlphaVarOverview with correct structure",
 
 test_that("av_overview_summary: variant_id n_unique counts distinct values, not rows", {
   dat <- dplyr::tibble(
-    variant_id = rep(paste0("v", 1:5), 2),
-    quantile_score      = runif(10)
+    variant_id     = rep(av_real("variant_id"), 5),
+    quantile_score = seq(0.05, 0.95, length.out = 10)
   )
   obj <- AlphaVarSet(dat)
   qc  <- av_overview_summary(obj)
 
   vid     <- qc$summary[qc$summary$field == "variant_id", ]
   entries <- qc$summary[qc$summary$field == "entries", ]
-  expect_equal(vid$n_unique[[1L]],     5L)
+  expect_equal(vid$n_unique[[1L]],     2L)
   expect_equal(entries$n_unique[[1L]], 10L)
 })
 
 test_that("av_overview_summary uses active quantile_score column via get_sc()", {
   dat <- dplyr::tibble(
-    variant_id = 1:4,
-    quantile_score      = c(0.1, 0.2, 0.3, 0.4),
-    raw_score  = c(10, 20, 30, 40)
+    variant_id     = rep(av_real("variant_id"), each = 2),
+    quantile_score = c(0.1, 0.2, 0.3, 0.4),
+    raw_score      = c(10, 20, 30, 40)
   )
   obj_q <- AlphaVarSet(dat)
   obj_r <- av_set_active_score(obj_q, "raw")
@@ -78,9 +87,9 @@ test_that("av_overview_summary uses active quantile_score column via get_sc()", 
 
 test_that("av_overview_summary: n_missing and n_empty counted separately for tracked fields", {
   dat <- dplyr::tibble(
-    variant_id = 1:5,
-    quantile_score      = c(1, 2, NA, 4, 5),
-    output_type   = c("A", NA, "", "  ", "B")
+    variant_id     = rep_len(av_real("variant_id"), 5),
+    quantile_score = c(1, 2, NA, 4, 5),
+    output_type    = c("ATAC", NA, "", "  ", "DNASE")
   )
   obj <- AlphaVarSet(dat)
   qc  <- av_overview_summary(obj)
@@ -92,24 +101,26 @@ test_that("av_overview_summary: n_missing and n_empty counted separately for tra
 
 test_that("av_overview_summary: extra_cols werden beruecksichtigt", {
   dat <- dplyr::tibble(
-    variant_id = 1:4,
-    quantile_score      = runif(4),
-    custom_col = c("X", "Y", NA, "X")
+    variant_id     = rep(av_real("variant_id"), each = 2),
+    quantile_score = seq(0.05, 0.95, length.out = 4),
+    # biosample_type is a real schema column outside the default tracked set,
+    # so it only shows up when requested via extra_cols.
+    biosample_type = c("cell_line", "tissue", NA, "cell_line")
   )
   obj <- AlphaVarSet(dat)
-  qc  <- av_overview_summary(obj, extra_cols = "custom_col")
+  qc  <- av_overview_summary(obj, extra_cols = "biosample_type")
 
-  expect_true("custom_col" %in% qc$summary$field)
-  cc <- qc$summary[qc$summary$field == "custom_col", ]
+  expect_true("biosample_type" %in% qc$summary$field)
+  cc <- qc$summary[qc$summary$field == "biosample_type", ]
   expect_equal(cc$n_unique[[1L]],  2L)
   expect_equal(cc$n_missing[[1L]], 1L)
 })
 
 test_that("av_overview_summary: pct_missing und pct_empty korrekt berechnet", {
   dat <- dplyr::tibble(
-    variant_id = 1:5,
-    quantile_score      = runif(5),
-    output_type   = c("A", NA, "", "  ", "B")
+    variant_id     = rep_len(av_real("variant_id"), 5),
+    quantile_score = seq(0.05, 0.95, length.out = 5),
+    output_type    = c("ATAC", NA, "", "  ", "DNASE")
   )
   obj <- AlphaVarSet(dat)
   qc  <- av_overview_summary(obj)
@@ -126,30 +137,34 @@ test_that("av_overview_summary: pct_missing und pct_empty korrekt berechnet", {
 
 test_that("av_overview_breakdown extended=TRUE haengt Score-Statistiken an", {
   dat <- dplyr::tibble(
-    variant_id = 1:6,
-    quantile_score      = c(0.1, 0.2, 0.8, 0.9, 0.5, 0.6),
-    output_type   = c("A", "A", "B", "B", "A", "B")
+    variant_id     = rep(av_real("variant_id"), each = 3),
+    quantile_score = c(0.1, 0.2, 0.8, 0.9, 0.5, 0.6),
+    output_type    = c("ATAC", "ATAC", "CHIP_HISTONE", "CHIP_HISTONE", "ATAC", "CHIP_HISTONE")
   )
   obj <- AlphaVarSet(dat)
   bd  <- suppressWarnings(av_overview_breakdown(obj, "output_type", extended = TRUE))
 
   expect_true(all(c("mean", "median", "mode", "iqr", "min", "max", "range", "sd")
                   %in% names(bd)))
-  a_row <- bd[bd$element == "A", ]
-  expect_equal(a_row$mean[[1L]], mean(c(0.1, 0.2, 0.5)), tolerance = 1e-9)
+  atac_row <- bd[bd$element == "ATAC", ]
+  expect_equal(atac_row$mean[[1L]], mean(c(0.1, 0.2, 0.5)), tolerance = 1e-9)
 })
 
 test_that("av_overview_breakdown extended=TRUE gibt Warning aus", {
-  dat <- dplyr::tibble(variant_id = 1:3, quantile_score = runif(3), output_type = c("A", "A", "B"))
+  dat <- dplyr::tibble(
+    variant_id     = rep_len(av_real("variant_id"), 3),
+    quantile_score = seq(0.05, 0.95, length.out = 3),
+    output_type    = c("ATAC", "ATAC", "CHIP_HISTONE")
+  )
   obj <- AlphaVarSet(dat)
   expect_warning(av_overview_breakdown(obj, "output_type", extended = TRUE), "aggregated")
 })
 
 test_that("av_overview_breakdown returns per-level frequency table", {
   dat <- dplyr::tibble(
-    variant_id = 1:6,
-    quantile_score      = runif(6),
-    output_type   = c("A", "A", "B", NA, "", "B")
+    variant_id     = rep(av_real("variant_id"), each = 3),
+    quantile_score = seq(0.05, 0.95, length.out = 6),
+    output_type    = c("ATAC", "ATAC", "CHIP_HISTONE", NA, "", "CHIP_HISTONE")
   )
   obj <- AlphaVarSet(dat)
   bd  <- av_overview_breakdown(obj, "output_type")
@@ -161,16 +176,19 @@ test_that("av_overview_breakdown returns per-level frequency table", {
 })
 
 test_that("av_overview_breakdown errors on unknown column", {
-  dat <- dplyr::tibble(variant_id = 1:3, quantile_score = runif(3))
+  dat <- dplyr::tibble(
+    variant_id     = rep_len(av_real("variant_id"), 3),
+    quantile_score = seq(0.05, 0.95, length.out = 3)
+  )
   obj <- AlphaVarSet(dat)
   expect_error(av_overview_breakdown(obj, "nonexistent"), "not found")
 })
 
 test_that("av_overview_summary reports median_score and balanced label", {
   dat <- dplyr::tibble(
-    variant_id    = 1:6,
+    variant_id     = rep(av_real("variant_id"), each = 3),
     quantile_score = c(0.1, 0.2, 0.3, 0.4, 0.5, 0.9),
-    output_type    = c("A", "A", "A", "A", "B", "B")
+    output_type    = c("ATAC", "ATAC", "ATAC", "ATAC", "CHIP_HISTONE", "CHIP_HISTONE")
   )
   obj <- AlphaVarSet(dat)
 
@@ -179,8 +197,9 @@ test_that("av_overview_summary reports median_score and balanced label", {
   expect_equal(qc_raw$mean_score,   mean(dat$quantile_score))
   expect_equal(qc_raw$median_score, stats::median(dat$quantile_score))
 
-  # Balanced: level A mean = 0.25, level B mean = 0.7 -> across-level mean = 0.475,
-  # which differs from the row-weighted unbalanced mean (A dominates with 4 rows).
+  # Balanced: ATAC mean = 0.25, CHIP_HISTONE mean = 0.7 -> across-element mean =
+  # 0.475, which differs from the row-weighted unbalanced mean (ATAC dominates
+  # with 4 rows).
   qc_bal <- av_overview_summary(obj, balance_by = "output_type")
   expect_equal(qc_bal$balance_by, "output_type")
   expect_equal(qc_bal$mean_score, mean(c(0.25, 0.7)))
@@ -188,7 +207,11 @@ test_that("av_overview_summary reports median_score and balanced label", {
 })
 
 test_that("av_overview_summary validates balance_by", {
-  dat <- dplyr::tibble(variant_id = 1:4, quantile_score = runif(4), output_type = "A")
+  dat <- dplyr::tibble(
+    variant_id     = rep(av_real("variant_id"), each = 2),
+    quantile_score = seq(0.05, 0.95, length.out = 4),
+    output_type    = "ATAC"
+  )
   obj <- AlphaVarSet(dat)
   expect_error(av_overview_summary(obj, balance_by = "nonexistent"), "Available columns")
   expect_error(av_overview_summary(obj, balance_by = "quantile_score"), "must differ")
@@ -196,26 +219,26 @@ test_that("av_overview_summary validates balance_by", {
 
 test_that("av_overview_breakdown scores='both' returns raw and quantile columns", {
   dat <- dplyr::tibble(
-    variant_id    = 1:6,
+    variant_id     = rep(av_real("variant_id"), each = 3),
     quantile_score = c(0.1, 0.2, 0.8, 0.9, 0.5, 0.6),
     raw_score      = c(1, 2, 8, 9, 5, 6),
-    output_type    = c("A", "A", "B", "B", "A", "B")
+    output_type    = c("ATAC", "ATAC", "CHIP_HISTONE", "CHIP_HISTONE", "ATAC", "CHIP_HISTONE")
   )
   obj <- AlphaVarSet(dat)
   bd  <- suppressWarnings(av_overview_breakdown(obj, "output_type", extended = TRUE, scores = "both"))
 
   expect_true(all(c("mean_raw", "median_raw", "sd_raw",
                     "mean_quantile", "median_quantile", "sd_quantile") %in% names(bd)))
-  a_row <- bd[bd$element == "A", ]
-  expect_equal(a_row$mean_raw[[1L]],      mean(c(1, 2, 5)),     tolerance = 1e-9)
-  expect_equal(a_row$mean_quantile[[1L]], mean(c(0.1, 0.2, 0.5)), tolerance = 1e-9)
+  atac_row <- bd[bd$element == "ATAC", ]
+  expect_equal(atac_row$mean_raw[[1L]],      mean(c(1, 2, 5)),       tolerance = 1e-9)
+  expect_equal(atac_row$mean_quantile[[1L]], mean(c(0.1, 0.2, 0.5)), tolerance = 1e-9)
 })
 
 test_that("av_overview_breakdown scores='both' warns and falls back when a score column is missing", {
   dat <- dplyr::tibble(
-    variant_id    = 1:4,
+    variant_id     = rep(av_real("variant_id"), each = 2),
     quantile_score = c(0.1, 0.2, 0.8, 0.9),
-    output_type    = c("A", "A", "B", "B")
+    output_type    = c("ATAC", "ATAC", "CHIP_HISTONE", "CHIP_HISTONE")
   )
   obj <- AlphaVarSet(dat)
   ws  <- testthat::capture_warnings(
@@ -229,9 +252,9 @@ test_that("av_overview_breakdown scores='both' warns and falls back when a score
 
 test_that("av_calc_enrichment computes Fisher-only results", {
   dat <- dplyr::tibble(
-    variant_id = 1:20,
+    variant_id     = rep_len(av_real("variant_id"), 20),
     quantile_score = c(rep(0.1, 10), rep(0.9, 10)),
-    output_type = c(rep("ModA", 10), rep("ModB", 10))
+    output_type    = c(rep("ATAC", 10), rep("CHIP_TF", 10))
   )
   obj <- AlphaVarSet(dat)
   obj <- av_calc_enrichment(obj, threshold = 0.5)
@@ -246,16 +269,16 @@ test_that("av_calc_enrichment computes Fisher-only results", {
                   %in% names(enrich$fisher_tidy)))
 
   res <- enrich$fisher_tidy
-  expect_gt(res[res$group == "ModB", ]$log2OR, 0)
-  expect_lt(res[res$group == "ModA", ]$log2OR, 0)
+  expect_gt(res[res$group == "CHIP_TF", ]$log2OR, 0)
+  expect_lt(res[res$group == "ATAC", ]$log2OR, 0)
 })
 
 test_that("av_calc_enrichment default threshold is score-aware", {
   dat <- dplyr::tibble(
-    variant_id = 1:20,
+    variant_id     = rep_len(av_real("variant_id"), 20),
     quantile_score = c(rep(0.10, 10), rep(0.995, 10)),
-    raw_score = c(rep(-0.2, 10), rep(3.0, 10)),
-    output_type = c(rep("ModA", 10), rep("ModB", 10))
+    raw_score      = c(rep(-0.2, 10), rep(3.0, 10)),
+    output_type    = c(rep("ATAC", 10), rep("CHIP_TF", 10))
   )
   obj <- AlphaVarSet(dat)  # active score defaults to quantile_score
 

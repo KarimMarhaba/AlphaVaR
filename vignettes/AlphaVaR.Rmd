@@ -56,8 +56,9 @@ The fastest way to explore your data:
 ```{r quickstart, eval=FALSE}
 library(AlphaVaR)
 
-# One-liner: Import -> Compute Stats -> Launch Interactive App
-av_explore("variant_scores.csv")
+# One-liner: Import -> Compute Stats -> Launch Interactive App.
+# Not evaluated here because it starts a Shiny server and blocks the session.
+av_explore(system.file("extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR"))
 ```
 
 For programmatic analysis:
@@ -182,8 +183,7 @@ av_plot_distribution(obj, style = "boxplots")
 Examine the spatial distribution of variants for a gene of interest.
 This requires variant_id in the format `chr:position:ref>alt`:
 
-```{r locus, eval=FALSE}
-# Note: Requires variant_id format like "chr2:60494940:C>A"
+```{r locus, fig.cap="Per-variant scores across the BCL11A locus, drawn from the variant_id coordinates."}
 av_plot_locus(obj, gene_name = "BCL11A", flank_bp = 100)
 ```
 
@@ -234,12 +234,22 @@ av_print_breadcrumbs(filtered_obj)
 
 Generate comprehensive HTML reports:
 
-```{r reporting, eval=FALSE}
-# Standard report with top 5 genes
-av_create_report(obj, output_file = "alphavar_report.html", top_n_genes = 5)
+```{r reporting}
+# open = FALSE keeps the vignette build from launching a browser.
+report <- av_create_report(
+  obj,
+  output_file = file.path(tempdir(), "alphavar_report.html"),
+  open        = FALSE,
+  top_n_genes = 5
+)
+file.exists(report)
+```
 
-# Export to PDF (requires Chrome/Chromium)
-av_export_pdf(obj, output_file = "alphavar_report.pdf")
+PDF export additionally needs a Chrome or Chromium binary, which is why it is
+shown but not run here:
+
+```{r reporting-pdf, eval=FALSE}
+av_export_pdf(obj, output_file = file.path(tempdir(), "alphavar_report.pdf"))
 ```
 
 `av_create_report(obj)` is zero-setup: the default spec (`av_report_template_default()`)
@@ -255,11 +265,10 @@ before rendering — this guards against silently stale statistics.
 Launch the Shiny dashboard for interactive analysis:
 
 ```{r shiny, eval=FALSE}
-# With pre-loaded data
+# Not evaluated here: both calls start a Shiny server and block the session.
 av_run_shiny(obj)
 
-# Or directly from file
-av_explore("variant_scores.csv")
+av_explore(system.file("extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR"))
 ```
 
 The Shiny app provides:
@@ -285,19 +294,27 @@ Enrichment can be computed for any categorical column:
 
 Compare variant effects between two conditions:
 
-```{r comparison, eval=FALSE}
-# Requires 'group' column with exactly 2 levels
-obj <- av_compare_groups(obj, group_by = "gene_name", compare_by = "group")
-av_plot_comparison(obj)
+```{r comparison, fig.cap="Allele contrast: each modality tested for a T>C versus T>G difference."}
+# The two alternate alleles at chr2:60490908 are the two groups, tested within
+# each modality.
+obj <- av_compare_groups(obj, group_by = "variant_id", compare_by = "output_type")
+
+# Name the entry explicitly: $stats$comparisons also holds the Fisher
+# enrichment from earlier in this vignette, which is not a group comparison.
+av_plot_comparison(obj, comparison_name = "variant_id_by_output_type")
 ```
 
 ### Biological Annotation
 
 Annotate variants with genomic context (requires Bioconductor packages):
 
-```{r annotation, eval=FALSE}
-if (requireNamespace("TxDb.Hsapiens.UCSC.hg38.knownGene", quietly = TRUE)) {
+```{r annotation}
+# The guard is the gate, not eval=FALSE: where the annotation packages are
+# installed this runs for real, and elsewhere it is skipped rather than faked.
+if (requireNamespace("TxDb.Hsapiens.UCSC.hg38.knownGene", quietly = TRUE) &&
+    requireNamespace("org.Hs.eg.db", quietly = TRUE)) {
   obj <- av_annotate_genes(obj, txdb_package = "TxDb.Hsapiens.UCSC.hg38.knownGene")
+  print(table(obj$data$region_type, useNA = "ifany"))
 }
 ```
 

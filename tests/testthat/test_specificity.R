@@ -9,31 +9,33 @@
   sum(1 - x / mx) / (length(x) - 1)
 }
 
-#' Mock AlphaVarSet: 2 variants x 3 tissues x 2 modalities.
-#'   Variant A: Brain=0.90, Liver=0.89, Heart=0.85 -> low Tau (broad)
-#'   Variant B: Brain=0.95, Liver=0.30, Heart=0.20 -> high Tau (specific)
+#' Controlled AlphaVarSet with real vocabulary: 2 real variants x 3 real
+#' biosamples x 2 real modalities. Scores stay hand-set so Tau is verifiable.
+#'   Variant 1: t1=0.90, t2=0.89, t3=0.85 -> low Tau (broad)
+#'   Variant 2: t1=0.95, t2=0.30, t3=0.20 -> high Tau (specific)
 .create_specificity_mock <- function() {
+  variants <- av_real("variant_id")
+  tissues  <- av_real("biosample_name", n = 3)
+
   mock_data <- tibble::tibble(
-    variant_id = c(rep("var_A", 6), rep("var_B", 6)),
+    variant_id = rep(variants, each = 6),
     quantile_score = c(
-      0.90, 0.88,   # Var A, Brain: ATAC, CHIP
-      0.87, 0.89,   # Var A, Liver
-      0.85, 0.84,   # Var A, Heart
-      0.95, 0.92,   # Var B, Brain
-      0.30, 0.25,   # Var B, Liver
-      0.20, 0.15    # Var B, Heart
+      0.90, 0.88,   # Var 1, tissue 1: ATAC, CHIP_TF
+      0.87, 0.89,   # Var 1, tissue 2
+      0.85, 0.84,   # Var 1, tissue 3
+      0.95, 0.92,   # Var 2, tissue 1
+      0.30, 0.25,   # Var 2, tissue 2
+      0.20, 0.15    # Var 2, tissue 3
     ),
-    output_type = factor(rep(c("ATAC", "CHIP"), 6)),
-    biosample_name = factor(c(
-      "Brain", "Brain", "Liver", "Liver", "Heart", "Heart",
-      "Brain", "Brain", "Liver", "Liver", "Heart", "Heart"
-    ))
+    output_type = factor(rep(c("ATAC", "CHIP_TF"), 6),
+                         levels = c("ATAC", "CHIP_TF")),
+    biosample_name = factor(rep(rep(tissues, each = 2), 2), levels = tissues)
   )
 
   new_AlphaVarSet(
     data = mock_data,
     meta = list(
-      filename = "mock_specificity.csv",
+      filename = basename(av_test_path()),
       active_score = "quantile_score",
       filter_history = list()
     )
@@ -42,15 +44,16 @@
 
 .create_specificity_mock_single <- function() {
   mock_data <- tibble::tibble(
-    variant_id = c("var_X", "var_X"),
+    variant_id = rep(av_real("variant_id")[1], 2),
     quantile_score = c(0.80, 0.75),
-    output_type = factor(c("ATAC", "CHIP")),
-    biosample_name = factor(c("Brain", "Brain"))
+    output_type = factor(c("ATAC", "CHIP_TF")),
+    biosample_name = factor(rep(av_real("biosample_name", n = 1), 2))
   )
 
   new_AlphaVarSet(
     data = mock_data,
-    meta = list(filename = "mock.csv", active_score = "quantile_score",
+    meta = list(filename = basename(av_test_path()),
+                active_score = "quantile_score",
                 filter_history = list())
   )
 }
@@ -72,17 +75,18 @@ test_that("av_calc_specificity does not require the variant summary", {
 # Tau ----------------------------------------------------------------------
 
 test_that("specificity (Tau) is computed correctly", {
+  variants <- av_real("variant_id")
   d <- av_calc_specificity(.create_specificity_mock())$stats$specificity[["biosample_name"]]
 
   tau_a <- .expect_tau(c(0.90, 0.89, 0.85))
   tau_b <- .expect_tau(c(0.95, 0.30, 0.20))
 
-  expect_equal(d$specificity[d$variant_id == "var_A"], tau_a, tolerance = 1e-6)
-  expect_equal(d$specificity[d$variant_id == "var_B"], tau_b, tolerance = 1e-6)
+  expect_equal(d$specificity[d$variant_id == variants[1]], tau_a, tolerance = 1e-6)
+  expect_equal(d$specificity[d$variant_id == variants[2]], tau_b, tolerance = 1e-6)
 
-  # Variant B is more level-specific (higher Tau)
-  expect_gt(d$specificity[d$variant_id == "var_B"],
-            d$specificity[d$variant_id == "var_A"])
+  # Variant 2 is more element-specific (higher Tau)
+  expect_gt(d$specificity[d$variant_id == variants[2]],
+            d$specificity[d$variant_id == variants[1]])
 })
 
 test_that("specificity is bounded in [0, 1]", {
@@ -90,17 +94,19 @@ test_that("specificity is bounded in [0, 1]", {
   expect_true(all(d$specificity >= 0 & d$specificity <= 1, na.rm = TRUE))
 })
 
-test_that("specificity is NA for single-level variants", {
+test_that("specificity is NA for single-element variants", {
   d <- av_calc_specificity(.create_specificity_mock_single())$stats$specificity[["biosample_name"]]
-  expect_true(is.na(d$specificity[d$variant_id == "var_X"]))
+  expect_true(is.na(d$specificity[d$variant_id == av_real("variant_id")[1]]))
 })
 
-# Top level ----------------------------------------------------------------
+# Top element --------------------------------------------------------------
 
-test_that("top_element identifies the highest-scoring level", {
+test_that("top_element identifies the highest-scoring element", {
+  variants <- av_real("variant_id")
+  tissues  <- av_real("biosample_name", n = 3)
   d <- av_calc_specificity(.create_specificity_mock())$stats$specificity[["biosample_name"]]
-  expect_equal(d$top_element[d$variant_id == "var_A"], "Brain")
-  expect_equal(d$top_element[d$variant_id == "var_B"], "Brain")
+  expect_equal(d$top_element[d$variant_id == variants[1]], tissues[1])
+  expect_equal(d$top_element[d$variant_id == variants[2]], tissues[1])
   expect_type(d$top_element, "character")
 })
 
@@ -143,31 +149,34 @@ test_that("metric controls which statistics appear in the detail table", {
   expect_true(all(c("specificity", "n_active") %in% names(d_both)))
 })
 
-test_that("n_active counts levels reaching q_threshold", {
+test_that("n_active counts elements reaching q_threshold", {
+  variants <- av_real("variant_id")
   # q_threshold pinned to 0.95 (fixture maxima straddle 0.95), independent of the default.
   d <- av_calc_specificity(.create_specificity_mock(), metric = "n_active", q_threshold = 0.95)$stats$specificity[["biosample_name"]]
-  # Var A tissue maxima (0.90, 0.89, 0.85): none >= 0.95
-  expect_equal(d$n_active[d$variant_id == "var_A"], 0L)
-  # Var B tissue maxima (0.95, 0.30, 0.20): only Brain (0.95) >= 0.95
-  expect_equal(d$n_active[d$variant_id == "var_B"], 1L)
+  # Var 1 biosample maxima (0.90, 0.89, 0.85): none >= 0.95
+  expect_equal(d$n_active[d$variant_id == variants[1]], 0L)
+  # Var 2 biosample maxima (0.95, 0.30, 0.20): only tissue 1 (0.95) >= 0.95
+  expect_equal(d$n_active[d$variant_id == variants[2]], 1L)
 })
 
 # Active score -------------------------------------------------------------
 
 test_that("av_calc_specificity warns and respects active raw_score via get_sc()", {
+  variants <- av_real("variant_id")
+  tissues  <- av_real("biosample_name", n = 3)
   obj <- .create_specificity_mock()
   obj$data$raw_score <- c(
-    -3.0, -2.5, -1.0, -0.5, -4.0, -3.8,   # Var A
-    1.0, 0.5, 2.0, 1.8, 0.3, 0.2          # Var B
+    -3.0, -2.5, -1.0, -0.5, -4.0, -3.8,   # Var 1
+    1.0, 0.5, 2.0, 1.8, 0.3, 0.2          # Var 2
   )
   obj$meta$active_score <- "raw_score"
 
   expect_warning(res <- av_calc_specificity(obj), "raw_score")
   d <- res$stats$specificity[["biosample_name"]]
 
-  # Var A raw tissue maxima: Brain=3.0, Liver=1.0, Heart=4.0 -> top Heart
-  expect_equal(d$top_element[d$variant_id == "var_A"], "Heart")
-  expect_equal(d$specificity[d$variant_id == "var_A"],
+  # Var 1 raw maxima: t1=3.0, t2=1.0, t3=4.0 -> top is tissue 3
+  expect_equal(d$top_element[d$variant_id == variants[1]], tissues[3])
+  expect_equal(d$specificity[d$variant_id == variants[1]],
                .expect_tau(c(3.0, 1.0, 4.0)), tolerance = 1e-6)
 })
 
@@ -205,21 +214,21 @@ test_that("per = 'output_type' produces a detail table keyed by output_type", {
   d <- res$stats$specificity[["biosample_name"]]
   # Output is keyed by output_type (the per value), not variant_id
   expect_equal(names(d)[1], "output_type")
-  expect_setequal(d$output_type, c("ATAC", "CHIP"))
+  expect_setequal(d$output_type, c("ATAC", "CHIP_TF"))
   expect_equal(nrow(d), 2L)
 })
 
 test_that("per = 'output_type' Tau values match a hand-computed reference", {
-  # Per-modality tissue Tau: pool BOTH variants within each modality, then
+  # Per-modality biosample Tau: pool BOTH variants within each modality, then
   # compute Tau across biosamples.
-  # ATAC tissue maxima across (var_A + var_B):
-  #   Brain max(0.90, 0.95) = 0.95
-  #   Liver max(0.87, 0.30) = 0.87
-  #   Heart max(0.85, 0.20) = 0.85
-  # CHIP tissue maxima:
-  #   Brain max(0.88, 0.92) = 0.92
-  #   Liver max(0.89, 0.25) = 0.89
-  #   Heart max(0.84, 0.15) = 0.84
+  # ATAC biosample maxima across (var 1 + var 2):
+  #   t1 max(0.90, 0.95) = 0.95
+  #   t2 max(0.87, 0.30) = 0.87
+  #   t3 max(0.85, 0.20) = 0.85
+  # CHIP_TF biosample maxima:
+  #   t1 max(0.88, 0.92) = 0.92
+  #   t2 max(0.89, 0.25) = 0.89
+  #   t3 max(0.84, 0.15) = 0.84
   obj <- .create_specificity_mock()
   res <- av_calc_specificity(obj, across = "biosample_name",
                              per = "output_type")
@@ -230,7 +239,7 @@ test_that("per = 'output_type' Tau values match a hand-computed reference", {
 
   expect_equal(d$specificity[d$output_type == "ATAC"], tau_atac,
                tolerance = 1e-6)
-  expect_equal(d$specificity[d$output_type == "CHIP"], tau_chip,
+  expect_equal(d$specificity[d$output_type == "CHIP_TF"], tau_chip,
                tolerance = 1e-6)
 })
 
@@ -257,15 +266,18 @@ test_that("style = 'tau' respects top_n", {
 })
 
 test_that("style = 'tau' drops NA-Tau anchors with a warning", {
+  variants <- av_real("variant_id")
+  tissues  <- av_real("biosample_name", n = 3)
   mixed <- tibble::tibble(
-    variant_id     = c("var_multi", "var_multi", "var_multi", "var_single"),
+    variant_id     = c(rep(variants[1], 3), variants[2]),
     quantile_score = c(0.90, 0.30, 0.20, 0.80),
     output_type    = factor(rep("ATAC", 4)),
-    biosample_name = factor(c("Brain", "Liver", "Heart", "Brain"))
+    biosample_name = factor(c(tissues, tissues[1]), levels = tissues)
   )
   obj <- new_AlphaVarSet(
     data = mixed,
-    meta = list(filename = "m.csv", active_score = "quantile_score",
+    meta = list(filename = basename(av_test_path()),
+                active_score = "quantile_score",
                 filter_history = list())
   )
   obj <- av_calc_specificity(obj)
@@ -289,29 +301,35 @@ test_that("style = 'tau' is generic over per (derives the anchor column)", {
 
 # av_plot_specificity: style = "top_element" -------------------------------
 
-# v1, v2 peak in Brain; v3 peaks in Liver -> Brain wins twice, Liver once.
+# The winner-frequency plot needs three units so that one element wins twice and
+# another once. The shipped file carries only two variant_ids, so the unit here
+# is output_type: ATAC and CHIP_TF peak in tissue 1, CAGE peaks in tissue 2.
 .create_top_element_mock <- function() {
+  tissues <- av_real("biosample_name", n = 3)
   mock_data <- tibble::tibble(
-    variant_id     = c(rep("v1", 3), rep("v2", 3), rep("v3", 3)),
+    variant_id     = rep(av_real("variant_id")[1], 9),
     quantile_score = c(0.90, 0.30, 0.20,
                        0.95, 0.20, 0.10,
                        0.20, 0.90, 0.10),
-    output_type    = factor(rep("ATAC", 9)),
-    biosample_name = factor(rep(c("Brain", "Liver", "Heart"), 3))
+    output_type    = factor(rep(c("ATAC", "CHIP_TF", "CAGE"), each = 3),
+                            levels = c("ATAC", "CHIP_TF", "CAGE")),
+    biosample_name = factor(rep(tissues, 3), levels = tissues)
   )
   new_AlphaVarSet(
     data = mock_data,
-    meta = list(filename = "mock.csv", active_score = "quantile_score",
+    meta = list(filename = basename(av_test_path()),
+                active_score = "quantile_score",
                 filter_history = list())
   )
 }
 
 test_that("style = 'top_element' counts winner frequency across anchors", {
-  obj <- av_calc_specificity(.create_top_element_mock())
+  obj <- av_calc_specificity(.create_top_element_mock(), per = "output_type")
   p <- av_plot_specificity(obj, style = "top_element")
   expect_s3_class(p, "ggplot")
   expect_true(inherits(p$layers[[1]]$geom, "GeomCol"))
   vals <- ggplot2::ggplot_build(p)$data[[1]]
+  # x is the win count: tissue 1 wins for ATAC and CHIP_TF, tissue 2 for CAGE.
   expect_setequal(vals$x, c(1, 2))
 })
 
@@ -322,7 +340,7 @@ test_that("style = 'top_element' errors when the specificity slot is missing", {
 })
 
 test_that("style = 'top_element' respects top_n", {
-  obj <- av_calc_specificity(.create_top_element_mock())
+  obj <- av_calc_specificity(.create_top_element_mock(), per = "output_type")
   p <- av_plot_specificity(obj, style = "top_element", top_n = 1L)
   expect_equal(nrow(ggplot2::ggplot_build(p)$data[[1]]), 1L)
 })
@@ -338,11 +356,11 @@ test_that("style = 'impact' errors when the prioritization is missing", {
 test_that("style = 'impact' draws the Pareto scatter from injected stats", {
   obj <- av_calc_specificity(.create_specificity_mock())
   obj$stats$prioritization[["variant_id"]] <- tibble::tibble(
-    variant_id    = c("var_A", "var_B"),
+    variant_id    = av_real("variant_id"),
     max_abs_score = c(0.90, 0.95),
     priority_rank = c(0.50, 0.80),
     is_pareto     = c(TRUE, TRUE),
-    target_gene   = c("GENE1", "GENE2")
+    target_gene   = av_real("gene_name", n = 2)
   )
   p <- av_plot_specificity(obj, style = "impact")
   expect_s3_class(p, "ggplot")
