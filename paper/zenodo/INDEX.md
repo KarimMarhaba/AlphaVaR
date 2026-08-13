@@ -16,4 +16,4 @@ Related files outside this directory:
 
 - `/.zenodo.json` — metadata for the **software** record, read by Zenodo when a GitHub release is created.
 - `/CITATION.cff` — citation metadata for GitHub and Zenodo.
-- `/paper/_data.R` — resolves the 20 MB score table for every figure script: local copy, else cache, else Zenodo download with checksum verification.
+- `/paper/scripts/_data.R` — resolves the 20 MB score table for every figure script: local copy, else cache, else Zenodo download with checksum verification.

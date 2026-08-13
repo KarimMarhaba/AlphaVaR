@@ -98,7 +98,7 @@ software record ships with a promise it does not keep.
 Published as record 21920988: **version DOI `10.5281/zenodo.21920988`**, concept
 DOI `10.5281/zenodo.21920987`. All six files verified against the local bundle by
 size and MD5 after upload, and the published `bcl11a_rs1427407_scores.csv` was
-downloaded again and its SHA-256 matched `BCL11A_SHA256` in `paper/_data.R`, so
+downloaded again and its SHA-256 matched `BCL11A_SHA256` in `paper/scripts/_data.R`, so
 the resolution path in that file works for someone who only has the repository.
 
 The sandbox rehearsal (step 2) was skipped deliberately: `dataset_metadata.json`
@@ -137,7 +137,7 @@ changes substantially.
 
 | File | Dataset DOI | Software DOI / version |
 |---|---|---|
-| `paper/_data.R` | done — `BCL11A_ZENODO_URL` points at the **version-specific** record, so figures reproduce from the exact file | n/a |
+| `paper/scripts/_data.R` | done — `BCL11A_ZENODO_URL` points at the **version-specific** record, so figures reproduce from the exact file | n/a |
 | `CITATION.cff` | done — `doi:` under `references:` | uncomment `doi:` and `date-released:`, bump `version:` |
 | `paper/references.bib` | done — `@dataset{alphavar_dataset}` | `@software{alphavar_software}`: `doi` and `version` |
 | `paper/application_note.Rmd` | done — availability line | same line, software DOI |

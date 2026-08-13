@@ -10,7 +10,7 @@ suppressMessages({
 
 outdir <- "paper/poster/plots"
 dir.create(outdir, showWarnings = FALSE, recursive = TRUE)
-source("paper/_data.R")
+source("paper/scripts/_data.R")
 csv <- bcl11a_scores()
 obj <- suppressMessages(av_import_csv(csv))
 

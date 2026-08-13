@@ -10,7 +10,7 @@
 suppressMessages(devtools::load_all(".", quiet = TRUE))
 suppressMessages({ library(ggplot2); library(dplyr); library(patchwork) })
 
-source("paper/_data.R")
+source("paper/scripts/_data.R")
 csv <- bcl11a_scores()
 obj <- suppressMessages(av_import_csv(csv))
 

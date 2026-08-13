@@ -11,12 +11,12 @@ OUTDIR="${1:-paper/zenodo/dist}"
 FULL="inst/extdata/bcl11a_rs1427407_scores.csv"
 EXAMPLE="inst/extdata/bcl11a_rs1427407_example.csv"
 
-[[ -f "$FULL" ]] || { echo "ERROR: $FULL not found. It is git-ignored, so it must be present in this working copy or regenerated with paper/generate_bcl11a_scores.py." >&2; exit 1; }
+[[ -f "$FULL" ]] || { echo "ERROR: $FULL not found. It is git-ignored, so it must be present in this working copy or regenerated with paper/scripts/generate_bcl11a_scores.py." >&2; exit 1; }
 [[ -f "$EXAMPLE" ]] || { echo "ERROR: $EXAMPLE not found." >&2; exit 1; }
 
 mkdir -p "$OUTDIR"
 cp "$FULL" "$EXAMPLE" "$OUTDIR/"
-cp paper/generate_bcl11a_scores.py "$OUTDIR/"
+cp paper/scripts/generate_bcl11a_scores.py "$OUTDIR/"
 cp paper/zenodo/DATASET_README.md "$OUTDIR/README.md"
 
 # The subset script reproduces the example CSV from the full run. It is not in

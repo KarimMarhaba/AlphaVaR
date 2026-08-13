@@ -112,9 +112,7 @@ Every figure and every number in the manuscript is produced by a script in the
 its script, the AlphaVaR functions that carry the analysis, and the file it writes.
 Figure 1 is assembled from two inputs: the workflow schematic in panel A and the
 case-study block in panels B--G are built separately and stitched into one file by
-`figures/figure1_workflow_case.tex`. Two further scripts in that directory,
-`make_figure_intro.R` and `make_figure1_options.R`, are earlier drafts of
-Supplementary Figure S1 and are not used by the submitted manuscript.
+`figures/figure1_workflow_case.tex`.
 
 ```{r s2-table}
 # Paths get \path{}: no underscore escaping needed, and LaTeX may break them at the
@@ -130,9 +128,9 @@ s2 <- data.frame(
            "Supplementary Figure S1", "Table S1"),
   Script = pth(c("figures/figure1_workflow_case.tex",
                  "figures/figure1_overview.tex",
-                 "make_figure2.R",
-                 "make_figure1_intro.R",
-                 "make_s1.R")),
+                 "scripts/make_figure2.R",
+                 "scripts/make_figure1_intro.R",
+                 "scripts/make_s1.R")),
   Calls = c(
     "none (stitches the two panels below)",
     "none (hand-drawn TikZ)",
@@ -161,13 +159,13 @@ knitr::kable(
 
 ## Running the scripts
 
-The R scripts are run from the repository root, which is where `paper/_data.R`
+The R scripts are run from the repository root, which is where `paper/scripts/_data.R`
 resolves the input table from:
 
 ```
-Rscript paper/make_figure1_intro.R
-Rscript paper/make_figure2.R
-Rscript paper/make_s1.R
+Rscript paper/scripts/make_figure1_intro.R
+Rscript paper/scripts/make_figure2.R
+Rscript paper/scripts/make_s1.R
 ```
 
 Panel A of Figure 1 is a hand-drawn schematic, and the two halves of Figure 1 are
@@ -186,7 +184,7 @@ modalities). At 20 MB it is deliberately kept out of the git repository and out 
 the package tarball, and is archived at Zenodo instead
 (doi:10.5281/zenodo.21920988).
 
-`paper/_data.R` resolves it in a fixed order — local working copy, then user cache,
+`paper/scripts/_data.R` resolves it in a fixed order — local working copy, then user cache,
 then download from the archived record — and verifies the download against a
 recorded SHA-256 checksum, so a truncated transfer or a silently replaced record
 fails loudly rather than producing different figures. The scripts call

@@ -9,7 +9,7 @@ suppressMessages({
 
 source("R/90_utils.R")                       # av_theme_alpha()
 
-source("paper/_data.R")
+source("paper/scripts/_data.R")
 csv <- bcl11a_scores()
 d   <- as_tibble(read.csv(csv, stringsAsFactors = FALSE))
 n_rows <- nrow(d); n_cols <- ncol(d)

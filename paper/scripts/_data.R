@@ -1,16 +1,11 @@
 # Resolve the BCL11A score table that the manuscript figures are built from.
 #
-# The 20 MB table is deliberately not in the git repository or the package
-# tarball, so a reader who clones the repo has no local copy. Every paper script
-# sources this file and calls bcl11a_scores() instead of hardcoding a path, so
+# The full 20 MB table is deliberately withheld. Every paper script
+# sources this file and calls bcl11a_scores(), so
 # the figures reproduce from the archived Zenodo deposit alone.
 #
 # Resolution order: local working copy, then user cache, then download.
 
-# The version-specific Zenodo record (doi:10.5281/zenodo.21920988). The concept
-# DOI 10.5281/zenodo.21920987 is deliberately not used here, because a figure
-# must reproduce from the exact file version it was built on, not from whatever
-# is newest.
 BCL11A_ZENODO_URL <- "https://zenodo.org/records/21920988/files/bcl11a_rs1427407_scores.csv"
 
 # Guards against a truncated download or a silently re-uploaded record.

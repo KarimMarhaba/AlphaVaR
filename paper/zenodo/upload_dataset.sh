@@ -58,7 +58,7 @@ echo "Done. Review the draft, then publish it yourself:"
 echo "  $HOST/uploads/$DEPOSITION_ID"
 echo
 echo "After publishing, take the minted DOI and fill it in at:"
-echo "  paper/_data.R              (BCL11A_ZENODO_URL, version-specific record)"
+echo "  paper/scripts/_data.R              (BCL11A_ZENODO_URL, version-specific record)"
 echo "  CITATION.cff               (references: dataset DOI)"
 echo "  paper/references.bib       (@misc bcl11a_dataset)"
 echo "  paper/application_note.Rmd (abstract availability line + data availability)"

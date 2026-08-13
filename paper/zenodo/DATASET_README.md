@@ -114,7 +114,7 @@ byte-for-byte.
 ## Reproducing the manuscript figures
 
 The figure scripts live in the AlphaVaR repository under `paper/` and resolve
-this deposit automatically through `paper/_data.R`. See the software record for
+this deposit automatically through `paper/scripts/_data.R`. See the software record for
 the archived package version.
 
 ## Licence
