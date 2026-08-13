@@ -12,6 +12,7 @@ output:
     keep_tex: false
     fig_caption: true
 bibliography: references.bib
+csl: bioinformatics.csl
 link-citations: true
 geometry: margin=1in
 fontsize: 11pt
@@ -36,32 +37,26 @@ knitr::opts_chunk$set(
 
 # Abstract {-}
 
-**Summary:** AlphaGenome (Google DeepMind) predicts the regulatory effect
-of a DNA variant across many genomic modalities at single-base resolution within a
-one-megabase context, scoring thousands of functional tracks per variant for
-both the magnitude of the predicted effect and its rarity against a
-genome-wide background. This rich output, where a single variant is scored across
-thousands of biological tracks, may limit the applicability of AlphaGenome in the
-biological interpretation of non-coding variants. Here we
-present **AlphaVaR**, an R package that gives AlphaGenome's output a typed structure and
-the statistical methods and visualizations to interpret it. Because the structure of
-AlphaGenome's output is identical for every single variant, AlphaVaR applies to any
-part of the variant scoring output and turns predictions into testable regulatory
-hypotheses. We propose tests that find where effects
-are significant and non-random and measure their strength (Fisher's exact,
-Wilcoxon--Mann--Whitney and Kruskal--Wallis tests, Benjamini--Hochberg corrected,
-with effect sizes), a specificity index that measures the extent to which an effect
-is concentrated on a few elements of any chosen variable, and a transparent prioritization that ranks candidate
-variants across interpretable criteria and maps each to a target gene. Results feed a
-plot library, reproducible reports, and a code-free Shiny application. Applied to
-rs1427407, the lead common variant for fetal-haemoglobin
-level, AlphaVaR recovers the established biology of the *BCL11A*
-erythroid enhancer from AlphaGenome's scores.
+**Summary:** AlphaGenome (Google DeepMind) scores a DNA variant across thousands of
+functional tracks at single-base resolution, reporting both the magnitude of each
+predicted effect and its rarity against a genome-wide background. That volume is
+itself the obstacle to biological interpretation. Here we present **AlphaVaR**, an R
+package that gives AlphaGenome's output a typed structure together with the
+statistical methods and visualizations needed to interpret it. The output schema is
+identical for every variant, so the same tests apply throughout it. AlphaVaR provides
+localization tests with multiple-testing correction and effect sizes, a specificity
+index measuring how far an effect concentrates on a few elements of a chosen variable,
+and a transparent prioritization that ranks candidates across interpretable criteria
+and maps each to a target gene. Results feed a plot library, reproducible reports and
+a code-free Shiny application. Applied to rs1427407, the lead common variant for
+fetal-haemoglobin level, AlphaVaR recovers the established biology of the *BCL11A*
+erythroid enhancer.
 
 **Availability and implementation:** `https://github.com/KarimMarhaba/AlphaVaR`,
-released under the MIT licence, R $\geq$ 4.2.
-
-**Contact:** Marhaba@students.uni-marburg.de or pouria.dasmeh@uni-marburg.de
+released under the MIT licence, R $\geq$ 4.2, with documentation at
+`https://karimmarhaba.github.io/AlphaVaR/`. The released version is archived at
+Zenodo (doi:10.5281/zenodo.XXXXXXX); the AlphaGenome scores analysed here are
+archived as a separate dataset (doi:10.5281/zenodo.YYYYYYY).
 
 **Supplementary information:** Supplementary data are available at *Bioinformatics*
 online.
@@ -318,21 +313,39 @@ submission to Bioconductor.
 
 AlphaVaR is free and open-source software, released under the MIT licence and
 publicly available to academic and non-commercial users at
-`https://github.com/KarimMarhaba/AlphaVaR`, with installation instructions,
-documentation and a worked example in the repository. It requires R $\geq$ 4.2 and
+`https://github.com/KarimMarhaba/AlphaVaR`, with installation instructions, a
+worked example and a reference for every function; the rendered documentation is at
+`https://karimmarhaba.github.io/AlphaVaR/`. It requires R $\geq$ 4.2 and
 depends on `dplyr`, `tidyr`, `ggplot2`, `shiny`, `rmarkdown` and `GenomicRanges`.
-The version used to generate these results is archived at the same repository under
-a tagged release.
+The version used to generate these results is archived at Zenodo
+[@alphavar_software].
+
+**Reproducibility:** Every figure and every reported number is produced by a script
+in the `paper/` directory of the repository; Supplementary Note S2 gives the mapping
+and the commands.
 
 **Data availability:** The AlphaGenome variant-effect scores for rs1427407
 analysed here were generated with the AlphaGenome API (GRCh38, 1 Mb context,
-alleles T>C and T>G) and are distributed with the package as example data; the
-script that regenerates them is included in the repository.
+alleles T>C and T>G) and comprise 71,420 scored tracks across 11 modalities.
+They are archived at Zenodo [@alphavar_dataset] together with the scripts that
+regenerate them and the figure scripts that consume them. A seeded stratified
+subset preserving all modalities and the full column schema is distributed with
+the package as example data, so that its examples, vignette and tests run
+without network access.
 
-**Supplementary Note S1** gives per-modality tissue specificity ($\tau$) for
-rs1427407 on both score domains, with the top tissue and the number of active
-biosamples per modality. It backs the conclusion that the erythroid lineage is
-recovered by reading specificity within the signal-defining modality.
+**Supplementary material** is a single file with two notes. Note S1 gives
+per-modality tissue specificity ($\tau$) for rs1427407 on both score domains, with
+the top tissue and the number of active biosamples per modality; it backs the
+conclusion that the erythroid lineage is recovered by reading specificity within the
+signal-defining modality. Note S2 maps every figure and reported number to the script
+and the function calls that produce it, and records the input data and software
+versions used.
+
+# Acknowledgements {-}
+
+Parts of the software implementation and the language editing of this manuscript
+were supported by an AI coding assistant (Anthropic Claude). The authors verified
+all code and results and are fully responsible for them.
 
 # Funding and conflict of interest {-}
 

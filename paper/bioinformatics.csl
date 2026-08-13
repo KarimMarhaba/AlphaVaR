@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0"
+       page-range-format="minimal"
+       demote-non-dropping-particle="never"
+       default-locale="en-GB">
+  <info>
+    <title>Bioinformatics (Oxford University Press)</title>
+    <id>https://github.com/KarimMarhaba/AlphaVaR/blob/master/paper/bioinformatics.csl</id>
+    <link href="http://www.zotero.org/styles/oxford-journals-scimed-author-date" rel="documentation"/>
+    <category citation-format="author-date"/>
+    <category field="biology"/>
+    <updated>2026-08-13T00:00:00+00:00</updated>
+    <summary>Oxford SciMed author-date as printed in Bioinformatics Application
+    Notes. Reconstructed from 1177 reference entries in 54 Application Notes
+    published 2022-2025 (paper/style_analysis/corpus, PMC full-text JATS), because
+    the upstream style file was not reachable from the build environment. Target
+    form: Boerner K, Blood PD, Silverstein JC et al. Human biomolecular atlas
+    program (hubmap): 3D human reference atlas construction and usage. Nat Methods
+    2025;22:845-60. Each choose branch tests a single type: pandoc's citeproc
+    silently fails a space-separated type list.</summary>
+  </info>
+
+  <macro name="author">
+    <names variable="author">
+      <!-- 444 of 488 multi-author entries print three names then "et al."; the
+           44 exceptions have exactly three authors, so the threshold is four.
+           No comma before "et al." (Silverstein JC et al.). -->
+      <name and="text" delimiter=", " initialize-with="" initialize="true"
+            name-as-sort-order="all" sort-separator=" "
+            delimiter-precedes-et-al="never" delimiter-precedes-last="never"
+            et-al-min="4" et-al-use-first="3"/>
+      <et-al term="et-al" font-style="italic"/>
+      <substitute>
+        <names variable="editor"/>
+        <text variable="title"/>
+      </substitute>
+    </names>
+  </macro>
+
+  <macro name="author-short">
+    <names variable="author">
+      <!-- In text: one name plus "et al." from three authors up; two authors are
+           joined with "and" (Fisher and Denning 2023). -->
+      <name form="short" and="text" delimiter=", "
+            delimiter-precedes-et-al="never" delimiter-precedes-last="never"
+            et-al-min="3" et-al-use-first="1"/>
+      <et-al term="et-al" font-style="italic"/>
+      <substitute>
+        <names variable="editor"/>
+        <text variable="title" form="short"/>
+      </substitute>
+    </names>
+  </macro>
+
+  <macro name="year">
+    <date variable="issued">
+      <date-part name="year"/>
+    </date>
+  </macro>
+
+  <macro name="title">
+    <!-- No text-case transform: the .bib already carries sentence case, and
+         forcing it here would lowercase gene symbols such as BCL11A. -->
+    <text variable="title"/>
+  </macro>
+
+  <macro name="issue">
+    <!-- The printed corpus gives volume and pages only; the issue number is not
+         set even where the source has one. -->
+    <group delimiter=":">
+      <text variable="volume"/>
+      <text variable="page"/>
+    </group>
+  </macro>
+
+  <macro name="imprint">
+    <choose>
+      <if type="article-journal">
+        <group delimiter=";">
+          <group delimiter=" ">
+            <text variable="container-title" form="short" font-style="italic" strip-periods="true"/>
+            <text macro="year"/>
+          </group>
+          <text macro="issue"/>
+        </group>
+      </if>
+      <else-if type="book">
+        <text macro="book-imprint"/>
+      </else-if>
+      <else-if type="chapter">
+        <group delimiter=". ">
+          <text variable="container-title" prefix="In: " font-style="italic"/>
+          <text macro="book-imprint"/>
+        </group>
+      </else-if>
+      <else>
+        <!-- Repository deposits and web resources: publisher stands in for the
+             journal, which is how the corpus prints Zenodo and GitHub records. -->
+        <group delimiter=", ">
+          <group delimiter=" ">
+            <text variable="publisher"/>
+            <text macro="year"/>
+          </group>
+          <text variable="version" prefix="version "/>
+        </group>
+      </else>
+    </choose>
+  </macro>
+
+  <macro name="book-imprint">
+    <group delimiter=", ">
+      <group delimiter=": ">
+        <text variable="publisher-place"/>
+        <text variable="publisher"/>
+      </group>
+      <text macro="year"/>
+    </group>
+  </macro>
+
+  <!-- Journal articles, books and chapters print no identifier: across the
+       2024/25 corpus the DOI is carried as link metadata, never as visible text.
+       Repository deposits and web resources do print theirs, because that
+       identifier is the only way to reach them, and because Bioinformatics
+       follows the Force11 data citation principles. -->
+  <macro name="locator">
+    <choose>
+      <if type="article-journal"/>
+      <else-if type="book"/>
+      <else-if type="chapter"/>
+      <else-if variable="DOI">
+        <text variable="DOI" prefix="doi:"/>
+      </else-if>
+      <else-if variable="URL">
+        <text variable="URL"/>
+      </else-if>
+    </choose>
+  </macro>
+
+  <citation et-al-min="3" et-al-use-first="1"
+            disambiguate-add-year-suffix="true"
+            disambiguate-add-givenname="true"
+            collapse="year">
+    <sort>
+      <key macro="author-short"/>
+      <key macro="year"/>
+    </sort>
+    <!-- Corpus: 233 comma-delimited multi-citations against 25 semicolons, and
+         no comma between the author and the year. -->
+    <layout prefix="(" suffix=")" delimiter=", ">
+      <group delimiter=" ">
+        <text macro="author-short"/>
+        <text macro="year"/>
+      </group>
+    </layout>
+  </citation>
+
+  <bibliography et-al-min="4" et-al-use-first="3"
+                hanging-indent="false" entry-spacing="0" line-spacing="1">
+    <sort>
+      <key macro="author"/>
+      <key macro="year"/>
+    </sort>
+    <layout suffix=".">
+      <group delimiter=". ">
+        <text macro="author"/>
+        <text macro="title"/>
+        <text macro="imprint"/>
+        <text macro="locator"/>
+      </group>
+    </layout>
+  </bibliography>
+</style>

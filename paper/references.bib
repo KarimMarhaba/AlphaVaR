@@ -1,16 +1,32 @@
+% Reference list for the Bioinformatics application note.
+%
+% Style: paper/bioinformatics.csl (Oxford SciMed author-date). That style prints
+% the first three authors then "et al.", so entries below list at least four
+% named authors rather than BibTeX's "and others" - pandoc turns "and others"
+% into a literal author named "others" and prints it.
+%
+% shortjournal carries the NLM abbreviation; the style renders container-title in
+% its short form and strips the periods.
+
 @article{avsec2026alphagenome,
-  title   = {Sequence-based modelling of the regulatory genome},
-  author  = {Avsec, {\v{Z}}iga and others},
+  title   = {Advancing regulatory variant effect prediction with {AlphaGenome}},
+  author  = {Avsec, {\v{Z}}iga and Latysheva, Natasha and Cheng, Jun and
+             Novati, Guido and Taylor, Kyle R and Ward, Tom},
   journal = {Nature},
+  shortjournal = {Nature},
+  volume  = {649},
+  number  = {8099},
+  pages   = {1206--1218},
   year    = {2026},
   doi     = {10.1038/s41586-025-10014-0}
 }
 
-@misc{alphagenome_github,
+@online{alphagenome_github,
   title        = {{AlphaGenome}: {Python} {SDK}},
   author       = {{Google DeepMind}},
   year         = {2025},
-  howpublished = {\url{https://github.com/google-deepmind/alphagenome}}
+  publisher    = {GitHub},
+  url          = {https://github.com/google-deepmind/alphagenome}
 }
 
 @article{bauer2013,
@@ -18,8 +34,9 @@
              determines fetal hemoglobin level},
   author  = {Bauer, Daniel E and Kamran, Sophia C and Lessard, Samuel and
              Xu, Jian and Fujiwara, Yuko and Lin, Chen and Shao, Zhen and
-             Canver, Matthew C and Smith, Elenoe C and Pinello, Luca and others},
+             Canver, Matthew C and Smith, Elenoe C and Pinello, Luca},
   journal = {Science},
+  shortjournal = {Science},
   volume  = {342},
   pages   = {253--257},
   year    = {2013},
@@ -31,8 +48,9 @@
              saturating mutagenesis},
   author  = {Canver, Matthew C and Smith, Elenoe C and Bhatt, Deepak L and
              Pinello, Luca and Sher, Felix and Kurita, Ryo and Nakamura, Yukio and
-             Fujiwara, Yuko and Maeda, Takahiro and Yuan, Guo-Cheng and others},
+             Fujiwara, Yuko and Maeda, Takahiro and Yuan, Guo-Cheng},
   journal = {Nature},
+  shortjournal = {Nature},
   volume  = {527},
   pages   = {192--197},
   year    = {2015},
@@ -40,10 +58,13 @@
 }
 
 @article{benjamini1995,
-  title   = {Controlling the false discovery rate: a practical and powerful
+  % {a} is brace-protected: citeproc treats a colon as a sentence boundary and
+  % would otherwise capitalise it.
+  title   = {Controlling the false discovery rate: {a} practical and powerful
              approach to multiple testing},
   author  = {Benjamini, Yoav and Hochberg, Yosef},
   journal = {Journal of the Royal Statistical Society: Series B},
+  shortjournal = {J R Stat Soc B},
   volume  = {57},
   pages   = {289--300},
   year    = {1995}
@@ -57,40 +78,12 @@
              Bar-Even, Arren and Horn-Saban, Shirley and Safran, Marilyn and
              Domany, Eytan and Lancet, Doron and Shmueli, Orit},
   journal = {Bioinformatics},
+  shortjournal = {Bioinformatics},
   volume  = {21},
   number  = {5},
   pages   = {650--659},
   year    = {2005},
   doi     = {10.1093/bioinformatics/bti042}
-}
-
-@article{sankaran2008,
-  title   = {Human fetal hemoglobin expression is regulated by the
-             developmental stage-specific repressor {BCL11A}},
-  author  = {Sankaran, Vijay G and Menne, Tobias F and Xu, Jian and
-             Akie, Thomas E and Lettre, Guillaume and Van Handel, Ben and
-             Mikkola, Hanna K A and Hirschhorn, Joel N and Cantor, Alan B and
-             Orkin, Stuart H},
-  journal = {Science},
-  volume  = {322},
-  number  = {5909},
-  pages   = {1839--1842},
-  year    = {2008},
-  doi     = {10.1126/science.1165409}
-}
-
-@article{smith2016,
-  title   = {Strict in vivo specificity of the {Bcl11a} erythroid enhancer},
-  author  = {Smith, Elenoe C and Luc, Sidinh and Croney, Daniel M and
-             Woodworth, Marcus B and Greig, Luciano C and Fujiwara, Yuko and
-             Nguyen, Minh and Sher, Falak and Macklis, Jeffrey D and
-             Bauer, Daniel E and Orkin, Stuart H},
-  journal = {Blood},
-  volume  = {128},
-  number  = {19},
-  pages   = {2338--2342},
-  year    = {2016},
-  doi     = {10.1182/blood-2016-08-736249}
 }
 
 @article{frangoul2021,
@@ -99,11 +92,46 @@
   author  = {Frangoul, Haydar and Altshuler, David and Cappellini, M Domenica and
              Chen, Yi-Shan and Domm, Jennifer and Eustace, Brenda K and
              Foell, Juergen and de la Fuente, Josu and Grupp, Stephan and
-             Handgretinger, Rupert and others},
+             Handgretinger, Rupert},
   journal = {New England Journal of Medicine},
+  shortjournal = {N Engl J Med},
   volume  = {384},
   number  = {3},
   pages   = {252--260},
   year    = {2021},
   doi     = {10.1056/NEJMoa2031054}
+}
+
+@online{alphagenome_viewer,
+  title        = {{alphagenome-viewer}},
+  author       = {Abir, Abrar},
+  year         = {2025},
+  publisher    = {GitHub},
+  url          = {https://github.com/Abrar-Abir/alphagenome-viewer}
+}
+
+% FILL AFTER THE ZENODO DEPOSITS: replace XXXXXXX / YYYYYYY with the minted DOIs.
+% Bioinformatics follows the Force11 data citation principles: a publicly
+% available dataset belongs in the reference list with a resolvable identifier.
+
+@dataset{alphavar_dataset,
+  title     = {{AlphaGenome} variant-effect scores for rs1427407
+               ({BCL11A} erythroid enhancer, {GRCh38})},
+  author    = {Marhaba, Karim and Maj, Carlo and Schumacher, Johannes and
+               Dasmeh, Pouria},
+  year      = {2026},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.YYYYYYY}
+}
+
+% Software authorship follows DESCRIPTION and is narrower than the manuscript
+% author list. VERSION: fill in whatever tag is actually released.
+@software{alphavar_software,
+  title     = {{AlphaVaR}: {an} {R} framework for the statistical interpretation
+               of {AlphaGenome} variant-effect predictions},
+  author    = {Marhaba, Karim},
+  year      = {2026},
+  publisher = {Zenodo},
+  version   = {VVVVVVV},
+  doi       = {10.5281/zenodo.XXXXXXX}
 }

@@ -1,0 +1,192 @@
+---
+title: |
+  Supplementary Material
+
+  AlphaVaR: an R framework for the statistical interpretation of
+  AlphaGenome variant-effect predictions
+author:
+  - 'Karim Marhaba, Carlo Maj, Johannes Schumacher, Pouria Dasmeh'
+date: ""
+output:
+  bookdown::pdf_document2:
+    toc: false
+    number_sections: false
+    keep_tex: false
+    fig_caption: true
+geometry: margin=1in
+fontsize: 11pt
+header-includes:
+  - \usepackage{microtype}
+  - \usepackage{booktabs}
+  - \usepackage{etoolbox}
+  - \usepackage{url}
+  - \usepackage[font=small]{caption}
+  - \usepackage{float}
+  - \renewcommand{\arraystretch}{1.15}
+  # Supplementary tables are numbered S1, S2, ... so the manuscript can refer to
+  # them without colliding with its own table numbering.
+  - \renewcommand{\thetable}{S\arabic{table}}
+  # Both tables are wider than the text block at body size.
+  - \AtBeginEnvironment{table}{\small}
+  - \floatplacement{table}{H}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE)
+options(knitr.kable.NA = "--")
+```
+
+This file is the complete supplementary material for the manuscript. It contains two
+notes: Note S1 reports per-modality tissue specificity for the variant analysed in the
+case study, and Note S2 gives everything needed to reproduce the figures and the
+reported numbers. There is no separate supplementary data file; the table underlying
+Note S1 is printed here in full.
+
+# Supplementary Note S1: per-modality tissue specificity for rs1427407
+
+Table S1 reports the specificity index $\tau$ computed per modality across
+biosamples, on both score domains, for the lead variant rs1427407. The index follows
+Yanai I, Benjamin H, Shmoish M et al. Genome-wide midrange transcription profiles
+reveal expression level relationships in human tissue specification. *Bioinformatics*
+2005;21:650--9.
+It is the per-modality scan behind panel C of Figure 3. `n_active` counts the
+biosamples whose score passes the rarity threshold; `n_elements` is the number of
+distinct biosamples over which $\tau$ is computed. `top_element` names the biosample
+carrying the largest share of the signal.
+
+$\tau$ is bounded on $[0, 1]$: $\tau \to 0$ is a uniform effect across biosamples,
+$\tau \to 1$ an effect concentrated on a single one. It is a descriptive metric, not
+a test, and carries no p-value.
+
+The two score domains answer different questions and are not interchangeable. The
+quantile domain measures statistical rarity against a genome-wide background, so it
+is the domain in which tissue specificity is interpretable; the raw domain measures
+the physical magnitude of the predicted change, in which the largest values follow
+track abundance rather than biology. DNase is the most tissue-specific modality in
+the quantile domain ($\tau = 0.30$), which is the observation the case study builds
+on: reading specificity within the signal-defining modality recovers the erythroid
+lineage.
+
+```{r s1-table}
+s1 <- read.csv("supplementary/S1_per_modality_tau.csv", stringsAsFactors = FALSE)
+s1$score_domain <- sub("_score$", "", s1$score_domain)
+# escape = FALSE is needed for the tau symbol in the header, so the modality names
+# carry their own underscore escaping.
+s1$output_type <- gsub("_", "\\\\_", s1$output_type)
+names(s1) <- c("Modality", "Domain", "$\\tau$", "Top biosample",
+               "$n_{\\mathrm{active}}$", "$n_{\\mathrm{biosamples}}$")
+knitr::kable(
+  s1, format = "latex", booktabs = TRUE, escape = FALSE, linesep = "",
+  align = c("l", "l", "r", "p{5.1cm}", "r", "r"),
+  caption = "Per-modality tissue specificity for rs1427407 on both score domains."
+)
+```
+
+\clearpage
+
+# Supplementary Note S2: reproducing the figures and results
+
+Every figure and every number in the manuscript is produced by a script in the
+`paper/` directory of the software repository. Table S2 maps each manuscript item to
+its script, the AlphaVaR functions that carry the analysis, and the file it writes.
+Two further scripts in that directory, `make_figure_intro.R` and
+`make_figure1_options.R`, are earlier drafts of Figure 1 and are not used by the
+submitted manuscript.
+
+```{r s2-table}
+# Paths get \path{}: no underscore escaping needed, and LaTeX may break them at the
+# slashes, which is the only way they fit the column. Function names get \mbox so
+# they never break mid-identifier; the line breaks at the separating commas instead.
+pth <- function(x) paste0("\\path{", x, "}")
+fns <- function(...) {
+  paste0("\\mbox{\\texttt{", gsub("_", "\\\\_", c(...)), "}}", collapse = ", ")
+}
+
+s2 <- data.frame(
+  Item = c("Figure 1", "Figure 2", "Figure 3", "Table S1"),
+  Script = pth(c("make_figure1_intro.R",
+                 "figures/figure1_overview.tex",
+                 "make_figure2.R",
+                 "make_s1.R")),
+  Calls = c(
+    fns("av_import_csv"),
+    "none (hand-drawn TikZ)",
+    fns("av_import_csv", "av_calc_enrichment", "av_subset", "av_calc_specificity",
+        "av_summarize", "av_plot_enrichment", "av_plot_distribution",
+        "av_plot_specificity"),
+    fns("av_import_csv", "av_set_active_score", "av_calc_specificity")
+  ),
+  Output = pth(c("figures/figure1_intro.pdf",
+                 "figures/figure1_overview.pdf",
+                 "figures/figure2_bcl11a_case_study.pdf",
+                 "supplementary/S1_per_modality_tau.csv")),
+  stringsAsFactors = FALSE
+)
+knitr::kable(
+  s2, format = "latex", booktabs = TRUE, escape = FALSE, linesep = "\\addlinespace",
+  align = c("l",
+            ">{\\raggedright\\arraybackslash}p{3.0cm}",
+            ">{\\raggedright\\arraybackslash}p{5.6cm}",
+            ">{\\raggedright\\arraybackslash}p{3.9cm}"),
+  caption = "Manuscript item, the script that builds it, the AlphaVaR functions it calls, and the file it writes. Script and output paths are relative to \\texttt{paper/} in the repository."
+)
+```
+
+## Running the scripts
+
+The R scripts are run from the repository root, which is where `paper/_data.R`
+resolves the input table from:
+
+```
+Rscript paper/make_figure1_intro.R
+Rscript paper/make_figure2.R
+Rscript paper/make_s1.R
+```
+
+Figure 2 is a hand-drawn schematic and is compiled with LaTeX instead:
+
+```
+pdflatex -output-directory paper/figures paper/figures/figure1_overview.tex
+```
+
+## Input data
+
+The scripts read one file: the AlphaGenome variant-effect scores for rs1427407
+(GRCh38, 1 Mb context, alleles T>C and T>G; 71,420 scored tracks across 11
+modalities). At 20 MB it is deliberately kept out of the git repository and out of
+the package tarball, and is archived at Zenodo instead.
+
+`paper/_data.R` resolves it in a fixed order — local working copy, then user cache,
+then download from the archived record — and verifies the download against a
+recorded SHA-256 checksum, so a truncated transfer or a silently replaced record
+fails loudly rather than producing different figures. The scripts call
+`bcl11a_scores()` from that file rather than hardcoding a path, so the figures
+reproduce from the archived deposit alone.
+
+A seeded stratified subset of the same table, preserving all 11 modalities and the
+full 25-column schema, ships with the package as `inst/extdata/`. The package
+examples, vignette and test suite run on that subset without network access.
+
+## Software environment
+
+```{r sessioninfo, echo = FALSE}
+si <- sessionInfo()
+av <- tryCatch(as.character(utils::packageVersion("AlphaVaR")), error = function(e) NA)
+deps <- c("dplyr", "tidyr", "ggplot2", "patchwork", "GenomicRanges")
+dv <- vapply(deps, function(p) {
+  tryCatch(as.character(utils::packageVersion(p)), error = function(e) NA_character_)
+}, character(1))
+env <- data.frame(
+  Component = c("R", "AlphaVaR", names(dv)),
+  Version   = c(paste(si$R.version$major, si$R.version$minor, sep = "."),
+                ifelse(is.na(av), "not installed", av), unname(dv)),
+  stringsAsFactors = FALSE
+)
+knitr::kable(env, format = "latex", booktabs = TRUE, linesep = "",
+             caption = "Versions used to render this supplement.")
+```
+
+The package requires R $\geq$ 4.2. Its full dependency set, with the versions the
+release was checked against, is recorded in `DESCRIPTION`; the continuous-integration
+workflow in `.github/workflows/` runs `R CMD check`, including the test suite, on a
+clean machine for every change.
