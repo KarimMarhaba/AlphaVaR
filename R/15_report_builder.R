@@ -570,8 +570,12 @@ av_report_template_default <- function() {
       # 4. gene deep-dive
       list(block_id = "section_header",
            params = list(title = "Per-Gene Detail", level = 1L)),
+      # Ranked by strongest single signal, not by mean: a variant hits a specific
+      # regulatory element, and a mean over thousands of tracks dilutes exactly
+      # that local effect. On the shipped BCL11A locus the mean ranking drops
+      # BCL11A itself to sixth place, out of a five-gene section.
       list(block_id = "gene_deep_dive",
-           params = list(top_n_genes = 5L, method = "mean")),
+           params = list(top_n_genes = 8L, method = "max")),
 
       # 5. enrichment
       list(block_id = "section_header",

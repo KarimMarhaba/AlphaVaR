@@ -6,9 +6,9 @@
 #' \describe{
 #'   \item{NULL (default)}{Builds the report from the default spec
 #'     (\code{av_report_template_default()}, which has \code{auto_compute = TRUE}).
-#'     Missing enrichment stats are computed automatically — no prior call to
-#'     \code{av_calc_*()} is required. The \code{top_n_genes} argument is
-#'     injected into every \code{gene_deep_dive} block.}
+#'     Missing enrichment stats are computed automatically, so no prior call to
+#'     \code{av_calc_*()} is required. A non-NULL \code{top_n_genes} overrides
+#'     every \code{gene_deep_dive} block.}
 #'   \item{AlphaVarReportSpec object}{Validates the spec and renders via the
 #'     modular engine (\code{report_modular.Rmd}). Missing stats cause a hard
 #'     error unless the spec carries \code{auto_compute = TRUE}.}
@@ -27,16 +27,17 @@
 #'   \code{AlphaVarReportSpec} object; a path to a \code{.yaml}/\code{.yml}
 #'   spec file; or a path to a \code{.Rmd}/\code{.rmd} file for direct
 #'   rendering. See Details for the behaviour of each mode.
-#' @param top_n_genes Integer. Number of top genes shown in Gene Deep-Dive
-#'   blocks when \code{custom_template} is \code{NULL} (default 5). Passed
-#'   as-is for \code{.Rmd} passthrough; ignored for spec/YAML templates.
+#' @param top_n_genes Integer, or \code{NULL} (default) to keep the number of
+#'   genes the template itself declares. A number overrides every
+#'   \code{gene_deep_dive} block. Passed as-is for \code{.Rmd} passthrough;
+#'   ignored for spec/YAML templates.
 #'
 #' @return The path to the created file (invisibly).
 #' @importFrom rmarkdown render
 #' @importFrom tools file_path_as_absolute
 #' @export
 av_create_report <- function(obj, output_file = "AlphaVariant_Report.html",
-                              open = TRUE, custom_template = NULL, top_n_genes = 5) {
+                              open = TRUE, custom_template = NULL, top_n_genes = NULL) {
   validate_AlphaVarSet(obj)
 
   if (inherits(custom_template, "AlphaVarReportSpec")) {
@@ -64,7 +65,10 @@ av_create_report <- function(obj, output_file = "AlphaVariant_Report.html",
 
   } else {
     spec <- av_report_template_default()
-    spec <- .inject_top_n_genes(spec, top_n_genes)
+    # Only override when the caller asked for it. With a numeric default this
+    # silently overwrote whatever the template declared, so the template could
+    # never set the value at all.
+    if (!is.null(top_n_genes)) spec <- .inject_top_n_genes(spec, top_n_genes)
     .render_modular(obj, spec, output_file)
   }
 

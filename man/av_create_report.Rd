@@ -9,7 +9,7 @@ av_create_report(
   output_file = "AlphaVariant_Report.html",
   open = TRUE,
   custom_template = NULL,
-  top_n_genes = 5
+  top_n_genes = NULL
 )
 }
 \arguments{
@@ -24,9 +24,10 @@ av_create_report(
 spec file; or a path to a \code{.Rmd}/\code{.rmd} file for direct
 rendering. See Details for the behaviour of each mode.}
 
-\item{top_n_genes}{Integer. Number of top genes shown in Gene Deep-Dive
-blocks when \code{custom_template} is \code{NULL} (default 5). Passed
-as-is for \code{.Rmd} passthrough; ignored for spec/YAML templates.}
+\item{top_n_genes}{Integer, or \code{NULL} (default) to keep the number of
+genes the template itself declares. A number overrides every
+\code{gene_deep_dive} block. Passed as-is for \code{.Rmd} passthrough;
+ignored for spec/YAML templates.}
 }
 \value{
 The path to the created file (invisibly).
@@ -39,9 +40,9 @@ The \code{custom_template} parameter supports four modes:
 \describe{
 \item{NULL (default)}{Builds the report from the default spec
 (\code{av_report_template_default()}, which has \code{auto_compute = TRUE}).
-Missing enrichment stats are computed automatically — no prior call to
-\code{av_calc_*()} is required. The \code{top_n_genes} argument is
-injected into every \code{gene_deep_dive} block.}
+Missing enrichment stats are computed automatically, so no prior call to
+\code{av_calc_*()} is required. A non-NULL \code{top_n_genes} overrides
+every \code{gene_deep_dive} block.}
 \item{AlphaVarReportSpec object}{Validates the spec and renders via the
 modular engine (\code{report_modular.Rmd}). Missing stats cause a hard
 error unless the spec carries \code{auto_compute = TRUE}.}
