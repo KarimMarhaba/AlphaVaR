@@ -1,4 +1,0 @@
-{
-    "chat.agent.maxRequests": 10000,
-    "chat.maxOutputTokens": 32768
-}
