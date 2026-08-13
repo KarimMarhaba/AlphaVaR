@@ -1,13 +1,14 @@
-# Active since 2026-08-13. GitHub Pages is set to "GitHub Actions" as its source.
-#
-# What it does: on every push to master, and on every published release, it builds
+# On every push to master, and on every published release, it builds
 # the pkgdown documentation site and deploys it to
-# https://karimmarhaba.github.io/AlphaVaR/. That URL is the one cited in the
-# application note and in DESCRIPTION, so it has to resolve from the moment the
-# manuscript is submitted.
+# https://karimmarhaba.github.io/AlphaVaR/. 
 #
 # The site is built from _pkgdown.yml, the roxygen documentation in man/, and the
-# vignette. Locally the same build is `Rscript -e 'pkgdown::build_site()'`.
+# vignette.
+#
+# This workflow is the only place the site is built. Do not build it locally:
+# pkgdown copies every top-level .md file onto the site, including CLAUDE.md,
+# DECISIONS.md and ROADMAP.md, and offers no way to exclude them. A fresh checkout
+# does not carry those files, so the deployed site is clean by construction.
 
 name: pkgdown
 
@@ -53,16 +54,6 @@ jobs:
       - name: Build site
         run: pkgdown::build_site_github_pages(dest_dir = "pkgdown-site", new_process = FALSE, install = FALSE)
         shell: Rscript {0}
-
-      # pkgdown copies every top-level .md file onto the site, by design and with no
-      # option to opt out. CLAUDE.md, DECISIONS.md and ROADMAP.md are untracked as of
-      # the submission cleanup, so a fresh checkout no longer carries them; this step
-      # stays as a guard in case one of them is ever committed again.
-      - name: Drop internal working documents from the site
-        run: |
-          rm -f pkgdown-site/CLAUDE.html    pkgdown-site/CLAUDE.md
-          rm -f pkgdown-site/DECISIONS.html pkgdown-site/DECISIONS.md
-          rm -f pkgdown-site/ROADMAP.html   pkgdown-site/ROADMAP.md
 
       - uses: actions/upload-pages-artifact@v3
         with:
