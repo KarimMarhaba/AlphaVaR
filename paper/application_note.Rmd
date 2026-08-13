@@ -14,13 +14,21 @@ output:
 bibliography: references.bib
 csl: bioinformatics.csl
 link-citations: true
-geometry: margin=1in
+geometry: "top=0.75in, bottom=1in, left=1in, right=1in"
 fontsize: 11pt
 header-includes:
   - \usepackage{authblk}
   - \usepackage{microtype}
   - \usepackage{amsmath}
   - \usepackage[export]{adjustbox}
+  # The title block starts a quarter of the way down page 1 and the abstract is
+  # pushed with it. titling's \droptitle is the usual lever but it breaks on the
+  # author footnote this template generates, so the top margin does the work.
+  - \setlength{\abovedisplayskip}{6pt}
+  - \setlength{\belowdisplayskip}{6pt}
+  # The figure caption competes with the figure for the height of a float page;
+  # setting it small buys the panels about half an inch.
+  - \usepackage[font=small,labelfont=bf]{caption}
 ---
 
 ```{r setup, include = FALSE}
@@ -56,7 +64,9 @@ erythroid enhancer.
 released under the MIT licence, R $\geq$ 4.2, with documentation at
 `https://karimmarhaba.github.io/AlphaVaR/`. The released version is archived at
 Zenodo (doi:10.5281/zenodo.XXXXXXX); the AlphaGenome scores analysed here are
-archived as a separate dataset (doi:10.5281/zenodo.YYYYYYY).
+archived as a separate dataset (doi:10.5281/zenodo.YYYYYYY), and the scripts that
+regenerate every figure and reported number are in the repository (Supplementary
+Note S2).
 
 **Supplementary information:** Supplementary data are available at *Bioinformatics*
 online.
@@ -70,11 +80,7 @@ splicing, at single-base resolution. For every track it returns two numbers: a r
 
 This data richness can also make biological interpretations challenging. A single queried variant yields thousands of
 scored tracks, each annotated by modality, tissue, assay and finer descriptors,
-and returned in a long variant scoring CSV with no integrated way to combine these tracks into a variant-level readout. Identifying which tracks carry signal above the background is a key step towards reproducible and interpretable analysis by AlphaGenome (Figure \@ref(fig:problem)).
-
-```{r problem, fig.cap = "The raw AlphaGenome output for a single variant, before AlphaVaR. \\textbf{(A)} Ten rows of the variant scoring CSV for rs1427407, one per modality, showing 10 of its 25 columns. The two score columns are pinned to the right; the remaining 15 metadata columns are collapsed into the ellipsis column. \\textbf{(B)} Track counts per modality range from 4 (splice sites) to 37,224 (RNA-seq), so a signal in a small channel is easily outweighed by the volume of the large ones.", out.width = if (knitr::is_latex_output()) "1.14\\linewidth" else "100%", out.extra = if (knitr::is_latex_output()) "center" else NULL, eval = file.exists("figures/figure1_intro.pdf")}
-knitr::include_graphics(if (knitr::is_latex_output()) "figures/figure1_intro.pdf" else "figures/figure1_intro.png")
-```
+and returned in a long variant scoring CSV with no integrated way to combine these tracks into a variant-level readout (Supplementary Figure S1). Identifying which tracks carry signal above the background is a key step towards reproducible and interpretable analysis by AlphaGenome.
 
 The official AlphaGenome software
 [@alphagenome_github] provides a Python interface for running the model and a
@@ -91,7 +97,7 @@ tissue, regulators and target gene.
 **A typed object for the output.** AlphaVaR imports an AlphaGenome output into an S3 object,
 the AlphaVarSet, which holds the full long-format variant scoring CSV together with a record of
 every result computed on it and of how the data was filtered (Figure
-\@ref(fig:overview)). The import function (`av_import_csv()`) keeps all original columns and
+\@ref(fig:workflow)A). The import function (`av_import_csv()`) keeps all original columns and
 compresses repeated metadata to factors, so even an output with tens of thousands of tracks
 stays compact in memory. A single AlphaVarSet can hold more than one variant at
 once, including the distinct alternate alleles at one position, each keyed by its
@@ -122,7 +128,7 @@ AlphaVaR computes the specificity index $\tau$ of Yanai et al. [@yanai2005] with
 different size, where $\tau \rightarrow 0$ is a uniform effect and
 $\tau \rightarrow 1$ an effect concentrated on a single element. A variant can
 look broad on a $\tau$ pooled over all modalities yet be
-tissue-specific within the one modality that reports the element's activity (Figure \@ref(fig:casefig)C).
+tissue-specific within the one modality that reports the element's activity (Figure \@ref(fig:workflow)D).
 
 **Prioritizing candidate variants.** When several candidate variants share a
 locus, the practical question is which variant is most likely to drive the regulatory
@@ -150,31 +156,10 @@ within-cohort percentile rank $r_k \in [0,1]$ and the summary rank is their mean
 
 where $K$ is the number of criteria and $r_k(v)$ the within-cohort percentile
 rank of variant $v$ on criterion $k$. The mean rank is reported alongside the
-Pareto front. For a cohort $V$ of candidate variants, a variant $u$ dominates a
-variant $v$ when it is at least as good on every criterion and strictly better on
-at least one,
-
-\begin{equation}
-  u \succ v \iff r_k(u) \geq r_k(v) \ \forall k \in \{1,\dots,K\}
-  \ \wedge \ \exists\, k : r_k(u) > r_k(v),
-  (\#eq:dominance)
-\end{equation}
-
-and the Pareto front is the set of variants that no other variant dominates,
-
-\begin{equation}
-  \mathcal{P} = \{\, v \in V : \neg\, \exists\, u \in V \text{ with } u \succ v \,\}.
-  (\#eq:pareto)
-\end{equation}
-
-A variant that leads on one criterion but falls mid-field on the others has a
-moderate mean rank and still lies in $\mathcal{P}$, so the two quantities are
-read together. Neither uses a learned or hand-set weighting. The ranking covers
-variants within one locus and uses AlphaGenome's predicted molecular effect as
-its input. Phenotype-level association lies outside it. The unit ranked is the
-variant; the tissue specificity $\tau$ enters as a per-variant criterion locating
-where an effect concentrates, and the tool produces no causal ordering of tissues
-or mechanisms, which lie outside the scope of AlphaGenome's predictions.
+Pareto front, the set of variants that no other variant equals or beats on every
+criterion while beating it on at least one (Supplementary Note S4). A variant
+that leads on one criterion but falls mid-field on the others has a moderate mean
+rank and still lies on the front, so the two quantities are read together.
 
 **Visualization, interactivity and reporting.** To inspect results visually, nine
 plotting functions render distribution, enrichment, specificity, locus and
@@ -186,8 +171,8 @@ without rerunning the pipeline. To keep an
 analysis reproducible, `av_create_report()` assembles a report from user-selected
 analysis blocks.
 
-```{r overview, fig.cap = "AlphaVaR workflow. An AlphaGenome output is imported into a typed AlphaVarSet; a single set of statistical tools operates on any column of the variant scoring CSV; results feed a plot library, reproducible reports and a code-free Shiny application.", out.width = "0.97\\linewidth", eval = file.exists("figures/figure1_overview.pdf")}
-knitr::include_graphics(if (knitr::is_latex_output()) "figures/figure1_overview.pdf" else "figures/figure1_overview.png")
+```{r workflow, fig.cap = "AlphaVaR and its application to rs1427407 (\\textit{BCL11A} erythroid DHS +62 enhancer, alleles T>C and T>G, hg38). \\textbf{(A)} Workflow: an AlphaGenome output is imported into a typed AlphaVarSet; one set of statistical tools operates on any column of the variant scoring CSV; results feed a plot library, reproducible reports and a code-free Shiny application. \\textbf{(B)} Modality enrichment (Fisher's exact test, top-5\\% rarity): ATAC leads ($\\mathrm{OR}=18$), splice junctions are depleted ($\\mathrm{OR}=0.009$). \\textbf{(C)} Absolute quantile score per modality. \\textbf{(D)} Specificity ($\\tau$) across biosamples, among the enriched modalities: DNase is the most tissue-specific ($\\tau=0.30$). \\textbf{(E)} The ten top-scoring DNase biosamples, all blood-forming. \\textbf{(F)} Transcription-factor ranking (descriptive, all tissues) over 751 profiled factors. \\textbf{(G)} Top gene per hematopoietic tissue: \\textit{BCL11A} leads in 14 of 34. In panels B, C, E and F, $n$ is the number of tracks per group; in panel D it is the number of biosamples over which $\\tau$ is computed; in panel G the value beside each bar is the number of tissues in which the gene ranks first.", out.width = "0.925\\linewidth", fig.pos = "p", eval = file.exists("figures/figure1_workflow_case.pdf")}
+knitr::include_graphics(if (knitr::is_latex_output()) "figures/figure1_workflow_case.pdf" else "figures/figure1_workflow_case.png")
 ```
 
 # Application: rs1427407 in the *BCL11A* erythroid enhancer
@@ -202,18 +187,18 @@ CRISPR therapy for sickle-cell disease and $\beta$-thalassaemia [@canver2015;
 @frangoul2021]. Because this biology is known, the variant is a positive control.
 The two alleles were
 scored across 11 modalities and up to 714 biosamples, giving 71,420 track
-predictions (Figure \@ref(fig:casefig)). In the following sections, we first introduce the biological
+predictions (Figure \@ref(fig:workflow)). In the following sections, we first introduce the biological
 questions that can be addressed using AlphaGenome predictions and then
 demonstrate how AlphaVaR facilitates their systematic interpretation and
 prioritization.
 
 *Which modalities carry the effect?* We first tested, across modalities, where
 extreme scores were over- or under-represented. At the top-5\% rarity default, chromatin and
-active-regulatory modalities were strongly enriched (Figure \@ref(fig:casefig)A;
+active-regulatory modalities were strongly enriched (Figure \@ref(fig:workflow)B;
 ATAC odds ratio 18, $\log_2\mathrm{OR}$ 4.2; CAGE and histone marks following at
 $\log_2\mathrm{OR}$ 3.2 and 2.0), while splice junctions were depleted
 ($\mathrm{OR}$ 0.009), and these enriched channels also carried the highest
-absolute quantile scores per track (Figure \@ref(fig:casefig)B). Summarized per
+absolute quantile scores per track (Figure \@ref(fig:workflow)C). Summarized per
 modality, the signed raw score was a gain in all eleven modalities, with the same
 direction in 96\% of ATAC tracks, consistent with the variant increasing the
 regulatory activity.
@@ -221,16 +206,16 @@ regulatory activity.
 *In which tissue/cell type does it act?* Specificity depends on the channel it is
 read in: among the enriched modalities $\tau$ ranges from 0.06 (ATAC) to 0.30
 (DNase, Supplementary Note S1). DNase, the assay that defines this hypersensitive
-site, carried the most tissue-specific signal (Figure \@ref(fig:casefig)C).
+site, carried the most tissue-specific signal (Figure \@ref(fig:workflow)D).
 Reading tissues within DNase, the ten highest-scoring biosamples were all
 blood-forming, led by a hematopoietic multipotent progenitor (Figure
-\@ref(fig:casefig)D); on the raw score the channel sharpened further ($\tau$ 0.84,
+\@ref(fig:workflow)E); on the raw score the channel sharpened further ($\tau$ 0.84,
 top tissue a CD34-positive common myeloid progenitor). The effect was erythroid
 and hematopoietic, recovered once the specificity was read in the right modality.
 
 *Which regulators drive it?* Having placed the variant's effect in accessible chromatin within
 the hematopoietic lineage, we then ranked 751 profiled transcription factors by
-their effect on TF-binding tracks (Figure \@ref(fig:casefig)E). The erythroid master-regulator complex topped
+their effect on TF-binding tracks (Figure \@ref(fig:workflow)F). The erythroid master-regulator complex topped
 the ranking, TAL1, CBFA2T3 (ETO2), GATA1 and CBFA2T2, and rs1427407 lies in the
 GATA1/TAL1 occupancy peak of the enhancer [@bauer2013; @canver2015]. GATA1 and
 TAL1 are profiled on only four tracks each, in K562 cells, so a minimum-coverage
@@ -244,24 +229,15 @@ and only three of them are protein-coding, namely *BCL11A*, *PAPOLG* and *REL*.
 aggregation; for T>G only max aggregation returned *BCL11A*, so the aggregation
 choice was reported alongside the call. Read per hematopoietic tissue, *BCL11A*
 was also the most frequent top gene (14 of 34 tissues; Figure
-\@ref(fig:casefig)F), whereas pooling all tissues placed it sixth, behind
+\@ref(fig:workflow)G), whereas pooling all tissues placed it sixth, behind
 neighbouring pseudogenes.
 
 Across the four steps, AlphaVaR reconstructed the established biology of rs1427407
 from AlphaGenome's predictions: a non-coding enhancer with increased predicted
 activity, erythroid in lineage, driven by the GATA1/TAL1 complex, targeting
-*BCL11A*. Three caveats were reported alongside the calls: a broad sequence-level
-footprint, specificity that emerged only when read within the signal-defining
-modality, and an aggregation-sensitive call for one allele. The analysis also
+*BCL11A*. The analysis also
 returned negative results where the biology predicts them, with splice junctions
 depleted and specificity low in most channels.
-
-The same workflow is also available through the AlphaVaR Shiny dashboard, and any analysis can be saved as a reproducible
-report.
-
-```{r casefig, fig.cap = "AlphaVaR applied to rs1427407 (\\textit{BCL11A} erythroid DHS +62 enhancer, alleles T>C and T>G, hg38). \\textbf{(A)} Modality enrichment (Fisher's exact test, top-5\\% rarity): chromatin and active-regulatory modalities lead (ATAC $\\mathrm{OR}=18$, $\\log_2\\mathrm{OR}=4.2$), splice junctions are depleted ($\\mathrm{OR}=0.009$). \\textbf{(B)} Per-modality magnitude: absolute quantile scores by modality, highest in the enriched channels. \\textbf{(C)} Specificity ($\\tau$) per modality among the enriched channels: DNase is the most tissue-specific ($\\tau=0.30$). \\textbf{(D)} Within DNase, the ten top-scoring biosamples are all blood-forming, led by a hematopoietic multipotent progenitor (median 0.945). \\textbf{(E)} Transcription-factor ranking (descriptive, all tissues): the erythroid TAL1/GATA1 complex (TAL1, CBFA2T3/ETO2, GATA1, CBFA2T2) tops 751 profiled factors. \\textbf{(F)} Top gene per hematopoietic tissue: \\textit{BCL11A} leads in 14 of 34. In panels A, B, D and E, $n$ is the number of tracks in each group; in panel C it is the number of distinct biosamples over which $\\tau$ is computed per modality, and in panel F the value beside each bar is the number of hematopoietic tissues in which the gene ranks first.", out.width = "0.84\\linewidth", eval = file.exists("figures/figure2_bcl11a_case_study.pdf")}
-knitr::include_graphics(if (knitr::is_latex_output()) "figures/figure2_bcl11a_case_study.pdf" else "figures/figure2_bcl11a_case_study.png")
-```
 
 # Discussion
 
@@ -308,44 +284,6 @@ structure that AlphaVaR ranks on unresolved.
 Future work will track AlphaGenome model updates, develop a supervised approach
 to variant prioritization against experimentally validated targets, and pursue
 submission to Bioconductor.
-
-# Availability and supplementary materials {-}
-
-AlphaVaR is free and open-source software, released under the MIT licence and
-publicly available to academic and non-commercial users at
-`https://github.com/KarimMarhaba/AlphaVaR`, with installation instructions, a
-worked example and a reference for every function; the rendered documentation is at
-`https://karimmarhaba.github.io/AlphaVaR/`. It requires R $\geq$ 4.2 and
-depends on `dplyr`, `tidyr`, `ggplot2`, `shiny`, `rmarkdown` and `GenomicRanges`.
-The version used to generate these results is archived at Zenodo
-[@alphavar_software].
-
-**Reproducibility:** Every figure and every reported number is produced by a script
-in the `paper/` directory of the repository; Supplementary Note S2 gives the mapping
-and the commands.
-
-**Data availability:** The AlphaGenome variant-effect scores for rs1427407
-analysed here were generated with the AlphaGenome API (GRCh38, 1 Mb context,
-alleles T>C and T>G) and comprise 71,420 scored tracks across 11 modalities.
-They are archived at Zenodo [@alphavar_dataset] together with the scripts that
-regenerate them and the figure scripts that consume them. A seeded stratified
-subset preserving all modalities and the full column schema is distributed with
-the package as example data, so that its examples, vignette and tests run
-without network access.
-
-**Supplementary material** is a single file with two notes. Note S1 gives
-per-modality tissue specificity ($\tau$) for rs1427407 on both score domains, with
-the top tissue and the number of active biosamples per modality; it backs the
-conclusion that the erythroid lineage is recovered by reading specificity within the
-signal-defining modality. Note S2 maps every figure and reported number to the script
-and the function calls that produce it, and records the input data and software
-versions used.
-
-# Acknowledgements {-}
-
-Parts of the software implementation and the language editing of this manuscript
-were supported by an AI coding assistant (Anthropic Claude). The authors verified
-all code and results and are fully responsible for them.
 
 # Funding and conflict of interest {-}
 

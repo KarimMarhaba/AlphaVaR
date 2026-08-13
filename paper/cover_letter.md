@@ -68,11 +68,6 @@ for publication in the conference supplement of the *European Journal of Human
 Genetics*. The work forms part of the first author's Dr. med. thesis at Philipps
 University of Marburg.
 
-**Use of AI.** AI assistance (Anthropic Claude) was used for software implementation
-and language editing. All scientific concepts, statistical choices, analyses and
-interpretations are the authors' own, and the authors take full responsibility for the
-content. The same disclosure appears in the Acknowledgements.
-
 **Funding and competing interests.** No specific funding was received; the authors
 declare no competing interests. All authors have approved the submitted version.
 Correspondence may be addressed to me or to Pouria Dasmeh

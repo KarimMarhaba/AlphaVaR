@@ -1,0 +1,35 @@
+% Figure 1 of the application note: the AlphaVaR workflow (panel A) above the
+% rs1427407 case study (panels B-G), stitched into a single file so the
+% manuscript carries one figure rather than two.
+%
+% Inputs (build these first):
+%   figure1_overview.pdf            pdflatex -output-directory paper/figures paper/figures/figure1_overview.tex
+%   figure2_bcl11a_case_study.pdf   Rscript paper/make_figure2.R
+% Compile:
+%   pdflatex -output-directory paper/figures paper/figures/figure1_workflow_case.tex
+\documentclass[border=1pt]{standalone}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{positioning}
+
+% Width of the case-study block at its native size; the combined figure inherits it.
+\newlength{\figw}
+\setlength{\figw}{9.0in}
+
+\begin{document}
+\begin{tikzpicture}[inner sep=0pt, outer sep=0pt]
+  % Both halves run at the full block width. The schematic carries 8 pt type at
+  % its native 31 in, so every point of width it loses here is a point of
+  % legibility lost on the page; the case-study block pays for that in height
+  % instead (see the row count in make_figure2.R).
+  \node[anchor=north] (sch)
+        {\includegraphics[width=\figw]{figure1_overview.pdf}};
+  \node[anchor=north, below=1mm of sch] (cs)
+        {\includegraphics[width=\figw]{figure2_bcl11a_case_study.pdf}};
+  % Panel label for the schematic, on the same left edge and at the same size as
+  % the B-G tags that patchwork draws into the case-study PDF. The 4 mm inset
+  % matches the offset patchwork uses for its own tags.
+  \node[anchor=north west, font=\bfseries\large]
+        at ([xshift=4mm]cs.north west |- sch.north) {A};
+\end{tikzpicture}
+\end{document}

@@ -20,12 +20,18 @@ header-includes:
   - \usepackage{booktabs}
   - \usepackage{etoolbox}
   - \usepackage{url}
+  - \usepackage{amsmath}
+  # Figure S1 is a wide table excerpt; adjustbox lets it overrun the text block
+  # slightly and stay centred, which is the only way its 6 pt type stays legible.
+  - \usepackage[export]{adjustbox}
   - \usepackage[font=small]{caption}
   - \usepackage{float}
   - \renewcommand{\arraystretch}{1.15}
-  # Supplementary tables are numbered S1, S2, ... so the manuscript can refer to
-  # them without colliding with its own table numbering.
+  # Supplementary tables, figures and equations are numbered S1, S2, ... so the
+  # manuscript can refer to them without colliding with its own numbering.
   - \renewcommand{\thetable}{S\arabic{table}}
+  - \renewcommand{\thefigure}{S\arabic{figure}}
+  - \renewcommand{\theequation}{S\arabic{equation}}
   # Both tables are wider than the text block at body size.
   - \AtBeginEnvironment{table}{\small}
   - \floatplacement{table}{H}
@@ -36,11 +42,12 @@ knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE)
 options(knitr.kable.NA = "--")
 ```
 
-This file is the complete supplementary material for the manuscript. It contains two
+This file is the complete supplementary material for the manuscript. It contains four
 notes: Note S1 reports per-modality tissue specificity for the variant analysed in the
-case study, and Note S2 gives everything needed to reproduce the figures and the
-reported numbers. There is no separate supplementary data file; the table underlying
-Note S1 is printed here in full.
+case study; Note S2 gives everything needed to reproduce the figures and the reported
+numbers; Note S3 shows what an AlphaGenome output looks like before AlphaVaR; and
+Note S4 states the Pareto front used by the prioritization. There is no separate
+supplementary data file; the table underlying Note S1 is printed here in full.
 
 # Supplementary Note S1: per-modality tissue specificity for rs1427407
 
@@ -49,10 +56,12 @@ biosamples, on both score domains, for the lead variant rs1427407. The index fol
 Yanai I, Benjamin H, Shmoish M et al. Genome-wide midrange transcription profiles
 reveal expression level relationships in human tissue specification. *Bioinformatics*
 2005;21:650--9.
-It is the per-modality scan behind panel C of Figure 3. `n_active` counts the
-biosamples whose score passes the rarity threshold; `n_elements` is the number of
-distinct biosamples over which $\tau$ is computed. `top_element` names the biosample
-carrying the largest share of the signal.
+It is the per-modality scan behind panel D of Figure 1. In the table, $n_{\mathrm{active}}$
+counts the biosamples whose score passes the rarity threshold, $n_{\mathrm{biosamples}}$
+is the number of distinct biosamples over which $\tau$ is computed, and the top
+biosample is the one carrying the largest share of the signal. Ten of the eleven
+AlphaGenome modalities appear: `SPLICE_SITES` is scored without a biosample
+annotation, so a specificity across biosamples is not defined for it.
 
 $\tau$ is bounded on $[0, 1]$: $\tau \to 0$ is a uniform effect across biosamples,
 $\tau \to 1$ an effect concentrated on a single one. It is a descriptive metric, not
@@ -62,10 +71,22 @@ The two score domains answer different questions and are not interchangeable. Th
 quantile domain measures statistical rarity against a genome-wide background, so it
 is the domain in which tissue specificity is interpretable; the raw domain measures
 the physical magnitude of the predicted change, in which the largest values follow
-track abundance rather than biology. DNase is the most tissue-specific modality in
-the quantile domain ($\tau = 0.30$), which is the observation the case study builds
-on: reading specificity within the signal-defining modality recovers the erythroid
-lineage.
+track abundance rather than biology.
+
+Panel D of Figure 1 restricts the comparison to the four modalities in which extreme
+scores are significantly over-represented for this variant (`ATAC`, `CAGE`,
+`CHIP_HISTONE`, `DNASE`; Fisher's exact test at the top-5\% rarity default,
+$\log_2\mathrm{OR} > 0$ and $p_{\mathrm{adj}} < 0.05$). Within that set DNase is the
+most tissue-specific in the quantile domain ($\tau = 0.30$), which is the observation
+the case study builds on. Read over all
+ten modalities in Table S1 the ranking is a different one: `SPLICE_SITE_USAGE`
+($\tau = 0.40$) and `CONTACT_MAPS` ($\tau = 0.31$) sit above DNase. Neither carries
+a significant enrichment of extreme scores for this variant (`SPLICE_SITE_USAGE`
+$\log_2\mathrm{OR} = -0.51$, $p_{\mathrm{adj}} = 0.58$; `CONTACT_MAPS`
+$\log_2\mathrm{OR} = -0.63$, $p_{\mathrm{adj}} = 1.0$), so a high $\tau$ there
+concentrates a signal that is not distinguishable from the background in the first
+place. That is the reason the case study conditions on the signal-defining modality
+before reading $\tau$, rather than taking the maximum over all channels.
 
 ```{r s1-table}
 s1 <- read.csv("supplementary/S1_per_modality_tau.csv", stringsAsFactors = FALSE)
@@ -89,9 +110,11 @@ knitr::kable(
 Every figure and every number in the manuscript is produced by a script in the
 `paper/` directory of the software repository. Table S2 maps each manuscript item to
 its script, the AlphaVaR functions that carry the analysis, and the file it writes.
-Two further scripts in that directory, `make_figure_intro.R` and
-`make_figure1_options.R`, are earlier drafts of Figure 1 and are not used by the
-submitted manuscript.
+Figure 1 is assembled from two inputs: the workflow schematic in panel A and the
+case-study block in panels B--G are built separately and stitched into one file by
+`figures/figure1_workflow_case.tex`. Two further scripts in that directory,
+`make_figure_intro.R` and `make_figure1_options.R`, are earlier drafts of
+Supplementary Figure S1 and are not used by the submitted manuscript.
 
 ```{r s2-table}
 # Paths get \path{}: no underscore escaping needed, and LaTeX may break them at the
@@ -103,22 +126,26 @@ fns <- function(...) {
 }
 
 s2 <- data.frame(
-  Item = c("Figure 1", "Figure 2", "Figure 3", "Table S1"),
-  Script = pth(c("make_figure1_intro.R",
+  Item = c("Figure 1 (whole)", "Figure 1, panel A", "Figure 1, panels B--G",
+           "Supplementary Figure S1", "Table S1"),
+  Script = pth(c("figures/figure1_workflow_case.tex",
                  "figures/figure1_overview.tex",
                  "make_figure2.R",
+                 "make_figure1_intro.R",
                  "make_s1.R")),
   Calls = c(
-    fns("av_import_csv"),
+    "none (stitches the two panels below)",
     "none (hand-drawn TikZ)",
     fns("av_import_csv", "av_calc_enrichment", "av_subset", "av_calc_specificity",
         "av_summarize", "av_plot_enrichment", "av_plot_distribution",
         "av_plot_specificity"),
+    fns("av_theme_alpha"),
     fns("av_import_csv", "av_set_active_score", "av_calc_specificity")
   ),
-  Output = pth(c("figures/figure1_intro.pdf",
+  Output = pth(c("figures/figure1_workflow_case.pdf",
                  "figures/figure1_overview.pdf",
                  "figures/figure2_bcl11a_case_study.pdf",
+                 "figures/figure1_intro.pdf",
                  "supplementary/S1_per_modality_tau.csv")),
   stringsAsFactors = FALSE
 )
@@ -143,10 +170,12 @@ Rscript paper/make_figure2.R
 Rscript paper/make_s1.R
 ```
 
-Figure 2 is a hand-drawn schematic and is compiled with LaTeX instead:
+Panel A of Figure 1 is a hand-drawn schematic, and the two halves of Figure 1 are
+stitched together, so both steps are compiled with LaTeX instead:
 
 ```
 pdflatex -output-directory paper/figures paper/figures/figure1_overview.tex
+pdflatex -output-directory paper/figures paper/figures/figure1_workflow_case.tex
 ```
 
 ## Input data
@@ -190,3 +219,48 @@ The package requires R $\geq$ 4.2. Its full dependency set, with the versions th
 release was checked against, is recorded in `DESCRIPTION`; the continuous-integration
 workflow in `.github/workflows/` runs `R CMD check`, including the test suite, on a
 clean machine for every change.
+
+\clearpage
+
+# Supplementary Note S3: an AlphaGenome output before AlphaVaR
+
+Figure S1 shows the raw material the package works on: an excerpt of the variant
+scoring CSV for rs1427407, and the number of tracks each modality contributes to it.
+It is the concrete form of the interpretation problem the manuscript opens with. One
+queried variant produces 71,420 scored rows in 25 columns, the file carries no
+ranking of its own, and the track budget differs by four orders of magnitude between
+modalities, so a signal in a small channel is easily outweighed by the volume of a
+large one.
+
+```{r s3-fig, fig.cap = "The raw AlphaGenome output for a single variant, before AlphaVaR. \\textbf{(A)} Ten rows of the variant scoring CSV for rs1427407, one per modality, showing 10 of its 25 columns. The two score columns are pinned to the right; the remaining 15 metadata columns are collapsed into the ellipsis column. \\textbf{(B)} Track counts per modality range from 4 (splice sites) to 37,224 (RNA-seq), so a signal in a small channel is easily outweighed by the volume of the large ones.", out.width = "1.14\\linewidth", out.extra = "center", fig.pos = "H", eval = file.exists("figures/figure1_intro.pdf")}
+knitr::include_graphics("figures/figure1_intro.pdf")
+```
+
+\clearpage
+
+# Supplementary Note S4: the Pareto front used by the prioritization
+
+`av_prioritize()` reports two quantities per variant: the mean percentile rank of
+Equation (1) of the manuscript, and whether the variant lies on the Pareto front.
+The front is defined as follows. For a cohort $V$ of candidate variants scored on
+$K$ criteria, with $r_k(v)$ the within-cohort percentile rank of variant $v$ on
+criterion $k$, a variant $u$ dominates a variant $v$ when it is at least as good on
+every criterion and strictly better on at least one,
+
+\begin{equation}
+  u \succ v \iff r_k(u) \geq r_k(v) \ \forall k \in \{1,\dots,K\}
+  \ \wedge \ \exists\, k : r_k(u) > r_k(v),
+\end{equation}
+
+and the front is the set of variants that no other variant dominates,
+
+\begin{equation}
+  \mathcal{P} = \{\, v \in V : \neg\, \exists\, u \in V \text{ with } u \succ v \,\}.
+\end{equation}
+
+The two quantities answer different questions and are read together. The mean rank
+is a single ordering, in which a variant that is merely consistent across criteria
+can outrank a variant that leads on one; the front keeps every variant that no other
+variant beats outright, so a specialist candidate stays visible. Neither quantity
+uses a learned or hand-set weighting, and neither carries a significance
+interpretation.
