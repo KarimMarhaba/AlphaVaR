@@ -52,14 +52,25 @@ This view provides genomic context for the scored region. Variant markers (red d
 }
 
 \examples{
-\dontrun{
-library(TxDb.Hsapiens.UCSC.hg38.knownGene)
-obj <- av_import_csv("variant_scores.csv")
+example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
+                            package = "AlphaVaR")
+obj <- av_import_csv(example_file)
 
-# Basic view with gene models
-av_plot_interval(obj, txdb = TxDb.Hsapiens.UCSC.hg38.knownGene)
+# The window comes from scored_interval, the markers from variant_id.
+unique(obj$data$scored_interval)
+unique(obj$data$variant_id)
 
-# View without gene models (just interval and variants)
 av_plot_interval(obj)
+
+# Both alleles sit at chr2:60490908; highlight_variant shades one of them.
+av_plot_interval(obj, highlight_variant = "chr2:60490908:T>C")
+
+# Gene models are optional: they need a TxDb, a ~1 GB Suggests package.
+if (requireNamespace("TxDb.Hsapiens.UCSC.hg38.knownGene", quietly = TRUE)) {
+  print(av_plot_interval(
+    obj,
+    txdb = TxDb.Hsapiens.UCSC.hg38.knownGene::TxDb.Hsapiens.UCSC.hg38.knownGene,
+    show_all_transcripts = FALSE
+  ))
 }
 }

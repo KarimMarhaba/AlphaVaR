@@ -4,6 +4,16 @@
 #' Each entry defines the block's type, backing function, label,
 #' allowed parameters (with types and defaults), and required stats.
 #'
+#' A parameter entry may carry `required = TRUE`. Those parameters have no
+#' defensible default: either the backing function declares no default
+#' (`av_plot_locus(gene_name)`, `av_plot_target(target_col)`), or its default
+#' is meaningless in report context (`av_plot_target(target_value = TRUE)`
+#' against a gene column, `av_plot_comparison(comparison_name = NULL)`, which
+#' silently takes the first entry of `$stats$comparisons` and lands on the
+#' Fisher `enrichment` entry, whose schema it cannot plot). Blocks with an
+#' unset required parameter are rejected before rendering instead of aborting
+#' the report mid-render.
+#'
 #' @return A named list of block definitions.
 #' @export
 #' @examples
@@ -100,7 +110,7 @@ av_report_registry <- function() {
     plot_score_hybrid = list(
       type = "plot",
       function_name = "av_plot_distribution",
-      label = "Score Hybrid (Saturation) Plot",
+      label = "Score Calibration (Raw vs Quantile)",
       params = list(
         style = list(type = "character", default = "calibration")
       ),
@@ -157,7 +167,7 @@ av_report_registry <- function() {
       function_name = "av_plot_locus",
       label = "Locus Zoom Plot",
       params = list(
-        gene_name = list(type = "character", default = NULL),
+        gene_name = list(type = "character", default = NULL, required = TRUE),
         flank_bp  = list(type = "numeric", default = 0),
         color_by  = list(type = "character", default = "output_type")
       ),
@@ -219,7 +229,10 @@ av_report_registry <- function() {
       label = "Gene vs Background Density",
       params = list(
         target_col   = list(type = "character", default = "gene_name"),
-        target_value = list(type = "character", default = NULL),
+        # av_plot_target() falls back to target_value = TRUE, which builds the
+        # lookup key "gene_name=TRUE". No such comparison can exist, so the
+        # block needs the gene named explicitly.
+        target_value = list(type = "character", default = NULL, required = TRUE),
         style        = list(type = "character", default = "density")
       ),
       requires_stats = "comparisons"
@@ -234,7 +247,10 @@ av_report_registry <- function() {
         label_top_n     = list(type = "integer", default = 10L),
         style           = list(type = "character", default = "effect_size"),
         sig_threshold   = list(type = "numeric", default = 0.05),
-        comparison_name = list(type = "character", default = NULL)
+        # Unset, av_plot_comparison() takes names($stats$comparisons)[1]. With
+        # enrichment auto-computed that is the Fisher entry, which carries
+        # fisher_tidy instead of results_tidy and cannot be plotted here.
+        comparison_name = list(type = "character", default = NULL, required = TRUE)
       ),
       requires_stats = "comparisons"
     ),
@@ -245,7 +261,10 @@ av_report_registry <- function() {
       function_name = "av_plot_target",
       label = "Region Prioritization (Violin/ECDF)",
       params = list(
-        target_col  = list(type = "character", default = NULL),
+        target_col  = list(type = "character", default = NULL, required = TRUE),
+        # Ignored for a logical target_col (key "<col>_vs_rest"). Without it the
+        # block cannot address a categorical column, whose key is "<col>=<value>".
+        target_value = list(type = "character", default = NULL),
         style       = list(type = "character", default = "violin"),
         abs_score   = list(type = "logical", default = TRUE),
         show_pvalue = list(type = "logical", default = TRUE)
@@ -258,7 +277,7 @@ av_report_registry <- function() {
       function_name = "av_plot_target",
       label = "Target vs Background (Generic)",
       params = list(
-        target_col   = list(type = "character", default = NULL),
+        target_col   = list(type = "character", default = NULL, required = TRUE),
         target_value = list(type = "character", default = "TRUE"),
         style        = list(type = "character", default = "violin"),
         abs_score    = list(type = "logical", default = TRUE),
@@ -284,7 +303,7 @@ av_report_registry <- function() {
     table_variant_data = list(
       type = "table",
       function_name = ".render_variant_table",
-      label = "Interactive Variant Table",
+      label = "Variant Table",
       params = list(
         columns   = list(type = "character", default = NULL),
         max_rows  = list(type = "integer", default = 500L)
@@ -296,7 +315,7 @@ av_report_registry <- function() {
     gene_deep_dive = list(
       type = "composite",
       function_name = ".render_gene_deep_dive",
-      label = "Gene Deep-Dive (Top N Genes)",
+      label = "Per-Gene Detail (Top N Genes)",
       params = list(
         top_n_genes = list(type = "integer", default = 5L),
         method      = list(type = "character", default = "mean")
@@ -330,10 +349,62 @@ new_report_spec <- function(title = "AlphaGenome Variant Analysis Report",
 }
 
 
+#' Parameters a block cannot be rendered without
+#'
+#' @param block_id A registry key.
+#' @param registry The full registry.
+#' @return Character vector of parameter names flagged \code{required}.
+#' @noRd
+.required_block_params <- function(block_id, registry) {
+  reg_params <- registry[[block_id]]$params
+  if (length(reg_params) == 0L) return(character(0))
+  flagged <- vapply(reg_params, function(p) isTRUE(p$required), logical(1))
+  names(reg_params)[flagged]
+}
+
+
+#' Names of required parameters left unset in a block
+#'
+#' @param block A single block list from the spec.
+#' @param registry The full registry.
+#' @return Character vector of unset required parameter names.
+#' @noRd
+.unset_required_params <- function(block, registry) {
+  req <- .required_block_params(block$block_id, registry)
+  if (length(req) == 0L) return(character(0))
+  supplied <- Filter(Negate(is.null), block$params %||% list())
+  setdiff(req, names(supplied))
+}
+
+
+#' Message for a block whose required parameters are unset
+#'
+#' @param block_id A registry key.
+#' @param missing Character vector of unset required parameter names.
+#' @param registry The full registry.
+#' @return A single character string.
+#' @noRd
+.msg_unset_required <- function(block_id, missing, registry) {
+  fn <- registry[[block_id]]$function_name
+  paste0(
+    "Block '", block_id, "': required param",
+    if (length(missing) > 1L) "s " else " ",
+    paste0("'", missing, "'", collapse = ", "),
+    " not set. ", fn, "() has no usable default for ",
+    if (length(missing) > 1L) "them" else "it",
+    ", so the block would abort the render. Set ",
+    if (length(missing) > 1L) "them" else "it",
+    " with: av_report_add_block(spec, \"", block_id, "\", params = list(",
+    paste0(missing, " = <value>", collapse = ", "), "))"
+  )
+}
+
+
 #' Validate an AlphaVarReportSpec
 #'
-#' Checks that every block in the spec references a valid registry entry
-#' and that required parameters are properly typed.
+#' Checks that every block in the spec references a valid registry entry,
+#' that its parameters are known and properly typed, and that every
+#' parameter flagged \code{required} in the registry carries a value.
 #'
 #' @param spec An object to validate.
 #' @return \code{TRUE} invisibly on success; throws an error on failure.
@@ -406,6 +477,12 @@ validate_report_spec <- function(spec) {
         }
       }
     }
+
+    unset <- .unset_required_params(blk, registry)
+    if (length(unset) > 0L) {
+      rlang::abort(paste0("Block ", i, ". ",
+                          .msg_unset_required(blk$block_id, unset, registry)))
+    }
   }
 
   invisible(TRUE)
@@ -460,12 +537,12 @@ av_report_template_default <- function() {
     blocks = list(
       # 1. exec summary (QC)
       list(block_id = "section_header",
-           params = list(title = "Executive Summary (QC)", level = 1L)),
+           params = list(title = "Dataset Summary", level = 1L)),
       list(block_id = "text_markdown",
            params = list(content = paste0(
-             'Summary of the imported dataset. Note that "Number of Entries" ',
-             'refers to the total count of scored rows (variant-assay combinations), ',
-             'not unique genomic variants.'
+             "Completeness of the imported dataset per metadata column. The ",
+             "`entries` row counts scored rows (variant-assay combinations), ",
+             "not unique genomic variants."
            ))),
       list(block_id = "summary_qc"),
       list(block_id = "plot_ridges"),
@@ -475,8 +552,9 @@ av_report_template_default <- function() {
            params = list(title = "Scored Genomic Interval", level = 1L)),
       list(block_id = "text_markdown",
            params = list(content = paste0(
-             "UCSC-style visualization of the genomic region analyzed by ",
-             "AlphaGenome, showing gene transcripts and variant positions."
+             "Transcript models and variant positions across the scored ",
+             "interval. The interval bounds the sequence context available to ",
+             "AlphaGenome, so effects outside it are not predicted."
            ))),
       list(block_id = "plot_interval"),
 
@@ -491,7 +569,7 @@ av_report_template_default <- function() {
 
       # 4. gene deep-dive
       list(block_id = "section_header",
-           params = list(title = "Gene Deep-Dive", level = 1L)),
+           params = list(title = "Per-Gene Detail", level = 1L)),
       list(block_id = "gene_deep_dive",
            params = list(top_n_genes = 5L, method = "mean")),
 
@@ -505,12 +583,12 @@ av_report_template_default <- function() {
 
       # 6. gene impact
       list(block_id = "section_header",
-           params = list(title = "Gene Impact Analysis", level = 1L)),
+           params = list(title = "Gene-Level Summary", level = 1L)),
       list(block_id = "table_gene_impact"),
 
       # 7. variant table
       list(block_id = "section_header",
-           params = list(title = "Interactive Variant Table", level = 1L)),
+           params = list(title = "Variant Table", level = 1L)),
       list(block_id = "table_variant_data",
            params = list(max_rows = 500L))
     )
@@ -554,6 +632,14 @@ av_report_add_block <- function(spec, block_id, params = list(), title = NULL, p
   )
   if (!is.null(title)) {
     new_block$title <- title
+  }
+
+  # Warn rather than abort: the Shiny builder adds blocks parameterless and
+  # lets the user fill the widgets afterwards. The render-time guard and
+  # validate_report_spec() enforce the same contract before anything renders.
+  unset <- .unset_required_params(new_block, registry)
+  if (length(unset) > 0L) {
+    rlang::warn(.msg_unset_required(block_id, unset, registry))
   }
 
   if (is.null(position)) {
@@ -615,10 +701,21 @@ av_report_remove_block <- function(spec, position) {
 #' @return The file path invisibly.
 #' @export
 #' @examples
-#' \dontrun{
-#' spec <- av_report_template_default()
-#' av_report_save_template(spec, "my_template.yaml")
-#' }
+#' example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
+#'                             package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
+#'
+#' group_col <- intersect(c("biosample_type", "output_type"), names(obj$data))[1]
+#'
+#' spec <- av_report_template_default() |>
+#'   av_report_add_block("plot_ranking",
+#'     params = list(group_by = group_col),
+#'     title = "Signal by biosample type")
+#'
+#' yaml_file <- file.path(tempdir(), "alphavar_template.yaml")
+#' av_report_save_template(spec, yaml_file)
+#'
+#' writeLines(readLines(yaml_file, n = 6))
 av_report_save_template <- function(spec, file) {
   validate_report_spec(spec)
 
@@ -638,9 +735,20 @@ av_report_save_template <- function(spec, file) {
 #' @return An \code{AlphaVarReportSpec} object.
 #' @export
 #' @examples
-#' \dontrun{
-#' spec <- av_report_load_template("my_template.yaml")
-#' }
+#' example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
+#'                             package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
+#'
+#' yaml_file <- file.path(tempdir(), "shared_template.yaml")
+#' av_report_save_template(av_report_template_default(), yaml_file)
+#'
+#' spec <- av_report_load_template(yaml_file)
+#' spec
+#'
+#' # A template travels between datasets, so its grouping columns are only
+#' # guaranteed to exist in the dataset it was written for.
+#' group_cols <- unique(unlist(lapply(spec$blocks, function(b) b$params$group_by)))
+#' group_cols %in% names(obj$data)
 av_report_load_template <- function(file) {
   if (!file.exists(file)) {
     rlang::abort(paste0("File not found: ", file))
@@ -727,6 +835,13 @@ av_report_load_template <- function(file) {
   bid <- block$block_id
   reg <- registry[[bid]]
   block_params <- block$params %||% list()
+
+  # The default template skips validate_report_spec(), so this is the only
+  # gate an unset required param passes through on every render path.
+  unset <- .unset_required_params(block, registry)
+  if (length(unset) > 0L) {
+    rlang::abort(.msg_unset_required(bid, unset, registry))
+  }
 
   for (pname in names(reg$params)) {
     if (!pname %in% names(block_params)) {
@@ -926,7 +1041,7 @@ av_report_load_template <- function(file) {
     '    dplyr::arrange(dplyr::desc(abs(.data[[score_col]]))) |>\n',
     '    head(20)\n',
     '  print(knitr::kable(variant_table, digits = 3,\n',
-    '    caption = paste("Top 20 variants in", current_gene)))\n',
+    '    caption = paste0("Top ", nrow(variant_table), " variants in ", current_gene)))\n',
     '  cat("\\n\\n---\\n\\n")\n',
     '}\n',
     '```\n\n'

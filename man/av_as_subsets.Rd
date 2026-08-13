@@ -26,10 +26,14 @@ Splits an \code{AlphaVarSet} into a named list of valid \code{AlphaVarSet}
 objects based on the elements of a grouping column.
 }
 \examples{
-\dontrun{
-subsets <- av_as_subsets(obj, "tissue")
-names(subsets)
-subsets$Brain
-}
+example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
+                            package = "AlphaVaR")
+obj <- av_import_csv(example_file)
+
+by_type <- av_as_subsets(obj, "biosample_type")
+names(by_type)
+vapply(by_type, function(x) nrow(x$data), integer(1))
+
+by_type$tissue
 
 }

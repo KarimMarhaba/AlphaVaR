@@ -62,11 +62,20 @@ of a column; both share one engine, so a single \code{av_calc_shift} row
 equals the matching \code{av_compare_target} call.
 }
 \examples{
-\dontrun{
-obj <- av_annotate_regions(obj, "ROIs.bed", label = "is_ROI")
-obj <- av_compare_target(obj, target_col = "is_ROI")
-obj <- av_compare_target(obj, target_col = "gene_name", target_value = "FOXP2")
-}
+example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR")
+obj <- av_import_csv(example_file)
+
+# ATAC tracks against every other modality.
+obj <- av_compare_target(obj, target_col = "output_type", target_value = "ATAC")
+obj$stats$comparisons[["output_type=ATAC"]]$results_tidy
+
+# Collapsing each arm to one value per biosample matches the arms, so the
+# track-level Mann-Whitney becomes a paired signed-rank test.
+obj <- av_compare_target(obj, target_col = "output_type", target_value = "ATAC",
+                         balance_by = "variant_id", per = "biosample_name")
+res <- obj$stats$comparisons[["output_type=ATAC"]]
+res$method
+res$results_tidy
 }
 \seealso{
 \code{\link{av_calc_shift}} for the all-element sweep.

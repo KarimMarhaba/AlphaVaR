@@ -52,15 +52,26 @@ modes are available:
 are tagged (matched via composite key: \code{variant_id} + \code{modality}
 + any shared character/factor columns).
 \item \code{"variants"}: All rows whose \code{variant_id} appears in
-\code{filtered_obj$data} are tagged — including modalities not present
+\code{filtered_obj$data} are tagged, including modalities not present
 in the filtered subset.
 }
 }
 \examples{
-\dontrun{
-brain_atac <- obj |> av_subset(modality == "ATAC" & score > 0.8)
-obj <- av_tag_cohort(obj, brain_atac, "Brain_High_ATAC", scope = "variants")
-obj <- av_compare_groups(obj, group_by = "custom_cohort", compare_by = "gene_name")
-}
+example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
+                            package = "AlphaVaR")
+obj <- av_import_csv(example_file)
+
+ctcf <- av_subset(obj, output_type == "CHIP_TF", transcription_factor == "CTCF",
+                  .description = "CTCF ChIP tracks")
+
+# scope = "rows" tags only the CTCF tracks; scope = "variants" would tag every
+# track of the two alleles, which here is the whole dataset.
+obj <- av_tag_cohort(obj, ctcf, "CTCF_sites", scope = "rows")
+table(obj$data$custom_cohort)
+attr(obj, "cohort_overwrite_count")
+
+obj <- av_compare_target(obj, target_col = "custom_cohort",
+                         target_value = "CTCF_sites")
+obj$stats$comparisons[["custom_cohort=CTCF_sites"]]$results_tidy
 
 }

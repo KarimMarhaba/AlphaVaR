@@ -17,8 +17,15 @@ Returns the numeric score vector for the currently active score column
 (\code{"quantile_score"} or \code{"raw_score"}).
 }
 \examples{
-\dontrun{
-obj <- av_import_csv("variant_scores.csv")
-head(av_get_scores(obj))
-}
+example_file <- system.file(
+  "extdata", "bcl11a_rs1427407_example.csv",
+  package = "AlphaVaR"
+)
+obj <- av_import_csv(example_file)
+summary(av_get_scores(obj))
+
+# quantile_score is a bounded rarity measure, raw_score an unbounded
+# directional effect, so the same call returns a different scale per mode.
+obj_raw <- av_set_active_score(obj, "raw")
+summary(av_get_scores(obj_raw))
 }

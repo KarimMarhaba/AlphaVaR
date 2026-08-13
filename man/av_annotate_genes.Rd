@@ -60,10 +60,24 @@ Transcription Start Site (TSS), and classifying the genomic region using a
 fine-grained hierarchical scheme.
 }
 \examples{
-\dontrun{
-obj <- av_import_csv("variant_scores.csv")
-obj <- av_annotate_genes(obj, txdb_package = "TxDb.Hsapiens.UCSC.hg38.knownGene")
-table(obj$data$region_type)
-head(obj$data[, c("nearest_gene", "gene_symbol", "dist_to_tss", "region_type")])
+example_file <- system.file(
+  "extdata", "bcl11a_rs1427407_example.csv",
+  package = "AlphaVaR"
+)
+obj <- av_import_csv(example_file)
+
+# TxDb.Hsapiens.UCSC.hg38.knownGene is a ~1 GB Suggests package.
+if (requireNamespace("TxDb.Hsapiens.UCSC.hg38.knownGene", quietly = TRUE)) {
+  obj <- av_annotate_genes(
+    obj,
+    txdb_package = "TxDb.Hsapiens.UCSC.hg38.knownGene"
+  )
+
+  print(table(obj$data$region_type))
+
+  # One annotation row per variant, repeated across all its tracks.
+  print(unique(
+    obj$data[, c("variant_id", "gene_symbol", "dist_to_tss", "region_type")]
+  ))
 }
 }

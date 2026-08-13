@@ -27,8 +27,16 @@ This function requires the \code{pagedown} package and a strictly local installa
 of Chrome or Chromium. It generates a temporary HTML report first, then prints it to PDF.
 }
 \examples{
-\dontrun{
-  my_data <- av_import_csv("variants.csv")
-  av_export_pdf(my_data, "report.pdf")
+example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
+                            package = "AlphaVaR")
+obj <- av_import_csv(example_file)
+print(obj)
+
+# PDF export prints the HTML report through a headless Chrome binary, which
+# is absent on check machines, so the call runs interactively only.
+if (interactive() && requireNamespace("pagedown", quietly = TRUE)) {
+  pdf_path <- file.path(tempdir(), "bcl11a_report.pdf")
+  av_export_pdf(obj, output_file = pdf_path, open = FALSE)
+  file.exists(pdf_path)
 }
 }

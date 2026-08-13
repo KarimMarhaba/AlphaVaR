@@ -16,9 +16,15 @@ Invisibly returns the object.
 Displays a human-readable breadcrumb trail of the analysis path.
 }
 \examples{
-\dontrun{
-filtered_obj |> av_print_breadcrumbs()
-# Output: All Data (43952) -> ATAC (12000) -> Top 10 genes (850)
-}
+example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
+                            package = "AlphaVaR")
+obj <- av_import_csv(example_file)
+
+av_print_breadcrumbs(obj)
+
+obj |>
+  av_subset(biosample_type == "primary_cell", .description = "primary cells") |>
+  av_get_top(n = 100) |>
+  av_print_breadcrumbs()
 
 }

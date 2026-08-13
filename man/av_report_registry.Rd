@@ -14,6 +14,17 @@ Returns the canonical registry of all available report block types.
 Each entry defines the block's type, backing function, label,
 allowed parameters (with types and defaults), and required stats.
 }
+\details{
+A parameter entry may carry \code{required = TRUE}. Those parameters have no
+defensible default: either the backing function declares no default
+(\code{av_plot_locus(gene_name)}, \code{av_plot_target(target_col)}), or its default
+is meaningless in report context (\code{av_plot_target(target_value = TRUE)}
+against a gene column, \code{av_plot_comparison(comparison_name = NULL)}, which
+silently takes the first entry of \verb{$stats$comparisons} and lands on the
+Fisher \code{enrichment} entry, whose schema it cannot plot). Blocks with an
+unset required parameter are rejected before rendering instead of aborting
+the report mid-render.
+}
 \examples{
 reg <- av_report_registry()
 names(reg)

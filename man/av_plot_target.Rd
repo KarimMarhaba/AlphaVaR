@@ -58,13 +58,17 @@ A significant p-value with a higher target median indicates the target group car
 }
 
 \examples{
-\dontrun{
-obj <- av_compare_target(obj, target_col = "is_ROI")
-av_plot_target(obj, target_col = "is_ROI")
+example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR")
+obj <- av_import_csv(example_file)
 
-obj <- av_compare_target(obj, target_col = "gene_name",
-                         target_value = "FOXP2")
-av_plot_target(obj, target_col = "gene_name",
-               target_value = "FOXP2", style = "density")
-}
+# gene_name is categorical, so the target is one of its elements: tracks
+# assigned to BCL11A itself against those of the neighbouring genes.
+obj <- av_compare_target(obj, target_col = "gene_name", target_value = "BCL11A")
+obj$stats$comparisons[["gene_name=BCL11A"]]$results_tidy
+
+av_plot_target(obj, target_col = "gene_name", target_value = "BCL11A")
+
+av_plot_target(obj, target_col = "gene_name", target_value = "BCL11A",
+               style = "ecdf",
+               labels = c(target = "BCL11A tracks", background = "Neighbouring genes"))
 }

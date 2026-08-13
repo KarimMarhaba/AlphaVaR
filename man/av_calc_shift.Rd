@@ -57,11 +57,20 @@ One-vs-rest is a marginal screen ("which element stands out vs the baseline?");
 for a specific pairwise contrast use \code{\link{av_compare_groups}}.
 }
 \examples{
-\dontrun{
+example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR")
+obj <- av_import_csv(example_file)
+
 obj <- av_calc_shift(obj, group_by = "output_type")
-obj <- av_calc_shift(obj, group_by = "output_type", balance_by = "biosample_name")
-obj$stats$comparisons[["output_type_vs_rest"]]$results_tidy
-}
+res <- obj$stats$comparisons[["output_type_vs_rest"]]
+res$method
+res$global_p
+res$results_tidy
+
+# Tracks without a biosample label cannot be blocked by biosample.
+obj_bs <- av_subset(obj, !is.na(biosample_name))
+obj_bs <- av_calc_shift(obj_bs, group_by = "output_type",
+                        balance_by = "variant_id", per = "biosample_name")
+obj_bs$stats$comparisons[["output_type_vs_rest"]]$results_tidy
 }
 \seealso{
 \code{\link{av_compare_target}} for a single element.

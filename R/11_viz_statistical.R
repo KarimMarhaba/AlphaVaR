@@ -209,13 +209,23 @@
 
   n_labels <- .av_n_labels(sort(unique(plot_dat$group_var)), table(plot_dat$group_var))
 
+  # Every legend column is as wide as the longest label, and a key block wider
+  # than the device is clipped, not wrapped. 100 characters is roughly one line
+  # at the theme's legend size; the key glyph and its gap cost about 5 more.
+  # The second term stops long labels from collapsing the legend into a single
+  # column many rows deep.
+  legend_ncol <- min(4L, max(1L,
+                             floor(100 / (max(nchar(n_labels)) + 5)),
+                             ceiling(length(n_labels) / 8)))
+
   # No text aesthetic: stat_ecdf computes y internally; a text aesthetic
   # would create ghost hover points in plotly.
   ggplot2::ggplot(plot_dat, ggplot2::aes(x = val, color = group_var)) +
     ggplot2::stat_ecdf(geom = "step", linewidth = 0.9, alpha = 0.85) +
     ggplot2::scale_color_viridis_d(
       labels = n_labels,
-      guide = ggplot2::guide_legend(override.aes = list(linewidth = 2))
+      guide = ggplot2::guide_legend(override.aes = list(linewidth = 2),
+                                    ncol = legend_ncol)
     ) +
     ggplot2::labs(
       title = "Cumulative Score Distribution",
@@ -224,7 +234,11 @@
       y = "Cumulative Probability",
       color = group_by
     ) +
-    av_theme_alpha()
+    av_theme_alpha() +
+    # Title above the keys: beside them it takes width from the key block and
+    # pushes the widest column past the device edge.
+    ggplot2::theme(legend.title.position = "top",
+                   legend.title = ggplot2::element_text(hjust = 0))
 }
 
 
@@ -275,6 +289,12 @@
     sort(unique(plot_dat$group_var)), table(plot_dat$group_var), sep = "\n"
   )
 
+  # Facet rows are capped at three: two-line strips plus the bottom guide box
+  # consume a fixed share of the figure height, so at more rows the free-y
+  # panels collapse and their axis labels overprint each other.
+  facet_ncol <- max(1L, min(4L, ceiling(n_panels / 3)))
+  sf <- getOption("av_scale_factor", default = 1)
+
   ggplot2::ggplot(plot_dat, ggplot2::aes(x = .score_val)) +
     # bins = 50: enough resolution to read the loss/gain shoulders without the
     # comb artefacts that finer binning produces on sparse per-facet counts.
@@ -288,19 +308,26 @@
     ) +
     ggplot2::geom_vline(xintercept = 0, linetype = "dashed",
                         color = "black", alpha = 0.5) +
-    ggplot2::facet_wrap(~ group_var, scales = "free_y", ncol = 2,
+    ggplot2::facet_wrap(~ group_var, scales = "free_y", ncol = facet_ncol,
                         labeller = ggplot2::labeller(group_var = strip_labels)) +
     ggplot2::scale_y_continuous(n.breaks = 3) +
     ggplot2::labs(
-      title = "Effect Directionality Distribution",
+      title = "Effect Directionality",
       subtitle = paste0(scope_prefix,
-                        "Loss: ", n_loss, " (", loss_str, ") | ",
-                        "Gain: ", n_gain, " (", gain_str, ")"),
+                        scales::comma(n_loss), " loss (", loss_str, ") | ",
+                        scales::comma(n_gain), " gain (", gain_str, ")"),
       x = paste0(score_mode, " (negative = Loss, positive = Gain)"),
       y = "Count"
     ) +
     av_theme_alpha() +
-    ggplot2::theme(strip.text = ggplot2::element_text(face = "bold"))
+    ggplot2::theme(
+      strip.text        = ggplot2::element_text(face = "bold"),
+      axis.text         = ggplot2::element_text(size = ggplot2::rel(0.8)),
+      # A flat, wide colourbar: the bottom guide box claims a share of the free
+      # height that would otherwise go to the panels.
+      legend.key.height = ggplot2::unit(8 * sf, "pt"),
+      legend.key.width  = ggplot2::unit(72 * sf, "pt")
+    )
 }
 
 
@@ -332,10 +359,19 @@
 #' }
 #'
 #' @examples
-#' \dontrun{
-#' obj <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene_name")
+#' example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
+#'
+#' # Item-stratified: each output_type is tested for a T>C vs T>G allele difference.
+#' obj <- av_compare_groups(obj, group_by = "variant_id", compare_by = "output_type")
+#' head(obj$stats$comparisons[["variant_id_by_output_type"]]$results_tidy, 3)
+#'
 #' av_plot_comparison(obj, label_top_n = 5)
-#' }
+#' av_plot_comparison(obj, style = "boxplots", label_top_n = 4)
+#'
+#' # A one-vs-rest sweep carries no item column, so only the forest style applies.
+#' obj <- av_calc_shift(obj, group_by = "output_type")
+#' av_plot_comparison(obj, comparison_name = "output_type_vs_rest")
 #'
 #' @importFrom ggplot2 ggplot aes geom_boxplot geom_text facet_wrap labs
 #' @importFrom ggplot2 theme_minimal theme scale_fill_viridis_d scale_color_viridis_d element_text
@@ -502,8 +538,7 @@ av_plot_comparison <- function(obj, label_top_n = 10,
   if (length(dropped) > 0) {
     n_items_dropped <- length(dropped)
     caption_text <- paste0(
-      "Note: ", n_items_dropped, " item(s) had groups excluded due to n < ",
-      params$min_n, "."
+      n_items_dropped, " item(s) with groups excluded at n < ", params$min_n
     )
   }
 
@@ -618,15 +653,19 @@ av_plot_comparison <- function(obj, label_top_n = 10,
 #' @eval AlphaVaR:::av_doc_plot_info("target")
 #' @export
 #' @examples
-#' \dontrun{
-#' obj <- av_compare_target(obj, target_col = "is_ROI")
-#' av_plot_target(obj, target_col = "is_ROI")
+#' example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
 #'
-#' obj <- av_compare_target(obj, target_col = "gene_name",
-#'                          target_value = "FOXP2")
-#' av_plot_target(obj, target_col = "gene_name",
-#'                target_value = "FOXP2", style = "density")
-#' }
+#' # gene_name is categorical, so the target is one of its elements: tracks
+#' # assigned to BCL11A itself against those of the neighbouring genes.
+#' obj <- av_compare_target(obj, target_col = "gene_name", target_value = "BCL11A")
+#' obj$stats$comparisons[["gene_name=BCL11A"]]$results_tidy
+#'
+#' av_plot_target(obj, target_col = "gene_name", target_value = "BCL11A")
+#'
+#' av_plot_target(obj, target_col = "gene_name", target_value = "BCL11A",
+#'                style = "ecdf",
+#'                labels = c(target = "BCL11A tracks", background = "Neighbouring genes"))
 av_plot_target <- function(obj, target_col, target_value = TRUE,
                            style = c("violin", "ecdf", "density"),
                            abs_score = TRUE, show_pvalue = TRUE,
@@ -1227,12 +1266,15 @@ av_plot_distribution <- function(obj,
     ggrepel::geom_text_repel(
       data = label_dat,
       ggplot2::aes(label = .data$point_label),
-      size = 3,
+      size = .av_scaled_size(3),
       max.overlaps = 20,
       force = 2,
       fontface = "bold"
     ) +
     ggplot2::scale_color_manual(values = color_values) +
+    # Two-line labels sit beside their point, so the outermost groups need more
+    # room than the default 5% expansion before repel pushes them off the panel.
+    ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = 0.12)) +
     ggplot2::geom_hline(
       yintercept = -log10(fdr_threshold),
       linetype = "dashed", alpha = 0.4
@@ -1290,9 +1332,11 @@ av_plot_distribution <- function(obj,
       group = stats::reorder(.data$group, .data$neg_log10_fdr)
     )
 
+  # Same hues as the volcano panel (.av_enrich_volcano): both styles render the
+  # same Fisher result, so Enriched must not flip colour between them.
   dir_colors <- c(
-    "Enriched" = "#4682B4",
-    "Depleted" = "#B22222",
+    "Enriched" = "#B22222",
+    "Depleted" = "#4682B4",
     "Neutral"  = "grey60"
   )
   dir_colors <- dir_colors[names(dir_colors) %in% plot_dat$direction]

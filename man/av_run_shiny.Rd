@@ -22,15 +22,23 @@ Launches a local Shiny application to visualize and explore variant scores inter
 This is a lower-level function; most users should use \code{\link{av_explore}} instead.
 }
 \examples{
-\dontrun{
-# Launch empty app (upload via UI)
-av_run_shiny()
+example_file <- system.file(
+  "extdata", "bcl11a_rs1427407_example.csv",
+  package = "AlphaVaR"
+)
 
-# Launch with pre-loaded data
-obj <- av_import_csv("my_data.csv")
-av_run_shiny(obj)
+# Pre-computing enrichment before the launch means the Dashboard and the
+# Single-Group Enrichment tab render without a recalculation wait.
+obj <- av_import_csv(example_file)
+obj <- av_calc_enrichment(obj)
+print(head(obj$stats$comparisons$enrichment$fisher_tidy, 3))
 
-# Allow uploads up to 1 GB
-av_run_shiny(max_upload_mb = 1000)
+# runApp() blocks the session until the browser window is closed.
+if (interactive()) {
+  av_run_shiny(obj)
+
+  av_run_shiny()
+
+  av_run_shiny(obj, max_upload_mb = 1000)
 }
 }

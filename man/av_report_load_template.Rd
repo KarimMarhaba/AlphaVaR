@@ -16,7 +16,18 @@ An \code{AlphaVarReportSpec} object.
 Imports a YAML file and validates it against the block registry.
 }
 \examples{
-\dontrun{
-spec <- av_report_load_template("my_template.yaml")
-}
+example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
+                            package = "AlphaVaR")
+obj <- av_import_csv(example_file)
+
+yaml_file <- file.path(tempdir(), "shared_template.yaml")
+av_report_save_template(av_report_template_default(), yaml_file)
+
+spec <- av_report_load_template(yaml_file)
+spec
+
+# A template travels between datasets, so its grouping columns are only
+# guaranteed to exist in the dataset it was written for.
+group_cols <- unique(unlist(lapply(spec$blocks, function(b) b$params$group_by)))
+group_cols \%in\% names(obj$data)
 }

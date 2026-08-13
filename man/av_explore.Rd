@@ -20,12 +20,21 @@ The main entry point for AlphaVaR analysis. Imports a CSV file from AlphaGenome,
 computes enrichment statistics, and launches an interactive Shiny explorer.
 }
 \examples{
-\dontrun{
-# Standard workflow
-library(AlphaVaR)
-av_explore("variant_scores.csv")
+example_file <- system.file(
+  "extdata", "bcl11a_rs1427407_example.csv",
+  package = "AlphaVaR"
+)
 
-# With custom upload limit
-av_explore("variant_scores.csv", max_upload_mb = 1000)
+# The two preparation steps av_explore() performs before it hands the object
+# to the app:
+obj <- av_import_csv(example_file)
+obj <- av_calc_enrichment(obj)
+print(obj)
+
+# The launch itself starts a Shiny server and blocks the session.
+if (interactive()) {
+  av_explore(example_file)
+
+  av_explore(example_file, max_upload_mb = 1000)
 }
 }

@@ -79,19 +79,24 @@
 #' }
 #'
 #' @examples
-#' \dontrun{
-#' # 2-group comparison
-#' obj <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene_name")
+#' example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
 #'
-#' # Multi-group comparison (3+ groups)
-#' obj <- av_compare_groups(obj, group_by = "output_type", compare_by = "gene_name")
-#' names(obj$stats$comparisons)
+#' # The two alleles at chr2:60490908, tested modality by modality.
+#' obj <- av_compare_groups(obj, group_by = "variant_id", compare_by = "output_type")
+#' obj$stats$comparisons[["variant_id_by_output_type"]]$results_tidy
 #'
-#' # Large dataset: prefilter top 50 most variable items and parallelize
-#' future::plan(future::multisession, workers = 4)
-#' obj <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene_name",
-#'                          max_items = 50, parallel = TRUE)
-#' }
+#' # Five biosample types: Kruskal-Wallis per modality plus pairwise post-hoc.
+#' obj <- av_compare_groups(obj, group_by = "biosample_type", compare_by = "output_type")
+#' res <- obj$stats$comparisons[["biosample_type_by_output_type"]]
+#' res$method
+#' res$global_p
+#' head(res$results_tidy)
+#'
+#' # max_items prefilters by within-item variance instead of testing all 23 genes.
+#' obj <- av_compare_groups(obj, group_by = "variant_id", compare_by = "gene_name",
+#'                          max_items = 5)
+#' obj$stats$comparisons[["variant_id_by_gene_name"]]$results_tidy
 #'
 #' @importFrom dplyr filter group_by summarise mutate arrange desc select bind_rows pull
 #' @importFrom tibble tibble
@@ -258,12 +263,19 @@ av_compare_groups <- function(obj, group_by, compare_by, abs_score = TRUE,
 #' the non-reference group is stochastically larger than the reference.
 #'
 #' @examples
-#' \dontrun{
+#' example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
+#'
+#' # Cell lines as the baseline: k - 1 tests per modality instead of all pairs.
 #' obj <- av_compare_against_reference(
-#'   obj, group_by = "region_type", compare_by = "gene_name",
-#'   reference_level = "intergenic"
+#'   obj,
+#'   group_by = "biosample_type",
+#'   compare_by = "output_type",
+#'   reference_level = "cell_line"
 #' )
-#' }
+#' res <- obj$stats$comparisons[["biosample_type_vs_cell_line_by_output_type"]]
+#' res$method
+#' head(res$results_tidy)
 #'
 #' @importFrom dplyr filter mutate bind_rows arrange desc
 #' @importFrom tibble tibble
@@ -727,7 +739,15 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
               else "Wilcoxon One-vs-Rest (BH)",
               global_p = NA_real_, global_effect = NA_real_,
               global_effect_type = NA_character_)
-  if (!omnibus || nrow(base) == 0L) return(out)
+  # This string is what av_plot_comparison prints as the method subtitle, so it
+  # has to state that the arms were balanced. Without it a balanced result is
+  # indistinguishable from a raw track-level one.
+  balance_note <- if (is.null(balance_by)) "" else
+    paste0(" [balanced by ", balance_by, " per ", per, "]")
+  if (!omnibus || nrow(base) == 0L) {
+    out$method <- paste0(out$method, balance_note)
+    return(out)
+  }
 
   if (regime == "paired") {
     vl <- .balanced_unit_means(
@@ -758,6 +778,7 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
       }
       out$method <- "Friedman Omnibus + Wilcoxon signed-rank One-vs-Rest (BH)"
     }
+    out$method <- paste0(out$method, balance_note)
     return(out)
   }
 
@@ -793,6 +814,7 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
       ), out$global_p))
     }
   }
+  out$method <- paste0(out$method, balance_note)
   out
 }
 
@@ -840,11 +862,20 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
 #' @seealso \code{\link{av_calc_shift}} for the all-element sweep.
 #' @export
 #' @examples
-#' \dontrun{
-#' obj <- av_annotate_regions(obj, "ROIs.bed", label = "is_ROI")
-#' obj <- av_compare_target(obj, target_col = "is_ROI")
-#' obj <- av_compare_target(obj, target_col = "gene_name", target_value = "FOXP2")
-#' }
+#' example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
+#'
+#' # ATAC tracks against every other modality.
+#' obj <- av_compare_target(obj, target_col = "output_type", target_value = "ATAC")
+#' obj$stats$comparisons[["output_type=ATAC"]]$results_tidy
+#'
+#' # Collapsing each arm to one value per biosample matches the arms, so the
+#' # track-level Mann-Whitney becomes a paired signed-rank test.
+#' obj <- av_compare_target(obj, target_col = "output_type", target_value = "ATAC",
+#'                          balance_by = "variant_id", per = "biosample_name")
+#' res <- obj$stats$comparisons[["output_type=ATAC"]]
+#' res$method
+#' res$results_tidy
 av_compare_target <- function(obj, target_col, target_value = TRUE, abs_score = TRUE,
                               balance_by = NULL, per = "variant_id", min_n = 5L) {
   validate_AlphaVarSet(obj)
@@ -941,11 +972,20 @@ av_compare_target <- function(obj, target_col, target_value = TRUE, abs_score = 
 #' @seealso \code{\link{av_compare_target}} for a single element.
 #' @export
 #' @examples
-#' \dontrun{
+#' example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
+#'
 #' obj <- av_calc_shift(obj, group_by = "output_type")
-#' obj <- av_calc_shift(obj, group_by = "output_type", balance_by = "biosample_name")
-#' obj$stats$comparisons[["output_type_vs_rest"]]$results_tidy
-#' }
+#' res <- obj$stats$comparisons[["output_type_vs_rest"]]
+#' res$method
+#' res$global_p
+#' res$results_tidy
+#'
+#' # Tracks without a biosample label cannot be blocked by biosample.
+#' obj_bs <- av_subset(obj, !is.na(biosample_name))
+#' obj_bs <- av_calc_shift(obj_bs, group_by = "output_type",
+#'                         balance_by = "variant_id", per = "biosample_name")
+#' obj_bs$stats$comparisons[["output_type_vs_rest"]]$results_tidy
 av_calc_shift <- function(obj, group_by = "output_type", abs_score = TRUE,
                           omnibus = TRUE, min_n = 5L, balance_by = NULL,
                           per = "variant_id") {

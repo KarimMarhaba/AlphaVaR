@@ -13,8 +13,9 @@ validate_report_spec(spec)
 \code{TRUE} invisibly on success; throws an error on failure.
 }
 \description{
-Checks that every block in the spec references a valid registry entry
-and that required parameters are properly typed.
+Checks that every block in the spec references a valid registry entry,
+that its parameters are known and properly typed, and that every
+parameter flagged \code{required} in the registry carries a value.
 }
 \examples{
 spec <- av_report_template_default()

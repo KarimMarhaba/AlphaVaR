@@ -19,8 +19,18 @@ Switch between quantile and raw score for downstream analyses. Cached
 statistics are cleared on a real mode change to prevent stale results.
 }
 \examples{
-\dontrun{
-obj <- av_import_csv("variant_scores.csv")
+example_file <- system.file(
+  "extdata", "bcl11a_rs1427407_example.csv",
+  package = "AlphaVaR"
+)
+obj <- av_import_csv(example_file)
+obj$meta$active_score
+
+obj <- av_calc_enrichment(obj, group_by = "output_type")
+names(obj$stats)
+
+# The switch invalidates every cached result computed on the old column.
 obj <- av_set_active_score(obj, "raw")
-}
+obj$meta$active_score
+length(obj$stats)
 }

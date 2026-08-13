@@ -62,18 +62,21 @@ corrected, so \code{balance_by} applies the same two-step weighted mean used
 by \code{\link{av_summarize}}.
 }
 \examples{
-\dontrun{
-result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene_name", n = 20)
-result$shared
-result$unique_per_group
+example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
+                            package = "AlphaVaR")
+obj <- av_import_csv(example_file)
 
-# Use median aggregation for robust ranking
-result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene_name",
-                              aggregation_method = "median")
+# Which biosamples respond to both alternate alleles at this position?
+top_shared <- av_get_intersection(obj, group_by = "variant_id",
+                                  compare_by = "biosample_name", n = 20)
+top_shared$groups
+top_shared$shared
+lengths(top_shared$unique_per_group)
 
-# Disable modality balancing for mean aggregation
-result <- av_get_intersection(obj, group_by = "tissue", compare_by = "gene_name",
-                              aggregation_method = "mean", balance_by = NULL)
-}
+balanced <- av_get_intersection(obj, group_by = "variant_id",
+                                compare_by = "biosample_name", n = 50,
+                                aggregation_method = "mean",
+                                balance_by = "output_type")
+balanced$shared
 
 }

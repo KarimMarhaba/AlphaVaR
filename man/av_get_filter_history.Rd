@@ -17,12 +17,16 @@ Returns an empty tibble (0 rows) if no filters have been applied.
 Returns the breadcrumb trail of filters applied to an AlphaVarSet.
 }
 \examples{
-\dontrun{
-filtered_obj <- obj |>
-  av_subset(output_type == "ATAC") |>
-  av_get_top(n = 10, group_by = "gene_name")
+example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
+                            package = "AlphaVaR")
+obj <- av_import_csv(example_file)
 
-av_get_filter_history(filtered_obj)
-}
+filtered <- obj |>
+  av_subset(output_type == "ATAC", .description = "ATAC tracks") |>
+  av_get_top(n = 50)
+
+av_get_filter_history(filtered)
+
+av_get_filter_history(obj)
 
 }

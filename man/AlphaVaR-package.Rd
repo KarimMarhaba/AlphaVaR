@@ -12,16 +12,17 @@ Transforms raw CSV outputs from AlphaGenome into biological insights. Includes a
 Useful links:
 \itemize{
   \item \url{https://github.com/KarimMarhaba/AlphaVaR}
+  \item \url{https://karimmarhaba.github.io/AlphaVaR/}
   \item Report bugs at \url{https://github.com/KarimMarhaba/AlphaVaR/issues}
 }
 
 }
 \author{
-\strong{Maintainer}: Karim Marhaba \email{ka.marhaba@gmx.de}
+\strong{Maintainer}: Karim Marhaba \email{ka.marhaba@gmx.de} (\href{https://orcid.org/0009-0006-3451-6752}{ORCID})
 
 Authors:
 \itemize{
-  \item Karim Marhaba \email{ka.marhaba@gmx.de}
+  \item Karim Marhaba \email{ka.marhaba@gmx.de} (\href{https://orcid.org/0009-0006-3451-6752}{ORCID})
 }
 
 }

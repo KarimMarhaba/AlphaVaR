@@ -50,9 +50,18 @@ Items labeled with *** (p < 0.001) show the strongest differential effects betwe
 }
 
 \examples{
-\dontrun{
-obj <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene_name")
+example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR")
+obj <- av_import_csv(example_file)
+
+# Item-stratified: each output_type is tested for a T>C vs T>G allele difference.
+obj <- av_compare_groups(obj, group_by = "variant_id", compare_by = "output_type")
+head(obj$stats$comparisons[["variant_id_by_output_type"]]$results_tidy, 3)
+
 av_plot_comparison(obj, label_top_n = 5)
-}
+av_plot_comparison(obj, style = "boxplots", label_top_n = 4)
+
+# A one-vs-rest sweep carries no item column, so only the forest style applies.
+obj <- av_calc_shift(obj, group_by = "output_type")
+av_plot_comparison(obj, comparison_name = "output_type_vs_rest")
 
 }

@@ -35,18 +35,23 @@ Values in \code{source_col} that are not covered by any entry in
 explicitly defined groups are included in downstream comparisons.
 }
 \examples{
-\dontrun{
+example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
+                            package = "AlphaVaR")
+obj <- av_import_csv(example_file)
+
 obj <- av_recode_groups(
   obj,
-  source_col = "region_type",
-  new_col = "region_class",
+  source_col = "biosample_type",
+  new_col = "sample_class",
   mapping = list(
-    Regulatory = c("promoter", "5utr"),
-    Background = c("intergenic", "intron")
+    Cultured = c("cell_line", "in_vitro_differentiated_cells", "organoid"),
+    Primary  = c("primary_cell", "tissue")
   )
 )
-# Then compare:
-obj <- av_compare_groups(obj, group_by = "region_class", compare_by = "gene_name")
-}
+table(obj$data$sample_class, useNA = "ifany")
+obj$meta$group_definitions$sample_class
+
+obj <- av_compare_target(obj, target_col = "sample_class", target_value = "Primary")
+obj$stats$comparisons[["sample_class=Primary"]]$results_tidy
 
 }

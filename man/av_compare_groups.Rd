@@ -102,18 +102,23 @@ Switch with \code{av_set_active_score(obj, "raw")} before calling.
 }
 }
 \examples{
-\dontrun{
-# 2-group comparison
-obj <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene_name")
+example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR")
+obj <- av_import_csv(example_file)
 
-# Multi-group comparison (3+ groups)
-obj <- av_compare_groups(obj, group_by = "output_type", compare_by = "gene_name")
-names(obj$stats$comparisons)
+# The two alleles at chr2:60490908, tested modality by modality.
+obj <- av_compare_groups(obj, group_by = "variant_id", compare_by = "output_type")
+obj$stats$comparisons[["variant_id_by_output_type"]]$results_tidy
 
-# Large dataset: prefilter top 50 most variable items and parallelize
-future::plan(future::multisession, workers = 4)
-obj <- av_compare_groups(obj, group_by = "tissue", compare_by = "gene_name",
-                         max_items = 50, parallel = TRUE)
-}
+# Five biosample types: Kruskal-Wallis per modality plus pairwise post-hoc.
+obj <- av_compare_groups(obj, group_by = "biosample_type", compare_by = "output_type")
+res <- obj$stats$comparisons[["biosample_type_by_output_type"]]
+res$method
+res$global_p
+head(res$results_tidy)
+
+# max_items prefilters by within-item variance instead of testing all 23 genes.
+obj <- av_compare_groups(obj, group_by = "variant_id", compare_by = "gene_name",
+                         max_items = 5)
+obj$stats$comparisons[["variant_id_by_gene_name"]]$results_tidy
 
 }

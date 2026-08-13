@@ -52,11 +52,18 @@ comparisons per item, maximizing statistical power under BH correction.
 the non-reference group is stochastically larger than the reference.
 }
 \examples{
-\dontrun{
+example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR")
+obj <- av_import_csv(example_file)
+
+# Cell lines as the baseline: k - 1 tests per modality instead of all pairs.
 obj <- av_compare_against_reference(
-  obj, group_by = "region_type", compare_by = "gene_name",
-  reference_level = "intergenic"
+  obj,
+  group_by = "biosample_type",
+  compare_by = "output_type",
+  reference_level = "cell_line"
 )
-}
+res <- obj$stats$comparisons[["biosample_type_vs_cell_line_by_output_type"]]
+res$method
+head(res$results_tidy)
 
 }

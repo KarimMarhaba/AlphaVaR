@@ -45,13 +45,30 @@ The distribution reflects the genomic context of scored variants. A high proport
 }
 
 \examples{
-\dontrun{
-obj <- av_import_csv("variant_scores.csv")
-obj <- av_annotate_genes(obj)
-av_plot_annotation(obj, type = "region")
-av_plot_annotation(obj, type = "tss")
+example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
+                            package = "AlphaVaR")
+obj <- av_import_csv(example_file)
 
-obj <- av_annotate_regions(obj, "hars.bed", label = "is_HAR")
+# type = "custom" needs no TxDb: av_annotate_regions() accepts any GRanges.
+windows <- GenomicRanges::GRanges(
+  seqnames = "chr2",
+  ranges   = IRanges::IRanges(
+    start = c(60489908, 60590000),
+    end   = c(60491908, 60592000)
+  )
+)
+obj <- av_annotate_regions(obj, windows[1], label = "is_variant_window")
+obj <- av_annotate_regions(obj, windows[2], label = "is_control_window")
+obj$meta$custom_regions
+
 av_plot_annotation(obj, type = "custom")
+
+# "region" and "tss" read the columns av_annotate_genes() adds, so they need
+# the hg38 TxDb, a ~1 GB Suggests package.
+if (requireNamespace("TxDb.Hsapiens.UCSC.hg38.knownGene", quietly = TRUE)) {
+  obj <- av_annotate_genes(obj)
+  print(table(obj$data$region_type))
+  print(av_plot_annotation(obj, type = "region"))
+  print(av_plot_annotation(obj, type = "tss", proximal_window = 2000))
 }
 }

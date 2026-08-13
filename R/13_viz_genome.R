@@ -400,15 +400,26 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "output_type"
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#' library(TxDb.Hsapiens.UCSC.hg38.knownGene)
-#' obj <- av_import_csv("variant_scores.csv")
+#' example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
+#'                             package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
 #'
-#' # Basic view with gene models
-#' av_plot_interval(obj, txdb = TxDb.Hsapiens.UCSC.hg38.knownGene)
+#' # The window comes from scored_interval, the markers from variant_id.
+#' unique(obj$data$scored_interval)
+#' unique(obj$data$variant_id)
 #'
-#' # View without gene models (just interval and variants)
 #' av_plot_interval(obj)
+#'
+#' # Both alleles sit at chr2:60490908; highlight_variant shades one of them.
+#' av_plot_interval(obj, highlight_variant = "chr2:60490908:T>C")
+#'
+#' # Gene models are optional: they need a TxDb, a ~1 GB Suggests package.
+#' if (requireNamespace("TxDb.Hsapiens.UCSC.hg38.knownGene", quietly = TRUE)) {
+#'   print(av_plot_interval(
+#'     obj,
+#'     txdb = TxDb.Hsapiens.UCSC.hg38.knownGene::TxDb.Hsapiens.UCSC.hg38.knownGene,
+#'     show_all_transcripts = FALSE
+#'   ))
 #' }
 av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE,
                              variant_color = "#E74C3C",
@@ -781,14 +792,31 @@ av_plot_interval <- function(obj, txdb = NULL, show_all_transcripts = FALSE,
 #' @importFrom tibble tibble
 #'
 #' @examples
-#' \dontrun{
-#' obj <- av_import_csv("variant_scores.csv")
-#' obj <- av_annotate_genes(obj)
-#' av_plot_annotation(obj, type = "region")
-#' av_plot_annotation(obj, type = "tss")
+#' example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
+#'                             package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
 #'
-#' obj <- av_annotate_regions(obj, "hars.bed", label = "is_HAR")
+#' # type = "custom" needs no TxDb: av_annotate_regions() accepts any GRanges.
+#' windows <- GenomicRanges::GRanges(
+#'   seqnames = "chr2",
+#'   ranges   = IRanges::IRanges(
+#'     start = c(60489908, 60590000),
+#'     end   = c(60491908, 60592000)
+#'   )
+#' )
+#' obj <- av_annotate_regions(obj, windows[1], label = "is_variant_window")
+#' obj <- av_annotate_regions(obj, windows[2], label = "is_control_window")
+#' obj$meta$custom_regions
+#'
 #' av_plot_annotation(obj, type = "custom")
+#'
+#' # "region" and "tss" read the columns av_annotate_genes() adds, so they need
+#' # the hg38 TxDb, a ~1 GB Suggests package.
+#' if (requireNamespace("TxDb.Hsapiens.UCSC.hg38.knownGene", quietly = TRUE)) {
+#'   obj <- av_annotate_genes(obj)
+#'   print(table(obj$data$region_type))
+#'   print(av_plot_annotation(obj, type = "region"))
+#'   print(av_plot_annotation(obj, type = "tss", proximal_window = 2000))
 #' }
 av_plot_annotation <- function(obj,
                                type = c("region", "tss", "custom"),

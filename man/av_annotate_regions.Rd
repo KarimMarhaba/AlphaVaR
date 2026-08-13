@@ -27,3 +27,25 @@ Uses the 1-bp variant anchor parsed from \code{variant_id} (format
 \code{chr:pos:REF>ALT}); deduplicates across rows that share a variant
 before the overlap call and joins the result back.
 }
+\examples{
+example_file <- system.file(
+  "extdata", "bcl11a_rs1427407_example.csv",
+  package = "AlphaVaR"
+)
+obj <- av_import_csv(example_file)
+
+# Two windows on chr2; only the first covers the BCL11A intronic variant.
+regions <- GenomicRanges::GRanges(
+  seqnames = "chr2",
+  ranges = IRanges::IRanges(
+    start = c(60490000, 60600000),
+    end   = c(60491500, 60601500)
+  )
+)
+
+obj <- av_annotate_regions(obj, regions, label = "in_enhancer")
+print(table(obj$data$in_enhancer))
+
+# The label is registered so downstream plots can discover the column.
+print(obj$meta$custom_regions)
+}

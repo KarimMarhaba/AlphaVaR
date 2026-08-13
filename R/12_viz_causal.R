@@ -52,24 +52,24 @@
 #' @importFrom rlang .data warn
 #' @export
 #' @examples
-#' \dontrun{
-#' obj <- av_import_csv("variant_scores.csv")
-#' obj <- av_summarize(obj, group_by = "variant_id",
-#'                     balance_by = "output_type", lead_by = "output_type")
+#' example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
+#'                             package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
 #' obj <- av_calc_specificity(obj, across = "biosample_name")
+#' print(obj$stats$specificity[["biosample_name"]])
 #'
-#' # Tau per variant, and the most frequently dominant tissue:
 #' av_plot_specificity(obj, style = "tau")
 #' av_plot_specificity(obj, style = "top_element")
 #'
-#' # Generic over any (per, across):
-#' obj <- av_calc_specificity(obj, per = "output_type", across = "biosample_name")
-#' av_plot_specificity(obj, style = "tau", across = "biosample_name")
-#'
-#' # The default impact scatter needs the prioritization table:
+#' # The impact scatter additionally reads the prioritization table.
 #' obj <- av_prioritize(obj)
-#' av_plot_specificity(obj, style = "impact")
-#' }
+#' av_plot_specificity(obj, style = "impact", label_top_n = 2)
+#'
+#' # The slot is keyed by `across` alone, so a second `per` overwrites it:
+#' # keep the (output_type, biosample_name) result in its own object.
+#' obj_mod <- av_calc_specificity(obj, per = "output_type",
+#'                                across = "biosample_name")
+#' av_plot_specificity(obj_mod, style = "tau", across = "biosample_name")
 av_plot_specificity <- function(obj,
                                 style        = c("impact", "tau", "top_element"),
                                 across       = "biosample_name",

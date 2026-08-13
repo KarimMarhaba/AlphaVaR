@@ -60,16 +60,19 @@ grouping column) to correct for modality-track imbalance. The data is then
 filtered to the variants belonging to the top \code{n} groups.
 }
 \examples{
-\dontrun{
-# Get top 20 individual entries
-top_entries <- av_get_top(obj, n = 20)
+example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
+                            package = "AlphaVaR")
+obj <- av_import_csv(example_file)
 
-# Get entries from the top 10 genes (by max score)
-top_gene_entries <- av_get_top(obj, n = 10, group_by = "gene_name")
+top_tracks <- av_get_top(obj, n = 20)
+top_tracks$data[, c("output_type", "biosample_name", obj$meta$active_score)]
 
-# Get entries from top 5 genes by hit count
-top_hit_genes <- av_get_top(obj, n = 5, group_by = "gene_name",
-                            method = "count_hits", threshold = 0.7)
-}
+top_modalities <- av_get_top(obj, n = 3, group_by = "output_type", method = "max")
+unique(top_modalities$data$output_type)
+
+# Ranking by hit count picks different modalities than the single peak track.
+most_hits <- av_get_top(obj, n = 3, group_by = "output_type",
+                        method = "count_hits", threshold = 0.9)
+unique(most_hits$data$output_type)
 
 }

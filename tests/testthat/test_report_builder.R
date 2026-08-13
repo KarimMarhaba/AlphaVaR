@@ -1,14 +1,7 @@
-# Helper: create a minimal AlphaVarSet for testing
+# The shipped AlphaGenome export, so every block is exercised against the real
+# column schema and modality vocabulary instead of an invented one.
 .mock_obj <- function(with_enrichment = FALSE) {
-  dat <- dplyr::tibble(
-    variant_id = paste0("chr1:", 100 + seq_len(20), ":A>T"),
-    quantile_score      = runif(20),
-    raw_score  = rnorm(20),
-    output_type   = rep(c("ATAC", "CAGE"), each = 10),
-    gene_name       = rep(paste0("G", 1:5), 4),
-    scored_interval     = "chr1:100-200"
-  )
-  obj <- AlphaVarSet(dat)
+  obj <- av_test_obj()
   if (with_enrichment) {
     obj <- av_calc_enrichment(obj)
   }
@@ -731,4 +724,174 @@ test_that("auto_compute=FALSE still hard-errors on missing stats", {
                      open = FALSE, custom_template = spec),
     "requires"
   )
+})
+
+
+# Step-6: registry <-> target-signature contract
+# Blocks pointing at .render_* pseudo-names are assembled by builders inside
+# 15_report_builder.R, not by calling a function of that name. Their parameter
+# surface is what those builders actually read.
+.pseudo_block_params <- list(
+  .render_enrichment_table = character(0),
+  .render_variant_table    = c("columns", "max_rows"),
+  .render_gene_deep_dive   = c("top_n_genes", "method")
+)
+
+.registry_target_params <- function(fn_name) {
+  if (fn_name %in% names(.pseudo_block_params)) {
+    return(.pseudo_block_params[[fn_name]])
+  }
+  names(formals(get(fn_name, envir = asNamespace("AlphaVaR"))))
+}
+
+.formals_without_default <- function(fn_name) {
+  fmls <- formals(get(fn_name, envir = asNamespace("AlphaVaR")))
+  no_def <- vapply(fmls, function(f) identical(f, quote(expr = )), logical(1))
+  setdiff(names(fmls)[no_def], c("obj", "..."))
+}
+
+test_that("every registry param is accepted by its target function", {
+  reg <- av_report_registry()
+
+  for (bid in names(reg)) {
+    fn_name <- reg[[bid]]$function_name
+    if (is.na(fn_name)) next
+
+    accepted <- .registry_target_params(fn_name)
+    declared <- names(reg[[bid]]$params)
+    if (is.null(declared)) declared <- character(0)
+    unknown <- setdiff(declared, accepted)
+
+    expect_identical(
+      unknown, character(0),
+      info = paste0(
+        "Block '", bid, "' declares param(s) '",
+        paste(unknown, collapse = "', '"), "' that ", fn_name,
+        "() does not accept. Accepted: ", paste(accepted, collapse = ", "),
+        ". A block with an unknown param aborts the whole report render."
+      )
+    )
+  }
+})
+
+test_that("registry supplies or flags every target param that has no default", {
+  reg <- av_report_registry()
+
+  for (bid in names(reg)) {
+    fn_name <- reg[[bid]]$function_name
+    if (is.na(fn_name) || fn_name %in% names(.pseudo_block_params)) next
+
+    for (p in .formals_without_default(fn_name)) {
+      declared <- reg[[bid]]$params[[p]]
+      ok <- !is.null(declared) &&
+        (!is.null(declared$default) || isTRUE(declared$required))
+
+      expect_true(ok, info = paste0(
+        "Block '", bid, "': ", fn_name, "() has no default for param '", p,
+        "', and the registry neither supplies a default nor flags it ",
+        "required = TRUE. Rendering the block would abort with ",
+        "\"argument \"", p, "\" is missing\"."
+      ))
+    }
+  }
+})
+
+test_that("required-flagged registry params carry no registry default", {
+  reg <- av_report_registry()
+
+  for (bid in names(reg)) {
+    for (p in AlphaVaR:::.required_block_params(bid, reg)) {
+      expect_null(reg[[bid]]$params[[p]]$default, info = paste0(
+        "Block '", bid, "': param '", p,
+        "' is flagged required but also carries a default. ",
+        "Drop one of the two."
+      ))
+    }
+  }
+})
+
+test_that("registry defaults match their declared type", {
+  reg <- av_report_registry()
+  checker <- list(
+    integer   = is.numeric, numeric = is.numeric,
+    logical   = is.logical, character = is.character
+  )
+
+  for (bid in names(reg)) {
+    for (p in names(reg[[bid]]$params)) {
+      spec_p <- reg[[bid]]$params[[p]]
+      if (is.null(spec_p$default)) next
+      fun <- checker[[spec_p$type]]
+      if (is.null(fun)) next
+
+      expect_true(fun(spec_p$default), info = paste0(
+        "Block '", bid, "': param '", p, "' declares type '", spec_p$type,
+        "' but its default is of class '",
+        paste(class(spec_p$default), collapse = "/"), "'."
+      ))
+    }
+  }
+})
+
+test_that("the blocks whose function defaults are unusable stay flagged", {
+  reg <- av_report_registry()
+
+  expect_true(isTRUE(reg[["plot_locus"]]$params$gene_name$required))
+  expect_true(isTRUE(reg[["plot_prioritization"]]$params$target_col$required))
+  expect_true(isTRUE(reg[["plot_target_vs_background"]]$params$target_col$required))
+  expect_true(isTRUE(reg[["plot_gene_vs_background"]]$params$target_value$required))
+  expect_true(isTRUE(reg[["plot_comparison"]]$params$comparison_name$required))
+})
+
+test_that("validate_report_spec names block, param and function on an unset required param", {
+  spec <- AlphaVaR:::new_report_spec("Test",
+    blocks = list(list(block_id = "plot_locus")))
+
+  expect_error(validate_report_spec(spec), "plot_locus")
+  expect_error(validate_report_spec(spec), "gene_name")
+  expect_error(validate_report_spec(spec), "av_plot_locus")
+})
+
+test_that("validate_report_spec accepts a required param once it is set", {
+  spec <- AlphaVaR:::new_report_spec("Test",
+    blocks = list(list(block_id = "plot_locus",
+                       params = list(gene_name = "BCL11A"))))
+
+  expect_true(validate_report_spec(spec))
+})
+
+test_that("av_report_add_block warns but still adds a block with unset required params", {
+  spec <- AlphaVaR:::new_report_spec("Test", blocks = list())
+
+  expect_warning(spec <- av_report_add_block(spec, "plot_locus"), "gene_name")
+  expect_length(spec$blocks, 1L)
+
+  expect_silent(av_report_add_block(spec, "plot_locus",
+                                    params = list(gene_name = "BCL11A")))
+})
+
+test_that(".render_block_rmd aborts on an unset required param", {
+  reg <- av_report_registry()
+
+  expect_error(
+    AlphaVaR:::.render_block_rmd(list(block_id = "plot_prioritization"), 1, reg),
+    "target_col"
+  )
+
+  rmd <- AlphaVaR:::.render_block_rmd(
+    list(block_id = "plot_locus", params = list(gene_name = "BCL11A")), 1, reg)
+  expect_true(grepl('gene_name = "BCL11A"', rmd, fixed = TRUE))
+})
+
+test_that("the default template carries no block with unset required params", {
+  spec <- av_report_template_default()
+  reg <- av_report_registry()
+
+  for (blk in spec$blocks) {
+    expect_identical(
+      AlphaVaR:::.unset_required_params(blk, reg), character(0),
+      info = paste0("Default-template block '", blk$block_id,
+                    "' leaves a required param unset.")
+    )
+  }
 })

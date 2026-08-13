@@ -36,14 +36,19 @@ full dataset would be misleading when applied to a subset. Use
 \code{av_calc_enrichment()} after subsetting to compute fresh statistics.
 }
 \examples{
-\dontrun{
-# Filter to a specific assay output_type
-atac_obj <- av_subset(obj, output_type == "ATAC", .description = "ATAC tracks")
+example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
+                            package = "AlphaVaR")
+obj <- av_import_csv(example_file)
 
-# Chain filters for drill-down
-atac_high <- obj |>
-  av_subset(output_type == "ATAC", .description = "ATAC") |>
-  av_subset(abs(quantile_score) > 0.8, .description = "High scores")
-}
+atac <- av_subset(obj, output_type == "ATAC", .description = "ATAC tracks")
+nrow(atac$data)
+
+# The score column is metadata, so inject it instead of naming it literally.
+sc <- obj$meta$active_score
+strong_atac <- av_subset(atac, !!rlang::sym(sc) > 0.9,
+                         .description = "quantile > 0.9")
+nrow(strong_atac$data)
+
+av_get_filter_history(strong_atac)
 
 }
