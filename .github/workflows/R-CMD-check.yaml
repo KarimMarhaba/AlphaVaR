@@ -1,14 +1,9 @@
-# PROPOSAL, not yet active. This file only takes effect once it is committed
-# and pushed to GitHub. Until then nothing runs.
+# On every push and every pull request, GitHub builds the package
+# on a fresh Ubuntu machine and runs R CMD check. The result 
+# appears as a green or red mark next to the commit on github.com. 
 #
-# What it does: on every push and every pull request, GitHub builds the package
-# on a fresh Ubuntu machine and runs R CMD check (which includes the full test
-# suite). The result appears as a green or red mark next to the commit on
-# github.com. The ~15 minutes are spent on GitHub's machines, not on yours.
-#
-# This is the replacement for the devtools::check() step that used to run in
-# the pre-commit hook. Locally the same verification is available via
-# tools/check_full.sh.
+# This is the replacement for the devtools::check() step. Locally 
+# the same verification is available via tools/check_full.sh.
 
 name: R-CMD-check
 
@@ -45,6 +40,4 @@ jobs:
       - uses: r-lib/actions/check-r-package@v2
         with:
           upload-snapshots: true
-          # Same bar as the retired pre-commit step: 0 errors, 0 warnings.
-          # NOTEs do not fail the run.
           error-on: '"warning"'

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# AlphaVaR pre-push safety net. NOT ACTIVE until you install it:
+# AlphaVaR pre-push gate. Installed as of 2026-08-13:
 #
 #   cp tools/hooks/pre-push .git/hooks/pre-push && chmod +x .git/hooks/pre-push
 #
@@ -7,32 +7,46 @@
 #
 #   rm .git/hooks/pre-push
 #
-# What it does: runs the test suite (about 4 minutes) before a push leaves the
-# machine, and refuses the push if a test is red. It does not run R CMD check;
-# that belongs in CI (.github/workflows/R-CMD-check.yaml) or in a deliberate
-# tools/check_full.sh run.
+# What it does: runs R CMD check (about 11 minutes) before a push leaves the
+# machine and refuses the push if it is not green. The test suite needs no
+# separate stage: R CMD check runs tests/ as part of the check, against the
+# installed package rather than devtools::load_all().
+#
+# The bar matches .github/workflows/R-CMD-check.yaml exactly: 0 errors and
+# 0 warnings, NOTEs pass. CI still runs afterwards and stays the binding answer,
+# because it builds in a fresh environment; this hook only keeps a red mark off
+# a public commit.
 #
 # Why push and not commit: a commit is a private intermediate step, a push is
-# the moment the work becomes visible to others. Four minutes at that point is
-# affordable; four minutes on every commit is not.
+# the moment the work becomes visible. Eleven minutes are affordable there and
+# were not affordable on every commit (measured: 32 percent of commits touch no
+# R file at all).
 #
 # Escape hatches:
-#   AV_SKIP_TESTS=1 git push ...   skip this hook
+#   AV_SKIP_CHECK=1 git push ...   skip this hook
 #   git push --no-verify           skip it (git built-in)
 
 set -u
 
-if [ "${AV_SKIP_TESTS:-0}" = "1" ]; then
-  printf 'pre-push: skipped (AV_SKIP_TESTS=1).\n'
+if [ "${AV_SKIP_CHECK:-0}" = "1" ]; then
+  printf 'pre-push: skipped (AV_SKIP_CHECK=1). CI still runs on the pushed commit.\n'
   exit 0
 fi
 
-printf 'pre-push: running the test suite (about 4 minutes). Ctrl-C aborts the push.\n\n'
+printf 'pre-push: running R CMD check, tests included (about 11 minutes).\n'
+printf 'Ctrl-C aborts the push. AV_SKIP_CHECK=1 skips this gate.\n\n'
 
-tools/check_full.sh --tests
+tools/check_full.sh --check
 status=$?
 
-if [ "$status" -ne 0 ]; then
-  printf '\npre-push: push refused. Fix the tests, or push anyway with --no-verify.\n' >&2
-  exit 1
-fi
+case "$status" in
+  0) ;;
+  2) printf '\npre-push: push refused, R CMD check reported ERRORs. A red test shows up\nhere too, as an ERROR in the tests/ section of the log above.\n' >&2
+     exit 1 ;;
+  3) printf '\npre-push: push refused, R CMD check reported WARNINGs. Same bar as CI,\nwhich would turn this push red on github.com.\n' >&2
+     exit 1 ;;
+  4) printf '\npre-push: push refused, nothing was verified (devtools/rcmdcheck missing).\nInstall them, or push with AV_SKIP_CHECK=1 and let CI do the checking.\n' >&2
+     exit 1 ;;
+  *) printf '\npre-push: push refused, tools/check_full.sh exited with %s. See the log above.\n' "$status" >&2
+     exit 1 ;;
+esac

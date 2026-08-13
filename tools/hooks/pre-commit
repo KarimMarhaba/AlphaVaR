@@ -9,14 +9,23 @@
 #      Blocks only if document() itself fails.
 #   4. package size <= 10 MB (Bioconductor limit). Blocks.
 #
-# devtools::test() and devtools::check() no longer run here. They cost about
-# 15 minutes per commit, also on commits that touch no R file at all. Run them
-# deliberately instead:
-#   tools/check_full.sh            both stages, about 15 minutes
-#   AV_FULL=1 git commit ...       run them as part of this commit
+# Steps 0-4 stay under 30 s. Step 5 is the exception:
 #
-# Escape hatch: git commit --no-verify skips this hook entirely.
-# AV_SKIP_SLOW is obsolete; nothing slow is left to skip.
+#   5. test suite, under 2 minutes measured. Blocks. Runs only when the commit
+#      stages a file that can change the outcome (R/, tests/, inst/, DESCRIPTION,
+#      NAMESPACE); a paper or documentation commit skips it. It is here, and not
+#      only at push time, because a failing test reads as a testthat report here,
+#      while R CMD check reports the same failure as an ERROR in a log file.
+#
+# devtools::check() does not run here; it runs on push (.git/hooks/pre-push) and
+# in .github/workflows/R-CMD-check.yaml. On demand:
+#   tools/check_full.sh            both stages, about 15 minutes
+#   AV_FULL=1 git commit ...       run R CMD check as part of this commit
+#
+# Escape hatches:
+#   AV_SKIP_TESTS=1 git commit ...  skip step 5, keep the fast checks
+#   git commit --no-verify          skip this hook entirely
+# AV_SKIP_SLOW is obsolete.
 
 set -u
 
@@ -125,11 +134,35 @@ if [ "$PKG_SIZE_KB" -gt "$LIMIT_KB" ]; then
 fi
 ok "step 4: package size ($((PKG_SIZE_KB / 1024)) MB)"
 
-# ---------- Optional: full verification on request ----------
-if [ "${AV_FULL:-0}" = "1" ]; then
-  printf "\nAV_FULL=1: running tools/check_full.sh (about 15 minutes).\n\n"
-  tools/check_full.sh || fail "tools/check_full.sh failed (summary above)"
+# ---------- Step 5: test suite ----------
+# Restricted to commits that can change the result: 19 of the last 60 commits
+# touched no R file at all, and paying the wait on those is what got the slow steps
+# removed from this hook in the first place. All of inst/ counts: the shipped CSV
+# under inst/extdata is what tests/testthat/helper-realdata.R reads, and inst/shiny
+# and inst/rmd carry R code the suite exercises through av_run_shiny and the report
+# templates.
+TEST_TRIGGER=$(git diff --cached --name-only --diff-filter=ACM \
+  -- 'R/*.R' 'R/*.r' 'tests/' 'inst/' DESCRIPTION NAMESPACE || true)
+
+if [ "${AV_SKIP_TESTS:-0}" = "1" ]; then
+  warn "step 5: test suite skipped (AV_SKIP_TESTS=1)"
+elif [ -z "$TEST_TRIGGER" ]; then
+  ok "step 5: test suite (no R, test or data files staged)"
+elif has_pkg devtools && has_pkg testthat; then
+  printf '\nstep 5: running the test suite (about 2 minutes).\n\n'
+  tools/check_full.sh --tests || fail "step 5: test suite is red (summary above)"
+  ok "step 5: test suite"
+else
+  warn "step 5: devtools/testthat not installed, skipped"
 fi
 
-printf "\n%sPre-commit checks passed.%s Run tools/check_full.sh before pushing.\n" \
+# ---------- Optional: full verification on request ----------
+# --check and not both stages: R CMD check runs tests/ itself, and step 5 has
+# already reported them in readable form.
+if [ "${AV_FULL:-0}" = "1" ]; then
+  printf "\nAV_FULL=1: running R CMD check (about 11 minutes).\n\n"
+  tools/check_full.sh --check || fail "tools/check_full.sh --check failed (summary above)"
+fi
+
+printf "\n%sPre-commit checks passed.%s R CMD check runs on push (pre-push hook,\nabout 11 minutes) and then again in CI.\n" \
   "$green" "$reset"
