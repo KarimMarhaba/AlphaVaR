@@ -3,8 +3,8 @@
 ^README\.Rmd$
 ^LICENSE\.md$
 ^README\.html$
-^demo\.R$
 ^support$
+^tools$
 ^\.github$
 ^\.vscode$
 ^paper$
