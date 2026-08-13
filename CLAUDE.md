@@ -79,7 +79,7 @@ Canonical write locations for every analysis function. Downstream plots and repo
 
 | Path | Writer |
 |---|---|
-| `$stats$comparisons[["enrichment"]]` | `av_calc_enrichment()` (Fisher one-vs-rest) |
+| `$stats$comparisons[[key]]` | `av_calc_enrichment(key = "enrichment")` (Fisher one-vs-rest). The key defaults to `enrichment`; a second enrichment over another column (e.g. `group_by = "biosample_name"`) needs its own key, otherwise it overwrites the first. `av_plot_enrichment(key =)` and the report blocks address the slot through the same argument |
 | `$stats$comparisons[[<name>]]` | `av_compare_groups()`, `av_compare_against_reference()` (item-stratified pairwise/reference) |
 | `$stats$comparisons[[<key>]]` | `av_compare_target()` (single level vs rest) and `av_calc_shift()` (sweep all levels vs rest) — shared one-vs-rest engine. `<key>` is `paste0(target_col, "_vs_rest")` (logical), `paste0(target_col, "=", target_value)` (single categorical level), or `paste0(group_by, "_vs_rest")` (sweep) |
 | `$stats$summary[[<group_by>]]` | `av_summarize()` (variant-level recipe: `group_by="variant_id", balance_by="output_type", lead_by="output_type"`), extended by `av_score_evidence()` |
@@ -104,13 +104,15 @@ The retired path `$stats$enrichment` (Fisher, pre-March-2026) is no longer popul
 
 `av_create_report(obj)` (NULL dispatch) auto-computes missing stats via `auto_compute = TRUE` on the default spec; user-built or loaded specs hard-error on missing stats unless their spec explicitly carries `auto_compute = TRUE`.
 
+Registry entries (`av_report_registry()`) may carry three optional fields that steer the render loop: `requires_cols` (data columns the block cannot render without; a block whose columns the dataset lacks is skipped with a printed note instead of aborting the report), `compute_params` (parameters that configure the auto-computation but are not arguments of the backing function; stripped before the call), and `<param>` placeholders inside `requires_stats` / `requires_cols`, resolved against the block's own parameters. `.ensure_block_stats()` dispatches on the first path segment: `comparisons.<key>` → `av_calc_enrichment()`, `specificity.<across>` → `av_calc_specificity()`, `targets.variant_id` → `av_map_targets()`.
+
 ### Comparison Naming & Schema
 
 Keys in `$stats$comparisons`:
 
 - All-vs-all pairwise: `<group_by>_by_<compare_by>` (e.g. `biosample_type_by_gene`)
 - Many-to-one reference: `<group_by>_vs_<reference_level>_by_<compare_by>`
-- Fisher enrichment: fixed key `enrichment`
+- Fisher enrichment: `enrichment` by default, or whatever `av_calc_enrichment(key =)` names
 - One-vs-rest single level (`av_compare_target`): `<col>_vs_rest` (logical) or `<col>=<value>` (categorical)
 - One-vs-rest sweep (`av_calc_shift`): `<group_by>_vs_rest`
 
@@ -230,6 +232,40 @@ Both reactiveVals reset to `NULL` on any filter change (`priority = -1`).
 - Multiple testing: Benjamini-Hochberg (BH) everywhere.
 - Provide both absolute (`abs_score = TRUE`) and directional raw-score paths.
 - Minimum n ≥ 5 for any statistical test; document effect sizes alongside p-values.
+
+### Test and Example Data
+
+Everything runs on the shipped AlphaGenome export. No fixture invents a vocabulary
+the parser will never see, and no `@examples` block hides behind `\dontrun{}` with a
+fictional path.
+
+`tests/testthat/helper-realdata.R` is auto-loaded by testthat and is the only
+sanctioned source of category values:
+
+| Helper | Use |
+|---|---|
+| `av_test_obj()` | The real CSV as an `AlphaVarSet` (2,676 rows, cached per session). Default choice for behaviour, contract and plotting tests. |
+| `av_test_data()` / `av_test_path()` | The raw tibble / its path. Both error loudly if the file is missing, never skip. |
+| `av_real(column, n)` | Real values of any schema column, sorted and therefore deterministic. |
+| `av_test_fixture(modalities, n_per_group, scores, raw_scores)` | Controlled fixture with real category values and hand-set scores, for arithmetic that must stay verifiable by hand. Rejects invented modalities. |
+
+Rules:
+
+- The 11 real `output_type` values are `ATAC`, `CAGE`, `CHIP_HISTONE`, `CHIP_TF`,
+  `CONTACT_MAPS`, `DNASE`, `PROCAP`, `RNA_SEQ`, `SPLICE_JUNCTIONS`,
+  `SPLICE_SITE_USAGE`, `SPLICE_SITES`. Not `"CHIP"`, not `"DNase"`, not `"H3K27ac"`
+  (that is a `histone_mark` value, never a modality).
+- A deliberately off-schema column, to prove AlphaVaR accepts user-supplied ones, is
+  named `user_*` so it cannot be mistaken for a real field.
+- **No unseeded randomness.** Use the real data, else a deterministic sequence.
+  `withr::local_seed()` only where neither works, with a comment saying why.
+- **No `skip_if` on the example CSV.** It always ships; a guard there converts a
+  packaging defect into a silent pass. Guards for genuinely optional things
+  (Suggests packages, a Chrome binary) stay.
+- Examples gate only on a hard technical reason: `if (interactive())` when the call
+  blocks the session (Shiny), `if (requireNamespace(...))` for a heavy Suggests
+  dependency. Writing a file is not a reason; write to `tempfile()` and let it run.
+  Whatever stays gated still uses the real CSV inside the gate.
 
 ### Anti-Patterns
 - **Stale stats:** Never plot or report `$stats` after filtering without recalculating.

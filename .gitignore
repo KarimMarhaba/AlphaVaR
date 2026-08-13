@@ -20,6 +20,9 @@ __pycache__/
 ..Rcheck/
 README.html
 Rplots.pdf
+Rplots[0-9]*.pdf
+# knitr figure output when a report is rendered from the repo root
+/figure/
 paper/*.log
 paper/*.pdf
 # LaTeX build artifacts under paper/ subdirs (figures, poster) - regenerated on every compile

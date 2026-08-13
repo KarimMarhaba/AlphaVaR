@@ -849,3 +849,144 @@ Rohwert-Modus ebenfalls weitergerechnet wird. Die wissenschaftlich saubere Loesu
 eine Trefferdefinition je Messverfahren (oberste fuenf Prozent innerhalb der eigenen
 Modalitaet), weil jede Modalitaet ihre eigene Groessenordnung hat; ein gepooltes Perzentil
 waere es nicht, weil Histonmarkierungen rund 30-mal mehr Tracks liefern als CAGE.
+
+## 2026-08-13 — Report-Abnahme: Pflichtparameter im Registry, vier Defekte behoben
+Die Standard-Vorlage rendert 12 Abbildungen in sieben Sektionen (`grep -c 'data:image'`
+zaehlt 13, weil eine eingebettete Web-Schrift ebenfalls als `data:`-URI vorliegt; die
+belastbare Zahl ist `grep -o '<img[^>]*data:image' | wc -l` = 12).
+
+Registry-Bloecke, deren Zielfunktion fuer einen Parameter keinen brauchbaren Default hat,
+tragen jetzt `required = TRUE`; durchgesetzt in `validate_report_spec()`,
+`av_report_add_block()` (Warnung, damit der Shiny-Flow parameterlos weiter aufbauen kann)
+und `.render_block_rmd()` (harter Fehler, das einzige Tor, durch das auch die Vorlage
+laeuft). Grund: der gefilterte NULL-Wert brach vorher den gesamten Report ab, statt den
+Block zu melden. Kontrakt-Test ueber alle Registry-Eintraege in `test_report_builder.R`.
+Alle 24 Bloecke rendern einzeln.
+
+Vier Defekte in der Abnahme gefunden und behoben:
+1. `.av_enrich_bar()` faerbte `Enriched` blau und `Depleted` rot, `.av_enrich_volcano()`
+   genau umgekehrt. Beide Abbildungen stehen in derselben Report-Sektion und zeigen
+   dasselbe Fisher-Ergebnis, also wechselte dieselbe Kategorie zwischen zwei benachbarten
+   Abbildungen die Farbe. Balken folgen jetzt dem Volcano (Enriched = Firebrick).
+2. `.one_vs_rest_signed_rank()` stuerzte ab, wenn ein Element im gepaarten Regime nur
+   einen Arm hat: `pivot_wider()` legt die fehlende Spalte gar nicht erst an, `wide$arm_in`
+   ist NULL. Ausgeloest von jedem Element, dessen Zeilen zuvor wegen NA in `balance_by`
+   oder `per` entfernt wurden (hier `SPLICE_SITES`). Das Element wird jetzt wie jedes
+   unterbesetzte verworfen und in `dropped_groups` gemeldet.
+3. Der Verfahrens-Ausgleich stand nur in `results_tidy$method`, nicht im Methodenstring
+   des Eintrags — und genau den druckt `av_plot_comparison()` als Untertitel. Ein
+   balanciertes Ergebnis war in der Abbildung nicht von einem rohen Track-Ergebnis zu
+   unterscheiden. `.run_one_vs_rest_omnibus()` haengt jetzt
+   `[balanced by <balance_by> per <per>]` an.
+4. Die Gene-Deep-Dive-Tabellen trugen fest "Top 20 variants in X", auch wenn `head(20)`
+   weniger Zeilen liefert. Jetzt `nrow(variant_table)`.
+
+Offen, bewusst nicht entschieden: `plot_ridges` steht zweimal in
+`av_report_template_default()` (Zeile 548 unter "Dataset Summary", Zeile 568 unter
+"Global Score Distributions") und erzeugt zwei bytegleiche Abbildungen. Welche Sektion den
+Plot behalten soll, ist eine Frage an den Report-Aufbau, nicht an den Code.
+
+## 2026-08-13 — Tests, Vignette und Beispiele laufen auf echten AlphaGenome-Daten
+
+Vorgabe: keine dontrun-Attrappen, und alles arbeitet mit echten Daten. Umgesetzt in drei
+Durchgaengen, jeweils mit der Auflage, dass keine Zusicherung schwaecher werden darf.
+
+Ausgangslage: 26 der 45 @examples-Bloecke waren \dontrun{}-Huellen mit erfundenen Pfaden
+(av_import_csv("variant_scores.csv")). Kein einziger Block konstruierte synthetische Daten;
+die Alternative zum echten CSV war schlicht nicht ausgefuehrter Code. Erfundene Daten lagen
+ausschliesslich in tests/testthat/, dort aber mit einem Vokabular, das AlphaGenome nie
+ausgibt: output_type "CHIP" (real CHIP_TF/CHIP_HISTONE), "DNase" (real DNASE), "H3K27ac"
+(ein histone_mark-Wert, keine Modalitaet), eine Spalte tissue (existiert nicht; real sind
+biosample_name und gtex_tissue), Gene GeneA-D, Varianten chr1:100:A>T.
+
+Gesetzt:
+
+- Beispiele: 23 von 26 laufen jetzt ungegatet auf inst/extdata/bcl11a_rs1427407_example.csv.
+  46 Beispiele gesamt, 0 Fehler, 36,8 s. Sechs bleiben gegatet, jedes mit hartem Grund und
+  echten Daten INNERHALB des Gates: av_run_shiny/av_explore (blockieren die Session),
+  av_export_pdf (externe Chrome-Binary, 15,9 s gemessen), av_annotate_genes und die
+  Genom-Plots (TxDb.Hsapiens.UCSC.hg38.knownGene, ~1 GB, nur Suggests). Gate ist
+  if (interactive()) bzw. if (requireNamespace(...)), nie mehr \dontrun{}.
+- Tests: tests/testthat/helper-realdata.R ist die einzige zugelassene Quelle fuer
+  Kategoriewerte. av_test_obj() fuer Verhalten, av_test_fixture() fuer Arithmetik, die von
+  Hand nachrechenbar bleiben muss. av_test_fixture() lehnt erfundene Modalitaeten mit einem
+  Fehler ab, damit das Vokabular nicht zurueckdriften kann.
+- Der Kompromiss bei Unit-Tests: handgerechnete Erwartungswerte bleiben handgerechnet.
+  Ein Test, der prueft ob av_summarize() den zweistufigen gewichteten Mittelwert korrekt
+  rechnet, braucht eine Eingabe mit nachrechenbarem Ergebnis. Getauscht wurde nur das
+  Vokabular, nicht die Zahlen; die absichtlich konstruierte Track-Imbalance (1 ATAC zu
+  4 CHIP_TF zu 1 CAGE), die balance_by ueberhaupt erst pruefbar macht, ist erhalten.
+- Vignette: 6 eval=FALSE-Chunks auf 3 reduziert. locus, comparison, reporting und
+  annotation laufen jetzt echt; nur quickstart, shiny und der PDF-Export bleiben, alle mit
+  system.file()-Pfad statt "variant_scores.csv".
+- Kein ungeseedeter Zufall mehr. 40 sample/runif/rnorm-Aufrufe in 9 Dateien entfernt, fast
+  alle durch echte Daten ersetzt; kein einziger set.seed noetig.
+- Keine skip_if-Wachen mehr auf die Beispieldatei. Sie wird immer ausgeliefert, die Wache
+  konnte nur einen Packaging-Defekt in ein stilles Bestehen verwandeln. Wachen fuer echte
+  Optionalitaet (Suggests-Pakete, Chrome) bleiben.
+
+Bilanz, gegen ein Backup geprueft: test_that 542 -> 543, expect_ 1154 -> 1199. Keine Datei
+mit gesunkener Zahl, skip_if/tryCatch-Gesamtzahl unveraendert. Mehrere Zusicherungen wurden
+schaerfer, weil die echten Daten den Fall erst herstellen: top_n von "<= 5" auf "== 5L"
+gegen 620 echte biosample_name-Elemente, die NA-Drop-Warnung von "Dropped .*" auf
+"Dropped 4 of 2676".
+
+Drei Defekte fielen dabei auf, die mit den alten Fixtures unsichtbar waren:
+
+1. test_plots_annotation.R "returns ggplot with custom regions" testete den custom-Pfad nie.
+   .plot_annotation_custom() erkennt Spalten ueber obj$meta$custom_regions, das die Fixture
+   nie befuellte, also lief der Test in den Placeholder-Zweig und war trotzdem gruen.
+2. test_responsive.R verglich .av_estimate_height(obj) gegen einen Ausdruck, der aus
+   demselben Objekt neu berechnet wurde. Konnte nicht fehlschlagen. Jetzt Literal 1720L.
+3. test_viz.R prueft, dass die Volcano-Faerbung nur p_adj nutzt und nicht |log2OR| > 1.
+   Die alte Fixture erzeugte durch Haldane-Korrektur |log2OR| ~ 8,6, der zu pruefende Fall
+   trat also nie ein, und die Zusicherung lag zusaetzlich hinter if (nrow > 0).
+
+Korrektur einer eigenen Fehleinschaetzung im Verlauf: nearest_gene, gene_symbol, dist_to_tss
+und region_type sahen im Vokabular-Scan erfunden aus, sind aber die dokumentierten
+Ausgabespalten von av_annotate_genes (R/04_annotation.R). AlphaVaR-Ausgabe, nicht
+AlphaGenome-Eingabe. test_plots_annotation.R war insoweit korrekt.
+
+---
+
+## 2026-08-13 — Standardreport erzählt drei Achsen; Fisher-Slot bekommt einen Schlüssel
+
+**Was.** `av_report_template_default()` gliedert den Report jetzt nach der
+`(per, across)`-Logik des Pakets: *Signal by Assay Type* (output_type), *Signal by
+Biosample* (biosample_name + Tau), *Target Genes* (av_map_targets + Gen-Impact +
+Deep-Dive). Dazu vier additive Paketänderungen: `av_calc_enrichment(key =)` und
+`av_plot_enrichment(key =)`, drei neue Registry-Blöcke (`plot_specificity_tau`,
+`plot_specificity_top_element`, `table_targets`), parametrisierte Stat-Pfade
+(`comparisons.<key>`, `specificity.<across>`) samt Auto-Compute, und ein
+Spalten-Guard (`requires_cols`), der einen Block überspringt statt den Report
+abzubrechen.
+
+**Warum.** Die alte Vorlage gruppierte durchgehend nach `output_type`. Die
+Gewebe-Achse und die Spezifität kamen nirgends vor, das Zielgen nur als deskriptive
+Genrangliste. Für die Gewebe-Achse war kein datensatzspezifischer Code nötig, nur
+eine zweite Fisher-Rechnung — die aber am festen Schlüssel `enrichment` scheiterte:
+die zweite Rechnung überschrieb die erste. Der `key`-Parameter ist die kleinste
+Lösung, abwärtskompatibel (Default `"enrichment"`, alle bestehenden Aufrufer
+unverändert).
+
+**Bewusst nicht gemacht.** (1) `plot_enrichment_bar` steht nicht mehr in der
+Vorlage: es sortiert nach `-log10(p_adj)`, wodurch das abdeckungsstärkste Modul
+(SPLICE_JUNCTIONS, n=18.350, depletiert) die stärkste Anreicherung (ATAC, OR 18)
+verdrängt. Der Volcano trägt die Sektion, weil seine x-Achse die Effektstärke ist.
+Ein `sort_by`-Argument für den Balkenplot bleibt offen. (2) Keine
+Transkriptionsfaktor-Achse: `transcription_factor` ist ein Modalitäts-Unterparameter
+und braucht einen `av_subset()` auf CHIP_TF vor dem Test; die Report-Engine kennt
+keinen Subset-Schritt pro Block. Teilweiser Ersatz: die Spalte `supporting_tfs` der
+Zielgen-Tabelle. (3) Das zweite, identische `plot_ridges` und drei der acht
+Deep-Dive-Gene sind gestrichen (Duplikat bzw. Pseudogen-Rauschen).
+
+**Randbedingung, die gehalten wurde.** Kein Genname, kein Gewebename, keine
+Datensatz-Konstante im Code. Jeder Parameter der Vorlage ist ein Spaltenname des
+AlphaGenome-Kanonschemas, kein Wert daraus. Dass die BCL11A-Daten damit gut
+erzählt werden, macht die Datenlage: die Biosample-Anreicherung markiert von sich
+aus ausschließlich blutbildende Samples als angereichert und HepG2 als depletiert.
+
+**Latente gleiche Falle.** `$stats$specificity` ist weiterhin allein nach `across`
+verschlüsselt; ein zweites `per` überschreibt dieselbe Zelle. Für diese Vorlage
+unkritisch (nur eine Spezifität), aber bei der nächsten ist derselbe Eingriff fällig:
+`key = across` als Default-Argument in `av_calc_specificity()`.
