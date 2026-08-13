@@ -1,6 +1,4 @@
-# PROPOSAL, not yet active. This file only takes effect once it is committed and
-# pushed to GitHub, and once GitHub Pages is switched to "GitHub Actions" as its
-# source in the repository settings.
+# Active since 2026-08-13. GitHub Pages is set to "GitHub Actions" as its source.
 #
 # What it does: on every push to master, and on every published release, it builds
 # the pkgdown documentation site and deploys it to
@@ -48,14 +46,18 @@ jobs:
           extra-packages: any::pkgdown, local::.
           needs: website
 
+      # dest_dir has to be passed explicitly. build_site_github_pages() carries its
+      # own default of "docs" and does not read `destination` from _pkgdown.yml, so
+      # without this the site is written to docs/ while the upload step below looks
+      # for pkgdown-site and the run fails on a missing directory.
       - name: Build site
-        run: pkgdown::build_site_github_pages(new_process = FALSE, install = FALSE)
+        run: pkgdown::build_site_github_pages(dest_dir = "pkgdown-site", new_process = FALSE, install = FALSE)
         shell: Rscript {0}
 
       # pkgdown copies every top-level .md file onto the site, by design and with no
-      # option to opt out. CLAUDE.md, DECISIONS.md and ROADMAP.md are internal
-      # working documents, not user documentation; they stay in the repository and
-      # off the published site. Delete a line here to publish that file.
+      # option to opt out. CLAUDE.md, DECISIONS.md and ROADMAP.md are untracked as of
+      # the submission cleanup, so a fresh checkout no longer carries them; this step
+      # stays as a guard in case one of them is ever committed again.
       - name: Drop internal working documents from the site
         run: |
           rm -f pkgdown-site/CLAUDE.html    pkgdown-site/CLAUDE.md
