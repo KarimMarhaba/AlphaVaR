@@ -8,8 +8,6 @@ inst/doc
 
 /.quarto/
 
-support/
-
 # Python virtual environments and secrets
 .venv/
 **/.env
@@ -17,7 +15,11 @@ __pycache__/
 *.pyc
 
 # Generated build artifacts
-..Rcheck/
+# Glob, not regex: the check directory is named AlphaVaR.Rcheck, and the earlier
+# pattern "..Rcheck/" matched a directory literally called "..Rcheck".
+*.Rcheck/
+# Source tarball from R CMD build, written into the repository root
+/AlphaVaR_*.tar.gz
 README.html
 Rplots.pdf
 Rplots[0-9]*.pdf
@@ -33,26 +35,11 @@ paper/**/*.synctex.gz
 paper/**/*.fls
 paper/**/*.fdb_latexmk
 
-# Claude Code local state
-.claude/
-
 # Editor settings, personal to one machine
 .vscode/
 
-# Project memory and working notes. These steer the work; they are not documentation
-# for a reader of the package, and Zenodo would archive them permanently.
-CLAUDE.md
-DECISIONS.md
-ROADMAP.md
-
-# Internal manuscript preparation, not part of the submitted record
-paper/AVI_literature_grounding.md
-paper/competitor_landscape_*.md
-paper/competitor_landscape_*.pdf
-# Submitted conference abstract: belongs to the conference record, not to the software
-paper/poster/Abstract_ESHG_*.pdf
-
-# Large data files and generated R objects (not tracked in git)
+# Large data files and generated R objects. The score table is archived at
+# doi:10.5281/zenodo.21920988 instead; paper/scripts/_data.R resolves it from there.
 inst/extdata/archive/
 inst/extdata/bcl11a_rs1427407_scores.csv
 paper/figures/*.rds
@@ -60,9 +47,6 @@ paper/figures/*.rds
 paper/zenodo/dist/
 /doc/
 /Meta/
-# Style analysis of the Bioinformatics App Note corpus: a writing tool, not part of
-# the package. Kept locally as the basis of the paper-style skill.
-paper/style_analysis/
 
 # pkgdown output (built by .github/workflows/pkgdown.yaml, never committed)
 pkgdown-site/
