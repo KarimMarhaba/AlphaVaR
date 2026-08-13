@@ -57,3 +57,22 @@ test_that("av_plot_enrichment scan_top_n limits the trajectories", {
 test_that("av_plot_enrichment rejects an unknown style", {
   expect_error(av_plot_enrichment(av_test_obj(), style = "bogus"))
 })
+
+test_that("av_plot_enrichment reads the enrichment named by key", {
+  # Four rows of the example file carry no biosample_type; the NA-drop warning
+  # belongs to the import tests.
+  obj <- suppressWarnings(
+    av_calc_enrichment(av_test_obj(), group_by = "biosample_type",
+                       threshold = 0.95, key = "enrichment_by_biosample_type")
+  )
+
+  p <- av_plot_enrichment(obj, style = "volcano",
+                          key = "enrichment_by_biosample_type")
+  expect_s3_class(p, "ggplot")
+  expect_setequal(as.character(p$data$group),
+                  as.character(obj$stats$comparisons[["enrichment_by_biosample_type"]]$fisher_tidy$group))
+
+  # The default key is untouched by the keyed write, so it is still absent.
+  expect_error(av_plot_enrichment(obj, style = "volcano"),
+               "No enrichment statistics found at key 'enrichment'")
+})

@@ -29,3 +29,22 @@ defaults to 1.0, so reports and console use remain unaffected.
 The explicit \code{scale_factor} parameter is kept for backward
 compatibility but is overridden when the option is set.
 }
+\examples{
+example_file <- system.file(
+  "extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR"
+)
+obj <- av_import_csv(example_file)
+
+# Every av_plot_* function already carries the theme. Adding it a second
+# time is how a figure panel gets a smaller base size than the default.
+p <- av_plot_distribution(obj, style = "density", group_by = "output_type")
+p_small <- p + av_theme_alpha(base_size = 10)
+p_small$theme$axis.title$size
+
+# The option wins over the arguments, which is the hook render_av_plot()
+# uses to shrink a plot for a narrow Shiny column.
+withr::with_options(
+  list(av_scale_factor = 0.6),
+  av_theme_alpha()$text$size
+)
+}

@@ -42,6 +42,24 @@ NULL
 #' @param scale_factor Numeric. Legacy scaling multiplier (default 1).
 #'   Ignored when the \code{av_scale_factor} option is set.
 #' @return A \code{ggplot2::theme} object.
+#' @examples
+#' example_file <- system.file(
+#'   "extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR"
+#' )
+#' obj <- av_import_csv(example_file)
+#'
+#' # Every av_plot_* function already carries the theme. Adding it a second
+#' # time is how a figure panel gets a smaller base size than the default.
+#' p <- av_plot_distribution(obj, style = "density", group_by = "output_type")
+#' p_small <- p + av_theme_alpha(base_size = 10)
+#' p_small$theme$axis.title$size
+#'
+#' # The option wins over the arguments, which is the hook render_av_plot()
+#' # uses to shrink a plot for a narrow Shiny column.
+#' withr::with_options(
+#'   list(av_scale_factor = 0.6),
+#'   av_theme_alpha()$text$size
+#' )
 #' @export
 #' @importFrom ggplot2 theme_minimal theme element_text element_line
 #' @importFrom ggplot2 element_blank margin unit
@@ -122,12 +140,26 @@ av_theme_alpha <- function(base_size = 13, base_family = "sans", scale_factor = 
 #' tracks (e.g., modalities, genes) in the data. Used by the Shiny app
 #' to set dynamic \code{height} in \code{renderPlot()}.
 #'
-#' @param obj An \code{AlphaVarSet} object.
-#' @param base_height Integer. Minimum height in pixels (default 400).
+#' @param obj An \code{AlphaVarSet} object. Anything else returns
+#'   \code{base_height} unchanged, so a not-yet-loaded Shiny input is safe.
+#' @param base_height Integer. Minimum height in pixels (default 450).
 #' @param per_element Integer. Additional pixels per track/element (default 120).
 #' @param count_col Character. Column to count unique elements from.
 #'   Default \code{"output_type"}.
 #' @return Integer. Estimated height in pixels.
+#' @examples
+#' example_file <- system.file(
+#'   "extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR"
+#' )
+#' obj <- av_import_csv(example_file)
+#'
+#' # 11 AlphaGenome modalities in this export, so a facet-per-modality panel
+#' # needs far more vertical room than the 450 px floor.
+#' .av_estimate_height(obj)
+#'
+#' # The same call keyed on the two scored alleles instead.
+#' .av_estimate_height(obj, base_height = 200L, per_element = 150L,
+#'                     count_col = "variant_id")
 #' @export
 #' @keywords internal
 .av_estimate_height <- function(obj, base_height = 450L, per_element = 120L, count_col = "output_type") {
@@ -210,6 +242,21 @@ get_sc <- function(obj) {
 #'   a function returning an integer (for reactive/dynamic height), or
 #'   \code{NULL} for the default of 500px.
 #' @return A \code{shiny::renderPlot()} output.
+#' @examples
+#' example_file <- system.file(
+#'   "extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR"
+#' )
+#' obj <- av_import_csv(example_file)
+#'
+#' # In a Shiny server the result is assigned to output$dashboard_density.
+#' # The plot expression is captured unevaluated and only runs once Shiny
+#' # renders the output, with av_scale_factor set from the container width.
+#' renderer <- render_av_plot(
+#'   "dashboard_density",
+#'   av_plot_distribution(obj, style = "density", group_by = "output_type"),
+#'   height = .av_estimate_height(obj, base_height = 200L, per_element = 150L)
+#' )
+#' class(renderer)
 #' @export
 #' @keywords internal
 render_av_plot <- function(output_id, expr, height = NULL) {
@@ -245,6 +292,19 @@ render_av_plot <- function(output_id, expr, height = NULL) {
 #' @param output_id Character. The Shiny output id.
 #' @param expr An expression producing a plotly object.
 #' @return A \code{plotly::renderPlotly()} output.
+#' @examples
+#' example_file <- system.file(
+#'   "extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR"
+#' )
+#' obj <- av_import_csv(example_file)
+#'
+#' # Interactive counterpart of render_av_plot(): pair it with
+#' # av_finalize_plotly() so expression() axis labels survive the conversion.
+#' renderer <- render_av_plotly(
+#'   "dashboard_ecdf",
+#'   av_finalize_plotly(av_plot_distribution(obj, style = "ecdf"))
+#' )
+#' class(renderer)
 #' @export
 #' @keywords internal
 render_av_plotly <- function(output_id, expr) {
@@ -280,6 +340,20 @@ render_av_plotly <- function(output_id, expr) {
 #' @param tooltip Character vector of aesthetics for plotly tooltips
 #'   (default \code{"text"}).
 #' @return A \code{plotly} object with HTML-formatted axis labels.
+#' @examples
+#' example_file <- system.file(
+#'   "extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR"
+#' )
+#' obj <- av_import_csv(example_file) |>
+#'   av_calc_enrichment(group_by = "output_type")
+#'
+#' p <- av_plot_enrichment(obj, style = "bar")
+#'
+#' # plotmath renders correctly in PDF but arrives as literal text in plotly.
+#' p$labels$x
+#'
+#' pp <- av_finalize_plotly(p)
+#' plotly::plotly_build(pp)$x$layout$xaxis$title$text
 #' @export
 #' @keywords internal
 av_finalize_plotly <- function(p, tooltip = "text") {

@@ -21,4 +21,19 @@ axis labels with their HTML equivalents using an internal lookup table.
 This ensures mathematical notation renders correctly in both static (PDF)
 and interactive (Shiny/plotly) contexts.
 }
+\examples{
+example_file <- system.file(
+  "extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR"
+)
+obj <- av_import_csv(example_file) |>
+  av_calc_enrichment(group_by = "output_type")
+
+p <- av_plot_enrichment(obj, style = "bar")
+
+# plotmath renders correctly in PDF but arrives as literal text in plotly.
+p$labels$x
+
+pp <- av_finalize_plotly(p)
+plotly::plotly_build(pp)$x$layout$xaxis$title$text
+}
 \keyword{internal}

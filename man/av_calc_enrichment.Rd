@@ -8,7 +8,8 @@ av_calc_enrichment(
   obj,
   group_by = "output_type",
   threshold,
-  return_only = FALSE
+  return_only = FALSE,
+  key = "enrichment"
 )
 }
 \arguments{
@@ -26,11 +27,18 @@ where no fixed default is defensible. An explicit value is always honored.}
 tibble directly without mutating \code{obj$stats}. Use this when an
 integration function needs enrichment results as input without polluting
 the caller's stored stats (default \code{FALSE}).}
+
+\item{key}{Name of the slot in \code{obj$stats$comparisons} the result is
+written to (default \code{"enrichment"}). One object holds one Fisher
+result per key, so an enrichment over a second column (e.g.
+\code{group_by = "biosample_name"}) needs its own key to coexist with the
+default one instead of overwriting it. Plot and table functions address the
+slot through the same argument.}
 }
 \value{
 If \code{return_only = FALSE} (default), the updated
 \code{AlphaVarSet} object with results stored in
-\code{obj$stats$comparisons[["enrichment"]]} as a list containing:
+\code{obj$stats$comparisons[[key]]} as a list containing:
 \describe{
 \item{method}{Character. \code{"Fisher Exact (BH)"}.}
 \item{global_p}{\code{NA_real_} (not applicable for per-group Fisher tests).}
@@ -57,4 +65,9 @@ example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv", package =
 obj <- av_import_csv(example_file)
 obj <- av_calc_enrichment(obj, group_by = "output_type", threshold = 0.5)
 obj$stats$comparisons[["enrichment"]]$fisher_tidy
+
+# A second enrichment over another column needs its own key.
+obj <- av_calc_enrichment(obj, group_by = "biosample_name", threshold = 0.5,
+                          key = "enrichment_by_biosample")
+names(obj$stats$comparisons)
 }

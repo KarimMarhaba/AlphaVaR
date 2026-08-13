@@ -12,8 +12,43 @@ av_server_report_builder(input, output, session, current_obj)
 \item{current_obj}{A \code{reactiveVal} holding the current
 \code{AlphaVarSet} object.}
 }
+\value{
+Invisibly, a list with the single element \code{current_spec}: the
+\code{reactiveVal} holding the live \code{AlphaVarReportSpec}. Called for
+its side effects, which register the block observers, the download
+handlers and the YAML load handler on \code{input}/\code{output}.
+}
 \description{
 Must be called inside the main Shiny server function.
 Manages the reactive \code{AlphaVarReportSpec} and wires up all
 block controls, parameter sync, and export handlers.
+}
+\examples{
+example_file <- system.file(
+  "extdata", "bcl11a_rs1427407_example.csv",
+  package = "AlphaVaR"
+)
+obj <- av_import_csv(example_file)
+
+server <- function(input, output, session) {
+  rb <- av_server_report_builder(
+    input, output, session,
+    current_obj = shiny::reactiveVal(obj)
+  )
+}
+
+# shiny::testServer() drives the real observers without a browser. The
+# builder starts from av_report_template_default(); the modal flow appends
+# the selected block to that live spec.
+shiny::testServer(server, {
+  n_before <- length(rb$current_spec()$blocks)
+  session$setInputs(
+    rb_add_block = 1,
+    rb_new_block_id = "plot_volcano",
+    rb_confirm_add = 1
+  )
+  spec <- rb$current_spec()
+  print(c(before = n_before, after = length(spec$blocks)))
+  print(spec$blocks[[length(spec$blocks)]]$block_id)
+})
 }

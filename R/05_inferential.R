@@ -1056,10 +1056,16 @@ av_calc_shift <- function(obj, group_by = "output_type", abs_score = TRUE,
 #'   tibble directly without mutating \code{obj$stats}. Use this when an
 #'   integration function needs enrichment results as input without polluting
 #'   the caller's stored stats (default \code{FALSE}).
+#' @param key Name of the slot in \code{obj$stats$comparisons} the result is
+#'   written to (default \code{"enrichment"}). One object holds one Fisher
+#'   result per key, so an enrichment over a second column (e.g.
+#'   \code{group_by = "biosample_name"}) needs its own key to coexist with the
+#'   default one instead of overwriting it. Plot and table functions address the
+#'   slot through the same argument.
 #'
 #' @return If \code{return_only = FALSE} (default), the updated
 #'   \code{AlphaVarSet} object with results stored in
-#'   \code{obj$stats$comparisons[["enrichment"]]} as a list containing:
+#'   \code{obj$stats$comparisons[[key]]} as a list containing:
 #'   \describe{
 #'     \item{method}{Character. \code{"Fisher Exact (BH)"}.}
 #'     \item{global_p}{\code{NA_real_} (not applicable for per-group Fisher tests).}
@@ -1080,8 +1086,18 @@ av_calc_shift <- function(obj, group_by = "output_type", abs_score = TRUE,
 #' obj <- av_import_csv(example_file)
 #' obj <- av_calc_enrichment(obj, group_by = "output_type", threshold = 0.5)
 #' obj$stats$comparisons[["enrichment"]]$fisher_tidy
-av_calc_enrichment <- function(obj, group_by = "output_type", threshold, return_only = FALSE) {
+#'
+#' # A second enrichment over another column needs its own key.
+#' obj <- av_calc_enrichment(obj, group_by = "biosample_name", threshold = 0.5,
+#'                           key = "enrichment_by_biosample")
+#' names(obj$stats$comparisons)
+av_calc_enrichment <- function(obj, group_by = "output_type", threshold, return_only = FALSE,
+                               key = "enrichment") {
   validate_AlphaVarSet(obj)
+
+  if (!is.character(key) || length(key) != 1L || is.na(key) || !nzchar(key)) {
+    stop("`key` must be a single non-empty character string.")
+  }
 
   score_col <- get_sc(obj)
 
@@ -1101,7 +1117,7 @@ av_calc_enrichment <- function(obj, group_by = "output_type", threshold, return_
     rlang::warn("Cannot calculate enrichment on empty data. Returning empty stats.")
     empty <- .empty_fisher_tidy()
     if (return_only) return(empty)
-    obj$stats$comparisons[["enrichment"]] <- list(
+    obj$stats$comparisons[[key]] <- list(
       method = "Fisher Exact (BH)",
       global_p = NA_real_,
       fisher_tidy = empty,
@@ -1153,7 +1169,7 @@ av_calc_enrichment <- function(obj, group_by = "output_type", threshold, return_
 
   if (return_only) return(enrichment)
 
-  obj$stats$comparisons[["enrichment"]] <- list(
+  obj$stats$comparisons[[key]] <- list(
     method = "Fisher Exact (BH)",
     global_p = NA_real_,
     fisher_tidy = enrichment,

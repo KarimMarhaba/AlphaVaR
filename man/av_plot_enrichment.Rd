@@ -14,7 +14,8 @@ av_plot_enrichment(
   highlight = NULL,
   highlight_color = "#FF6600",
   thresholds = seq(0.5, 0.95, 0.05),
-  scan_top_n = NULL
+  scan_top_n = NULL,
+  key = "enrichment"
 )
 }
 \arguments{
@@ -45,6 +46,11 @@ significance (default \code{0.05}).}
 
 \item{scan_top_n}{Integer or \code{NULL}. For \code{"threshold_scan"}, keep
 only the \code{scan_top_n} groups with the largest \code{max(abs(log2OR))}.}
+
+\item{key}{Slot in \code{obj$stats$comparisons} the \code{"bar"} and
+\code{"volcano"} styles read (default \code{"enrichment"}). Must match the
+\code{key} passed to \code{\link{av_calc_enrichment}}. Ignored by
+\code{"threshold_scan"}, which computes its own sweep.}
 }
 \value{
 A \code{ggplot2} object.
@@ -70,6 +76,12 @@ obj <- av_import_csv(example_file)
 obj <- av_calc_enrichment(obj)
 av_plot_enrichment(obj, style = "bar")
 av_plot_enrichment(obj, style = "volcano", label_top_n = 5)
+
+# A second enrichment lives under its own key and is plotted through it.
+obj <- av_calc_enrichment(obj, group_by = "biosample_type",
+                          key = "enrichment_by_biosample_type")
+av_plot_enrichment(obj, style = "volcano",
+                   key = "enrichment_by_biosample_type")
 }
 \seealso{
 \code{\link{av_calc_enrichment}}

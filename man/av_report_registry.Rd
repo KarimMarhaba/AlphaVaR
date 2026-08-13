@@ -15,6 +15,14 @@ Each entry defines the block's type, backing function, label,
 allowed parameters (with types and defaults), and required stats.
 }
 \details{
+Three optional fields steer the render loop in \code{report_modular.Rmd}:
+\code{requires_cols} lists the data columns a block cannot render without,
+\code{compute_params} names parameters that configure the auto-computation of
+\code{requires_stats} but are not arguments of the backing function, and both
+\code{requires_stats} and \code{requires_cols} may carry \verb{<param>} placeholders that
+resolve against the block's own parameters (so a block over
+\code{group_by = "biosample_name"} requires that column and its own stats slot).
+
 A parameter entry may carry \code{required = TRUE}. Those parameters have no
 defensible default: either the backing function declares no default
 (\code{av_plot_locus(gene_name)}, \code{av_plot_target(target_col)}), or its default

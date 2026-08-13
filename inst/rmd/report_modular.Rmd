@@ -91,13 +91,26 @@ for (i in seq_along(params$spec$blocks)) {
   block <- child_env$params$spec$blocks[[i]]
   bid <- block$block_id
   reg <- registry[[bid]]
+  blk_params <- AlphaVaR:::.block_params(block, registry)
+
+  # A template travels between datasets. A block whose grouping column this
+  # dataset lacks is reported and skipped; without this one absent column
+  # (e.g. gene_name on unannotated input) aborts the whole report.
+  missing_cols <- AlphaVaR:::.block_missing_cols(child_env$params$obj, block, registry)
+  if (length(missing_cols) > 0) {
+    cat(paste0("\n*Block `", bid, "` skipped: column(s) ",
+               paste0("`", missing_cols, "`", collapse = ", "),
+               " not present in this dataset.*\n\n"))
+    next
+  }
 
   if (auto) {
     child_env$params$obj <- AlphaVaR:::.ensure_block_stats(
-      child_env$params$obj, bid, reg$requires_stats
+      child_env$params$obj, bid, reg$requires_stats, blk_params
     )
   } else {
-    AlphaVaR:::.check_required_stats(child_env$params$obj, bid, reg$requires_stats)
+    AlphaVaR:::.check_required_stats(child_env$params$obj, bid,
+                                     reg$requires_stats, blk_params)
   }
 
   rmd_text <- AlphaVaR:::.render_block_rmd(block, i, registry)

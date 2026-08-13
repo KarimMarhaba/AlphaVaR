@@ -89,6 +89,26 @@ parse_variant_position <- function(variant_id_vec) {
 #' @importFrom ggplot2 theme_minimal theme element_blank scale_size_continuous scale_x_continuous
 #' @importFrom stringr str_match
 #' @importFrom scales comma
+#'
+#' @examples
+#' example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
+#'                             package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
+#'
+#' # The filter runs on AlphaGenome's own gene_name column, so pick a symbol
+#' # that the export actually carries.
+#' head(sort(table(obj$data$gene_name), decreasing = TRUE), 3)
+#'
+#' # Stem height is the maximum absolute value of the active score column.
+#' obj$meta$active_score
+#' av_plot_locus(obj, gene_name = "BCL11A")
+#'
+#' # color_by both colours and facets, so a column with few elements stays legible.
+#' av_plot_locus(obj, gene_name = "BCL11A", color_by = "biosample_type")
+#'
+#' # flank_bp widens the window only when the TxDb symbol lookup fails, as it
+#' # does for an unmapped Ensembl gene id: the plot then spans the variants alone.
+#' av_plot_locus(obj, gene_name = "ENSG00000233953", flank_bp = 5000)
 #' @export
 av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "output_type") {
   validate_AlphaVarSet(obj)

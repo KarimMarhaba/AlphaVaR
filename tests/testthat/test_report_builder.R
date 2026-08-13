@@ -732,7 +732,8 @@ test_that("auto_compute=FALSE still hard-errors on missing stats", {
 # 15_report_builder.R, not by calling a function of that name. Their parameter
 # surface is what those builders actually read.
 .pseudo_block_params <- list(
-  .render_enrichment_table = character(0),
+  .render_enrichment_table = "key",
+  .render_targets_table    = "max_rows",
   .render_variant_table    = c("columns", "max_rows"),
   .render_gene_deep_dive   = c("top_n_genes", "method")
 )
@@ -760,6 +761,9 @@ test_that("every registry param is accepted by its target function", {
     accepted <- .registry_target_params(fn_name)
     declared <- names(reg[[bid]]$params)
     if (is.null(declared)) declared <- character(0)
+    # compute_params configure .ensure_block_stats() and are stripped by
+    # .render_block_rmd() before the call, so they need no matching formal.
+    declared <- setdiff(declared, reg[[bid]]$compute_params)
     unknown <- setdiff(declared, accepted)
 
     expect_identical(
@@ -894,4 +898,168 @@ test_that("the default template carries no block with unset required params", {
                     "' leaves a required param unset.")
     )
   }
+})
+
+
+# Step-7: parameterised stat paths, column guards, second enrichment
+test_that(".fill_placeholders substitutes block params and drops unresolved ones", {
+  expect_identical(
+    AlphaVaR:::.fill_placeholders("comparisons.<key>", list(key = "enr_bio")),
+    "comparisons.enr_bio"
+  )
+  expect_identical(
+    AlphaVaR:::.fill_placeholders(c("<element>", "<specificity_across>"),
+                                  list(element = "output_type",
+                                       specificity_across = NULL)),
+    "output_type"
+  )
+  expect_identical(
+    AlphaVaR:::.fill_placeholders("specificity.biosample_name", list()),
+    "specificity.biosample_name"
+  )
+})
+
+test_that(".block_missing_cols reports the columns a block cannot render without", {
+  reg <- av_report_registry()
+  obj <- .mock_obj()
+
+  expect_identical(
+    AlphaVaR:::.block_missing_cols(obj, list(block_id = "gene_deep_dive"), reg),
+    character(0)
+  )
+
+  no_gene <- obj
+  no_gene$data$gene_name <- NULL
+  expect_identical(
+    AlphaVaR:::.block_missing_cols(no_gene, list(block_id = "gene_deep_dive"), reg),
+    "gene_name"
+  )
+  expect_identical(
+    AlphaVaR:::.block_missing_cols(
+      obj,
+      list(block_id = "plot_ridges", params = list(group_by = "not_a_column")),
+      reg
+    ),
+    "not_a_column"
+  )
+})
+
+test_that(".ensure_block_stats computes the enrichment key the block declares", {
+  reg <- av_report_registry()
+  block <- list(block_id = "plot_volcano",
+                params = list(key = "enrichment_by_biosample",
+                              group_by = "biosample_name"))
+  # Rows without a biosample_name warn on the drop; asserted in the import tests.
+  obj <- suppressWarnings(AlphaVaR:::.ensure_block_stats(
+    .mock_obj(), "plot_volcano", reg$plot_volcano$requires_stats,
+    AlphaVaR:::.block_params(block, reg)
+  ))
+
+  expect_false(is.null(obj$stats$comparisons[["enrichment_by_biosample"]]))
+  expect_null(obj$stats$comparisons[["enrichment"]])
+  expect_equal(
+    obj$stats$comparisons[["enrichment_by_biosample"]]$params$group_by,
+    "biosample_name"
+  )
+})
+
+test_that(".ensure_block_stats computes specificity and targets", {
+  reg <- av_report_registry()
+  block <- list(block_id = "plot_specificity_tau",
+                params = list(per = "output_type", across = "biosample_name"))
+  obj <- suppressWarnings(AlphaVaR:::.ensure_block_stats(
+    .mock_obj(), "plot_specificity_tau", reg$plot_specificity_tau$requires_stats,
+    AlphaVaR:::.block_params(block, reg)
+  ))
+  spec_tbl <- obj$stats$specificity[["biosample_name"]]
+  expect_false(is.null(spec_tbl))
+  expect_identical(names(spec_tbl)[1], "output_type")
+
+  obj2 <- AlphaVaR:::.ensure_block_stats(
+    .mock_obj(), "table_targets", reg$table_targets$requires_stats, list()
+  )
+  expect_true("target_gene" %in% names(obj2$stats$targets[["variant_id"]]))
+})
+
+test_that(".render_block_rmd strips compute-only params from the call", {
+  reg <- av_report_registry()
+  rmd <- AlphaVaR:::.render_block_rmd(
+    list(block_id = "plot_specificity_tau",
+         params = list(per = "output_type", across = "biosample_name")),
+    1, reg
+  )
+  expect_true(grepl('across = "biosample_name"', rmd, fixed = TRUE))
+  expect_false(grepl("per =", rmd, fixed = TRUE))
+
+  rmd_enr <- AlphaVaR:::.render_block_rmd(
+    list(block_id = "plot_volcano",
+         params = list(key = "enrichment_by_biosample",
+                       group_by = "biosample_name")),
+    2, reg
+  )
+  expect_true(grepl('key = "enrichment_by_biosample"', rmd_enr, fixed = TRUE))
+  expect_false(grepl("group_by =", rmd_enr, fixed = TRUE))
+})
+
+test_that("table_enrichment renders the keyed slot", {
+  reg <- av_report_registry()
+  rmd <- AlphaVaR:::.render_block_rmd(
+    list(block_id = "table_enrichment",
+         params = list(key = "enrichment_by_biosample")),
+    1, reg
+  )
+  expect_true(grepl('comparisons[["enrichment_by_biosample"]]', rmd, fixed = TRUE))
+})
+
+test_that("the default template covers assay, biosample and gene", {
+  spec <- av_report_template_default()
+  block_ids <- vapply(spec$blocks, `[[`, character(1), "block_id")
+
+  expect_true("plot_specificity_tau" %in% block_ids)
+  expect_true("table_targets" %in% block_ids)
+
+  keys <- unique(unlist(lapply(spec$blocks, function(b) b$params$key)))
+  expect_true(length(keys) >= 1L)
+
+  group_cols <- unique(unlist(lapply(spec$blocks, function(b) b$params$group_by)))
+  expect_true(all(c("output_type", "biosample_name") %in% group_cols))
+
+  # Every column the template names must be an AlphaGenome schema column, never
+  # a value from one dataset.
+  obj <- .mock_obj()
+  for (blk in spec$blocks) {
+    expect_identical(
+      AlphaVaR:::.block_missing_cols(obj, blk, av_report_registry()),
+      character(0),
+      info = paste("block", blk$block_id, "names a column the example data lacks")
+    )
+  }
+})
+
+test_that("a block whose column is absent is skipped, not fatal", {
+  skip_if_not_installed("rmarkdown")
+  skip_if_not_installed("DT")
+  if (!rmarkdown::pandoc_available()) skip("Pandoc not available")
+
+  obj <- .mock_obj()
+  obj$data$gene_name <- NULL
+
+  spec <- AlphaVaR:::new_report_spec("Column Guard Test",
+    blocks = list(
+      list(block_id = "summary_qc"),
+      list(block_id = "gene_deep_dive", params = list(top_n_genes = 2L)),
+      list(block_id = "table_gene_impact", params = list(element = "gene_name"))
+    ),
+    auto_compute = TRUE
+  )
+
+  tmp_html <- tempfile(fileext = ".html")
+  on.exit(unlink(tmp_html), add = TRUE)
+
+  av_create_report(obj, output_file = tmp_html, open = FALSE,
+                   custom_template = spec)
+
+  html_text <- paste(readLines(tmp_html, warn = FALSE), collapse = "\n")
+  expect_true(grepl("gene_deep_dive", html_text))
+  expect_true(grepl("skipped", html_text))
 })

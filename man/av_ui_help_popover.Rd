@@ -18,4 +18,11 @@ displays title and description from \code{av_help_info}. Use this for
 sidebar elements, tab headers, and other non-plot UI components where
 \code{av_ui_plot_card()} is not appropriate.
 }
+\examples{
+# Attach next to a sidebar control to explain it from the av_help_info entry.
+pop <- av_ui_help_popover("ui_score_switcher")
+class(pop)
+grepl("Quantile Score", as.character(pop), fixed = TRUE)
+
+}
 \keyword{internal}

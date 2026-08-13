@@ -12,9 +12,10 @@
 )
 }
 \arguments{
-\item{obj}{An \code{AlphaVarSet} object.}
+\item{obj}{An \code{AlphaVarSet} object. Anything else returns
+\code{base_height} unchanged, so a not-yet-loaded Shiny input is safe.}
 
-\item{base_height}{Integer. Minimum height in pixels (default 400).}
+\item{base_height}{Integer. Minimum height in pixels (default 450).}
 
 \item{per_element}{Integer. Additional pixels per track/element (default 120).}
 
@@ -28,5 +29,19 @@ Integer. Estimated height in pixels.
 Calculates the pixel height a plot needs based on the number of
 tracks (e.g., modalities, genes) in the data. Used by the Shiny app
 to set dynamic \code{height} in \code{renderPlot()}.
+}
+\examples{
+example_file <- system.file(
+  "extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR"
+)
+obj <- av_import_csv(example_file)
+
+# 11 AlphaGenome modalities in this export, so a facet-per-modality panel
+# needs far more vertical room than the 450 px floor.
+.av_estimate_height(obj)
+
+# The same call keyed on the two scored alleles instead.
+.av_estimate_height(obj, base_height = 200L, per_element = 150L,
+                    count_col = "variant_id")
 }
 \keyword{internal}

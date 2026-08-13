@@ -48,4 +48,18 @@ Wraps a plot output in a \code{bslib::card()} with a help icon in the
 header. Clicking the icon shows a popover with the plot's description
 and interpretation from \code{av_plot_info}.
 }
+\examples{
+# The card wraps shiny::plotOutput("dashboard_ecdf") and takes its header,
+# description and interpretation from the "distribution" registry entry.
+card <- av_ui_plot_card("dashboard_ecdf", plot_id = "distribution",
+                        height = "300px")
+class(card)
+grepl("dashboard_ecdf", as.character(card), fixed = TRUE)
+
+# Drop the export block when no av_server_plot_download() handler exists,
+# otherwise the card shows a download button that never responds.
+plain <- av_ui_plot_card("dashboard_ecdf", "distribution", export = FALSE)
+grepl("Export figure", as.character(plain), fixed = TRUE)
+
+}
 \keyword{internal}

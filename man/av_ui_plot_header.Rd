@@ -18,4 +18,12 @@ popover containing description and interpretation from \code{av_plot_info}.
 Useful when \code{av_ui_plot_card()} cannot be used due to custom card
 structure (e.g., conditionalPanel inside body).
 }
+\examples{
+# Title and popover text are read from av_plot_info, so a card header cannot
+# drift away from the documentation of the plot it sits on.
+header <- av_ui_plot_header("enrichment")
+class(header)
+grepl("Enrichment Analysis", as.character(header), fixed = TRUE)
+
+}
 \keyword{internal}

@@ -26,4 +26,20 @@ detects container width, computes a scale factor, and injects it via
 \code{withr::with_options()} so that \code{av_theme_alpha()} and
 \code{.av_scaled_size()} respond without any signature changes.
 }
+\examples{
+example_file <- system.file(
+  "extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR"
+)
+obj <- av_import_csv(example_file)
+
+# In a Shiny server the result is assigned to output$dashboard_density.
+# The plot expression is captured unevaluated and only runs once Shiny
+# renders the output, with av_scale_factor set from the container width.
+renderer <- render_av_plot(
+  "dashboard_density",
+  av_plot_distribution(obj, style = "density", group_by = "output_type"),
+  height = .av_estimate_height(obj, base_height = 200L, per_element = 150L)
+)
+class(renderer)
+}
 \keyword{internal}

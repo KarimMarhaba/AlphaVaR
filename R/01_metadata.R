@@ -323,6 +323,14 @@ av_doc_plot_info <- function(plot_id) {
 #' @param plot_id Character. The ID in \code{av_plot_info} for metadata.
 #'
 #' @return A \code{bslib::card_header()} shiny.tag.
+#'
+#' @examples
+#' # Title and popover text are read from av_plot_info, so a card header cannot
+#' # drift away from the documentation of the plot it sits on.
+#' header <- av_ui_plot_header("enrichment")
+#' class(header)
+#' grepl("Enrichment Analysis", as.character(header), fixed = TRUE)
+#'
 #' @export
 #' @keywords internal
 av_ui_plot_header <- function(plot_id) {
@@ -379,6 +387,20 @@ av_ui_plot_header <- function(plot_id) {
 #'   it the download button stays dead.
 #'
 #' @return A \code{bslib::card()} shiny.tag.
+#'
+#' @examples
+#' # The card wraps shiny::plotOutput("dashboard_ecdf") and takes its header,
+#' # description and interpretation from the "distribution" registry entry.
+#' card <- av_ui_plot_card("dashboard_ecdf", plot_id = "distribution",
+#'                         height = "300px")
+#' class(card)
+#' grepl("dashboard_ecdf", as.character(card), fixed = TRUE)
+#'
+#' # Drop the export block when no av_server_plot_download() handler exists,
+#' # otherwise the card shows a download button that never responds.
+#' plain <- av_ui_plot_card("dashboard_ecdf", "distribution", export = FALSE)
+#' grepl("Export figure", as.character(plain), fixed = TRUE)
+#'
 #' @export
 #' @keywords internal
 #' @importFrom bslib card card_header card_body card_footer popover layout_sidebar
@@ -735,6 +757,13 @@ av_doc_help_info <- function(help_id) {
 #' @param help_id Character. The ID in \code{av_help_info} for metadata.
 #'
 #' @return A \code{bslib::popover} shiny.tag.
+#'
+#' @examples
+#' # Attach next to a sidebar control to explain it from the av_help_info entry.
+#' pop <- av_ui_help_popover("ui_score_switcher")
+#' class(pop)
+#' grepl("Quantile Score", as.character(pop), fixed = TRUE)
+#'
 #' @export
 #' @keywords internal
 #' @importFrom bslib popover
@@ -769,6 +798,15 @@ av_ui_help_popover <- function(help_id) {
 #'   \code{"tab_dashboard"}).
 #'
 #' @return A \code{shiny::tags$div} element.
+#'
+#' @examples
+#' intro <- av_ui_tab_intro("tab_dashboard")
+#' class(intro)
+#' as.character(intro)
+#'
+#' # An unregistered id falls back to placeholder text, so a tab still renders.
+#' as.character(av_ui_tab_intro("not_a_registered_id"))
+#'
 #' @export
 #' @keywords internal
 #' @importFrom shiny tags icon

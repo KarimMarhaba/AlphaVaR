@@ -1169,17 +1169,23 @@ av_plot_distribution <- function(obj,
 #'
 #' @keywords internal
 #' @noRd
-.av_enrich_preamble <- function(obj) {
+.av_enrich_preamble <- function(obj, key = "enrichment") {
   validate_AlphaVarSet(obj)
 
-  if (is.null(obj$stats$comparisons[["enrichment"]])) {
-    stop("No enrichment statistics found. Please run av_calc_enrichment() first.")
+  entry <- obj$stats$comparisons[[key]]
+  if (is.null(entry)) {
+    stop("No enrichment statistics found at key '", key,
+         "'. Please run av_calc_enrichment(key = \"", key, "\") first.")
+  }
+  if (is.null(entry$fisher_tidy)) {
+    stop("Entry '", key, "' in obj$stats$comparisons holds no Fisher result. ",
+         "It was written by a different av_calc_* function.")
   }
 
   score_col <- get_sc(obj)
   list(
-    res           = obj$stats$comparisons[["enrichment"]]$fisher_tidy,
-    enrich_params = obj$stats$comparisons[["enrichment"]]$params,
+    res           = entry$fisher_tidy,
+    enrich_params = entry$params,
     score_mode    = if (score_col == "raw_score") "Raw Score" else "Quantile Score"
   )
 }
@@ -1191,8 +1197,9 @@ av_plot_distribution <- function(obj,
 #' @noRd
 #' @importFrom ggrepel geom_text_repel
 .av_enrich_volcano <- function(obj, label_top_n = 15, highlight = NULL,
-                               highlight_color = "#FF6600", fdr_threshold = 0.05) {
-  ctx <- .av_enrich_preamble(obj)
+                               highlight_color = "#FF6600", fdr_threshold = 0.05,
+                               key = "enrichment") {
+  ctx <- .av_enrich_preamble(obj, key = key)
   res <- ctx$res
 
   if (nrow(res) < 15) {
@@ -1310,8 +1317,9 @@ av_plot_distribution <- function(obj,
 #'
 #' @keywords internal
 #' @noRd
-.av_enrich_bar <- function(obj, fdr_threshold = 0.05, top_n = 20) {
-  ctx <- .av_enrich_preamble(obj)
+.av_enrich_bar <- function(obj, fdr_threshold = 0.05, top_n = 20,
+                           key = "enrichment") {
+  ctx <- .av_enrich_preamble(obj, key = key)
 
   plot_dat <- ctx$res |>
     dplyr::mutate(
@@ -1410,6 +1418,10 @@ av_plot_distribution <- function(obj,
 #'   \code{"threshold_scan"} sweep (default \code{seq(0.5, 0.95, 0.05)}).
 #' @param scan_top_n Integer or \code{NULL}. For \code{"threshold_scan"}, keep
 #'   only the \code{scan_top_n} groups with the largest \code{max(abs(log2OR))}.
+#' @param key Slot in \code{obj$stats$comparisons} the \code{"bar"} and
+#'   \code{"volcano"} styles read (default \code{"enrichment"}). Must match the
+#'   \code{key} passed to \code{\link{av_calc_enrichment}}. Ignored by
+#'   \code{"threshold_scan"}, which computes its own sweep.
 #'
 #' @return A \code{ggplot2} object.
 #'
@@ -1423,6 +1435,12 @@ av_plot_distribution <- function(obj,
 #' obj <- av_calc_enrichment(obj)
 #' av_plot_enrichment(obj, style = "bar")
 #' av_plot_enrichment(obj, style = "volcano", label_top_n = 5)
+#'
+#' # A second enrichment lives under its own key and is plotted through it.
+#' obj <- av_calc_enrichment(obj, group_by = "biosample_type",
+#'                           key = "enrichment_by_biosample_type")
+#' av_plot_enrichment(obj, style = "volcano",
+#'                    key = "enrichment_by_biosample_type")
 av_plot_enrichment <- function(obj,
                                style           = c("bar", "volcano", "threshold_scan"),
                                group_by        = "output_type",
@@ -1432,15 +1450,17 @@ av_plot_enrichment <- function(obj,
                                highlight       = NULL,
                                highlight_color = "#FF6600",
                                thresholds      = seq(0.5, 0.95, 0.05),
-                               scan_top_n      = NULL) {
+                               scan_top_n      = NULL,
+                               key             = "enrichment") {
   validate_AlphaVarSet(obj)
   style <- match.arg(style)
 
   switch(style,
-    bar = .av_enrich_bar(obj, fdr_threshold = fdr_threshold, top_n = top_n),
+    bar = .av_enrich_bar(obj, fdr_threshold = fdr_threshold, top_n = top_n,
+                         key = key),
     volcano = .av_enrich_volcano(obj, label_top_n = label_top_n, highlight = highlight,
                                  highlight_color = highlight_color,
-                                 fdr_threshold = fdr_threshold),
+                                 fdr_threshold = fdr_threshold, key = key),
     threshold_scan = .av_enrich_scan(obj, thresholds = thresholds,
                                      group_by = group_by, top_n = scan_top_n)
   )

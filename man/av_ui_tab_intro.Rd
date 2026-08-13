@@ -17,4 +17,13 @@ A \code{shiny::tags$div} element.
 Generates a small descriptive text block to be placed at the top of a
 Shiny tab panel. Pulls text from \code{av_help_info}.
 }
+\examples{
+intro <- av_ui_tab_intro("tab_dashboard")
+class(intro)
+as.character(intro)
+
+# An unregistered id falls back to placeholder text, so a tab still renders.
+as.character(av_ui_tab_intro("not_a_registered_id"))
+
+}
 \keyword{internal}

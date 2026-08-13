@@ -18,4 +18,18 @@ A \code{plotly::renderPlotly()} output.
 Drop-in replacement for \code{plotly::renderPlotly()} that injects the
 \code{av_scale_factor} option before evaluating the expression.
 }
+\examples{
+example_file <- system.file(
+  "extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR"
+)
+obj <- av_import_csv(example_file)
+
+# Interactive counterpart of render_av_plot(): pair it with
+# av_finalize_plotly() so expression() axis labels survive the conversion.
+renderer <- render_av_plotly(
+  "dashboard_ecdf",
+  av_finalize_plotly(av_plot_distribution(obj, style = "ecdf"))
+)
+class(renderer)
+}
 \keyword{internal}

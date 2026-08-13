@@ -14,3 +14,16 @@ A \code{shiny::tagList} suitable for embedding in a
 Generates the UI for the modular report builder tab.
 Called once in the app UI definition.
 }
+\examples{
+ui <- av_ui_report_builder()
+class(ui)
+
+# The tab is two divs: a toolbar and the container the server fills with
+# one card per report block.
+vapply(ui, function(tag) tag$name, character(1))
+
+# These IDs are the contract with av_server_report_builder(): the toolbar
+# inputs it observes plus the "rb_block_list" output it renders into.
+html <- as.character(ui)
+unique(regmatches(html, gregexpr("rb_[a-z_]+", html))[[1]])
+}

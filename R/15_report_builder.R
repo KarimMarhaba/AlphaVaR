@@ -4,6 +4,14 @@
 #' Each entry defines the block's type, backing function, label,
 #' allowed parameters (with types and defaults), and required stats.
 #'
+#' Three optional fields steer the render loop in `report_modular.Rmd`:
+#' `requires_cols` lists the data columns a block cannot render without,
+#' `compute_params` names parameters that configure the auto-computation of
+#' `requires_stats` but are not arguments of the backing function, and both
+#' `requires_stats` and `requires_cols` may carry `<param>` placeholders that
+#' resolve against the block's own parameters (so a block over
+#' `group_by = "biosample_name"` requires that column and its own stats slot).
+#'
 #' A parameter entry may carry `required = TRUE`. Those parameters have no
 #' defensible default: either the backing function declares no default
 #' (`av_plot_locus(gene_name)`, `av_plot_target(target_col)`), or its default
@@ -64,7 +72,8 @@ av_report_registry <- function() {
         group_by   = list(type = "character", default = "output_type"),
         filter_groups = list(type = "character", default = NULL)
       ),
-      requires_stats = character(0)
+      requires_stats = character(0),
+      requires_cols = "<group_by>"
     ),
 
     plot_ranking = list(
@@ -79,7 +88,8 @@ av_report_registry <- function() {
         orientation = list(type = "character", default = "horizontal"),
         add_jitter  = list(type = "logical", default = FALSE)
       ),
-      requires_stats = character(0)
+      requires_stats = character(0),
+      requires_cols = "<group_by>"
     ),
 
     plot_ecdf = list(
@@ -92,7 +102,8 @@ av_report_registry <- function() {
         group_by      = list(type = "character", default = "output_type"),
         filter_groups = list(type = "character", default = NULL)
       ),
-      requires_stats = character(0)
+      requires_stats = character(0),
+      requires_cols = "<group_by>"
     ),
 
     plot_directionality = list(
@@ -104,7 +115,8 @@ av_report_registry <- function() {
         group_by      = list(type = "character", default = "output_type"),
         filter_groups = list(type = "character", default = NULL)
       ),
-      requires_stats = character(0)
+      requires_stats = character(0),
+      requires_cols = "<group_by>"
     ),
 
     plot_score_hybrid = list(
@@ -118,6 +130,9 @@ av_report_registry <- function() {
     ),
 
     # enrichment
+    # group_by is compute-only: it selects the column the Fisher test runs over
+    # and thereby which slot `key` addresses, but av_plot_enrichment() uses its
+    # own group_by for the threshold scan only.
     plot_volcano = list(
       type = "plot",
       function_name = "av_plot_enrichment",
@@ -126,9 +141,13 @@ av_report_registry <- function() {
         style          = list(type = "character", default = "volcano"),
         label_top_n    = list(type = "integer", default = 15L),
         highlight      = list(type = "character", default = NULL),
-        fdr_threshold  = list(type = "numeric", default = 0.05)
+        fdr_threshold  = list(type = "numeric", default = 0.05),
+        key            = list(type = "character", default = "enrichment"),
+        group_by       = list(type = "character", default = "output_type")
       ),
-      requires_stats = "comparisons.enrichment"
+      requires_stats = "comparisons.<key>",
+      requires_cols = "<group_by>",
+      compute_params = "group_by"
     ),
 
     plot_enrichment_bar = list(
@@ -138,17 +157,26 @@ av_report_registry <- function() {
       params = list(
         style         = list(type = "character", default = "bar"),
         fdr_threshold = list(type = "numeric", default = 0.05),
-        top_n         = list(type = "integer", default = 20L)
+        top_n         = list(type = "integer", default = 20L),
+        key           = list(type = "character", default = "enrichment"),
+        group_by      = list(type = "character", default = "output_type")
       ),
-      requires_stats = "comparisons.enrichment"
+      requires_stats = "comparisons.<key>",
+      requires_cols = "<group_by>",
+      compute_params = "group_by"
     ),
 
     table_enrichment = list(
       type = "table",
       function_name = ".render_enrichment_table",
       label = "Enrichment Statistics Table",
-      params = list(),
-      requires_stats = "comparisons.enrichment"
+      params = list(
+        key      = list(type = "character", default = "enrichment"),
+        group_by = list(type = "character", default = "output_type")
+      ),
+      requires_stats = "comparisons.<key>",
+      requires_cols = "<group_by>",
+      compute_params = "group_by"
     ),
 
     # genomic browser
@@ -171,7 +199,8 @@ av_report_registry <- function() {
         flank_bp  = list(type = "numeric", default = 0),
         color_by  = list(type = "character", default = "output_type")
       ),
-      requires_stats = character(0)
+      requires_stats = character(0),
+      requires_cols = c("gene_name", "<color_by>")
     ),
 
     # annotation overlays
@@ -213,6 +242,9 @@ av_report_registry <- function() {
       params = list(
         element    = list(type = "character", default = "gene_name"),
         tests      = list(type = "character", default = "enrichment"),
+        # Only consulted when "specificity" is among `tests`; av_element_summary()
+        # warns and skips the block otherwise.
+        specificity_across = list(type = "character", default = NULL),
         # NULL keeps av_element_summary() on its own hit threshold (0.95 for
         # quantile_score), so this table and the in-app gene leaderboard report
         # the same Fisher numbers. At 0.5 they disagreed: q = 4.2e-04 here
@@ -220,7 +252,8 @@ av_report_registry <- function() {
         threshold  = list(type = "numeric", default = NULL),
         fdr_cutoff = list(type = "numeric", default = 0.05)
       ),
-      requires_stats = character(0)
+      requires_stats = character(0),
+      requires_cols = c("<element>", "<specificity_across>")
     ),
 
     plot_gene_vs_background = list(
@@ -235,7 +268,8 @@ av_report_registry <- function() {
         target_value = list(type = "character", default = NULL, required = TRUE),
         style        = list(type = "character", default = "density")
       ),
-      requires_stats = "comparisons"
+      requires_stats = "comparisons",
+      requires_cols = "<target_col>"
     ),
 
     # group comparison
@@ -269,7 +303,8 @@ av_report_registry <- function() {
         abs_score   = list(type = "logical", default = TRUE),
         show_pvalue = list(type = "logical", default = TRUE)
       ),
-      requires_stats = "comparisons"
+      requires_stats = "comparisons",
+      requires_cols = "<target_col>"
     ),
 
     plot_target_vs_background = list(
@@ -283,7 +318,8 @@ av_report_registry <- function() {
         abs_score    = list(type = "logical", default = TRUE),
         show_pvalue  = list(type = "logical", default = TRUE)
       ),
-      requires_stats = "comparisons"
+      requires_stats = "comparisons",
+      requires_cols = "<target_col>"
     ),
 
     plot_threshold_scan = list(
@@ -296,7 +332,8 @@ av_report_registry <- function() {
         group_by   = list(type = "character", default = "output_type"),
         scan_top_n = list(type = "integer", default = NULL)
       ),
-      requires_stats = character(0)
+      requires_stats = character(0),
+      requires_cols = "<group_by>"
     ),
 
     # variant table
@@ -311,6 +348,52 @@ av_report_registry <- function() {
       requires_stats = character(0)
     ),
 
+    # specificity (Tau)
+    # `per` is compute-only: av_calc_specificity() keys its result by `across`
+    # alone and writes the unit column first, which is what the plot reads back.
+    plot_specificity_tau = list(
+      type = "plot",
+      function_name = "av_plot_specificity",
+      label = "Specificity (Tau) per Unit",
+      params = list(
+        style       = list(type = "character", default = "tau"),
+        across      = list(type = "character", default = "biosample_name"),
+        per         = list(type = "character", default = "variant_id"),
+        top_n       = list(type = "integer", default = 20L),
+        orientation = list(type = "character", default = "horizontal")
+      ),
+      requires_stats = "specificity.<across>",
+      requires_cols = c("<per>", "<across>"),
+      compute_params = "per"
+    ),
+
+    plot_specificity_top_element = list(
+      type = "plot",
+      function_name = "av_plot_specificity",
+      label = "Dominant Element per Unit",
+      params = list(
+        style       = list(type = "character", default = "top_element"),
+        across      = list(type = "character", default = "biosample_name"),
+        per         = list(type = "character", default = "variant_id"),
+        top_n       = list(type = "integer", default = 20L),
+        orientation = list(type = "character", default = "horizontal")
+      ),
+      requires_stats = "specificity.<across>",
+      requires_cols = c("<per>", "<across>"),
+      compute_params = "per"
+    ),
+
+    # target genes (V2G)
+    table_targets = list(
+      type = "table",
+      function_name = ".render_targets_table",
+      label = "Target Gene Assignment Table",
+      params = list(
+        max_rows = list(type = "integer", default = 100L)
+      ),
+      requires_stats = "targets.variant_id"
+    ),
+
     # composite: gene deep-dive
     gene_deep_dive = list(
       type = "composite",
@@ -320,7 +403,8 @@ av_report_registry <- function() {
         top_n_genes = list(type = "integer", default = 5L),
         method      = list(type = "character", default = "mean")
       ),
-      requires_stats = character(0)
+      requires_stats = character(0),
+      requires_cols = "gene_name"
     )
   )
 }
@@ -545,7 +629,8 @@ av_report_template_default <- function() {
              "not unique genomic variants."
            ))),
       list(block_id = "summary_qc"),
-      list(block_id = "plot_ridges"),
+      list(block_id = "plot_ridges",
+           params = list(group_by = "output_type")),
 
       # 2. genomic interval
       list(block_id = "section_header",
@@ -558,39 +643,77 @@ av_report_template_default <- function() {
            ))),
       list(block_id = "plot_interval"),
 
-      # 3. global distributions
+      # 3. assay axis: which measurement types carry the effect
       list(block_id = "section_header",
-           params = list(title = "Global Score Distributions", level = 1L)),
+           params = list(title = "Signal by Assay Type", level = 1L)),
+      list(block_id = "text_markdown",
+           params = list(content = paste0(
+             "Enrichment here asks whether an assay type contains more ",
+             "high-scoring entries than the rest of the dataset, at the hit ",
+             "threshold stated in each figure. Track counts differ by orders of ",
+             "magnitude between assays, so read the odds ratio alongside the ",
+             "adjusted p-value."
+           ))),
       list(block_id = "plot_ecdf",
-           params = list(abs_score = TRUE)),
+           params = list(abs_score = TRUE, group_by = "output_type")),
       list(block_id = "plot_directionality",
            params = list(group_by = "output_type")),
-      list(block_id = "plot_ridges"),
+      list(block_id = "table_enrichment",
+           params = list(group_by = "output_type")),
+      # The volcano carries this section rather than the significance bars: its
+      # x-axis is the effect size, so a large but low-powered assay cannot outrank
+      # a small one on coverage alone.
+      list(block_id = "plot_volcano",
+           params = list(group_by = "output_type", label_top_n = 15L)),
+      list(block_id = "table_gene_impact",
+           params = list(element = "output_type",
+                         tests = c("enrichment", "shift"))),
 
-      # 4. gene deep-dive
+      # 4. biosample axis: where the effect is measured
       list(block_id = "section_header",
-           params = list(title = "Per-Gene Detail", level = 1L)),
+           params = list(title = "Signal by Biosample", level = 1L)),
+      list(block_id = "text_markdown",
+           params = list(content = paste0(
+             "The same one-vs-rest logic applied to biosamples. Entry counts per ",
+             "biosample vary strongly, so effect size carries the reading. Tau ",
+             "(Yanai et al. 2005) then asks the complementary question: is a ",
+             "unit's signal concentrated on few biosamples or spread across many?"
+           ))),
+      list(block_id = "plot_volcano",
+           params = list(key = "enrichment_by_biosample",
+                         group_by = "biosample_name", label_top_n = 15L)),
+      list(block_id = "table_enrichment",
+           params = list(key = "enrichment_by_biosample",
+                         group_by = "biosample_name")),
+      # per = output_type, not variant_id: pooling all assays into one Tau per
+      # variant averages a concentrated modality against a diffuse one.
+      list(block_id = "plot_specificity_tau",
+           params = list(per = "output_type", across = "biosample_name")),
+      # plot_specificity_top_element is deliberately absent. It counts how often
+      # each element wins across the `per` units, which needs many units to say
+      # anything: at eleven assay types most bars sit at a single count and the
+      # ranking is noise. The block stays in the registry for specs that group
+      # over something numerous.
+      list(block_id = "table_gene_impact",
+           params = list(element = "biosample_name",
+                         specificity_across = "output_type",
+                         tests = c("enrichment", "shift", "specificity"))),
+
+      # 5. gene axis: what the effect acts on
+      list(block_id = "section_header",
+           params = list(title = "Target Genes", level = 1L)),
+      list(block_id = "table_targets"),
+      list(block_id = "table_gene_impact",
+           params = list(element = "gene_name",
+                         tests = c("enrichment", "shift"))),
       # Ranked by strongest single signal, not by mean: a variant hits a specific
       # regulatory element, and a mean over thousands of tracks dilutes exactly
-      # that local effect. On the shipped BCL11A locus the mean ranking drops
-      # BCL11A itself to sixth place, out of a five-gene section.
+      # that local effect. Mean ranking tends to push the gene carrying the
+      # regulatory element behind its neighbours.
       list(block_id = "gene_deep_dive",
-           params = list(top_n_genes = 8L, method = "max")),
+           params = list(top_n_genes = 5L, method = "max")),
 
-      # 5. enrichment
-      list(block_id = "section_header",
-           params = list(title = "Statistical Enrichment", level = 1L)),
-      list(block_id = "table_enrichment"),
-      list(block_id = "plot_enrichment_bar"),
-      list(block_id = "plot_volcano",
-           params = list(label_top_n = 15L)),
-
-      # 6. gene impact
-      list(block_id = "section_header",
-           params = list(title = "Gene-Level Summary", level = 1L)),
-      list(block_id = "table_gene_impact"),
-
-      # 7. variant table
+      # 6. variant table
       list(block_id = "section_header",
            params = list(title = "Variant Table", level = 1L)),
       list(block_id = "table_variant_data",
@@ -772,30 +895,94 @@ av_report_load_template <- function(file) {
 }
 
 
+#' Block parameters with registry defaults filled in
+#'
+#' @param block A single block list from the spec.
+#' @param registry The full registry.
+#' @return A named list of parameters, defaults applied for unset entries.
+#' @noRd
+.block_params <- function(block, registry) {
+  reg <- registry[[block$block_id]]
+  params <- block$params %||% list()
+  for (pname in names(reg$params)) {
+    if (!pname %in% names(params)) {
+      params[[pname]] <- reg$params[[pname]]$default
+    }
+  }
+  params
+}
+
+
+#' Substitute <param> placeholders in registry paths
+#'
+#' Entries whose placeholder has no single-string value resolve to \code{NA} and
+#' are dropped: an unset optional parameter states no requirement.
+#'
+#' @param x Character vector, possibly containing \code{<param>} placeholders.
+#' @param params A named list of block parameters.
+#' @return Character vector with placeholders substituted, unresolved entries removed.
+#' @noRd
+.fill_placeholders <- function(x, params) {
+  if (length(x) == 0L) return(character(0))
+  filled <- vapply(x, function(s) {
+    hits <- regmatches(s, gregexpr("<[^<>]+>", s))[[1L]]
+    for (h in hits) {
+      val <- params[[substr(h, 2L, nchar(h) - 1L)]]
+      if (!is.character(val) || length(val) != 1L || is.na(val)) return(NA_character_)
+      s <- sub(h, val, s, fixed = TRUE)
+    }
+    s
+  }, character(1), USE.NAMES = FALSE)
+  unique(filled[!is.na(filled)])
+}
+
+
+#' Value stored at a dot-separated stats path
+#' @noRd
+.stat_at <- function(obj, path) {
+  current <- obj$stats
+  for (p in strsplit(path, ".", fixed = TRUE)[[1L]]) {
+    current <- current[[p]]
+    if (is.null(current)) return(NULL)
+  }
+  current
+}
+
+
+#' Data columns a block declares but the dataset does not carry
+#'
+#' @param obj An \code{AlphaVarSet}.
+#' @param block A single block list from the spec.
+#' @param registry The full registry.
+#' @return Character vector of missing column names (empty when the block fits).
+#' @noRd
+.block_missing_cols <- function(obj, block, registry) {
+  reg <- registry[[block$block_id]]
+  needed <- .fill_placeholders(reg$requires_cols %||% character(0),
+                               .block_params(block, registry))
+  setdiff(needed, names(obj$data))
+}
+
+
 #' Check that required stats exist in an AlphaVarSet
 #'
 #' @param obj An \code{AlphaVarSet}.
 #' @param block_id The block identifier (for error messages).
 #' @param requires_stats Character vector of dot-separated stat paths
-#'   (e.g., \code{"comparisons.enrichment"}).
+#'   (e.g., \code{"comparisons.enrichment"}), possibly with \code{<param>}
+#'   placeholders.
+#' @param params A named list of block parameters resolving those placeholders.
 #' @return \code{TRUE} invisibly if all stats present; throws error otherwise.
 #' @noRd
-.check_required_stats <- function(obj, block_id, requires_stats) {
-  if (length(requires_stats) == 0L) return(invisible(TRUE))
-
-  for (path in requires_stats) {
-    parts <- strsplit(path, ".", fixed = TRUE)[[1L]]
-    current <- obj$stats
-    for (p in parts) {
-      current <- current[[p]]
-      if (is.null(current)) {
-        rlang::abort(paste0(
-          "Block '", block_id, "' requires `obj$stats$",
-          gsub("\\.", "$", path),
-          "`, but it is missing. ",
-          "Please run the appropriate av_* function first."
-        ))
-      }
+.check_required_stats <- function(obj, block_id, requires_stats, params = list()) {
+  for (path in .fill_placeholders(requires_stats, params)) {
+    if (is.null(.stat_at(obj, path))) {
+      rlang::abort(paste0(
+        "Block '", block_id, "' requires `obj$stats$",
+        gsub("\\.", "$", path),
+        "`, but it is missing. ",
+        "Please run the appropriate av_* function first."
+      ))
     }
   }
   invisible(TRUE)
@@ -804,24 +991,40 @@ av_report_load_template <- function(file) {
 
 #' Auto-compute required stats for a block when possible
 #'
-#' Called by `report_modular.Rmd` when `spec$auto_compute` is `TRUE`.
-#' Currently handles `comparisons.enrichment` by running
-#' `av_calc_enrichment(obj)` when the key is absent. Other stat paths
-#' are not auto-computed; missing ones produce the same hard error as
-#' `.check_required_stats()`.
+#' Called by `report_modular.Rmd` when `spec$auto_compute` is `TRUE`. The first
+#' path segment selects the writer: `comparisons.<key>` runs
+#' `av_calc_enrichment()` over the block's own `group_by`, `specificity.<across>`
+#' runs `av_calc_specificity()`, `targets.variant_id` runs `av_map_targets()`.
+#' A bare `comparisons` path states no key and is left alone, as are paths whose
+#' key the block does not own; those produce the same hard error as
+#' `.check_required_stats()` once the block renders.
 #'
 #' @param obj An \code{AlphaVarSet}.
-#' @param block_id The block identifier (for error messages on non-computable
-#'   paths).
+#' @param block_id The block identifier (unused by the computation, kept for
+#'   call-site symmetry with \code{.check_required_stats()}).
 #' @param requires_stats Character vector of dot-separated stat paths.
+#' @param params A named list of block parameters.
 #' @return The (possibly updated) \code{AlphaVarSet}.
 #' @noRd
-.ensure_block_stats <- function(obj, block_id, requires_stats) {
-  if (length(requires_stats) == 0L) return(obj)
+.ensure_block_stats <- function(obj, block_id, requires_stats, params = list()) {
+  for (path in .fill_placeholders(requires_stats, params)) {
+    if (!is.null(.stat_at(obj, path))) next
 
-  if ("comparisons.enrichment" %in% requires_stats &&
-      is.null(obj$stats$comparisons[["enrichment"]])) {
-    obj <- av_calc_enrichment(obj)
+    parts <- strsplit(path, ".", fixed = TRUE)[[1L]]
+    if (length(parts) < 2L) next
+
+    obj <- switch(parts[1L],
+      comparisons = if (identical(parts[2L], params$key %||% "enrichment")) {
+        av_calc_enrichment(obj, group_by = params$group_by %||% "output_type",
+                           key = parts[2L])
+      } else {
+        obj
+      },
+      specificity = av_calc_specificity(obj, across = parts[2L],
+                                        per = params$per %||% "variant_id"),
+      targets = av_map_targets(obj),
+      obj
+    )
   }
 
   obj
@@ -838,7 +1041,6 @@ av_report_load_template <- function(file) {
 .render_block_rmd <- function(block, block_index, registry) {
   bid <- block$block_id
   reg <- registry[[bid]]
-  block_params <- block$params %||% list()
 
   # The default template skips validate_report_spec(), so this is the only
   # gate an unset required param passes through on every render path.
@@ -847,11 +1049,7 @@ av_report_load_template <- function(file) {
     rlang::abort(.msg_unset_required(bid, unset, registry))
   }
 
-  for (pname in names(reg$params)) {
-    if (!pname %in% names(block_params)) {
-      block_params[[pname]] <- reg$params[[pname]]$default
-    }
-  }
+  block_params <- .block_params(block, registry)
 
   if (bid == "section_header") {
     hdr_title <- block_params$title %||% "Untitled"
@@ -886,13 +1084,16 @@ av_report_load_template <- function(file) {
   }
 
   if (fn_name == ".render_enrichment_table") {
-    code <- .build_enrichment_table_code()
+    code <- .build_enrichment_table_code(block_params$key %||% "enrichment")
+  } else if (fn_name == ".render_targets_table") {
+    code <- .build_targets_table_code(block_params)
   } else if (fn_name == ".render_variant_table") {
     code <- .build_variant_table_code(block_params)
   } else if (fn_name == ".render_gene_deep_dive") {
     return(.build_gene_deep_dive_rmd(block_params, block_index))
   } else {
-    code <- .build_function_call_code(fn_name, block_params, reg$type)
+    call_params <- block_params[setdiff(names(block_params), reg$compute_params)]
+    code <- .build_function_call_code(fn_name, call_params, reg$type)
   }
 
   paste0(title_line, opts, "\n", code, "\n```\n\n")
@@ -918,7 +1119,17 @@ av_report_load_template <- function(file) {
   if (block_type == "table") {
     paste0(call_str, "\n",
            "if (inherits(result, 'data.frame')) {\n",
-           "  DT::datatable(result, options = list(pageLength = 15, scrollX = TRUE))\n",
+           # An element summary carries both a descriptive column (max_abs_score,
+           # deliberately unbalanced) and a test result. Left in source order the
+           # table opens on the descriptive ranking, which can contradict the
+           # enrichment figure printed directly above it: on the shipped locus the
+           # biosample table then opens with six cardiac entries under a volcano
+           # showing haematopoietic enrichment. Open on the effect size where one
+           # exists; the reader can still sort by any column.
+           "  .ord <- which(names(result) == 'fisher_log2OR')\n",
+           "  .opts <- list(pageLength = 15, scrollX = TRUE)\n",
+           "  if (length(.ord) == 1L) .opts$order <- list(list(.ord - 1L, 'desc'))\n",
+           "  DT::datatable(result, options = .opts)\n",
            "} else if (inherits(result, 'AlphaVarOverview')) {\n",
            "  DT::datatable(result$summary, options = list(pageLength = 15, scrollX = TRUE))\n",
            "} else {\n",
@@ -938,13 +1149,36 @@ av_report_load_template <- function(file) {
 
 #' Build the enrichment table code block
 #' @noRd
-.build_enrichment_table_code <- function() {
+.build_enrichment_table_code <- function(key = "enrichment") {
   paste0(
-    'res <- params$obj$stats$comparisons[["enrichment"]]$fisher_tidy\n',
+    'entry <- params$obj$stats$comparisons[[', deparse(key), ']]\n',
     'DT::datatable(\n',
-    '  res,\n',
+    '  entry$fisher_tidy,\n',
     '  filter = "top",\n',
-    '  caption = "Enrichment Statistics (Fisher\'s Exact Test, BH-adjusted)",\n',
+    '  caption = paste0("Enrichment Statistics (Fisher\'s Exact Test, BH-adjusted) | ',
+    'Grouped by: ", entry$params$group_by),\n',
+    '  options = list(pageLength = 15, scrollX = TRUE)\n',
+    ')\n'
+  )
+}
+
+
+#' Build the target-gene table code block
+#' @noRd
+.build_targets_table_code <- function(params) {
+  max_rows <- params$max_rows %||% 100L
+
+  paste0(
+    'targets <- params$obj$stats$targets[["variant_id"]] |>\n',
+    '  head(', max_rows, ')\n',
+    # list-columns (multi-gene / multi-TF evidence) have no DT representation.
+    'targets[] <- lapply(targets, function(col) {\n',
+    '  if (is.list(col)) vapply(col, function(x) paste(x, collapse = ", "), character(1)) else col\n',
+    '})\n',
+    'DT::datatable(\n',
+    '  targets,\n',
+    '  filter = "top",\n',
+    '  caption = "Target gene per variant (two-tier V2G: gated direct evidence, else nearest gene)",\n',
     '  options = list(pageLength = 15, scrollX = TRUE)\n',
     ')\n'
   )

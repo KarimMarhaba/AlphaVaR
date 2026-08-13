@@ -302,3 +302,41 @@ test_that("av_calc_enrichment default threshold is score-aware", {
   )
   expect_equal(obj_e$stats$comparisons[["enrichment"]]$params$threshold, 1.5)
 })
+
+
+test_that("av_calc_enrichment keeps two enrichments side by side under distinct keys", {
+  obj <- av_test_obj()
+
+  obj <- av_calc_enrichment(obj, group_by = "output_type", threshold = 0.95)
+  # The example file carries four rows without a biosample_name; the NA-drop
+  # warning is asserted in the import tests, not here.
+  obj <- suppressWarnings(
+    av_calc_enrichment(obj, group_by = "biosample_name", threshold = 0.95,
+                       key = "enrichment_by_biosample")
+  )
+
+  expect_true(all(c("enrichment", "enrichment_by_biosample")
+                  %in% names(obj$stats$comparisons)))
+  expect_equal(obj$stats$comparisons[["enrichment"]]$params$group_by, "output_type")
+  expect_equal(obj$stats$comparisons[["enrichment_by_biosample"]]$params$group_by,
+               "biosample_name")
+
+  by_type <- obj$stats$comparisons[["enrichment"]]$fisher_tidy
+  by_bio  <- obj$stats$comparisons[["enrichment_by_biosample"]]$fisher_tidy
+  expect_true(all(as.character(by_type$group) %in% av_real("output_type")))
+  expect_gt(nrow(by_bio), nrow(by_type))
+})
+
+test_that("av_calc_enrichment writes to 'enrichment' when no key is given", {
+  obj <- av_calc_enrichment(av_test_obj(), group_by = "output_type",
+                            threshold = 0.95)
+  expect_identical(names(obj$stats$comparisons), "enrichment")
+})
+
+test_that("av_calc_enrichment rejects an unusable key", {
+  obj <- av_test_obj()
+  expect_error(av_calc_enrichment(obj, threshold = 0.95, key = ""),
+               "single non-empty character")
+  expect_error(av_calc_enrichment(obj, threshold = 0.95, key = c("a", "b")),
+               "single non-empty character")
+})

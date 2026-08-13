@@ -30,3 +30,23 @@ Uses the variant position from \code{variant_id} (format: chr:pos:ref>alt).
 Tall lollipops indicate variants with high predicted impact at that genomic position. Clusters of high-scoring variants may indicate regulatory hotspots. Differences between facets (modalities) reveal tissue-specific effects at the same genomic position. Large points indicate multiple scored entries at that position.
 }
 
+\examples{
+example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
+                            package = "AlphaVaR")
+obj <- av_import_csv(example_file)
+
+# The filter runs on AlphaGenome's own gene_name column, so pick a symbol
+# that the export actually carries.
+head(sort(table(obj$data$gene_name), decreasing = TRUE), 3)
+
+# Stem height is the maximum absolute value of the active score column.
+obj$meta$active_score
+av_plot_locus(obj, gene_name = "BCL11A")
+
+# color_by both colours and facets, so a column with few elements stays legible.
+av_plot_locus(obj, gene_name = "BCL11A", color_by = "biosample_type")
+
+# flank_bp widens the window only when the TxDb symbol lookup fails, as it
+# does for an unmapped Ensembl gene id: the plot then spans the variants alone.
+av_plot_locus(obj, gene_name = "ENSG00000233953", flank_bp = 5000)
+}

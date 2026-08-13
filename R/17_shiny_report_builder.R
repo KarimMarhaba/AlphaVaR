@@ -5,6 +5,18 @@
 #'
 #' @return A \code{shiny::tagList} suitable for embedding in a
 #'   \code{bslib::nav_panel()}.
+#' @examples
+#' ui <- av_ui_report_builder()
+#' class(ui)
+#'
+#' # The tab is two divs: a toolbar and the container the server fills with
+#' # one card per report block.
+#' vapply(ui, function(tag) tag$name, character(1))
+#'
+#' # These IDs are the contract with av_server_report_builder(): the toolbar
+#' # inputs it observes plus the "rb_block_list" output it renders into.
+#' html <- as.character(ui)
+#' unique(regmatches(html, gregexpr("rb_[a-z_]+", html))[[1]])
 #' @export
 av_ui_report_builder <- function() {
   shiny::tagList(
@@ -246,6 +258,38 @@ av_ui_report_builder <- function() {
 #' @param input,output,session Standard Shiny server arguments.
 #' @param current_obj A \code{reactiveVal} holding the current
 #'   \code{AlphaVarSet} object.
+#' @return Invisibly, a list with the single element \code{current_spec}: the
+#'   \code{reactiveVal} holding the live \code{AlphaVarReportSpec}. Called for
+#'   its side effects, which register the block observers, the download
+#'   handlers and the YAML load handler on \code{input}/\code{output}.
+#' @examples
+#' example_file <- system.file(
+#'   "extdata", "bcl11a_rs1427407_example.csv",
+#'   package = "AlphaVaR"
+#' )
+#' obj <- av_import_csv(example_file)
+#'
+#' server <- function(input, output, session) {
+#'   rb <- av_server_report_builder(
+#'     input, output, session,
+#'     current_obj = shiny::reactiveVal(obj)
+#'   )
+#' }
+#'
+#' # shiny::testServer() drives the real observers without a browser. The
+#' # builder starts from av_report_template_default(); the modal flow appends
+#' # the selected block to that live spec.
+#' shiny::testServer(server, {
+#'   n_before <- length(rb$current_spec()$blocks)
+#'   session$setInputs(
+#'     rb_add_block = 1,
+#'     rb_new_block_id = "plot_volcano",
+#'     rb_confirm_add = 1
+#'   )
+#'   spec <- rb$current_spec()
+#'   print(c(before = n_before, after = length(spec$blocks)))
+#'   print(spec$blocks[[length(spec$blocks)]]$block_id)
+#' })
 #' @export
 av_server_report_builder <- function(input, output, session, current_obj) {
 

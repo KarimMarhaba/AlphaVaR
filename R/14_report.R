@@ -22,7 +22,8 @@
 #'
 #' @param obj An \code{AlphaVarSet} object.
 #' @param output_file Path where the HTML file should be saved.
-#' @param open Logical. Open the file in browser after creating?
+#' @param open Logical. Open the file in the browser after creating? Only
+#'   takes effect in an interactive session.
 #' @param custom_template One of: \code{NULL} (default spec); an
 #'   \code{AlphaVarReportSpec} object; a path to a \code{.yaml}/\code{.yml}
 #'   spec file; or a path to a \code{.Rmd}/\code{.rmd} file for direct
@@ -35,6 +36,25 @@
 #' @return The path to the created file (invisibly).
 #' @importFrom rmarkdown render
 #' @importFrom tools file_path_as_absolute
+#'
+#' @examples
+#' example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv",
+#'                             package = "AlphaVaR")
+#' obj <- av_import_csv(example_file)
+#'
+#' # The NULL default renders av_report_template_default(), whose
+#' # auto_compute = TRUE computes every stat a block needs during the render.
+#' spec <- av_report_template_default()
+#' length(spec$blocks)
+#'
+#' # open = FALSE leaves the browser closed, and tempdir() keeps the figure
+#' # directory knitr creates out of the working directory.
+#' report_path <- av_create_report(
+#'   obj,
+#'   output_file = file.path(tempdir(), "bcl11a_report.html"),
+#'   open = FALSE
+#' )
+#' file.exists(report_path)
 #' @export
 av_create_report <- function(obj, output_file = "AlphaVariant_Report.html",
                               open = TRUE, custom_template = NULL, top_n_genes = NULL) {
