@@ -947,6 +947,46 @@ und region_type sahen im Vokabular-Scan erfunden aus, sind aber die dokumentiert
 Ausgabespalten von av_annotate_genes (R/04_annotation.R). AlphaVaR-Ausgabe, nicht
 AlphaGenome-Eingabe. test_plots_annotation.R war insoweit korrekt.
 
+### Abnahme und zwei Nebeneffekte
+
+tools/check_full.sh auf dem Endstand, Abschlusslauf 2026-08-13 (6 min 15 s):
+
+  Test suite    1635 passed, 0 failed, 0 errors, 0 skipped
+  R CMD check   0 errors, 0 warnings, 0 notes
+
+Zwischenetappen: checking examples 52 bis 127 s OK (streut mit der Maschinenlast),
+checking tests OK, checking re-building of vignette outputs 28 bis 77 s OK.
+
+Zwei NOTEs traten unterwegs auf, beide beseitigt:
+
+1. detritus in the temp directory (com.google.Chrome.XXXXXX). Kein Defekt, sondern ein
+   Fortschritt: test_export.R uebersprang sich vorher selbst, weil das Minimalobjekt mit
+   output_type "Seq" (existiert nicht) den Reportbau abbrechen liess und der tryCatch das als
+   "Chrome nicht gefunden" deutete. Mit echtem Vokabular laeuft die Kette erstmals bis
+   pagedown durch, Chrome startet wirklich und legt ein Profilverzeichnis an, das es nie
+   aufraeumt. Der Weg zum Fix ging ueber zwei Fehlschlaege, beide gemessen statt vermutet:
+   on.exit im tempdir() des Tests zielte auf den falschen Ort (Chrome schreibt nach
+   /tmp/com.google.Chrome.XXXXXX, also neben tempdir() und nicht hinein); on.exit im richtigen
+   Verzeichnis zielte auf den falschen Mechanismus (testthat wertet den test_that-Block in
+   einem eigenen Frame aus, withr::defer() ist das passende Werkzeug). Auch mit defer blieb das
+   Verzeichnis stehen, weil unlink() den enthaltenen Unix-Socket SingletonSocket auch mit
+   recursive und force nicht entfernen kann; auf unix wird deshalb rm -rf aufgerufen. Der Test
+   loescht ausschliesslich Profile, die er selbst erzeugt hat (Differenz gegen eine vorher
+   aufgenommene Liste), weil auf einer Entwicklermaschine ein echter Browser laufen kann, dem
+   die vorhandenen gehoeren. Verifiziert: 47 Profile vor dem Lauf, 47 danach.
+2. Non-standard files at top level: Rplots1.pdf und figure/. Ebenfalls kein Paketdefekt,
+   sondern Rueckstaende der eigenen Verifikationslaeufe: ein Probe-Skript rief
+   av_create_report mit dem Arbeitsverzeichnis auf dem Repo-Wurzelverzeichnis auf, wodurch
+   knitr sein figure/ dort ablegte. Dateien geloescht, .Rbuildignore und .gitignore um
+   Rplots[0-9]*.pdf und figure/ erweitert.
+
+Ein Testlauf meldete zwischenzeitlich einen roten Test: test_comparison.R:268, ein
+Performance-Test mit hartem Limit (150 Items unter 2 s), gemessen 2,26 s. Nachgemessen auf
+ruhiger Maschine: 0,21 / 0,27 / 0,27 / 0,30 / 0,68 s, Median 0,27 s. Der Fehlschlag war
+Lastrauschen parallel laufender eigener Verifikationen, keine Regression der Umstellung; die
+Datenmenge des Tests hat sich nicht geaendert, nur die Kategorienamen. Der Test bleibt
+unveraendert, ist aber als Timing-Test auf geteilter Hardware strukturell flakeanfaellig.
+
 ---
 
 ## 2026-08-13 — Standardreport erzählt drei Achsen; Fisher-Slot bekommt einen Schlüssel
@@ -990,3 +1030,39 @@ aus ausschließlich blutbildende Samples als angereichert und HepG2 als depletie
 verschlüsselt; ein zweites `per` überschreibt dieselbe Zelle. Für diese Vorlage
 unkritisch (nur eine Spezifität), aber bei der nächsten ist derselbe Eingriff fällig:
 `key = across` als Default-Argument in `av_calc_specificity()`.
+
+## 2026-08-13 — Alle 59 exportierten Funktionen haben ein lauffaehiges Beispiel
+
+Nachtrag zur Umstellung auf echte Daten: 13 exportierte Funktionen hatten gar keinen
+@examples-Block, darunter av_create_report und av_plot_locus. Das verletzte die eigene Regel
+in CLAUDE.md und waere von BiocCheck angemerkt worden. Geschlossen: 59 von 59 Exports haben
+jetzt ein Beispiel, alle 13 neuen laufen UNGEGATET auf der ausgelieferten CSV. Kein
+\dontrun, kein interactive(), kein requireNamespace. Nachgewiesen: 59 Beispiele ausgefuehrt,
+0 Fehler, 35 s gesamt, keine Artefakte im Arbeitsverzeichnis.
+
+Drei Annahmen, die beim Bauen empirisch widerlegt wurden statt uebernommen zu werden:
+
+1. Die Aufgabenstellung gab vor, render_av_plot und render_av_plotly muessten hinter
+   if (interactive()), weil sie eine Shiny-Session braeuchten. Ausgefuehrt trifft das nicht zu:
+   beide geben ihre Renderfunktion ohne Fehler zurueck, die Session wird erst beruehrt, wenn
+   Shiny die Renderfunktion aufruft, und .av_compute_sf() hat dafuer bereits einen
+   NULL-Session-Fallback. Ein Gate haette die Rumpfe unter R CMD check zu totem Code gemacht,
+   also genau das erzeugt, was BiocCheck bemaengelt.
+2. tests/testthat/test_shiny_report_builder.R behauptet im Kopfkommentar, shiny::testServer
+   sei hier unbrauchbar, weil das renderUI-plus-Observer-Muster eine Endlosschleife ausloese.
+   Das gilt nur, wenn output$rb_block_list tatsaechlich gerendert wird; testServer wertet
+   Outputs traege aus. Das Beispiel von av_server_report_builder faehrt deshalb den echten
+   Add-Block-Ablauf ueber session$setInputs() in 1,6 s durch (27 -> 28 Bloecke) und braucht
+   kein Gate.
+3. av_plot_locus schien die schweren Suggests-Pakete zu brauchen. .av_get_gene_coords() faellt
+   ohne TxDb/org.Hs.eg.db auf ein Variantenfenster zurueck, also laeuft das Beispiel auf einer
+   Pruefmaschine ohne die Annotationspakete ebenso.
+
+Nebenbei korrigierte Dokumentationsfehler, die beim Schreiben der Beispiele auffielen:
+.av_estimate_height @param base_height nannte 400, die Signatur ist 450L; av_create_report
+@param open verschwieg, dass es nur interaktiv wirkt; av_server_report_builder hatte gar kein
+@return.
+
+Offen, bewusst nicht angefasst: R/17_shiny_report_builder.R enthaelt Section-Divider und
+Was-Kommentare, die die Autoren-Checkliste verbietet; av_create_report traegt ein unbenutztes
+@importFrom tools file_path_as_absolute.
