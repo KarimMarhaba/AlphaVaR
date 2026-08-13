@@ -262,8 +262,15 @@ test_that("default template contains expected block types", {
   expect_true("summary_qc" %in% block_ids)
   expect_true("plot_ecdf" %in% block_ids)
   expect_true("plot_volcano" %in% block_ids)
-  expect_true("gene_deep_dive" %in% block_ids)
   expect_true("table_variant_data" %in% block_ids)
+
+  # The gene axis is covered by figures over all genes at once, not by a
+  # per-gene series: at a locus the question is which gene stands out, and that
+  # needs a shared axis. gene_deep_dive stays in the registry for specs that
+  # deliberately walk individual genes.
+  expect_false("gene_deep_dive" %in% block_ids)
+  expect_true("plot_ranking" %in% block_ids)
+  expect_true("table_targets" %in% block_ids)
 })
 
 
