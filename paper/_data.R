@@ -7,10 +7,11 @@
 #
 # Resolution order: local working copy, then user cache, then download.
 
-# FILL AFTER THE DATASET DEPOSIT: the version-specific Zenodo record. The concept
-# DOI is deliberately not used here, because a figure must reproduce from the
-# exact file version it was built on, not from whatever is newest.
-BCL11A_ZENODO_URL <- "https://zenodo.org/records/XXXXXXX/files/bcl11a_rs1427407_scores.csv"
+# The version-specific Zenodo record (doi:10.5281/zenodo.21920988). The concept
+# DOI 10.5281/zenodo.21920987 is deliberately not used here, because a figure
+# must reproduce from the exact file version it was built on, not from whatever
+# is newest.
+BCL11A_ZENODO_URL <- "https://zenodo.org/records/21920988/files/bcl11a_rs1427407_scores.csv"
 
 # Guards against a truncated download or a silently re-uploaded record.
 BCL11A_SHA256 <- "c519fdff573575f3d931547b417d4c9ab7450837e3499ca709aec32fe2aeab30"
@@ -35,12 +36,6 @@ bcl11a_scores <- function(verbose = TRUE) {
     .verify_bcl11a(cached)
     if (verbose) message("Using cached score table: ", cached)
     return(cached)
-  }
-
-  if (grepl("XXXXXXX", BCL11A_ZENODO_URL, fixed = TRUE)) {
-    stop("The Zenodo record for the BCL11A score table is not minted yet. ",
-         "Deposit the dataset, then replace XXXXXXX in paper/_data.R.",
-         call. = FALSE)
   }
 
   dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)

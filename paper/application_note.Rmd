@@ -64,7 +64,7 @@ erythroid enhancer.
 released under the MIT licence, R $\geq$ 4.2, with documentation at
 `https://karimmarhaba.github.io/AlphaVaR/`. The released version is archived at
 Zenodo (doi:10.5281/zenodo.XXXXXXX); the AlphaGenome scores analysed here are
-archived as a separate dataset (doi:10.5281/zenodo.YYYYYYY), and the scripts that
+archived as a separate dataset (doi:10.5281/zenodo.21920988), and the scripts that
 regenerate every figure and reported number are in the repository (Supplementary
 Note S2).
 

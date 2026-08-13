@@ -61,12 +61,16 @@ data are archived independently and get one DOI each.
 
 ## Part 1 — Software DOI (GitHub release → Zenodo)
 
-Only after Part 0 succeeds.
+Only after Part 0 succeeds, and **after Part 2**. The order below used to run the
+other way round. `.zenodo.json` tells the reader to find the data "in the related
+identifiers", and Zenodo reads that file at the moment of the release, so the
+dataset DOI has to exist and be committed before the tag is pushed. Otherwise the
+software record ships with a promise it does not keep.
 
-1. **Link the repository.** Log in at <https://zenodo.org> with GitHub, open
+1. **Link the repository — done 2026-08-13.** Log in at <https://zenodo.org> with GitHub, open
    <https://zenodo.org/account/settings/github/>, and flip the switch for
    `KarimMarhaba/AlphaVaR`. Zenodo only sees releases created *after* the switch
-   is on.
+   is on. Done 2026-08-13.
 2. **Set the version to `1.0.0`.** Bump `DESCRIPTION` from `0.0.0.9000` and set
    the same value in `CITATION.cff` (`version:`) and in `paper/references.bib`
    (`version = {VVVVVVV}`). Decided 2026-08-13: an application note describes a
@@ -82,16 +86,27 @@ Only after Part 0 succeeds.
    git push origin v1.0.0
    gh release create v1.0.0 --title "AlphaVaR 1.0.0" --notes "..."
    ```
-   The `gh` CLI is not installed on this machine. Either install it, or push the
-   tag as above and then create the release from the tag in the browser at
-   <https://github.com/KarimMarhaba/AlphaVaR/releases/new>. Zenodo reacts to the
-   *release*, not to the tag, so pushing the tag alone mints nothing.
+   `gh` is installed at `~/.local/bin/gh`. Zenodo reacts to the *release*, not to
+   the tag, so pushing the tag alone mints nothing.
 6. Zenodo mints two DOIs within minutes: a **concept DOI** (always resolves to
    the newest version) and a **version DOI**. Put the concept DOI in
    `CITATION.cff`; cite the version DOI in the manuscript, because a paper must
    point at what was actually run.
 
-## Part 2 — Dataset DOI
+## Part 2 — Dataset DOI — DONE 2026-08-13
+
+Published as record 21920988: **version DOI `10.5281/zenodo.21920988`**, concept
+DOI `10.5281/zenodo.21920987`. All six files verified against the local bundle by
+size and MD5 after upload, and the published `bcl11a_rs1427407_scores.csv` was
+downloaded again and its SHA-256 matched `BCL11A_SHA256` in `paper/_data.R`, so
+the resolution path in that file works for someone who only has the repository.
+
+The sandbox rehearsal (step 2) was skipped deliberately: `dataset_metadata.json`
+was validated offline instead (JSON well-formed, `upload_type`, `access_right`,
+all four ORCIDs present, licence slug `cc-by-4.0` checked against Zenodo's live
+licence vocabulary), and the upload script stops at a draft, which is deletable
+without registering a DOI. Rehearse on the sandbox anyway if the metadata ever
+changes substantially.
 
 1. **Assemble the bundle:**
    ```bash
@@ -117,15 +132,17 @@ Only after Part 0 succeeds.
 
 ## Part 3 — Fill in the identifiers
 
-Placeholders: `XXXXXXX` (software DOI), `YYYYYYY` (dataset DOI), `VVVVVVV`
-(release version).
+`YYYYYYY` (dataset DOI) is filled in everywhere. Still open until the release:
+`XXXXXXX` (software DOI) and `VVVVVVV` (release version).
 
-| File | What to fill |
-|---|---|
-| `paper/_data.R` | `BCL11A_ZENODO_URL` — the **version-specific** record URL, so figures reproduce from the exact file |
-| `CITATION.cff` | uncomment `doi:`, `date-released:`, your `orcid:`, and the dataset DOI under `references:` |
-| `paper/references.bib` | `@misc{alphavar_software}` and `@misc{alphavar_dataset}` |
-| `paper/application_note.Rmd` | abstract availability line, and the Availability section |
+| File | Dataset DOI | Software DOI / version |
+|---|---|---|
+| `paper/_data.R` | done — `BCL11A_ZENODO_URL` points at the **version-specific** record, so figures reproduce from the exact file | n/a |
+| `CITATION.cff` | done — `doi:` under `references:` | uncomment `doi:` and `date-released:`, bump `version:` |
+| `paper/references.bib` | done — `@dataset{alphavar_dataset}` | `@software{alphavar_software}`: `doi` and `version` |
+| `paper/application_note.Rmd` | done — availability line | same line, software DOI |
+| `paper/supplementary.Rmd` | done — input-data section | n/a |
+| `.zenodo.json` | done — `isSupplementedBy`, so the software record points at the data | n/a |
 
 Then re-render and confirm nothing is left unfilled:
 

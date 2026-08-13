@@ -183,7 +183,8 @@ pdflatex -output-directory paper/figures paper/figures/figure1_workflow_case.tex
 The scripts read one file: the AlphaGenome variant-effect scores for rs1427407
 (GRCh38, 1 Mb context, alleles T>C and T>G; 71,420 scored tracks across 11
 modalities). At 20 MB it is deliberately kept out of the git repository and out of
-the package tarball, and is archived at Zenodo instead.
+the package tarball, and is archived at Zenodo instead
+(doi:10.5281/zenodo.21920988).
 
 `paper/_data.R` resolves it in a fixed order — local working copy, then user cache,
 then download from the archived record — and verifies the download against a

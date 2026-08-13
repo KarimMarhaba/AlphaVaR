@@ -47,8 +47,10 @@ references:
   - type: dataset
     title: "AlphaGenome variant-effect scores for rs1427407 (BCL11A erythroid enhancer, GRCh38)"
     year: 2026
-    # ACTIVATE once the dataset deposit is published.
-    # doi: 10.5281/zenodo.YYYYYYY
+    # The version-specific DOI, matching the manuscript: the reference names the
+    # exact file the note analysed, not whatever version is newest. The concept
+    # DOI of this deposit is 10.5281/zenodo.21920987.
+    doi: 10.5281/zenodo.21920988
     authors:
       - family-names: Marhaba
         given-names: Karim

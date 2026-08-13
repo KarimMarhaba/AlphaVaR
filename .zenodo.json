@@ -33,6 +33,11 @@
       "identifier": "https://karimmarhaba.github.io/AlphaVaR/",
       "relation": "isDocumentedBy",
       "scheme": "url"
+    },
+    {
+      "identifier": "10.5281/zenodo.21920988",
+      "relation": "isSupplementedBy",
+      "scheme": "doi"
     }
   ]
 }
