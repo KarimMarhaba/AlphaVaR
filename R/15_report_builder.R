@@ -706,12 +706,14 @@ av_report_template_default <- function() {
       list(block_id = "table_gene_impact",
            params = list(element = "gene_name",
                          tests = c("enrichment", "shift"))),
-      # Ranked by strongest single signal, not by mean: a variant hits a specific
-      # regulatory element, and a mean over thousands of tracks dilutes exactly
-      # that local effect. Mean ranking tends to push the gene carrying the
-      # regulatory element behind its neighbours.
-      list(block_id = "gene_deep_dive",
-           params = list(top_n_genes = 5L, method = "max")),
+      # One figure over all genes rather than a per-gene series: the question at
+      # a locus is which gene stands out against its neighbours, and that is only
+      # readable when they share an axis. The per-gene deep-dive is still in the
+      # registry for specs that want to walk individual genes.
+      list(block_id = "plot_ranking",
+           params = list(group_by = "gene_name", orientation = "horizontal")),
+      list(block_id = "plot_ridges",
+           params = list(group_by = "gene_name")),
 
       # 6. variant table
       list(block_id = "section_header",
