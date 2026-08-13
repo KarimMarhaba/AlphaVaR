@@ -1,15 +1,13 @@
-# Reproducible example dataset for AlphaVaR.
+# Reproducible example dataset
 #
 # Writes inst/extdata/bcl11a_rs1427407_example.csv: a seeded, stratified subset
 # of the full AlphaGenome run inst/extdata/bcl11a_rs1427407_scores.csv. The full
-# run (~20 MB, 71420 rows) exceeds the 10 MB Bioconductor limit, so it stays
+# run (~20 MB, 71420 rows) exceeds 10 MB, so it stays
 # local only (git-ignored, build-ignored) and the subset ships with the package.
 #
-# The subset preserves the full 25-column schema, both variant_ids, all 11
-# output_type modalities, and all 6 biosample_type levels, so the @examples and
-# the vignette exercise real data without shipping the full file. It is a
-# representative downsample, not synthetic data: every row is a real
-# AlphaGenome track score.
+# The representative downsample preserves the full 25-column schema, both variant_ids, 
+# all 11 output_type modalities, and all 6 biosample_type levels, so the @examples and
+# the vignette exercise real data without shipping the full file.
 #
 # Strategy: cap each (variant_id, output_type) stratum at `cap` rows. Strata
 # smaller than the cap are kept whole (so rare modalities such as SPLICE_SITES

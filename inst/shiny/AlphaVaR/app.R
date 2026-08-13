@@ -1,4 +1,4 @@
-# AlphaVaR Enterprise Shiny Explorer
+# AlphaVaR Shiny Explorer
 # STRICT: NO calculation logic - only av_* function calls
 
 library(shiny)
@@ -7,14 +7,12 @@ library(DT)
 library(plotly)
 library(shinyjs)
 library(rlang)
-# Load AlphaVaR only if not already loaded (e.g. via devtools::load_all()).
-# This prevents overwriting the dev namespace with the stale installed version.
 if (!isNamespaceLoaded("AlphaVaR")) {
   library(AlphaVaR)
 }
 
 # ============================================================================
-# UI - Modern bslib Layout (Bootstrap 5)
+# UI - Modern bslib Layout
 # ============================================================================
 ui <- page_sidebar(
 
@@ -37,7 +35,6 @@ ui <- page_sidebar(
   # --- shinyjs for dynamic CSS class toggling (A3 visual confirmation) ---
   shinyjs::useShinyjs(),
 
-  # --- TASK_33: Global CSS Fixes ---
   tags$head(tags$style(HTML("
     /* Sidebar help icons: white on dark card headers */
     .sidebar .card-header .btn-link {
@@ -64,7 +61,7 @@ ui <- page_sidebar(
       )
     ),
     
-    # TASK_10: Global Score Switcher
+    # Global Score Switcher
     card(
       card_header(
         class = "bg-info text-white",
@@ -262,7 +259,7 @@ ui <- page_sidebar(
       )
     ),
     
-    # --- Tab 2: Biological Landscape (TASK_14) ---
+    # --- Tab 2: Biological Landscape ---
     nav_panel(
       title = "Biological Landscape",
       value = "landscape",
@@ -314,7 +311,7 @@ ui <- page_sidebar(
       )
     ),
     
-    # --- Tab 2b: Causal Prioritization (TASK_shiny_tab_prioritization) ---
+    # --- Tab 2b: Causal Prioritization ---
     nav_panel(
       title = "Causal Prioritization",
       value = "prioritization",
@@ -489,7 +486,7 @@ ui <- page_sidebar(
         )
       ),
 
-      # Enrichment Bar Chart (TASK_17) — primary enrichment summary
+      # Enrichment Bar Chart, primary enrichment summary
       av_ui_plot_card(
         output_id = "enrichment_bar_plot",
         plot_id = "enrichment_bar",
@@ -497,7 +494,7 @@ ui <- page_sidebar(
         output_type = "plotly"
       ),
 
-      # Group Comparison Boxplot (TASK_11)
+      # Group Comparison Boxplot
       av_ui_plot_card(
         output_id = "bp_plot",
         plot_id = "ranking",
@@ -590,7 +587,7 @@ ui <- page_sidebar(
       )
     ),
     
-    # --- Tab 3: Genomic View (Gene Impact Dashboard, TASK_18) ---
+    # --- Tab 3: Genomic View (Gene Impact Dashboard) ---
     nav_panel(
       title = "Genomic View",
       value = "genomic_view",
@@ -629,7 +626,7 @@ ui <- page_sidebar(
             DTOutput("gene_leaderboard", height = "350px")
           ),
           
-          # Panel A: Locus Plot (dynamic height like Directionality, TASK_24/25)
+          # Panel A: Locus Plot (dynamic height like Directionality)
           av_ui_plot_card(
             output_id = "locus_plot",
             plot_id = "locus",
@@ -664,7 +661,7 @@ ui <- page_sidebar(
       )
     ),
     
-    # --- Tab 7: Report Builder (Phase B - TASK_24) ---
+    # --- Tab 7: Report Builder ---
     nav_panel(
       title = "Report",
       value = "report",
@@ -688,11 +685,11 @@ server <- function(input, output, session) {
   filters <- reactiveVal(list())
   filter_counter <- reactiveVal(0)
   filter_trigger <- reactiveVal(0)  # increment to force filter re-application
-  prioritization_base <- reactiveVal(NULL)      # TASK_prio: Stage 1 cache
+  prioritization_base <- reactiveVal(NULL)      
 
-  tissue_enrichment_res <- reactiveVal(NULL)     # TASK_prio: isolated tissue enrichment
+  tissue_enrichment_res <- reactiveVal(NULL)     
 
-  # TASK_shiny_fixes A2: Cache enrichment for both score types → instant switch
+  # Cache enrichment for both score types → instant switch
   enrichment_cache <- reactiveValues(quantile = NULL, raw = NULL)
 
   .cache_score_type <- function(obj) {
@@ -778,7 +775,7 @@ server <- function(input, output, session) {
     shiny::reactive(input$volcano_fdr), millis = 300
   )
   
-  # --- TASK_10: Score Switcher Observer (A2: uses enrichment cache) ---
+  # --- Score Switcher Observer ---
   observeEvent(input$metric_type, {
     obj <- current_obj()
     req(obj)
@@ -786,7 +783,7 @@ server <- function(input, output, session) {
     score_type <- input$metric_type
     
     tryCatch({
-      # A2: Try to swap from pre-computed cache first (instant)
+      # Try to swap from pre-computed cache first (instant)
       cached <- enrichment_cache[[score_type]]
       if (!is.null(cached)) {
         current_obj(cached)
@@ -837,7 +834,7 @@ server <- function(input, output, session) {
       obj <- av_calc_enrichment(obj)
       original_obj(obj)
       current_obj(obj)
-      # A2: Pre-compute enrichment for both score types
+      # Pre-compute enrichment for both score types
       .populate_enrichment_cache(obj)
       showNotification("Data imported successfully!", type = "message")
     }, error = function(e) {
@@ -1188,7 +1185,7 @@ server <- function(input, output, session) {
 
   av_server_plot_download("dashboard_interval", p_dashboard_interval, input, output, session)
 
-  # --- TASK_10: Saturation QC Plot ---
+  # --- Saturation QC Plot ---
   p_dashboard_saturation <- function() {
     obj <- current_obj()
     req(obj, nrow(obj$data) > 0,
@@ -1367,7 +1364,7 @@ server <- function(input, output, session) {
                           input, output, session)
 
   # =========================================================================
-  # Tab 2: BIOLOGICAL LANDSCAPE (TASK_14)
+  # Tab 2: BIOLOGICAL LANDSCAPE 
   # =========================================================================
   
   # Output flag: does annotation data exist?
@@ -1461,7 +1458,7 @@ server <- function(input, output, session) {
   av_server_plot_download("landscape_custom", p_landscape_custom, input, output, session)
 
   # =========================================================================
-  # Tab 2b: CAUSAL PRIORITIZATION (TASK_shiny_tab_prioritization)
+  # Tab 2b: CAUSAL PRIORITIZATION 
   # =========================================================================
   
   # --- Guard Flag ---
@@ -1933,7 +1930,7 @@ server <- function(input, output, session) {
 
   av_server_plot_download("volcano_plot", p_volcano, input, output, session)
 
-  # --- Enrichment Bar Chart (TASK_17) ---
+  # --- Enrichment Bar Chart ---
   p_enrichment_bar <- function() {
     obj <- volcano_enrichment_obj()
     req(obj, !is.null(obj$stats$comparisons[["enrichment"]]))
@@ -1959,7 +1956,7 @@ server <- function(input, output, session) {
   av_server_plot_download("enrichment_bar_plot", p_enrichment_bar, input, output, session)
 
   # =========================================================================
-  # Tab 3: SINGLE-GROUP ENRICHMENT - Boxplot (TASK_11)
+  # Tab 3: SINGLE-GROUP ENRICHMENT - Boxplot 
   # =========================================================================
 
   # Update group_by dropdown for boxplot
@@ -2380,7 +2377,7 @@ server <- function(input, output, session) {
   })
 
   # =========================================================================
-  # Tab 3: GENOMIC VIEW - Gene Impact Dashboard (TASK_18)
+  # Tab 3: GENOMIC VIEW - Gene Impact Dashboard 
   # =========================================================================
   
   # --- Gene Impact Summary (cached reactive) ---
@@ -2479,7 +2476,7 @@ server <- function(input, output, session) {
 
   av_server_plot_download("locus_plot", p_locus, input, output, session)
 
-  # --- Gene vs Background Density Plot (TASK_18) ---
+  # --- Gene vs Background Density Plot  ---
   p_gene_vs_bg <- function() {
     obj <- current_obj()
     gene <- input$gene_select
@@ -2533,7 +2530,7 @@ server <- function(input, output, session) {
   })
   
   # =========================================================================
-  # Tab 7: REPORT BUILDER (Phase B - TASK_24)
+  # Tab 7: REPORT BUILDER
   # =========================================================================
 
   rb <- av_server_report_builder(input, output, session, current_obj)
