@@ -1102,6 +1102,46 @@ av_report_load_template <- function(file) {
 }
 
 
+#' Render an interactive table for a report block
+#'
+#' The table blocks call this instead of writing `DT::datatable()` into the
+#' generated Rmd. Two reasons: a call inside a generated string is invisible to
+#' `R CMD check`, which then reports DT as a declared but unused import; and the
+#' table defaults lived in five emitters that had already drifted apart.
+#'
+#' @param x A data frame.
+#' @param caption Table caption, or `NULL` for none.
+#' @param filter Column filter placement passed to DT, `"none"` to omit it.
+#' @param page_length Rows per page.
+#' @param order_by Column to open the table on, sorted descending. Ignored when
+#'   the column is absent, so a caller may name one that only some inputs carry.
+#' @return A `datatables` htmlwidget.
+#' @noRd
+.av_report_table <- function(x, caption = NULL, filter = "none",
+                             page_length = 15, order_by = NULL) {
+  opts <- list(pageLength = page_length, scrollX = TRUE)
+
+  if (!is.null(order_by)) {
+    idx <- which(names(x) == order_by)
+    # DT counts columns from zero but prepends the rownames column, so a data
+    # column's zero-based DT index equals its one-based position in x. Passing
+    # idx - 1 sorted the table on the column to the left of the requested one.
+    if (length(idx) == 1L) opts$order <- list(list(idx, "desc"))
+  }
+
+  # List columns (multi-gene, multi-TF evidence) have no DT representation.
+  x[] <- lapply(x, function(col) {
+    if (is.list(col)) {
+      vapply(col, function(v) paste(v, collapse = ", "), character(1))
+    } else {
+      col
+    }
+  })
+
+  DT::datatable(x, filter = filter, caption = caption, options = opts)
+}
+
+
 #' Build a standard function call code string
 #' @noRd
 .build_function_call_code <- function(fn_name, params, block_type) {
@@ -1128,12 +1168,9 @@ av_report_load_template <- function(file) {
            # biosample table then opens with six cardiac entries under a volcano
            # showing haematopoietic enrichment. Open on the effect size where one
            # exists; the reader can still sort by any column.
-           "  .ord <- which(names(result) == 'fisher_log2OR')\n",
-           "  .opts <- list(pageLength = 15, scrollX = TRUE)\n",
-           "  if (length(.ord) == 1L) .opts$order <- list(list(.ord - 1L, 'desc'))\n",
-           "  DT::datatable(result, options = .opts)\n",
+           "  AlphaVaR:::.av_report_table(result, order_by = 'fisher_log2OR')\n",
            "} else if (inherits(result, 'AlphaVarOverview')) {\n",
-           "  DT::datatable(result$summary, options = list(pageLength = 15, scrollX = TRUE))\n",
+           "  AlphaVaR:::.av_report_table(result$summary)\n",
            "} else {\n",
            "  warning(\"Table block '", fn_name,
            "' returned unexpected class: \", paste(class(result), collapse = '/'), \". Rendering raw.\")\n",
@@ -1154,12 +1191,11 @@ av_report_load_template <- function(file) {
 .build_enrichment_table_code <- function(key = "enrichment") {
   paste0(
     'entry <- params$obj$stats$comparisons[[', deparse(key), ']]\n',
-    'DT::datatable(\n',
+    'AlphaVaR:::.av_report_table(\n',
     '  entry$fisher_tidy,\n',
     '  filter = "top",\n',
     '  caption = paste0("Enrichment Statistics (Fisher\'s Exact Test, BH-adjusted) | ',
-    'Grouped by: ", entry$params$group_by),\n',
-    '  options = list(pageLength = 15, scrollX = TRUE)\n',
+    'Grouped by: ", entry$params$group_by)\n',
     ')\n'
   )
 }
@@ -1173,15 +1209,10 @@ av_report_load_template <- function(file) {
   paste0(
     'targets <- params$obj$stats$targets[["variant_id"]] |>\n',
     '  head(', max_rows, ')\n',
-    # list-columns (multi-gene / multi-TF evidence) have no DT representation.
-    'targets[] <- lapply(targets, function(col) {\n',
-    '  if (is.list(col)) vapply(col, function(x) paste(x, collapse = ", "), character(1)) else col\n',
-    '})\n',
-    'DT::datatable(\n',
+    'AlphaVaR:::.av_report_table(\n',
     '  targets,\n',
     '  filter = "top",\n',
-    '  caption = "Target gene per variant (two-tier V2G: gated direct evidence, else nearest gene)",\n',
-    '  options = list(pageLength = 15, scrollX = TRUE)\n',
+    '  caption = "Target gene per variant (two-tier V2G: gated direct evidence, else nearest gene)"\n',
     ')\n'
   )
 }
@@ -1218,10 +1249,10 @@ av_report_load_template <- function(file) {
     '  dplyr::select(dplyr::all_of(display_cols)) |>\n',
     '  dplyr::arrange(dplyr::desc(abs(.data[[score_col]]))) |>\n',
     '  head(', max_rows, ')\n',
-    'DT::datatable(\n',
+    'AlphaVaR:::.av_report_table(\n',
     '  variant_display,\n',
     '  filter = "top",\n',
-    '  options = list(pageLength = 25, scrollX = TRUE)\n',
+    '  page_length = 25\n',
     ')\n'
   )
 }

@@ -26,7 +26,6 @@ knitr::opts_chunk$set(
 library(AlphaVaR)
 library(dplyr)
 library(ggplot2)
-library(DT)
 
 # Validate inputs
 if (is.null(params$obj))  stop("No AlphaVarSet object provided.")

@@ -4,8 +4,6 @@
 #'
 #' @name imports
 #' @keywords internal
-#' @importFrom ragg agg_png
-#' @importFrom plotly ggplotly plotly_empty renderPlotly layout
 #' @importFrom utils head modifyList
 NULL
 

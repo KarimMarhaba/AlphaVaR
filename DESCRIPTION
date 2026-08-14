@@ -15,7 +15,6 @@ Roxygen: list(markdown = TRUE)
 RoxygenNote: 8.0.0
 Suggests:
     AnnotationDbi,
-    DT,
     furrr,
     future,
     knitr,
@@ -23,13 +22,13 @@ Suggests:
     mockery,
     org.Hs.eg.db,
     pagedown,
-    SummarizedExperiment,
     testthat (>= 3.0.0),
     TxDb.Hsapiens.UCSC.hg38.knownGene
 Config/testthat/edition: 3
-Imports: 
+Imports:
     BiocGenerics,
     bslib,
+    DT,
     ragg,
     dplyr,
     plotly,

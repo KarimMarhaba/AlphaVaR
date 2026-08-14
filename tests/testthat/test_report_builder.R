@@ -459,7 +459,7 @@ test_that(".render_block_rmd generates table chunk", {
   rmd <- AlphaVaR:::.render_block_rmd(block, 1, reg)
 
   expect_true(grepl("av_overview_summary", rmd))
-  expect_true(grepl("DT::datatable", rmd))
+  expect_true(grepl(".av_report_table", rmd, fixed = TRUE))
 })
 
 test_that(".render_block_rmd generates gene_name deep-dive", {

@@ -35,11 +35,28 @@ signal between groups" because low-spread items cannot drive a significant
 group difference regardless of group structure. \code{NULL} (default) tests
 all items.}
 
-\item{parallel}{Logical. If \code{TRUE} and the optional \code{furrr}
-package is installed, item-level Wilcoxon tests run via
-\code{furrr::future_map()}. The user is responsible for configuring a
-backend via \code{future::plan()} (e.g. \code{future::plan(multisession)}).
-Falls back to sequential \code{lapply()} when \code{furrr} is unavailable.}
+\item{parallel}{Logical. Request that the item-level tests run via
+\code{furrr::future_map()}. The request is honoured only when all four
+conditions hold: \code{furrr} is installed, a forking \code{future::plan()}
+is active, it has more than one worker, and at least 750 items pass the
+\code{min_n} guard and therefore actually run a test. Otherwise the call
+falls back to sequential \code{lapply()} and reports the reason once per
+session. The conditions are measurements, not caution. The mapped closure
+captures the whole per-item split of the data, so a serialising plan
+(\code{multisession}, \code{cluster}) resends the full dataset to every
+worker and lost at every size tested, aborting above roughly 700 items at
+the 500 MiB default of \code{future.globals.maxSize}. With no plan set,
+future evaluates sequentially and adds bookkeeping for no benefit. The one
+backend that pays is \code{future::plan(future::multicore)}, which shares
+the split list copy-on-write; it needs a Unix-alike and is unavailable on
+Windows and, by default, inside RStudio. The gate counts testable items
+rather than mapped items because items dropped at \code{min_n} cost almost
+nothing to map: splitting the example data by \code{track_name} maps 1881
+items of which none are testable, and forking those ran 18 times slower
+than \code{FALSE}. Even on eight workers the measured gain at the largest
+testable set this data reaches is 1.1x to 1.4x, so \code{FALSE} (default)
+is the right setting for typical AlphaGenome exports. Results are identical
+either way.}
 }
 \value{
 The updated \code{AlphaVarSet} object with results stored in
