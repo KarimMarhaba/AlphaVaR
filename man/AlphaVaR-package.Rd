@@ -6,7 +6,7 @@
 \alias{AlphaVaR-package}
 \title{AlphaVaR: Analysis and Visualization of AlphaGenome Variant Effect Scores}
 \description{
-Transforms raw CSV outputs from AlphaGenome into biological insights. Includes annotation, statistical enrichment calculation, quality control, and report generation.
+Transforms raw CSV outputs from AlphaGenome into biological insights. Includes annotation, statistical enrichment calculation, data overview, and report generation.
 }
 \seealso{
 Useful links:

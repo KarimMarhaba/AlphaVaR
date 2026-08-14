@@ -50,7 +50,7 @@ of active elements. The same question ("is the effect concentrated or
 dispersed?") applies to any unit/variable pair: tissue specificity per
 variant (\code{per = "variant_id", across = "biosample_name"}), tissue
 specificity per modality (\code{per = "output_type", across =
-"biosample_name"} — useful when cross-modality pooling dilutes the signal),
+"biosample_name"}, useful when cross-modality pooling dilutes the signal),
 modality specificity per variant, and so on.
 }
 \details{
@@ -62,7 +62,7 @@ operation handled by \code{\link{av_prioritize}}.
 
 For each \code{(per, across)} pair the per-element magnitude is the maximum
 absolute active score (non-negative by construction). Two statistics
-summarise the resulting per-unit profile across elements:
+summarize the resulting per-unit profile across elements:
 \describe{
 \item{Tau (\code{metric = "tau"})}{Yanai's specificity index in
 \code{[0, 1]}: 0 = uniform across elements (broad), 1 = concentrated in a
@@ -102,7 +102,7 @@ obj$stats$specificity[["biosample_name"]]
 obj <- av_calc_specificity(obj, across = "output_type", metric = "both")
 obj$stats$specificity[["output_type"]]
 
-# Tissue specificity per modality — exposes modality-specific tissue
+# Tissue specificity per modality: exposes modality-specific tissue
 # concentration that the per-variant pooled Tau may dilute
 obj <- av_calc_specificity(obj, across = "biosample_name",
                            per = "output_type")

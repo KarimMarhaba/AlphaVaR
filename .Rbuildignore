@@ -21,8 +21,8 @@
 ^data-raw$
 ^\.zenodo\.json$
 ^CITATION\.cff$
-^DECISIONS\.md$
-^ROADMAP\.md$
+(^|/)DECISIONS\.md$
+(^|/)ROADMAP\.md$
 ^docs$
 ^pkgdown-site$
 ^_pkgdown\.yml$

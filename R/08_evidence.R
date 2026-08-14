@@ -56,7 +56,7 @@
 #' \code{gene_name}, \code{transcription_factor}, and \code{histone_mark} are
 #' populated by disjoint modality groups in AlphaGenome output, so each
 #' category is collected independently. Returns NULL \code{target_gene} when
-#' no gene_name evidence survives — the caller then triggers Tier 2.
+#' no gene_name evidence survives; the caller then triggers Tier 2.
 #'
 #' @noRd
 .classify_evidence_targets <- function(gated, score_col, gene_types,
@@ -256,7 +256,7 @@ av_map_targets <- function(obj,
 #'
 #' Ranks variants without collapsing incommensurable signals into a single
 #' synthetic score. Each variant is placed on several independently defensible
-#' axes (strength, specificity, evidence breadth), then summarised two ways: a
+#' axes (strength, specificity, evidence breadth), then summarized two ways: a
 #' Pareto non-dominated flag (weight-free) and a mean percentile rank
 #' (transparent equal weighting). Priority is not an intrinsic property of the
 #' data; it depends on the chosen criteria, which are made explicit here rather

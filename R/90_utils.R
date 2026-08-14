@@ -1,4 +1,4 @@
-#' AlphaVariantR Utilities
+#' AlphaVaR Utilities
 #'
 #' Common utility functions and imports.
 #'
@@ -8,7 +8,7 @@
 NULL
 
 
-# Shared palette for evidence-tier visualisations (plots, Shiny badges, reports).
+# Shared palette for evidence-tier visualizations (plots, Shiny badges, reports).
 # Kept here so a palette change is a single-file edit.
 .av_tier_colors <- c(
   "Tier 1 (Direct)" = "#18BC9C",

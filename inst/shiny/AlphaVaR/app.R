@@ -336,7 +336,7 @@ ui <- page_sidebar(
           helpText(
             "Runs: Regulatory Impact \u2192 Specificity \u2192",
             "Target Mapping \u2192 Multi-Criteria Prioritization.",
-            "Heavy computation \u2014 click once."
+            "Heavy computation; click once."
           )
         ),
         
@@ -2303,7 +2303,7 @@ server <- function(input, output, session) {
             class = "bg-success text-white",
             tags$span(icon("circle-check"),
                       paste0("Shared Elements (all ", length(res$groups),
-                             " groups) — ", length(res$shared), " items"))
+                             " groups): ", length(res$shared), " items"))
           ),
           bslib::card_body(
             if (length(res$shared) == 0) {

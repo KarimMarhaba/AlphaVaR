@@ -69,8 +69,8 @@ evidence such as GWAS-tissue colocalization or eQTL fine-mapping.
 ### The one engine
 
 The tests and metrics are parameterized by two variables rather than
-specialized per question: `per`, the variable that defines the unit summarised,
-and `across`, the variable being analysed. The same tests run unchanged on any
+specialized per question: `per`, the variable that defines the unit summarized,
+and `across`, the variable being analyzed. The same tests run unchanged on any
 column, so the choice of column sets the question. Modality, tissue,
 transcription factor and gene are all answered by the same machinery.
 
@@ -130,7 +130,7 @@ obj
 A single `AlphaVarSet` can hold more than one variant, including the distinct
 alternate alleles at one position, each keyed by its `variant_id`. AlphaGenome
 scores one alternate allele per run, so the T>C and T>G alleles of rs1427407 are
-imported into one object and analysed together as an allelic series.
+imported into one object and analyzed together as an allelic series.
 
 ```{r overview}
 av_overview_summary(obj)

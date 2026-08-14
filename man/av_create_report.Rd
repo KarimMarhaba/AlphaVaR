@@ -6,7 +6,7 @@
 \usage{
 av_create_report(
   obj,
-  output_file = "AlphaVariant_Report.html",
+  output_file = "AlphaVaR_Report.html",
   open = TRUE,
   custom_template = NULL,
   top_n_genes = NULL
@@ -34,7 +34,7 @@ ignored for spec/YAML templates.}
 The path to the created file (invisibly).
 }
 \description{
-Generates a comprehensive HTML report from an \code{AlphaVarSet} object.
+Generates an HTML report from an \code{AlphaVarSet} object.
 }
 \details{
 The \code{custom_template} parameter supports four modes:

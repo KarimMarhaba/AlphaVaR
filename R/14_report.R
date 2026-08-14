@@ -1,6 +1,6 @@
 #' Create Analysis Report
 #'
-#' Generates a comprehensive HTML report from an \code{AlphaVarSet} object.
+#' Generates an HTML report from an \code{AlphaVarSet} object.
 #'
 #' The \code{custom_template} parameter supports four modes:
 #' \describe{
@@ -56,7 +56,7 @@
 #' )
 #' file.exists(report_path)
 #' @export
-av_create_report <- function(obj, output_file = "AlphaVariant_Report.html",
+av_create_report <- function(obj, output_file = "AlphaVaR_Report.html",
                               open = TRUE, custom_template = NULL, top_n_genes = NULL) {
   validate_AlphaVarSet(obj)
 

@@ -56,7 +56,7 @@ only the \code{scan_top_n} groups with the largest \code{max(abs(log2OR))}.}
 A \code{ggplot2} object.
 }
 \description{
-Unified entry point for Fisher's-Exact-Test enrichment visualisations.
+Unified entry point for Fisher's-Exact-Test enrichment visualizations.
 \code{style = "bar"} ranks groups by significance, \code{"volcano"} plots
 effect size (Log2 OR) against significance, and \code{"threshold_scan"}
 sweeps the hit/non-hit quantile cutoff and plots the log2(OR) trajectory per

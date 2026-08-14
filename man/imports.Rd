@@ -2,7 +2,7 @@
 % Please edit documentation in R/90_utils.R
 \name{imports}
 \alias{imports}
-\title{AlphaVariantR Utilities}
+\title{AlphaVaR Utilities}
 \description{
 Common utility functions and imports.
 }

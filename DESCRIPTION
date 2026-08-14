@@ -1,11 +1,11 @@
 Package: AlphaVaR
 Title: Analysis and Visualization of AlphaGenome Variant Effect Scores
-Version: 0.0.0.9000
+Version: 1.0.0
 Authors@R: 
     person("Karim", "Marhaba", , "ka.marhaba@gmx.de", role = c("aut", "cre"),
            comment = c(ORCID = "0009-0006-3451-6752"))
-Description: Transforms raw CSV outputs from AlphaGenome into biological insights. 
-    Includes annotation, statistical enrichment calculation, quality control, 
+Description: Transforms raw CSV outputs from AlphaGenome into biological insights.
+    Includes annotation, statistical enrichment calculation, data overview,
     and report generation.
 License: MIT + file LICENSE
 Depends:
