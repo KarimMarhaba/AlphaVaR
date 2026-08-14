@@ -1,5 +1,6 @@
-# Supplementary Note S1: per-modality tissue specificity (tau) for rs1427407,
-# on both score domains. per = output_type, across = biosample_name (the panel-C scan).
+# Per-modality tissue specificity (tau) for rs1427407, on both score domains,
+# printed in Supplementary Section S4. per = output_type, across = biosample_name
+# (the panel-D scan).
 suppressMessages(devtools::load_all(".", quiet = TRUE))
 suppressMessages(library(dplyr))
 source("paper/scripts/_data.R")
@@ -23,7 +24,7 @@ tau_table <- function(domain) {
 
 s2 <- rbind(tau_table("quantile_score"), tau_table("raw_score"))
 s2 <- s2[order(s2$output_type, s2$score_domain), ]
-write.csv(s2, "paper/supplementary/S1_per_modality_tau.csv", row.names = FALSE)
-cat("Wrote S1 with", nrow(s2), "rows.\n")
+write.csv(s2, "paper/supplementary/per_modality_tau.csv", row.names = FALSE)
+cat("Wrote per_modality_tau.csv with", nrow(s2), "rows.\n")
 cat("DNASE rows (sanity vs manuscript 0.30 quantile / 0.84 raw):\n")
 print(s2[s2$output_type == "DNASE", ])

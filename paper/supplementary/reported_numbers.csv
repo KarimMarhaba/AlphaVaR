@@ -1,0 +1,24 @@
+"claim","reported","recomputed","agrees"
+"scored track predictions","71,420","71,420",TRUE
+"biosamples","up to 714","714",TRUE
+"ATAC odds ratio","18","18",TRUE
+"ATAC log2OR","4.2","4.2",TRUE
+"CAGE log2OR","3.2","3.2",TRUE
+"CHIP_HISTONE log2OR","2.0","2",TRUE
+"SPLICE_JUNCTIONS odds ratio","0.009","0.0089",TRUE
+"modalities with a gain in the signed raw score","all eleven","11 of 11",TRUE
+"ATAC tracks sharing the dominant direction","96%","96%",TRUE
+"tau ATAC, quantile","0.06","0.06",TRUE
+"tau DNase, quantile","0.30","0.3",TRUE
+"tau DNase, raw","0.84","0.84",TRUE
+"top DNase biosample, raw","common myeloid progenitor, CD34-positive","common myeloid progenitor, CD34-positive",TRUE
+"profiled transcription factors","751","751",TRUE
+"leading transcription factors","TAL1, CBFA2T3, GATA1, CBFA2T2","TAL1, CBFA2T3, GATA1, CBFA2T2",TRUE
+"tracks per GATA1 and TAL1","four each","4, 4",TRUE
+"annotated genes in the 1 Mb interval","23","23",TRUE
+"protein-coding genes","BCL11A, PAPOLG, REL","BCL11A, PAPOLG, REL",TRUE
+"T>C target gene, all three aggregations","BCL11A","BCL11A, BCL11A, BCL11A",TRUE
+"T>G target gene, max aggregation only","BCL11A under max","mean=ENSG00000233953, median=MIR4432HG, max=BCL11A",TRUE
+"hematopoietic tissues whose top gene is BCL11A","14 of 34","14 of 34",TRUE
+"rank of BCL11A with the tissues pooled","sixth","6 of 23",TRUE
+"genes ranked above BCL11A when pooled","neighbouring pseudogenes","ENSG00000267520, PAPOLG, REL, NONOP2, RPS12P3",TRUE

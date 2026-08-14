@@ -48,7 +48,7 @@ without collapsing the criteria into one opaque score. Since the output schema i
 same for every variant, these tests apply throughout it. Results feed a plot library,
 reproducible reports and a code-free Shiny application. Applied to rs1427407, AlphaVaR
 recovers the established biology of the *BCL11A* erythroid enhancer from AlphaGenome's
-scores alone — a positive control, not a new biological claim.
+scores alone. This is a positive control, not a new biological claim.
 
 **Comparison with existing methods.** The guidelines ask that a new method be compared
 against the state of the art on real data. We report no such benchmark, and the
@@ -63,7 +63,7 @@ control whose mechanism is experimentally established.
 available without request at `https://github.com/KarimMarhaba/AlphaVaR`, documented at
 `https://karimmarhaba.github.io/AlphaVaR/`, and archived at Zenodo together with the
 score table analysed here. We undertake to keep it available for at least two years
-following publication, and Supplementary Note S2 documents how every figure and
+following publication, and Supplementary Section S5 documents how every figure and
 reported number is reproduced.
 
 **Prior and related work.** The manuscript is not published, is not under consideration

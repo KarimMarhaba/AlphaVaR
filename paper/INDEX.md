@@ -1,18 +1,18 @@
-# paper — the manuscript and everything it is built from
+# paper: the manuscript and everything it is built from
 
 The submission to *Bioinformatics* (Application Note) and the material that
-reproduces it. Paths in Supplementary Note S2 are relative to this directory, so a
+reproduces it. Paths in Supplementary Section S5 are relative to this directory, so a
 file named there cannot be moved without editing `supplementary.Rmd` alongside it.
 
 | Path | Contents |
 |---|---|
 | `application_note.Rmd` | The manuscript. Renders to `application_note.pdf`, which is git-ignored and rebuilt on demand. |
-| `supplementary.Rmd` | Supplementary Notes S1–S4, including the reproduction manifest (Table S2) that maps every manuscript item to the script that builds it. |
+| `supplementary.Rmd` | Supplementary Sections S1–S5, including the runtime measurements (Tables S1–S2) and the reproduction manifest (Table S4) that maps every manuscript item to the script that builds it. |
 | `cover_letter.md` | Cover letter to the editor. |
 | `references.bib`, `bioinformatics.csl` | Bibliography and the journal's citation style. |
 | `figures/` | Every figure of the manuscript, as PDF for LaTeX and PNG for the web, plus the two TikZ sources that draw panel A and stitch Figure 1 together. |
-| `scripts/` | The scripts that build the figures and Table S1, `make_tiffs.sh`, which rasterizes the submission figures into `submission/`, `make_oup_tex.R`, which re-expresses the manuscript in the journal's own LaTeX class, `make_docx.R`, which renders all three submitted documents as Word files, and `_data.R`, which resolves the 20 MB score table (local copy, else cache, else the Zenodo record). Run from the repository root: `Rscript paper/scripts/make_figure2.R`. |
-| `supplementary/` | Data files printed in the supplement (`S1_per_modality_tau.csv`, written by `scripts/make_s1.R`). |
+| `scripts/` | The scripts that build the figures, the runtime tables (`make_s_runtime.R`) and the specificity table (`make_tau_table.R`); `figure1_calls.R`, which holds the analysis of Figure 1 panels B to G and is both sourced by `make_figure2.R` and printed verbatim in Supplementary Section S5; `make_tiffs.sh`, which rasterizes the submission figures into `submission/`, `make_oup_tex.R`, which re-expresses the manuscript in the journal's own LaTeX class, `make_docx.R`, which renders all three submitted documents as Word files, and `_data.R`, which resolves the 20 MB score table (local copy, else cache, else the Zenodo record). Run from the repository root: `Rscript paper/scripts/make_figure2.R`. |
+| `supplementary/` | Data files printed in the supplement: `per_modality_tau.csv` (`scripts/make_tau_table.R`) and `runtime_steps.csv`, `runtime_scaling.csv`, `runtime_environment.csv` (`scripts/make_s_runtime.R`). |
 | `poster/` | The ESHG poster: TeX source, its plots, and a README describing how to rebuild it. Self-contained. |
 | `zenodo/` | Archiving the software and the test data at a DOI. Start at `zenodo/INDEX.md`. |
 

@@ -40,7 +40,7 @@ The figure is built around the central `AlphaVarSet` object:
   the object and reset cached statistics, so the engine can be re-run on
   the new scope.
 - **Statistical engine.** Every calculation function answers one general
-  question over a chosen variable — *where does the effect stand out?*
+  question over a chosen variable: *where does the effect stand out?*
   (`av_calc_enrichment()`, `av_compare_*()`), *how specific is it?*
   (`av_calc_specificity()`), *which variant should we prioritize?*
   (`av_prioritize()`). Each card is marked by what it returns: a test
@@ -49,7 +49,7 @@ The figure is built around the central `AlphaVarSet` object:
   render from the object’s current state.
 
 **One engine, any variable:** the same tests and metrics answer every
-question — you pick the `per` and `across` variables from the 23
+question, and you pick the `per` and `across` variables from the 23
 metadata columns. The `AlphaVarSet` object is the single source of
 truth: analysis functions read it, write their results back into it, and
 the outputs render from it.
@@ -68,10 +68,9 @@ devtools::install_github("KarimMarhaba/AlphaVaR", dependencies = TRUE)
 
 ## Quick Start
 
-The package ships with a real AlphaGenome output — a stratified subset
-of the scores for rs1427407, preserving all 11 modalities and the full
-25-column schema — so this runs as written, without downloading
-anything:
+The package ships with a real AlphaGenome output, a stratified subset of
+the scores for rs1427407 preserving all 11 modalities and the full
+25-column schema, so this runs as written, without downloading anything:
 
 ``` r
 library(AlphaVaR)
@@ -105,6 +104,6 @@ av_explore(scores)
 - The worked example in R: `vignette("AlphaVaR")`
 - Per-function help: `?av_import_csv`, `?av_calc_specificity`,
   `?av_prioritize`, …
-- Reproducing the figures of the application note: Supplementary Note S2
-  of the paper, built from
+- Reproducing the figures of the application note: Supplementary Section
+  S5 of the paper, built from
   [`paper/supplementary.Rmd`](paper/supplementary.Rmd)

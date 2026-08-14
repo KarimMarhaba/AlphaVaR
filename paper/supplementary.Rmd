@@ -13,6 +13,8 @@ output:
     number_sections: false
     keep_tex: false
     fig_caption: true
+bibliography: references.bib
+csl: bioinformatics.csl
 geometry: margin=1in
 fontsize: 11pt
 header-includes:
@@ -26,6 +28,10 @@ header-includes:
   - \usepackage[export]{adjustbox}
   - \usepackage[font=small]{caption}
   - \usepackage{float}
+  # The printed analysis calls of Section S5 run wider than the text block at
+  # body size; fvextra wraps them instead of letting them run into the margin.
+  - \usepackage{fvextra}
+  - \DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,breakanywhere,commandchars=\\\{\}}
   - \renewcommand{\arraystretch}{1.15}
   # Supplementary tables, figures and equations are numbered S1, S2, ... so the
   # manuscript can refer to them without colliding with its own numbering.
@@ -42,191 +48,19 @@ knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE)
 options(knitr.kable.NA = "--")
 ```
 
-This file is the complete supplementary material for the manuscript. It contains four
-notes: Note S1 reports per-modality tissue specificity for the variant analysed in the
-case study; Note S2 gives everything needed to reproduce the figures and the reported
-numbers; Note S3 shows what an AlphaGenome output looks like before AlphaVaR; and
-Note S4 states the Pareto front used by the prioritization. There is no separate
-supplementary data file; the table underlying Note S1 is printed here in full.
+# Contents
 
-# Supplementary Note S1: per-modality tissue specificity for rs1427407
+- **S1** The AlphaGenome output that AlphaVaR reads (Figure S1)
+- **S2** The Pareto front used by the prioritization (Equations S1, S2)
+- **S3** Runtime and memory (Tables S1, S2)
+- **S4** Per-modality tissue specificity for rs1427407 (Table S3)
+- **S5** Reproducing the figures and results (Tables S4, S5)
+- References
 
-Table S1 reports the specificity index $\tau$ computed per modality across
-biosamples, on both score domains, for the lead variant rs1427407. The index follows
-Yanai I, Benjamin H, Shmoish M et al. Genome-wide midrange transcription profiles
-reveal expression level relationships in human tissue specification. *Bioinformatics*
-2005;21:650--9.
-It is the per-modality scan behind panel D of Figure 1. In the table, $n_{\mathrm{active}}$
-counts the biosamples whose score passes the rarity threshold, $n_{\mathrm{biosamples}}$
-is the number of distinct biosamples over which $\tau$ is computed, and the top
-biosample is the one carrying the largest share of the signal. Ten of the eleven
-AlphaGenome modalities appear: `SPLICE_SITES` is scored without a biosample
-annotation, so a specificity across biosamples is not defined for it.
+The table underlying Section S4 is printed here in full, so there is no separate
+supplementary data file.
 
-$\tau$ is bounded on $[0, 1]$: $\tau \to 0$ is a uniform effect across biosamples,
-$\tau \to 1$ an effect concentrated on a single one. It is a descriptive metric, not
-a test, and carries no p-value.
-
-The two score domains answer different questions and are not interchangeable. The
-quantile domain measures statistical rarity against a genome-wide background, so it
-is the domain in which tissue specificity is interpretable; the raw domain measures
-the physical magnitude of the predicted change, in which the largest values follow
-track abundance rather than biology.
-
-Panel D of Figure 1 restricts the comparison to the four modalities in which extreme
-scores are significantly over-represented for this variant (`ATAC`, `CAGE`,
-`CHIP_HISTONE`, `DNASE`; Fisher's exact test at the top-5\% rarity default,
-$\log_2\mathrm{OR} > 0$ and $p_{\mathrm{adj}} < 0.05$). Within that set DNase is the
-most tissue-specific in the quantile domain ($\tau = 0.30$), which is the observation
-the case study builds on. Read over all
-ten modalities in Table S1 the ranking is a different one: `SPLICE_SITE_USAGE`
-($\tau = 0.40$) and `CONTACT_MAPS` ($\tau = 0.31$) sit above DNase. Neither carries
-a significant enrichment of extreme scores for this variant (`SPLICE_SITE_USAGE`
-$\log_2\mathrm{OR} = -0.51$, $p_{\mathrm{adj}} = 0.58$; `CONTACT_MAPS`
-$\log_2\mathrm{OR} = -0.63$, $p_{\mathrm{adj}} = 1.0$), so a high $\tau$ there
-concentrates a signal that is not distinguishable from the background in the first
-place. That is the reason the case study conditions on the signal-defining modality
-before reading $\tau$, rather than taking the maximum over all channels.
-
-```{r s1-table}
-s1 <- read.csv("supplementary/S1_per_modality_tau.csv", stringsAsFactors = FALSE)
-s1$score_domain <- sub("_score$", "", s1$score_domain)
-# escape = FALSE is needed for the tau symbol in the header, so the modality names
-# carry their own underscore escaping.
-s1$output_type <- gsub("_", "\\\\_", s1$output_type)
-names(s1) <- c("Modality", "Domain", "$\\tau$", "Top biosample",
-               "$n_{\\mathrm{active}}$", "$n_{\\mathrm{biosamples}}$")
-knitr::kable(
-  s1, format = "latex", booktabs = TRUE, escape = FALSE, linesep = "",
-  align = c("l", "l", "r", "p{5.1cm}", "r", "r"),
-  caption = "Per-modality tissue specificity for rs1427407 on both score domains."
-)
-```
-
-\clearpage
-
-# Supplementary Note S2: reproducing the figures and results
-
-Every figure and every number in the manuscript is produced by a script in the
-`paper/` directory of the software repository. Table S2 maps each manuscript item to
-its script, the AlphaVaR functions that carry the analysis, and the file it writes.
-Figure 1 is assembled from two inputs: the workflow schematic in panel A and the
-case-study block in panels B--G are built separately and stitched into one file by
-`figures/figure1_workflow_case.tex`.
-
-```{r s2-table}
-# Paths get \path{}: no underscore escaping needed, and LaTeX may break them at the
-# slashes, which is the only way they fit the column. Function names get \mbox so
-# they never break mid-identifier; the line breaks at the separating commas instead.
-pth <- function(x) paste0("\\path{", x, "}")
-fns <- function(...) {
-  paste0("\\mbox{\\texttt{", gsub("_", "\\\\_", c(...)), "}}", collapse = ", ")
-}
-
-s2 <- data.frame(
-  Item = c("Figure 1 (whole)", "Figure 1, panel A", "Figure 1, panels B--G",
-           "Supplementary Figure S1", "Table S1"),
-  Script = pth(c("figures/figure1_workflow_case.tex",
-                 "figures/figure1_overview.tex",
-                 "scripts/make_figure2.R",
-                 "scripts/make_figure1_intro.R",
-                 "scripts/make_s1.R")),
-  Calls = c(
-    "none (stitches the two panels below)",
-    "none (hand-drawn TikZ)",
-    fns("av_import_csv", "av_calc_enrichment", "av_subset", "av_calc_specificity",
-        "av_summarize", "av_plot_enrichment", "av_plot_distribution",
-        "av_plot_specificity"),
-    fns("av_theme_alpha"),
-    fns("av_import_csv", "av_set_active_score", "av_calc_specificity")
-  ),
-  Output = pth(c("figures/figure1_workflow_case.pdf",
-                 "figures/figure1_overview.pdf",
-                 "figures/figure2_bcl11a_case_study.pdf",
-                 "figures/figure1_intro.pdf",
-                 "supplementary/S1_per_modality_tau.csv")),
-  stringsAsFactors = FALSE
-)
-knitr::kable(
-  s2, format = "latex", booktabs = TRUE, escape = FALSE, linesep = "\\addlinespace",
-  align = c("l",
-            ">{\\raggedright\\arraybackslash}p{3.0cm}",
-            ">{\\raggedright\\arraybackslash}p{5.6cm}",
-            ">{\\raggedright\\arraybackslash}p{3.9cm}"),
-  caption = "Manuscript item, the script that builds it, the AlphaVaR functions it calls, and the file it writes. Script and output paths are relative to \\texttt{paper/} in the repository."
-)
-```
-
-## Running the scripts
-
-The R scripts are run from the repository root, which is where `paper/scripts/_data.R`
-resolves the input table from:
-
-```
-Rscript paper/scripts/make_figure1_intro.R
-Rscript paper/scripts/make_figure2.R
-Rscript paper/scripts/make_s1.R
-```
-
-Panel A of Figure 1 is a hand-drawn schematic, and the two halves of Figure 1 are
-stitched together, so both steps are compiled with LaTeX instead:
-
-```
-pdflatex -output-directory paper/figures paper/figures/figure1_overview.tex
-pdflatex -output-directory paper/figures paper/figures/figure1_workflow_case.tex
-```
-
-## Input data
-
-The scripts read one file: the AlphaGenome variant-effect scores for rs1427407
-(GRCh38, 1 Mb context, alleles T>C and T>G; 71,420 scored tracks across 11
-modalities). At 20 MB it is deliberately kept out of the git repository and out of
-the package tarball, and is archived at Zenodo instead
-(doi:10.5281/zenodo.21920988).
-
-`paper/scripts/_data.R` resolves it in a fixed order — local working copy, then user cache,
-then download from the archived record — and verifies the download against a
-recorded SHA-256 checksum, so a truncated transfer or a silently replaced record
-fails loudly rather than producing different figures. The scripts call
-`bcl11a_scores()` from that file rather than hardcoding a path, so the figures
-reproduce from the archived deposit alone.
-
-The same table ships with the package, gzipped to 1.9 MB, as
-`inst/extdata/bcl11a_rs1427407_scores.csv.gz`, so the vignette reproduces the
-reported values without network access. A seeded stratified subset of it,
-preserving all 11 modalities and the full 25-column schema, ships alongside and
-backs the package examples and the test suite, where a small file keeps runtimes
-short; because it caps each modality at a fixed number of rows, it is unsuitable
-for the enrichment tests, whose results depend on the relative sizes of the
-modalities.
-
-## Software environment
-
-```{r sessioninfo, echo = FALSE}
-si <- sessionInfo()
-av <- tryCatch(as.character(utils::packageVersion("AlphaVaR")), error = function(e) NA)
-deps <- c("dplyr", "tidyr", "ggplot2", "patchwork", "GenomicRanges")
-dv <- vapply(deps, function(p) {
-  tryCatch(as.character(utils::packageVersion(p)), error = function(e) NA_character_)
-}, character(1))
-env <- data.frame(
-  Component = c("R", "AlphaVaR", names(dv)),
-  Version   = c(paste(si$R.version$major, si$R.version$minor, sep = "."),
-                ifelse(is.na(av), "not installed", av), unname(dv)),
-  stringsAsFactors = FALSE
-)
-knitr::kable(env, format = "latex", booktabs = TRUE, linesep = "",
-             caption = "Versions used to render this supplement.")
-```
-
-The package requires R $\geq$ 4.2. Its full dependency set, with the versions the
-release was checked against, is recorded in `DESCRIPTION`; the continuous-integration
-workflow in `.github/workflows/` runs `R CMD check`, including the test suite, on a
-clean machine for every change.
-
-\clearpage
-
-# Supplementary Note S3: an AlphaGenome output before AlphaVaR
+# S1 The AlphaGenome output that AlphaVaR reads
 
 Figure S1 shows the raw material the package works on: an excerpt of the variant
 scoring CSV for rs1427407, and the number of tracks each modality contributes to it.
@@ -236,13 +70,13 @@ ranking of its own, and the track budget differs by four orders of magnitude bet
 modalities, so a signal in a small channel is easily outweighed by the volume of a
 large one.
 
-```{r s3-fig, fig.cap = "The raw AlphaGenome output for a single variant, before AlphaVaR. \\textbf{(A)} Ten rows of the variant scoring CSV for rs1427407, one per modality, showing 10 of its 25 columns. The two score columns are pinned to the right; the remaining 15 metadata columns are collapsed into the ellipsis column. \\textbf{(B)} Track counts per modality range from 4 (splice sites) to 37,224 (RNA-seq), so a signal in a small channel is easily outweighed by the volume of the large ones.", out.width = "1.14\\linewidth", out.extra = "center", fig.pos = "H", eval = file.exists("figures/figure1_intro.pdf")}
+```{r s1-fig, fig.cap = "The raw AlphaGenome output for a single variant, before AlphaVaR. \\textbf{(A)} Ten rows of the variant scoring CSV for rs1427407, one per modality, showing 10 of its 25 columns. The two score columns are pinned to the right; the remaining 15 metadata columns are collapsed into the ellipsis column. \\textbf{(B)} Track counts per modality range from 4 (splice sites) to 37,224 (RNA-seq), so a signal in a small channel is easily outweighed by the volume of the large ones.", out.width = "1.14\\linewidth", out.extra = "center", fig.pos = "H", eval = file.exists("figures/figure1_intro.pdf")}
 knitr::include_graphics("figures/figure1_intro.pdf")
 ```
 
 \clearpage
 
-# Supplementary Note S4: the Pareto front used by the prioritization
+# S2 The Pareto front used by the prioritization
 
 `av_prioritize()` reports two quantities per variant: the mean percentile rank of
 Equation (1) of the manuscript, and whether the variant lies on the Pareto front.
@@ -268,3 +102,306 @@ can outrank a variant that leads on one; the front keeps every variant that no o
 variant beats outright, so a specialist candidate stays visible. Neither quantity
 uses a learned or hand-set weighting, and neither carries a significance
 interpretation.
+
+# S3 Runtime and memory
+
+```{r s3-load}
+steps <- read.csv("supplementary/runtime_steps.csv", stringsAsFactors = FALSE)
+scaling <- read.csv("supplementary/runtime_scaling.csv", stringsAsFactors = FALSE)
+env_bench <- read.csv("supplementary/runtime_environment.csv", stringsAsFactors = FALSE)
+bench <- setNames(env_bench$value, env_bench$key)
+fmt_secs <- function(x) sprintf("%.2f", x)
+tex <- function(x) paste0("\\texttt{", gsub("_", "\\\\_", x), "}")
+big <- scaling[nrow(scaling), ]
+```
+
+Table S1 gives the wall-clock time and the additional memory of each analysis step
+on the full rs1427407 table, and Table S2 how both grow with cohort size. All
+figures are medians of `r bench["reps"]` runs on `r bench["cpu"]`
+(`r bench["cores"]` cores, `r bench["ram_gb"]` GB RAM), R `r bench["r_version"]`,
+single-threaded.
+
+No step of a single-variant analysis takes longer than
+`r fmt_secs(max(steps$seconds))` s. Reading the 20 MB CSV costs
+`r fmt_secs(steps$seconds[steps$step == "av_import_csv"])` s, and the statistical
+steps that follow cost between
+`r fmt_secs(min(steps$seconds[steps$step != "av_import_csv"]))` and
+`r fmt_secs(max(steps$seconds[steps$step != "av_import_csv"]))` s each. Because the
+import is paid once and not per question asked of the object, an analysis session
+stays interactive, which is the condition the Shiny application depends on.
+
+Table S2 scales the same pipeline to cohorts. Memory grows in proportion to the
+number of scored tracks, wall-clock more slowly: fifty times the data costs
+`r round(big$seconds / scaling$seconds[1], 0)` times the time and
+`r round(big$extra_mb / scaling$extra_mb[1], 0)` times the memory, because the fixed
+cost of grouping is amortized over more rows. The largest cohort tested,
+`r big$detail`, passes through enrichment, specificity and summarization in
+`r fmt_secs(big$seconds)` s using `r round(big$extra_mb / 1024, 1)` GB above the
+imported table. A locus of a few
+hundred variants is therefore a laptop-scale analysis; the runtime of a study is
+set by the AlphaGenome query that produces the scores, not by their
+interpretation.
+
+```{r s3-steps}
+tab <- data.frame(
+  Step    = tex(steps$step),
+  What    = steps$detail,
+  Seconds = fmt_secs(steps$seconds),
+  MB      = steps$extra_mb,
+  stringsAsFactors = FALSE
+)
+names(tab) <- c("Step", "What it computes", "Seconds", "Memory (MB)")
+knitr::kable(
+  tab, format = "latex", booktabs = TRUE, escape = FALSE, linesep = "",
+  align = c("l", ">{\\raggedright\\arraybackslash}p{6.0cm}", "r", "r"),
+  caption = "Wall-clock time and additional memory per analysis step on the full rs1427407 table (71,420 scored tracks). Memory is the peak allocation the step adds to the session, not the total footprint."
+)
+```
+
+```{r s3-scaling}
+tab2 <- data.frame(
+  Cohort  = scaling$detail,
+  Seconds = fmt_secs(scaling$seconds),
+  MB      = scaling$extra_mb,
+  stringsAsFactors = FALSE
+)
+names(tab2) <- c("Cohort", "Seconds", "Memory (MB)")
+knitr::kable(
+  tab2, format = "latex", booktabs = TRUE, escape = FALSE, linesep = "",
+  align = c("l", "r", "r"),
+  caption = "Enrichment, specificity and summarization on synthetic cohorts built by stacking the rs1427407 table under distinct variant identifiers, which preserves the modality and biosample composition of a genuine AlphaGenome export."
+)
+```
+
+\clearpage
+
+# S4 Per-modality tissue specificity for rs1427407
+
+Table S3 reports the specificity index $\tau$ computed per modality across
+biosamples, on both score domains, for the lead variant rs1427407. The index follows
+@yanai2005.
+It is the per-modality scan behind panel D of Figure 1. In the table, $n_{\mathrm{active}}$
+counts the biosamples whose score passes the rarity threshold, $n_{\mathrm{biosamples}}$
+is the number of distinct biosamples over which $\tau$ is computed, and the top
+biosample is the one carrying the largest share of the signal. Ten of the eleven
+AlphaGenome modalities appear: `SPLICE_SITES` is scored without a biosample
+annotation, so a specificity across biosamples is not defined for it.
+
+$\tau$ is bounded on $[0, 1]$: $\tau \to 0$ is a uniform effect across biosamples,
+$\tau \to 1$ an effect concentrated on a single one. It is a descriptive metric and carries no p-value.
+
+The two score domains answer different questions and are not interchangeable. The
+quantile domain measures statistical rarity against a genome-wide background, so it
+is the domain in which tissue specificity is interpretable; the raw domain measures
+the physical magnitude of the predicted change, in which the largest values follow
+track abundance rather than biology.
+
+Panel D of Figure 1 restricts the comparison to the four modalities in which extreme
+scores are significantly over-represented for this variant (`ATAC`, `CAGE`,
+`CHIP_HISTONE`, `DNASE`; Fisher's exact test at the top-5\% rarity default,
+$\log_2\mathrm{OR} > 0$ and $p_{\mathrm{adj}} < 0.05$ after the correction of
+@benjamini1995). Within that set DNase is the
+most tissue-specific in the quantile domain ($\tau = 0.30$), which is the observation
+the case study builds on. Read over all
+ten modalities in Table S3 the ranking is a different one: `SPLICE_SITE_USAGE`
+($\tau = 0.40$) and `CONTACT_MAPS` ($\tau = 0.31$) sit above DNase. Neither carries
+a significant enrichment of extreme scores for this variant (`SPLICE_SITE_USAGE`
+$\log_2\mathrm{OR} = -0.51$, $p_{\mathrm{adj}} = 0.58$; `CONTACT_MAPS`
+$\log_2\mathrm{OR} = -0.63$, $p_{\mathrm{adj}} = 1.0$), so a high $\tau$ there
+concentrates a signal that is not distinguishable from the background in the first
+place. That is the reason the case study conditions on the signal-defining modality
+before reading $\tau$, rather than taking the maximum over all channels.
+
+```{r s4-table}
+s1 <- read.csv("supplementary/per_modality_tau.csv", stringsAsFactors = FALSE)
+s1$score_domain <- sub("_score$", "", s1$score_domain)
+# escape = FALSE is needed for the tau symbol in the header, so the modality names
+# carry their own underscore escaping.
+s1$output_type <- gsub("_", "\\\\_", s1$output_type)
+names(s1) <- c("Modality", "Domain", "$\\tau$", "Top biosample",
+               "$n_{\\mathrm{active}}$", "$n_{\\mathrm{biosamples}}$")
+knitr::kable(
+  s1, format = "latex", booktabs = TRUE, escape = FALSE, linesep = "",
+  align = c("l", "l", "r", "p{5.1cm}", "r", "r"),
+  caption = "Per-modality tissue specificity for rs1427407 on both score domains."
+)
+```
+
+\clearpage
+
+# S5 Reproducing the figures and results
+
+Every figure and every number in the manuscript is produced by a script in the
+`paper/` directory of the software repository [@alphavar_software]. Table S4 maps
+each manuscript item to its script, the AlphaVaR functions that carry the analysis,
+and the file it writes. The numbers the manuscript states in running text rather
+than in a figure are covered by `scripts/make_reported_numbers.R`, which recomputes
+each of them and stops with an error if any has drifted from the value the text
+prints.
+Figure 1 is assembled from two inputs: the workflow schematic in panel A and the
+case-study block in panels B--G are built separately and stitched into one file by
+`figures/figure1_workflow_case.tex`.
+
+```{r s5-table}
+# Paths get \path{}: no underscore escaping needed, and LaTeX may break them at the
+# slashes, which is the only way they fit the column. Function names get \mbox so
+# they never break mid-identifier; the line breaks at the separating commas instead.
+pth <- function(x) paste0("\\path{", x, "}")
+fns <- function(...) {
+  paste0("\\mbox{\\texttt{", gsub("_", "\\\\_", c(...)), "}}", collapse = ", ")
+}
+
+s2 <- data.frame(
+  Item = c("Figure 1 (whole)", "Figure 1, panel A", "Figure 1, panels B--G",
+           "Figure S1", "Tables S1--S2", "Table S3", "Numbers stated in the text"),
+  Script = pth(c("figures/figure1_workflow_case.tex",
+                 "figures/figure1_overview.tex",
+                 "scripts/make_figure2.R + figure1_calls.R",
+                 "scripts/make_figure1_intro.R",
+                 "scripts/make_s_runtime.R",
+                 "scripts/make_tau_table.R",
+                 "scripts/make_reported_numbers.R")),
+  Calls = c(
+    "none (stitches the two panels below)",
+    "none (hand-drawn TikZ)",
+    fns("av_import_csv", "av_calc_enrichment", "av_subset", "av_calc_specificity",
+        "av_summarize", "av_plot_enrichment", "av_plot_distribution",
+        "av_plot_specificity"),
+    fns("av_theme_alpha"),
+    fns("av_import_csv", "av_calc_enrichment", "av_calc_specificity",
+        "av_summarize", "av_calc_shift"),
+    fns("av_import_csv", "av_set_active_score", "av_calc_specificity"),
+    fns("av_calc_enrichment", "av_summarize", "av_set_active_score",
+        "av_map_targets", "av_calc_specificity", "av_subset")
+  ),
+  Output = pth(c("figures/figure1_workflow_case.pdf",
+                 "figures/figure1_overview.pdf",
+                 "figures/figure2_bcl11a_case_study.pdf",
+                 "figures/figure1_intro.pdf",
+                 "supplementary/runtime_*.csv",
+                 "supplementary/per_modality_tau.csv",
+                 "supplementary/reported_numbers.csv")),
+  stringsAsFactors = FALSE
+)
+knitr::kable(
+  s2, format = "latex", booktabs = TRUE, escape = FALSE, linesep = "\\addlinespace",
+  align = c("l",
+            ">{\\raggedright\\arraybackslash}p{3.4cm}",
+            ">{\\raggedright\\arraybackslash}p{5.2cm}",
+            ">{\\raggedright\\arraybackslash}p{3.9cm}"),
+  caption = "Manuscript item, the script that builds it, the AlphaVaR functions it calls, and the file it writes. Script and output paths are relative to \\texttt{paper/} in the repository."
+)
+```
+
+## Running the scripts
+
+The R scripts are run from the repository root, which is where `paper/scripts/_data.R`
+resolves the input table from:
+
+```
+Rscript paper/scripts/make_figure1_intro.R
+Rscript paper/scripts/make_figure2.R
+Rscript paper/scripts/make_s_runtime.R
+Rscript paper/scripts/make_tau_table.R
+Rscript paper/scripts/make_reported_numbers.R
+```
+
+They need the package source tree rather than the installed package, because they
+load it with `devtools::load_all()`, and the first of them downloads the 20 MB score
+table unless a local copy is already in place.
+
+Panel A of Figure 1 is a hand-drawn schematic, and the two halves of Figure 1 are
+stitched together, so both steps are compiled with LaTeX instead:
+
+```
+pdflatex -output-directory paper/figures paper/figures/figure1_overview.tex
+pdflatex -output-directory paper/figures paper/figures/figure1_workflow_case.tex
+```
+
+## Code for panels B to G of Figure 1
+
+Table S4 names the functions each script calls; the arguments decide what the
+functions answer. The analysis of the case study is therefore kept in its own file,
+`scripts/figure1_calls.R`, which `scripts/make_figure2.R` sources before it draws
+the panels. It is printed below in full, so the calls shown here are the calls that
+produced the figure. Arguments left at their default are not written out; those
+below are the choices the case study makes.
+
+```{r s5-calls, results = "asis"}
+src <- readLines("scripts/figure1_calls.R")
+# Drop the file's own header, which explains the split to a reader of the
+# repository and would only repeat the paragraph above.
+src <- src[-seq_len(which(!grepl("^\\s*(#|$)", src))[1] - 1)]
+cat("```r", src, "```", sep = "\n")
+```
+
+## Input data
+
+The scripts read one file: the AlphaGenome [@avsec2026alphagenome] variant-effect
+scores for rs1427407
+(GRCh38, 1 Mb context, alleles T>C and T>G; 71,420 scored tracks across 11
+modalities). At 20 MB it is deliberately kept out of the git repository and out of
+the package tarball, and is archived at Zenodo instead [@alphavar_dataset].
+
+`paper/scripts/_data.R` resolves it in a fixed order (local working copy, then user cache,
+then download from the archived record) and verifies the download against a
+recorded SHA-256 checksum, so a truncated transfer or a silently replaced record
+fails loudly rather than producing different figures. The scripts call
+`bcl11a_scores()` from that file rather than hardcoding a path, so the figures
+reproduce from the archived deposit alone.
+
+The table itself was produced by `paper/scripts/generate_bcl11a_scores.py`, which
+queries the AlphaGenome API for the two alternate alleles and writes the CSV the
+package reads.
+
+The same table ships with the package, gzipped to 1.9 MB, as
+`inst/extdata/bcl11a_rs1427407_scores.csv.gz`, so the vignette reproduces the
+reported values without network access. A seeded stratified subset of it,
+preserving all 11 modalities and the full 25-column schema, ships alongside and
+backs the package examples and the test suite, where a small file keeps runtimes
+short; because it caps each modality at a fixed number of rows, it is unsuitable
+for the enrichment tests, whose results depend on the relative sizes of the
+modalities.
+
+## Software environment
+
+```{r sessioninfo, echo = FALSE}
+si <- sessionInfo()
+av <- tryCatch(as.character(utils::packageVersion("AlphaVaR")), error = function(e) NA)
+deps <- c("dplyr", "tidyr", "ggplot2", "patchwork", "GenomicRanges")
+dv <- vapply(deps, function(p) {
+  tryCatch(as.character(utils::packageVersion(p)), error = function(e) NA_character_)
+}, character(1))
+# The scripts run against the working tree via devtools::load_all(), so the
+# package version string alone does not identify the code; the commit does.
+sha <- tryCatch({
+  h <- system("git rev-parse --short HEAD", intern = TRUE, ignore.stderr = TRUE)
+  dirty <- length(system("git status --porcelain", intern = TRUE, ignore.stderr = TRUE)) > 0
+  paste0(h, if (dirty) " (working tree modified)" else "")
+}, error = function(e) "not a git checkout")
+env <- data.frame(
+  Component = c("OS", "R", "AlphaVaR", "Repository commit", names(dv)),
+  Version   = c(si$running,
+                paste(si$R.version$major, si$R.version$minor, sep = "."),
+                ifelse(is.na(av), "not installed", av), sha, unname(dv)),
+  stringsAsFactors = FALSE
+)
+knitr::kable(env, format = "latex", booktabs = TRUE, linesep = "",
+             caption = "Versions used to render this supplement.")
+```
+
+The package requires R $\geq$ 4.2. Its full dependency set, with the versions the
+release was checked against, is recorded in `DESCRIPTION`; the continuous-integration
+workflow in `.github/workflows/` runs `R CMD check`, including the test suite, on a
+clean machine for every change. The package documentation carries a worked
+end-to-end vignette on the same table, at
+`https://karimmarhaba.github.io/AlphaVaR/`.
+
+The version that produced everything reported here is archived at Zenodo
+[@alphavar_software], and that record, not the repository head, is what the numbers
+in the manuscript belong to. No step of the pipeline is stochastic, so no seed is
+set anywhere in the scripts; the one random draw in the project is the seeded
+stratified subset that backs the package examples and the test suite, and it enters
+no figure and no reported number.
+
+# References

@@ -86,7 +86,8 @@ supplement <- function(lines) {
     title  = paste("Supplementary Material. AlphaVaR: an R framework for the",
                    "statistical interpretation of AlphaGenome variant-effect",
                    "predictions"),
-    author = "Karim Marhaba, Carlo Maj, Johannes Schumacher, Pouria Dasmeh")
+    author = "Karim Marhaba, Carlo Maj, Johannes Schumacher, Pouria Dasmeh",
+    extra  = c("bibliography: references.bib", "csl: bioinformatics.csl"))
   lines <- demacro(lines)
   # kable's latex format emits a tabular Word cannot read; the LaTeX-only
   # arguments go with it, and \path and \mbox\texttt leave the cells.
@@ -98,6 +99,8 @@ supplement <- function(lines) {
   txt <- gsub("align = c\\((?:[^()]|\\([^()]*\\))*\\),\\s*", "", txt, perl = TRUE)
   lines <- strsplit(txt, "\n", fixed = TRUE)[[1]]
   lines <- gsub('paste0\\("\\\\\\\\path\\{", x, "\\}"\\)', "x", lines)
+  lines <- gsub('paste0\\("\\\\\\\\texttt\\{", gsub\\("_", "\\\\\\\\\\\\\\\\_", x\\), "\\}"\\)',
+                "x", lines)
   lines <- gsub('"\\\\\\\\mbox\\{\\\\\\\\texttt\\{", gsub\\("_", "\\\\\\\\\\\\\\\\_", c\\(\\.\\.\\.\\)\\), "\\}\\}"',
                 "c(...)", lines)
   lines <- gsub('s1\\$output_type <- gsub\\("_", "\\\\\\\\\\\\\\\\_", s1\\$output_type\\)', "", lines)
@@ -105,8 +108,8 @@ supplement <- function(lines) {
   lines <- gsub('"\\$n_\\{\\\\\\\\mathrm\\{active\\}\\}\\$"', '"n_active"', lines)
   lines <- gsub('"\\$n_\\{\\\\\\\\mathrm\\{biosamples\\}\\}\\$"', '"n_biosamples"', lines)
   lines <- gsub("\\\\\\\\texttt\\{([^}]*)\\}", "`\\1`", lines)
-  # The three table captions and the figure caption, in the order they appear.
-  caps <- c("Table S1. ", "Table S2. ", "Table S3. ")
+  # The five table captions and the figure caption, in the order they appear.
+  caps <- c("Table S1. ", "Table S2. ", "Table S3. ", "Table S4. ", "Table S5. ")
   at <- grep('caption = "', lines)
   for (i in seq_along(at)) {
     lines[at[i]] <- sub('caption = "', paste0('caption = "', caps[i]), lines[at[i]])

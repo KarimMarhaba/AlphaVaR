@@ -65,8 +65,8 @@ released under the MIT licence, R $\geq$ 4.2, with documentation at
 `https://karimmarhaba.github.io/AlphaVaR/`. The released version is archived at
 Zenodo (doi:10.5281/zenodo.XXXXXXX); the AlphaGenome scores analysed here are
 archived as a separate dataset (doi:10.5281/zenodo.21920988), and the scripts that
-regenerate every figure and reported number are in the repository (Supplementary
-Note S2).
+regenerate every figure and reported number are in the repository (Section S5,
+available as supplementary data at *Bioinformatics* online).
 
 **Contact:** Marhaba@students.uni-marburg.de, pouria.dasmeh@uni-marburg.de
 
@@ -80,9 +80,9 @@ functional genomic tracks across eleven modalities, among them chromatin
 accessibility, histone marks, transcription-factor binding, transcription and
 splicing, at single-base resolution. For every track it returns two numbers: a raw score for the physical magnitude of the predicted change, and a quantile score giving the percentile rank of that magnitude within a genome-wide background of common variants.
 
-This data richness can also make biological interpretations challenging. A single queried variant yields thousands of
+The same richness is what makes interpretation difficult. A single queried variant yields thousands of
 scored tracks, each annotated by modality, tissue, assay and finer descriptors,
-and returned in a long variant scoring CSV with no integrated way to combine these tracks into a variant-level readout (Supplementary Figure S1). Identifying which tracks carry signal above the background is a key step towards reproducible and interpretable analysis by AlphaGenome.
+and returned in a long variant scoring CSV with no integrated way to combine these tracks into a variant-level readout (Fig. S1, available as supplementary data at *Bioinformatics* online). Identifying which tracks carry signal above the background is a prerequisite for a reproducible, interpretable analysis of AlphaGenome output.
 
 The official AlphaGenome software
 [@alphagenome_github] provides a Python interface for running the model and a
@@ -91,7 +91,7 @@ language-model utilities.
 
 Here we present AlphaVaR, an R package for the biological interpretation of
 AlphaGenome output. It imports the variant scoring CSV
-into a typed object and applies statistical tools to the whole output such that it can be interrogated and its predictions turned into hypotheses that can be tested and reported. We demonstrate the application of AlphaVaR to the case of rs1427407, the lead common variant for fetal-haemoglobin level. AlphaGenome scores one alternate allele per run, so AlphaVaR groups the variant's two alternate alleles into a single allelic series, and we follow how it reads the variant's modality,
+into a typed object and applies statistical tools across the whole output, turning its predictions into hypotheses that can be tested and reported. We demonstrate the application of AlphaVaR to the case of rs1427407, the lead common variant for fetal-haemoglobin level. AlphaGenome scores one alternate allele per run, so AlphaVaR groups the variant's two alternate alleles into a single allelic series, and we follow how it reads the variant's modality,
 tissue, regulators and target gene.
 
 # Implementation
@@ -107,11 +107,14 @@ once, including the distinct alternate alleles at one position, each keyed by it
 is imported into one object and analysed together. The active score, physical
 effect or rarity, is switched with the score-setting function (`av_set_active_score()`), and any cached result
 is discarded whenever the data or the active score changes, so a statistic can
-never be read against the wrong data.
+never be read against the wrong data. The import costs 0.33 s for the 71,420 tracks
+of the case study, and no analysis run on the object afterwards takes longer than
+two seconds, on a cohort of 3.6 million tracks either (Section S3, available as
+supplementary data at *Bioinformatics* online).
 
 **Finding significant, non-random effects.** A variant scoring CSV file contains thousands
-of tracks. To separate robust signal from noise,
-AlphaVaR tests each value of a chosen column against the rest. We use several statistical approaches to facilitate detection of significant effects. A one-vs-rest
+of tracks. To separate signal from noise,
+AlphaVaR tests each value of a chosen column against the rest. A one-vs-rest
 Fisher's exact test (`av_calc_enrichment()`) asks whether extreme scores are
 over-represented in a group; rank-based shift tests (`av_calc_shift()`,
 `av_compare_groups()`) ask whether a group's score distribution differs from the
@@ -159,12 +162,12 @@ within-cohort percentile rank $r_k \in [0,1]$ and the summary rank is their mean
 where $K$ is the number of criteria and $r_k(v)$ the within-cohort percentile
 rank of variant $v$ on criterion $k$. The mean rank is reported alongside the
 Pareto front, the set of variants that no other variant equals or beats on every
-criterion while beating it on at least one (Supplementary Note S4). A variant
+criterion while beating it on at least one (Section S2, available as
+supplementary data at *Bioinformatics* online). A variant
 that leads on one criterion but falls mid-field on the others has a moderate mean
 rank and still lies on the front, so the two quantities are read together.
 
-**Visualization, interactivity and reporting.** To inspect results visually, nine
-plotting functions render distribution, enrichment, specificity, locus and
+**Visualization, interactivity and reporting.** Nine plotting functions render distribution, enrichment, specificity, locus and
 prioritization views under a shared theme. To make the pipeline usable without
 writing code, `av_run_shiny()` launches an interactive dashboard that exposes the
 full pipeline, including a causal-prioritization view that separates the slow
@@ -211,9 +214,8 @@ CRISPR therapy for sickle-cell disease and $\beta$-thalassaemia [@canver2015;
 The two alleles were
 scored across 11 modalities and up to 714 biosamples, giving 71,420 track
 predictions (Figure \@ref(fig:workflow)). In the following sections, we first introduce the biological
-questions that can be addressed using AlphaGenome predictions and then
-demonstrate how AlphaVaR facilitates their systematic interpretation and
-prioritization.
+questions that AlphaGenome predictions can address, then answer each of them with
+AlphaVaR.
 
 *Which modalities carry the effect?* We first tested, across modalities, where
 extreme scores were over- or under-represented. At the top-5\% rarity default, chromatin and
@@ -228,7 +230,7 @@ regulatory activity.
 
 *In which tissue/cell type does it act?* Specificity depends on the channel it is
 read in: among the enriched modalities $\tau$ ranges from 0.06 (ATAC) to 0.30
-(DNase, Supplementary Note S1). DNase, the assay that defines this hypersensitive
+(DNase; Table S3, available as supplementary data at *Bioinformatics* online). DNase, the assay that defines this hypersensitive
 site, carried the most tissue-specific signal (Figure \@ref(fig:workflow)D).
 Reading tissues within DNase, the ten highest-scoring biosamples were all
 blood-forming, led by a hematopoietic multipotent progenitor (Figure
@@ -247,10 +249,9 @@ therefore reported descriptively, without such a filter.
 
 *Which gene is the target?* The 1 Mb scored interval contains 23 annotated genes,
 and only three of them are protein-coding, namely *BCL11A*, *PAPOLG* and *REL*.
-`av_map_targets()` returned *BCL11A* as the Tier-1 target for the T>C allele
-(51 kb to the transcription start site), robust across mean, median and max
-aggregation; for T>G only max aggregation returned *BCL11A*, so the aggregation
-choice was reported alongside the call. Read per hematopoietic tissue, *BCL11A*
+`av_map_targets()` returned *BCL11A* as the Tier-1 target for the T>C allele,
+robust across mean, median and max aggregation; for T>G only max aggregation
+returned *BCL11A*, so the aggregation choice was reported alongside the call. Read per hematopoietic tissue, *BCL11A*
 was also the most frequent top gene (14 of 34 tissues; Figure
 \@ref(fig:workflow)G), whereas pooling all tissues placed it sixth, behind
 neighbouring pseudogenes.
@@ -267,7 +268,7 @@ depleted and specificity low in most channels.
 When handed an AlphaGenome output, the question is rarely whether a variant has
 some predicted effect, as predictions are distributed across numerous modalities,
 assays and biosamples. Rather, the challenge is to identify which signals are
-robust, reproducible across related contexts and statistically compelling enough
+reproducible across related contexts and statistically compelling enough
 to warrant biological interpretation and experimental follow-up. The ecosystem so far leaves this step to the user. AlphaVaR fills it with a statistical layer carrying multiple-testing
 control and effect sizes, and with an interface that opens the whole pipeline
 without the need for programming. It complements single-score variant-effect
@@ -279,10 +280,9 @@ AlphaVaR performs variant-level epigenomic interpretation and conditional
 prioritization within a locus. It does not infer phenotype-level causality. Which
 tissue mediates a trait, or which mechanism drives it, needs external evidence
 such as GWAS--tissue colocalization or eQTL fine-mapping. Nevertheless,
-AlphaVaR can be used to prioritize the predicted molecular consequences of
-GWAS variants across tissues, cell types and molecular modalities, providing
-functional evidence that can complement statistical fine-mapping and variant
-prioritization.
+AlphaVaR prioritizes the predicted molecular consequences of GWAS variants
+across tissues, cell types and modalities, functional evidence that complements
+statistical fine-mapping and variant prioritization.
 
 Several limitations follow from our approach. A single variant scored over thousands
 of tracks invites pseudo-replication: cross-track p-values track assay coverage
