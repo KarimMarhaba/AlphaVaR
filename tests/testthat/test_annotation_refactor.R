@@ -66,11 +66,27 @@ test_that("gene_symbol column is character and maps from Entrez IDs", {
 })
 
 test_that("gene_symbol falls back to Entrez ID when org.Hs.eg.db is missing", {
-  skip_if_not_installed("TxDb.Hsapiens.UCSC.hg38.knownGene")
+  skip_if_not_installed("mockery")
 
-  obj <- .mock_avs(variant_ids = "chr17:7661779:A>C")
-  res <- av_annotate_genes(obj)
-  expect_false(is.na(res$data$gene_symbol[1]))
+  # The absence has to be forced. On any machine that has org.Hs.eg.db installed
+  # (this one, and CI) the fallback branch is unreachable, so an unmocked test
+  # would pass just as well with the branch deleted.
+  mockery::stub(.resolve_gene_symbols, "requireNamespace", FALSE)
+
+  entrez <- c("672", "7157", NA_character_)
+  expect_warning(res <- .resolve_gene_symbols(entrez), "org\\.Hs\\.eg\\.db")
+  expect_identical(res, entrez)
+})
+
+test_that("gene_symbol falls back to Entrez ID when AnnotationDbi is missing", {
+  skip_if_not_installed("mockery")
+
+  mockery::stub(.resolve_gene_symbols, "requireNamespace",
+                function(package, ...) package != "AnnotationDbi")
+
+  entrez <- c("672", "7157")
+  expect_warning(res <- .resolve_gene_symbols(entrez), "AnnotationDbi")
+  expect_identical(res, entrez)
 })
 
 test_that("intergenic variants get NA for gene_symbol or numeric Entrez fallback", {

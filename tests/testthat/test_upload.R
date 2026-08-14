@@ -2,6 +2,7 @@
 # TDD for TASK_20: Upload size limit configuration
 
 test_that("av_run_shiny() sets shiny.maxRequestSize option", {
+  skip_if_not_installed("mockery")
 
   # Save current value
 
@@ -20,6 +21,8 @@ test_that("av_run_shiny() sets shiny.maxRequestSize option", {
 })
 
 test_that("av_run_shiny() applies custom max_upload_mb inside function", {
+  skip_if_not_installed("mockery")
+
   # We need to capture the option value *during* execution.
 
   # Mock runApp to record the option value at call time.
@@ -34,6 +37,8 @@ test_that("av_run_shiny() applies custom max_upload_mb inside function", {
 })
 
 test_that("av_run_shiny() uses 500 MB default", {
+  skip_if_not_installed("mockery")
+
   captured_value <- NULL
   mockery::stub(av_run_shiny, "shiny::runApp", function(...) {
     captured_value <<- getOption("shiny.maxRequestSize")
@@ -45,6 +50,8 @@ test_that("av_run_shiny() uses 500 MB default", {
 })
 
 test_that("av_run_shiny() restores original option on exit", {
+  skip_if_not_installed("mockery")
+
   old_val <- 42
   options(shiny.maxRequestSize = old_val)
 
@@ -64,6 +71,8 @@ test_that("av_run_shiny() restores original option on exit", {
 })
 
 test_that("av_run_shiny() restores option even on error", {
+  skip_if_not_installed("mockery")
+
   old_val <- 99
 
   options(shiny.maxRequestSize = old_val)
@@ -88,6 +97,8 @@ test_that("av_run_shiny() rejects non-positive max_upload_mb", {
 })
 
 test_that("av_explore() passes max_upload_mb through", {
+  skip_if_not_installed("mockery")
+
   mockery::stub(av_explore, "av_import_csv", function(...) {
     AlphaVarSet(
       data = tibble::tibble(

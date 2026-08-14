@@ -1520,10 +1520,19 @@ server <- function(input, output, session) {
         shiny::incProgress(0.2, detail = "Specificity analysis...")
         obj <- av_calc_specificity(obj)
         
-        # Step 3: Gene annotation (only if missing)
+        # Step 3: Gene annotation (only if missing). Optional on purpose: the TxDb
+        # is a Suggests, and av_map_targets() has a distal path that works without
+        # dist_to_tss. Letting the annotation abort the whole pipeline would cost
+        # the user tissue enrichment and caching for a column they may not need.
         if (!"dist_to_tss" %in% names(obj$data)) {
           shiny::incProgress(0.3, detail = "Annotating genes (Bioconductor)...")
-          obj <- av_annotate_genes(obj)
+          obj <- tryCatch(av_annotate_genes(obj), error = function(e) {
+            shiny::showNotification(
+              paste("Continuing without gene annotation:", conditionMessage(e)),
+              type = "warning", duration = 10
+            )
+            obj
+          })
         }
 
         # Step 3b: Target-gene mapping (two-tier V2G annotation)
