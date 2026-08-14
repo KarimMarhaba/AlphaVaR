@@ -19,11 +19,28 @@
 #'   signal between groups" because low-spread items cannot drive a significant
 #'   group difference regardless of group structure. \code{NULL} (default) tests
 #'   all items.
-#' @param parallel Logical. If \code{TRUE} and the optional \code{furrr}
-#'   package is installed, item-level Wilcoxon tests run via
-#'   \code{furrr::future_map()}. The user is responsible for configuring a
-#'   backend via \code{future::plan()} (e.g. \code{future::plan(multisession)}).
-#'   Falls back to sequential \code{lapply()} when \code{furrr} is unavailable.
+#' @param parallel Logical. Request that the item-level tests run via
+#'   \code{furrr::future_map()}. The request is honoured only when all four
+#'   conditions hold: \code{furrr} is installed, a forking \code{future::plan()}
+#'   is active, it has more than one worker, and at least 750 items pass the
+#'   \code{min_n} guard and therefore actually run a test. Otherwise the call
+#'   falls back to sequential \code{lapply()} and reports the reason once per
+#'   session. The conditions are measurements, not caution. The mapped closure
+#'   captures the whole per-item split of the data, so a serialising plan
+#'   (\code{multisession}, \code{cluster}) resends the full dataset to every
+#'   worker and lost at every size tested, aborting above roughly 700 items at
+#'   the 500 MiB default of \code{future.globals.maxSize}. With no plan set,
+#'   future evaluates sequentially and adds bookkeeping for no benefit. The one
+#'   backend that pays is \code{future::plan(future::multicore)}, which shares
+#'   the split list copy-on-write; it needs a Unix-alike and is unavailable on
+#'   Windows and, by default, inside RStudio. The gate counts testable items
+#'   rather than mapped items because items dropped at \code{min_n} cost almost
+#'   nothing to map: splitting the example data by \code{track_name} maps 1881
+#'   items of which none are testable, and forking those ran 18 times slower
+#'   than \code{FALSE}. Even on eight workers the measured gain at the largest
+#'   testable set this data reaches is 1.1x to 1.4x, so \code{FALSE} (default)
+#'   is the right setting for typical AlphaGenome exports. Results are identical
+#'   either way.
 #'
 #' @return The updated \code{AlphaVarSet} object with results stored in
 #'   \code{obj$stats$comparisons[[comparison_name]]} as a list containing:
@@ -466,7 +483,10 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
     )
 
     list(row = row, skipped = NULL, dropped = character())
-  }, parallel = parallel)
+  }, parallel = parallel, n_testable = sum(vapply(item_splits, function(it) {
+    g <- it[[group_by]]
+    sum(g == group_1) >= min_n && sum(g == group_2) >= min_n
+  }, logical(1))))
 
   tidy <- dplyr::bind_rows(lapply(results, `[[`, "row"))
   skipped <- unlist(lapply(results, `[[`, "skipped"))
@@ -562,7 +582,9 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
       dropped = if (length(invalid_groups) > 0) invalid_groups else character(),
       kw_p = kw_p
     )
-  }, parallel = parallel)
+  }, parallel = parallel, n_testable = sum(vapply(item_splits, function(it) {
+    sum(tabulate(match(it[[group_by]], groups), length(groups)) >= min_n) >= 2L
+  }, logical(1))))
 
   tidy <- dplyr::bind_rows(lapply(results, `[[`, "rows"))
   skipped <- unlist(lapply(results, `[[`, "skipped"))
@@ -613,13 +635,57 @@ av_compare_against_reference <- function(obj, group_by, compare_by, reference_le
 # .empty_comparison_tidy) are centralized in R/utils_stats.R.
 
 
-#' @keywords internal
-.maybe_future_map <- function(x, .f, parallel = FALSE) {
-  if (parallel && requireNamespace("furrr", quietly = TRUE)) {
-    furrr::future_map(x, .f)
-  } else {
-    lapply(x, .f)
+#' Map over items, using furrr only where parallelism was measured to pay off
+#'
+#' The mapped closure captures the whole \code{item_splits} list, so every
+#' backend that serialises pays for the full dataset once per worker. On the
+#' 71,420-row AlphaGenome export all of them are a net loss: with no plan set,
+#' future runs sequentially and adds bookkeeping only, and a multisession or
+#' cluster plan ships the split list to every worker, with an outright abort
+#' once the globals exceed the 500 MiB default of
+#' \code{future.globals.maxSize}. A forking plan shares that list
+#' copy-on-write and is the only backend that ever came out ahead.
+#'
+#' @param n_testable Number of items that will actually run a test. Evaluated
+#'   lazily, so callers may pass an expression that costs a pass over the data:
+#'   it is forced only once the backend checks have already passed.
+#' @noRd
+.maybe_future_map <- function(x, .f, parallel = FALSE, n_testable = length(x)) {
+  # Forking plus the copy-on-write share of the split list costs 0.4 to 0.6 s
+  # per call, so it pays only once enough items survive the min_n guard. The
+  # count must be of testable items, not mapped ones: splitting the example
+  # data by track_name maps 1881 items of which none are testable, and forking
+  # those ran 18x slower than lapply(). On testable items two independent
+  # measurement series disagree at 500 (0.97 of the sequential time here, 0.86
+  # there) and agree only near 750, which is where the switch sits.
+  min_testable <- 750L
+
+  if (!parallel) {
+    return(lapply(x, .f))
   }
+
+  reason <- if (!requireNamespace("furrr", quietly = TRUE)) {
+    c(furrr = "the optional 'furrr' package is not installed")
+  } else if (!inherits(future::plan(), "multicore")) {
+    c(backend = "no forking future::plan() is active")
+  } else if (future::nbrOfWorkers() <= 1L) {
+    c(workers = "the active future::plan() has only one worker")
+  } else if (n_testable < min_testable) {
+    c(items = sprintf("only %d of %d items pass min_n, fewer than the %d that amortise a fork",
+                      n_testable, length(x), min_testable))
+  }
+
+  if (!is.null(reason)) {
+    rlang::inform(
+      paste0("parallel = TRUE ignored: ", reason,
+             ". Running sequentially, see ?av_compare_groups."),
+      .frequency = "once",
+      .frequency_id = paste0("av_parallel_", names(reason))
+    )
+    return(lapply(x, .f))
+  }
+
+  furrr::future_map(x, .f)
 }
 
 

@@ -972,3 +972,69 @@ test_that(".empty_comparison_tidy includes epsilon_sq and kw_p columns", {
   expect_true("significance_stars" %in% names(tpl))
   expect_equal(nrow(tpl), 0)
 })
+
+# ==============================================================================
+# PART: Parallel gate (.maybe_future_map, 05_inferential.R)
+# ==============================================================================
+
+test_that(".maybe_future_map returns lapply results in every gate branch", {
+  x <- as.list(1:6)
+  f <- function(i) i * 2L
+  expected <- lapply(x, f)
+
+  expect_identical(.maybe_future_map(x, f, parallel = FALSE), expected)
+  # Every rejected branch has to produce the same values, not just avoid an error.
+  expect_identical(
+    suppressMessages(.maybe_future_map(x, f, parallel = TRUE, n_testable = 0L)),
+    expected
+  )
+  expect_identical(
+    suppressMessages(.maybe_future_map(x, f, parallel = TRUE, n_testable = 10000L)),
+    expected
+  )
+})
+
+test_that(".maybe_future_map does not force n_testable when parallel is FALSE", {
+  # The callers pass a full pass over the split list here. Forcing it on the
+  # sequential path would tax every default call for a branch never taken.
+  forced <- FALSE
+  res <- .maybe_future_map(as.list(1:3), function(i) i, parallel = FALSE,
+                           n_testable = {forced <<- TRUE; 0L})
+  expect_false(forced)
+  expect_identical(res, as.list(1:3))
+})
+
+test_that(".maybe_future_map reports why parallel was declined", {
+  skip_if_not_installed("furrr")
+  skip_if_not_installed("future")
+
+  withr::with_options(list(rlib_message_verbosity = "verbose"), {
+    expect_message(
+      .maybe_future_map(as.list(1:3), function(i) i, parallel = TRUE, n_testable = 3L),
+      "parallel = TRUE ignored"
+    )
+  })
+})
+
+test_that("av_compare_groups gives identical results with and without parallel", {
+  obj <- av_test_obj()
+
+  # SPLICE_SITES carries n = 4 and trips the documented min_n guard on both paths.
+  seq_res <- suppressWarnings(
+    av_compare_groups(obj, group_by = "variant_id", compare_by = "output_type")
+  )
+  par_res <- suppressWarnings(suppressMessages(
+    av_compare_groups(obj, group_by = "variant_id", compare_by = "output_type",
+                      parallel = TRUE)
+  ))
+
+  key <- "variant_id_by_output_type"
+  expect_equal(
+    seq_res$stats$comparisons[[key]]$results_tidy,
+    par_res$stats$comparisons[[key]]$results_tidy
+  )
+  expect_equal(
+    seq_res$stats$comparisons[[key]]$global_p,
+    par_res$stats$comparisons[[key]]$global_p
+  )
+})
