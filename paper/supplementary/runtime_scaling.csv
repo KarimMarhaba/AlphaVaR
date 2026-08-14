@@ -1,5 +1,5 @@
 "step","detail","seconds","extra_mb"
-"pipeline","1 variant, 71,420 tracks",0.18,86
-"pipeline","5 variants, 357,100 tracks",0.45,237
-"pipeline","20 variants, 1,428,400 tracks",1.11,666
-"pipeline","50 variants, 3,571,000 tracks",1.99,1297
+"pipeline","1 variant, 71,420 tracks",0.07,86
+"pipeline","5 variants, 357,100 tracks",0.19,239
+"pipeline","20 variants, 1,428,400 tracks",0.61,666
+"pipeline","50 variants, 3,571,000 tracks",1.67,1297

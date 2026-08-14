@@ -1,6 +1,6 @@
 "step","detail","seconds","extra_mb"
-"av_import_csv","71,420 rows x 25 columns from CSV",0.33,33
-"av_calc_enrichment","Fisher one-vs-rest over 11 modalities",0.07,28
-"av_calc_specificity","Tau per modality across biosamples",0.06,38
-"av_summarize","variant-level recipe, balanced by modality",0.07,34
-"av_calc_shift","one-vs-rest sweep over 11 modalities",1.11,110
+"av_import_csv","71,420 rows x 25 columns from CSV",0.14,33
+"av_calc_enrichment","Fisher one-vs-rest over 11 modalities",0.03,28
+"av_calc_specificity","Tau per modality across biosamples",0.03,38
+"av_summarize","variant-level recipe, balanced by modality",0.03,34
+"av_calc_shift","one-vs-rest sweep over 11 modalities",0.48,112

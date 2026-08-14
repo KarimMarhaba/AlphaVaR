@@ -23,6 +23,7 @@
 ^CITATION\.cff$
 (^|/)DECISIONS\.md$
 (^|/)ROADMAP\.md$
+(^|/)INDEX\.md$
 ^docs$
 ^pkgdown-site$
 ^_pkgdown\.yml$

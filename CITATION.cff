@@ -6,14 +6,13 @@ license: MIT
 repository-code: "https://github.com/KarimMarhaba/AlphaVaR"
 url: "https://karimmarhaba.github.io/AlphaVaR/"
 
-# Tracks DESCRIPTION. Both are bumped to the release version at tagging time,
-# not before: a version number should name something a user can install.
-version: 0.0.0.9000
+# Tracks DESCRIPTION.
+version: 1.0.0
+date-released: "2026-08-14"
 
-# ACTIVATE AT RELEASE: the tag date, and the Zenodo concept DOI (the one that
-# always resolves to the newest version). Both stay commented out until they
-# exist, so this file never claims an identifier that does not resolve.
-# date-released: "YYYY-MM-DD"
+# The Zenodo concept DOI, which always resolves to the newest version. Zenodo
+# mints it from the GitHub release, so it cannot exist in the snapshot of the
+# release that produces it. Filled in immediately afterwards.
 # doi: 10.5281/zenodo.XXXXXXX
 
 # Software authorship follows DESCRIPTION and is deliberately narrower than the
