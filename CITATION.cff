@@ -10,10 +10,10 @@ url: "https://karimmarhaba.github.io/AlphaVaR/"
 version: 1.0.0
 date-released: "2026-08-14"
 
-# The Zenodo concept DOI, which always resolves to the newest version. Zenodo
-# mints it from the GitHub release, so it cannot exist in the snapshot of the
-# release that produces it. Filled in immediately afterwards.
-# doi: 10.5281/zenodo.XXXXXXX
+# The Zenodo concept DOI, which always resolves to the newest version. The
+# version DOI of this release is 10.5281/zenodo.21939265; the manuscript cites
+# that one, because a paper points at what was actually run.
+doi: 10.5281/zenodo.21939264
 
 # Software authorship follows DESCRIPTION and is deliberately narrower than the
 # manuscript author list.
