@@ -45,6 +45,9 @@ inst/extdata/bcl11a_rs1427407_scores.csv
 paper/figures/*.rds
 # Assembled Zenodo upload bundle (copies of the above; rebuilt by make_deposit.sh)
 paper/zenodo/dist/
+# Submission rasters: 1200 dpi TIFFs and the low-resolution review copies, tens of MB
+# and derived from the tracked PDFs (rebuilt by paper/scripts/make_tiffs.sh)
+paper/submission/
 /doc/
 /Meta/
 

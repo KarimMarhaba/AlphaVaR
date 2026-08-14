@@ -3,12 +3,12 @@ title: ""
 output:
   pdf_document:
     latex_engine: pdflatex
-geometry: margin=0.9in
+geometry: "top=0.8in, bottom=0.6in, left=0.9in, right=0.9in"
 fontsize: 11pt
 header-includes:
   - \usepackage{microtype}
   - \pagestyle{empty}
-  - \setlength{\parskip}{0.4em}
+  - \setlength{\parskip}{0.3em}
   - \setlength{\parindent}{0pt}
 ---
 
@@ -16,21 +16,18 @@ header-includes:
 
 Karim Marhaba \
 Center for Human Genetics, Philipps University of Marburg \
-Marburg, Germany · Marhaba@students.uni-marburg.de
+35037 Marburg, Germany · Marhaba@students.uni-marburg.de
 
-\vspace{0.5em}
-
-<!-- FILL BEFORE SENDING: the date. -->
-[DATE]
+\vspace{0.3em}
 
 To the Editors of *Bioinformatics*
 
-\vspace{0.5em}
+\vspace{0.3em}
 
-**Re: Submission of an Application Note — "AlphaVaR: an R framework for the
+**Submission of an Application Note: "AlphaVaR: an R framework for the
 statistical interpretation of AlphaGenome variant-effect predictions"**
 
-\vspace{0.5em}
+\vspace{0.3em}
 
 Dear Editors,
 
@@ -52,6 +49,15 @@ same for every variant, these tests apply throughout it. Results feed a plot lib
 reproducible reports and a code-free Shiny application. Applied to rs1427407, AlphaVaR
 recovers the established biology of the *BCL11A* erythroid enhancer from AlphaGenome's
 scores alone — a positive control, not a new biological claim.
+
+**Comparison with existing methods.** The guidelines ask that a new method be compared
+against the state of the art on real data. We report no such benchmark, and the
+manuscript states this twice, because no comparable method exists: the tools that read
+AlphaGenome's per-track output visualize tracks rather than test them, and the
+single-score predictors that would otherwise serve, CADD, REVEL, etc.,
+reduce a variant to one scalar, leaving unresolved the modality-by-tissue-by-track
+structure AlphaVaR ranks on. We validate against known biology instead, on a positive
+control whose mechanism is experimentally established.
 
 **Availability.** AlphaVaR is free and open source under the MIT licence, publicly
 available without request at `https://github.com/KarimMarhaba/AlphaVaR`, documented at
