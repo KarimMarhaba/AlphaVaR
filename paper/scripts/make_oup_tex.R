@@ -1,0 +1,170 @@
+# Assemble the journal-formatted LaTeX submission from application_note.Rmd.
+#
+# The guidelines ask for the OUP class at revision, "produced using the LaTeX
+# article style format only" with "two-column text with 86 mm column widths".
+# Measured on the installed class, only two of its six layouts hit that number:
+# modern/large and traditional/large give 178 mm text and a 6 mm gutter, hence
+# 86 mm columns, while contemporary/large gives 89.5 mm. Hence modern,large.
+#
+# The Rmd stays the single source of the text. Nothing below edits prose: it
+# splits the file at its own headings, rewrites the four bookdown constructs the
+# OUP class does not know, and hands each piece to pandoc. Re-run it after any
+# change to the manuscript.
+#
+#   Rscript paper/scripts/make_oup_tex.R
+#   (then) tinytex::latexmk("paper/application_note_oup.tex")
+#
+# The class needs oup-authoring-template from CTAN:
+#   tlmgr install oup-authoring-template
+
+rmd_path <- "paper/application_note.Rmd"
+out_path <- "paper/application_note_oup.tex"
+stopifnot(file.exists(rmd_path))
+
+lines <- readLines(rmd_path, warn = FALSE)
+
+# Drop the YAML header and every knitr chunk. The figure chunk is the only one
+# that carries content, and its caption is lifted out first.
+yaml_ends <- grep("^---\\s*$", lines)[2]
+lines <- lines[(yaml_ends + 1):length(lines)]
+
+chunk_open  <- grep("^```\\{r", lines)
+chunk_close <- grep("^```\\s*$", lines)
+fig_chunk   <- chunk_open[grepl("^```\\{r workflow", lines[chunk_open])]
+fig_cap <- sub('.*fig\\.cap\\s*=\\s*"(.*?)",\\s*out\\.width.*', "\\1", lines[fig_chunk])
+fig_cap <- gsub("\\\\\\\\", "\\\\", fig_cap)   # the R string doubled every backslash
+
+for (i in rev(seq_along(chunk_open))) {
+  span <- chunk_open[i]:chunk_close[chunk_close > chunk_open[i]][1]
+  lines[span] <- NA_character_
+  # A bare word, not a comment marker: pandoc escapes the percent signs of one.
+  if (chunk_open[i] == fig_chunk) lines[chunk_open[i]] <- "AVFIGUREHERE"
+}
+lines <- lines[!is.na(lines)]
+
+section_at <- function(pattern) grep(pattern, lines)[1]
+abstract <- lines[(section_at("^# Abstract") + 1):(section_at("^# Introduction") - 1)]
+body     <- lines[section_at("^# Introduction"):(section_at("^# Funding and conflict") - 1)]
+
+# bookdown constructs the OUP class does not provide. Numbering is fixed because
+# the manuscript carries exactly one figure and one equation.
+retarget <- function(x) {
+  x <- gsub("\\\\@ref\\(fig:workflow\\)", "\\\\ref{fig1}", x)
+  x <- gsub("\\\\@ref\\(eq:priority\\)", "\\\\ref{eq1}", x)
+  x <- gsub("\\(\\\\#eq:priority\\)", "\\\\label{eq1}", x)
+  # Headings drop one level: pandoc maps # to \section, which is what the class wants.
+  x
+}
+body <- retarget(body)
+
+# The abstract's URLs are set as code in the Rmd. The guidelines ask for
+# clickable text there, so they become \url in the LaTeX version.
+abstract <- gsub("`(https?://[^`]+)`", "\\\\url{\\1}", abstract)
+
+pandoc <- function(md) {
+  if (!length(md) || all(!nzchar(trimws(md)))) return("")
+  src <- tempfile(fileext = ".md"); dst <- tempfile(fileext = ".tex")
+  writeLines(md, src)
+  rmarkdown::pandoc_convert(src, from = "markdown", to = "latex",
+                            output = dst, options = c("--natbib", "--wrap=preserve"))
+  paste(readLines(dst, warn = FALSE), collapse = "\n")
+}
+
+# Abstract: the four Application Note headings, each its own paragraph in the
+# Rmd, become one \abstract argument with \\ between them.
+starts <- grep("^\\*\\*", abstract)
+blocks <- Map(function(a, b) abstract[a:b], starts,
+              c(starts[-1] - 1, length(abstract)))
+abstract_tex <- paste(vapply(blocks, pandoc, character(1)), collapse = "\\\\\n")
+abstract_tex <- gsub("([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,})",
+                     "\\\\href{mailto:\\1}{\\1}", abstract_tex)
+
+body_tex <- pandoc(body)
+
+figure_tex <- paste0(
+  "\\begin{figure*}[p]\n",
+  "\\centering\n",
+  "\\includegraphics[width=\\textwidth]{figures/figure1_workflow_case.pdf}\n",
+  "\\caption{", fig_cap, "}\\label{fig1}\n",
+  "\\end{figure*}")
+body_tex <- sub("AVFIGUREHERE", figure_tex, body_tex, fixed = TRUE)
+# The one citation the manuscript reads as part of its sentence rather than as a
+# parenthetical: "Yanai et al. (2005)", not "Yanai et al. (Yanai et al., 2005)".
+body_tex <- sub("Yanai et al. \\citep{yanai2005}", "\\citet{yanai2005}",
+                body_tex, fixed = TRUE)
+
+# references.bib is written for citeproc, which classic BibTeX is stricter than:
+# a comment line inside an entry aborts that entry (benjamini1995 came out as an
+# empty "ben()"), and oup-abbrvnat.bst knows none of the biblatex-era types. The
+# derived copy exists so the CSL path keeps the annotated original.
+bib <- readLines("paper/references.bib", warn = FALSE)
+bib <- bib[!grepl("^\\s*%", bib)]
+bib <- sub("^@(dataset|software|online)\\{", "@misc{", bib)
+writeLines(bib, "paper/references_oup.bib")
+
+preamble <- c(
+  "%% Journal-formatted submission, generated by paper/scripts/make_oup_tex.R.",
+  "%% Do not edit: edit paper/application_note.Rmd and re-run the script.",
+  "\\documentclass[namedate,webpdf,modern,large]{oup-authoring-template}",
+  "",
+  "% The class leaves the font encoding at OT1, where \">\" prints as an inverted",
+  "% question mark (the manuscript writes alleles as T>C) and the sans family has",
+  "% no bold italic, so the italics of the abstract fall back silently.",
+  "\\usepackage[T1]{fontenc}",
+  "\\usepackage{lmodern}",
+  "",
+  "% The class prints this in the running head; the journal supplies its own.",
+  "\\newcommand{\\societylogo}{}",
+  "",
+  "\\begin{document}",
+  "",
+  "\\journaltitle{Bioinformatics}",
+  "\\DOI{DOI added during production}",
+  "\\copyrightyear{2026}",
+  "\\pubyear{2026}",
+  "\\access{Advance Access Publication Date: Day Month Year}",
+  "\\appnotes{Applications Note}",
+  "",
+  "\\firstpage{1}",
+  "",
+  "%\\subtitle{Genome analysis}  % the subject category, chosen at submission",
+  "",
+  paste0("\\title[AlphaVaR]{AlphaVaR: an R framework for the statistical ",
+         "interpretation of AlphaGenome variant-effect predictions}"),
+  "",
+  "\\author[1,$\\ast$]{Karim Marhaba}",
+  "\\author[1]{Carlo Maj}",
+  "\\author[1]{Johannes Schumacher}",
+  "\\author[1,$\\ast$]{Pouria Dasmeh}",
+  "",
+  paste0("\\address[1]{\\orgdiv{Center for Human Genetics}, ",
+         "\\orgname{Philipps University of Marburg}, ",
+         "\\orgaddress{\\postcode{35037} Marburg, \\country{Germany}}}"),
+  "",
+  paste0("\\corresp[$\\ast$]{Corresponding authors. ",
+         "\\href{mailto:Marhaba@students.uni-marburg.de}{Marhaba@students.uni-marburg.de}, ",
+         "\\href{mailto:pouria.dasmeh@uni-marburg.de}{pouria.dasmeh@uni-marburg.de}}"),
+  "",
+  paste0("\\abstract{", abstract_tex, "}"),
+  "",
+  "\\maketitle",
+  "")
+
+# Funding and the conflict-of-interest statement are separate sections here, not
+# the single merged heading the Rmd carries: the guidelines name "Funding" as a
+# section of its own.
+backmatter <- c(
+  "",
+  "\\section{Funding}",
+  "No specific funding was received for this work.",
+  "",
+  "\\section{Conflicts of interest}",
+  "None declared.",
+  "",
+  "\\bibliographystyle{oup-abbrvnat}",
+  "\\bibliography{references_oup}",
+  "",
+  "\\end{document}")
+
+writeLines(c(preamble, body_tex, backmatter), out_path)
+message("wrote ", out_path)

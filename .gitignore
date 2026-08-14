@@ -27,6 +27,18 @@ Rplots[0-9]*.pdf
 /figure/
 paper/*.log
 paper/*.pdf
+# The journal-formatted LaTeX submission and the BibTeX-safe bibliography it
+# needs, both derived from application_note.Rmd and references.bib by
+# paper/scripts/make_oup_tex.R
+paper/application_note_oup.tex
+paper/references_oup.bib
+# Word versions of the three submitted documents, rebuilt by
+# paper/scripts/make_docx.R
+paper/*.docx
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.out
 # LaTeX build artifacts under paper/ subdirs (figures, poster) - regenerated on every compile
 paper/**/*.aux
 paper/**/*.log
