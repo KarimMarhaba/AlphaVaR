@@ -625,7 +625,7 @@ av_report_template_default <- function() {
       list(block_id = "text_markdown",
            params = list(content = paste0(
              "Completeness of the imported dataset per metadata column. The ",
-             "`entries` row counts scored rows (variant-assay combinations), ",
+             "`entries` row counts scored rows (one row per variant and track), ",
              "not unique genomic variants."
            ))),
       list(block_id = "summary_qc"),

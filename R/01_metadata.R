@@ -128,7 +128,7 @@ av_plot_info <- list(
       "genomic position. Clusters of high-scoring variants may indicate",
       "regulatory hotspots. Differences between facets (modalities) reveal",
       "tissue-specific effects at the same genomic position. Large points",
-      "indicate multiple scored entries at that position."
+      "indicate multiple scored rows at that position."
     )
   ),
 

@@ -159,7 +159,7 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "output_type"
       gene_coords$chrom, ":",
       scales::comma(gene_coords$start), "-",
       scales::comma(gene_coords$end),
-      " (", nrow(plot_dat), " variants)"
+      " (", nrow(plot_dat), " scored rows)"
     )
   } else {
     # TxDb lookup failed; use variant span with user-supplied flank
@@ -168,7 +168,7 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "output_type"
     subtitle_text <- paste0(
       "Gene Locus: ", gene_name,
       " (coordinates unavailable, ",
-      nrow(plot_dat), " variants)"
+      nrow(plot_dat), " scored rows)"
     )
   }
 
@@ -184,7 +184,7 @@ av_plot_locus <- function(obj, gene_name, flank_bp = 0, color_by = "output_type"
   ggplot2::ggplot(plot_summary, ggplot2::aes(x = var_pos, xend = var_pos, y = 0, yend = max_score)) +
     ggplot2::geom_segment(ggplot2::aes(color = .data[[color_by]]), linewidth = 1.2, alpha = 0.8) +
     ggplot2::geom_point(ggplot2::aes(y = max_score, color = .data[[color_by]], size = n_entries), alpha = 0.8) +
-    ggplot2::scale_size_continuous(range = c(2, 6), name = "# Entries") +
+    ggplot2::scale_size_continuous(range = c(2, 6), name = "# Scored rows") +
     ggplot2::scale_x_continuous(labels = scales::comma, limits = c(min_pos, max_pos)) +
     ggplot2::facet_wrap(~ .data[[color_by]], ncol = 1, scales = "free_y") +
     ggplot2::coord_cartesian(clip = "on") +

@@ -2,12 +2,15 @@
 #
 # Writes inst/extdata/bcl11a_rs1427407_example.csv: a seeded, stratified subset
 # of the full AlphaGenome run inst/extdata/bcl11a_rs1427407_scores.csv. The full
-# run (~20 MB, 71420 rows) exceeds 10 MB, so it stays
-# local only (git-ignored, build-ignored) and the subset ships with the package.
+# run (~20 MB, 71420 rows) ships gzipped as bcl11a_rs1427407_scores.csv.gz
+# (1.9 MB) and is what the vignette analyses; the uncompressed copy stays local
+# only (git-ignored, build-ignored).
 #
-# The representative downsample preserves the full 25-column schema, both variant_ids, 
-# all 11 output_type modalities, and all 6 biosample_type levels, so the @examples and
-# the vignette exercise real data without shipping the full file.
+# The subset exists so @examples and the test suite stay fast. It preserves the
+# full 25-column schema, both variant_ids, all 11 output_type modalities and all
+# 6 biosample_type levels. The cap below equalizes the modality sizes, which is
+# why the subset must not be used for the enrichment tests: Fisher one-vs-rest
+# compares a group against the rest, so it depends on those relative sizes.
 #
 # Strategy: cap each (variant_id, output_type) stratum at `cap` rows. Strata
 # smaller than the cap are kept whole (so rare modalities such as SPLICE_SITES
@@ -16,6 +19,11 @@
 # to be hit by modality-stratified sampling, so they are added whole afterwards
 # to keep every biosample_type level present. Run from the package root with:
 # Rscript data-raw/make_example.R
+#
+# The shipped gzip of the full run is regenerated from the same working copy.
+# -n omits the timestamp, so the output is byte-identical on every run:
+# gzip -9nc inst/extdata/bcl11a_rs1427407_scores.csv \
+#   > inst/extdata/bcl11a_rs1427407_scores.csv.gz
 
 set.seed(20260605)  # commit date; any fixed seed gives a reproducible subset
 

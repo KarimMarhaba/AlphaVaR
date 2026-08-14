@@ -191,9 +191,14 @@ fails loudly rather than producing different figures. The scripts call
 `bcl11a_scores()` from that file rather than hardcoding a path, so the figures
 reproduce from the archived deposit alone.
 
-A seeded stratified subset of the same table, preserving all 11 modalities and the
-full 25-column schema, ships with the package as `inst/extdata/`. The package
-examples, vignette and test suite run on that subset without network access.
+The same table ships with the package, gzipped to 1.9 MB, as
+`inst/extdata/bcl11a_rs1427407_scores.csv.gz`, so the vignette reproduces the
+reported values without network access. A seeded stratified subset of it,
+preserving all 11 modalities and the full 25-column schema, ships alongside and
+backs the package examples and the test suite, where a small file keeps runtimes
+short; because it caps each modality at a fixed number of rows, it is unsuitable
+for the enrichment tests, whose results depend on the relative sizes of the
+modalities.
 
 ## Software environment
 

@@ -130,12 +130,19 @@ av_create_report <- function(obj, output_file = "AlphaVariant_Report.html",
 
   message(paste("Rendering modular report to:", output_file))
 
+  # The template lives in the installed library, which is read-only on system
+  # installations; without this rmarkdown writes its intermediates next to it.
+  intermediates <- tempfile("avreport")
+  dir.create(intermediates)
+  on.exit(unlink(intermediates, recursive = TRUE), add = TRUE)
+
   rmarkdown::render(
-    input       = template_path,
-    output_file = basename(output_file),
-    output_dir  = dirname(output_file),
-    params      = list(obj = obj, spec = spec),
-    quiet       = TRUE
+    input             = template_path,
+    output_file       = basename(output_file),
+    output_dir        = dirname(output_file),
+    intermediates_dir = intermediates,
+    params            = list(obj = obj, spec = spec),
+    quiet             = TRUE
   )
 }
 

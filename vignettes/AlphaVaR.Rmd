@@ -1,13 +1,13 @@
 ---
-title: "AlphaVaR: Variant Effect Score Analysis"
+title: "AlphaVaR: Statistical Interpretation of AlphaGenome Variant-Effect Predictions"
 author: "Karim Marhaba"
 date: "`r Sys.Date()`"
-output: 
+output:
   rmarkdown::html_vignette:
     toc: true
     toc_depth: 3
 vignette: >
-  %\VignetteIndexEntry{AlphaVaR: Variant Effect Score Analysis}
+  %\VignetteIndexEntry{AlphaVaR: Statistical Interpretation of AlphaGenome Variant-Effect Predictions}
 
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
@@ -17,325 +17,632 @@ vignette: >
 knitr::opts_chunk$set(
   collapse = TRUE,
   comment = "#>",
-  fig.width = 6,
-  fig.height = 4,
+  fig.width = 7,
+  fig.height = 4.5,
   fig.align = "center",
-  message = FALSE,
-  warning = FALSE
+  message = TRUE,
+  warning = TRUE
 )
 ```
+
+Warnings and messages are left visible throughout. Several of them report a
+decision the analysis made on your behalf, such as a dropped low-coverage group
+or a column that carries structural `NA`s. They are part of what the output means.
 
 ## Introduction
 
-### The Challenge of Variant Effect Prediction
+### One variant, thousands of tracks
 
-Deep learning models like **AlphaGenome** generate millions of variant effect 
-predictions across diverse genomic assays and tissues. While these predictions 
-are powerful, transforming raw scores into actionable biological insights 
-remains challenging.
+AlphaGenome reads up to one megabase of DNA and predicts functional genomic
+tracks across eleven modalities, among them chromatin accessibility, histone
+marks, transcription-factor binding, transcription and splicing, at single-base
+resolution. For every track it returns two numbers: a **raw score** for the
+physical magnitude of the predicted change, and a **quantile score** giving the
+percentile rank of that magnitude within a genome-wide background of common
+variants.
 
-**AlphaVaR** (Alpha Variant analysis in R) bridges this gap by providing:
+A single queried variant therefore yields thousands of scored tracks, each
+annotated by modality, tissue, assay and finer descriptors, and returned in a
+long variant scoring CSV. Identifying which of those tracks carry signal above
+the background is the step AlphaVaR provides.
 
-- **Standardized import** of AlphaGenome outputs
-- **Statistical enrichment** testing across modalities
-- **Gene-centric aggregation** for impact analysis
-- **Publication-ready visualizations**
-- **Interactive exploration** via Shiny
+### What AlphaVaR adds
 
-### Package Design Philosophy
+- **A typed object** that holds the full variant scoring CSV together with every
+  result computed on it and a record of how the data was filtered.
+- **Localization tests** that ask where extreme scores or shifted distributions
+  concentrate, with Benjamini-Hochberg correction and an effect size beside
+  every p-value.
+- **A specificity index** ($\tau$) measuring how far an effect concentrates on a
+  few elements of a chosen variable.
+- **A transparent prioritization** that ranks candidates across interpretable
+  criteria and maps each to a target gene, without collapsing the criteria into
+  one synthetic score.
+- **Plots, reproducible reports and a code-free Shiny application** over all of
+  the above.
 
-AlphaVaR follows the tidyverse philosophy with a consistent API:
+AlphaVaR performs variant-level epigenomic interpretation and conditional
+prioritization within a locus. It does not infer phenotype-level causality:
+which tissue mediates a trait, or which mechanism drives it, needs external
+evidence such as GWAS-tissue colocalization or eQTL fine-mapping.
 
-- All core functions are prefixed with `av_`
-- Functions accept and return `AlphaVarSet` objects (piping-friendly)
-- Statistics are stored within the object, enabling reproducible analysis trails
+### The one engine
 
-## Quick Start
+The tests and metrics are parameterized by two variables rather than
+specialized per question: `per`, the variable that defines the unit summarised,
+and `across`, the variable being analysed. The same tests run unchanged on any
+column, so the choice of column sets the question. Modality, tissue,
+transcription factor and gene are all answered by the same machinery.
 
-The fastest way to explore your data:
+### The example data
+
+Every chunk below runs on the complete AlphaGenome output for rs1427407, which
+ships with the package gzipped as
+`inst/extdata/bcl11a_rs1427407_scores.csv.gz`: 71,420 scored rows over the two
+alternate alleles, 11 modalities, 715 biosamples and 751 profiled transcription
+factors, in the full 25-column schema. Nothing here needs network access, and the
+numbers printed below are the ones reported for this variant.
+
+A seeded stratified subset of the same table, `bcl11a_rs1427407_example.csv`,
+ships alongside it and backs the help-page examples and the test suite, where a
+small file keeps runtimes short. It caps each modality at a fixed number of rows,
+which makes it good for exercising the schema and unsuitable for the enrichment
+tests, whose results depend on the relative sizes of the modalities.
+
+## Quick start
+
 ```{r quickstart, eval=FALSE}
 library(AlphaVaR)
 
-# One-liner: Import -> Compute Stats -> Launch Interactive App.
+# One call: import, compute statistics, launch the interactive app.
 # Not evaluated here because it starts a Shiny server and blocks the session.
-av_explore(system.file("extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR"))
+av_explore(system.file("extdata", "bcl11a_rs1427407_scores.csv.gz", package = "AlphaVaR"))
 ```
 
-For programmatic analysis:
+## The typed object
 
-```{r quickstart-programmatic}
+`av_import_csv()` keeps every original column, preserves the canonical
+AlphaGenome names and compresses repeated metadata to factors, so an output with
+tens of thousands of tracks stays compact in memory.
+
+| CSV column | Required? | Description |
+|------------|-----------|-------------|
+| `variant_id` | Yes | Variant identifier (`chr:pos:ref>alt`) |
+| `quantile_score` / `raw_score` | One required | Rarity against the common-variant background / physical magnitude. `quantile_score` is the active score on import |
+| `output_type` | No | Modality |
+| `biosample_name` | No | Tissue or cell type |
+| `gene_name` | No | Gene annotated to the track |
+| `scored_interval` | No | Genomic coordinates |
+
+Only `variant_id` and at least one score column are required. Every other column
+is preserved and can be used as `per` or `across`.
+
+```{r import}
 library(AlphaVaR)
 
-# Load example data included with the package
-example_file <- system.file("extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR")
+obj <- av_import_csv(
+  file = system.file("extdata", "bcl11a_rs1427407_scores.csv.gz", package = "AlphaVaR")
+)
 
-# Import and process
-obj <- av_import_csv(example_file)
-obj <- av_calc_enrichment(obj)
-
-# View object summary
 obj
 ```
 
-## Detailed Workflow
+A single `AlphaVarSet` can hold more than one variant, including the distinct
+alternate alleles at one position, each keyed by its `variant_id`. AlphaGenome
+scores one alternate allele per run, so the T>C and T>G alleles of rs1427407 are
+imported into one object and analysed together as an allelic series.
 
-### Step 1: Data Import
-
-AlphaVaR imports CSV files while preserving the canonical AlphaGenome column
-names. No columns are renamed:
-
-| CSV Column | Required? | Description |
-|------------|-----------|-------------|
-| `variant_id` | Yes | Unique variant identifier (`chr:pos:ref>alt`) |
-| `quantile_score` / `raw_score` | One required | Effect prediction; the active score is selected via `get_sc()` and defaults to `quantile_score` |
-| `output_type` | No | Assay/modality type |
-| `gene_name` | No | Associated gene |
-| `scored_interval` | No | Genomic coordinates |
-
-Only `variant_id` and at least one score column (`quantile_score` or
-`raw_score`) are required. All other columns are preserved for flexible
-downstream analysis.
-
-```{r import}
-# Standard import
-obj <- av_import_csv(
-  file = system.file("extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR")
-)
-
-# Check what we imported
+```{r overview}
 av_overview_summary(obj)
 ```
 
-### Step 2: Quality Control
+### Switching the active score
 
-Before statistical analysis, verify that the score distribution appears reasonable:
+The active score, physical effect or rarity, is switched with
+`av_set_active_score()`. Any cached result is discarded whenever the rows or the
+active score change, so a statistic can never be read against the wrong data.
+The switch reports what it did:
 
-```{r qc-plot, fig.cap="Score distribution should be approximately symmetric for unbiased predictions."}
-av_plot_distribution(obj, style = "density")
+```{r active-score}
+raw_obj <- av_set_active_score(obj, "raw")   # "quantile" or "raw", not the column name
+raw_obj$meta$active_score
 ```
 
-The distribution should not show extreme skew or multimodality (unless biologically expected).
+Once statistics have been computed, the same call empties them; the section on
+localization tests below shows that.
 
-### Step 3: Statistical Enrichment
+The rest of this vignette stays on the quantile score. That is the domain the
+rarity threshold is defined on, and the one in which tissue specificity is
+interpretable. $\tau$ itself can be computed on either score.
 
-The core statistical engine tests whether certain modalities show enriched 
-high-scoring variants:
+## Which modalities carry the effect?
+
+Asking whether a modality stands out covers two distinct questions, and AlphaVaR
+answers them with two distinct functions.
+
+`av_calc_enrichment()` runs a **one-vs-rest Fisher's exact test**: are extreme
+scores over-represented in this group? "Extreme" means at or above the rarity
+threshold **in absolute value**, so strongly negative quantile scores count as
+well. The threshold defaults to the top 5 % of the quantile score.
 
 ```{r enrichment}
-# Calculate Fisher's Exact Test and Wilcoxon Rank Sum
-obj <- av_calc_enrichment(obj, group_by = "output_type", threshold = 0.5)
+obj <- av_calc_enrichment(obj, group_by = "output_type")
 
-# View Fisher test results
 obj$stats$comparisons[["enrichment"]]$fisher_tidy
 ```
 
-The enrichment analysis includes:
+`n_obs` counts scored rows, not unique genomic variants. One row is one variant
+scored on one track, and a track can appear more than once for the same variant
+where several variant scorers or gene annotations apply. This file holds 71,420
+rows over 2 variants and 4,619 track names. Keeping the unit straight matters for
+every count in this vignette.
 
-- **Fisher's Exact Test**: Tests if the proportion of high-scoring variants 
-  (|score| ≥ threshold) differs from background
-- **Wilcoxon Rank Sum Test**: Tests if the score distribution shifts relative 
-  to all other groups
-- **FDR Correction**: Benjamini-Hochberg adjustment for multiple testing
+`av_calc_shift()` runs **rank-based shift tests**: does this group's whole score
+distribution sit above or below the background? It sweeps every element of the
+column with a Wilcoxon-Mann-Whitney test and adds a Kruskal-Wallis omnibus.
 
-### Step 4: Visualization
+```{r shift}
+obj <- av_calc_shift(obj, group_by = "output_type")
 
-#### Distribution Comparisons
-
-Ridge plots provide an intuitive view of score distributions across modalities:
-
-```{r ridges, fig.cap="Ridge plot showing score distributions. Modalities are sorted by median absolute score."}
-av_plot_distribution(obj, style = "ridges")
+obj$stats$comparisons[["output_type_vs_rest"]]$results_tidy
 ```
 
-#### Enrichment Results
+Both are Benjamini-Hochberg corrected and both report an effect size beside the
+p-value: a log odds ratio for Fisher, a rank-biserial $r$ and a median difference
+for the shift test. Pooling thousands of rows lets trivially small effects reach
+significance, so the effect size carries the interpretation. Read the
+**direction** off `median_diff` and the **magnitude** off `abs(effect_size)`.
 
-The volcano plot displays statistical significance against effect size:
+The two tests do not have to agree, and where they disagree the disagreement is
+the result. `CONTACT_MAPS` has not a single row in the top 5 %, so Fisher has
+nothing to weigh and returns `p_adj`
+`r sprintf("%.2f", subset(obj$stats$comparisons[["enrichment"]]$fisher_tidy, group == "CONTACT_MAPS")$p_adj)`,
+while its distribution as a whole sits clearly above the background (median
+difference
+`r sprintf("%+.2f", subset(obj$stats$comparisons[["output_type_vs_rest"]]$results_tidy, group == "CONTACT_MAPS")$median_diff)`,
+shift `p_adj`
+`r sprintf("%.1e", subset(obj$stats$comparisons[["output_type_vs_rest"]]$results_tidy, group == "CONTACT_MAPS")$p_adj)`).
+A distribution can move without any single row reaching the tail, and a
+threshold test cannot see that. `PROCAP` behaves the same way.
 
-```{r volcano, fig.cap="Volcano plot: Log2 Odds Ratio vs. -Log10 FDR. Points are sized by variant count."}
+The two functions also differ in their power guard. The shift sweep carries
+`min_n = 5` and drops `SPLICE_SITES`, which has four rows here.
+`av_calc_enrichment()` has no such guard and reports it. The guard removes
+small-sample artefacts, but it can also drop a genuine low-coverage group, so
+descriptive ranking suits discovery and the tests suit well-covered groups.
+
+`av_calc_shift()` sweeps every element of the column. To test one element on its
+own, `av_compare_target()` takes the column and the value and writes the key
+`<column>=<value>`, or `<column>_vs_rest` for a logical column.
+
+Each result lives under its own key in `$stats$comparisons`, so they coexist:
+
+```{r comparison-keys}
+names(obj$stats$comparisons)
+```
+
+Now that results are cached, the invalidation contract becomes visible: changing
+the active score discards them, because they were computed against the other
+score.
+
+```{r invalidation}
+length(av_set_active_score(obj, "raw")$stats)
+```
+
+### Correcting for track imbalance
+
+The tests above treat every row as an independent observation, and where both
+alleles were scored on the same track that track is counted twice. `balance_by`
+collapses each arm to one value per unit before testing:
+
+```{r balance}
+balanced <- av_calc_shift(
+  obj,
+  group_by   = "output_type",
+  balance_by = "variant_id",
+  per        = "track_name"
+)
+
+balanced$stats$comparisons[["output_type_vs_rest"]]$results_tidy[, c(
+  "group", "n_group", "median_diff", "effect_size", "p_adj", "significance_stars"
+)]
+```
+
+Every one of the 4,619 track names is scored for both alleles here, so the
+collapse removes that duplication completely, and it also averages over the
+repeated rows within one variant and track. The group sizes fall accordingly.
+
+One call flips: DNase is a strong upward shift on the raw rows and drops to `ns`
+once the arms are collapsed. Its unbalanced signal came from repeated
+measurements of the same tracks rather than from independent evidence, which is
+exactly the pseudo-replication `balance_by` exists to remove. Read the balanced
+table when the question is whether an effect is real, and the unbalanced one only
+to see how much of it rests on coverage.
+
+Two constraints on the arguments. `group_by`, `balance_by` and `per` must be three
+different columns, so balancing by `variant_id` here requires an explicit `per`.
+And `per` has to name a genuinely replicated unit: with the documented default
+`per = "variant_id"` this two-allele file offers two units, which is below `min_n`
+for every element.
+
+### Two views of the result
+
+```{r volcano, fig.cap="Fisher enrichment: log2 odds ratio against -log10 FDR. Points are sized by the number of scored rows in the group."}
 av_plot_enrichment(obj, style = "volcano", label_top_n = 5)
 ```
 
-#### Score Directionality
+```{r shift-plot, fig.width=8, fig.cap="One-vs-rest shift test per modality. The comparison_name argument is passed explicitly, or the first stored comparison is rendered instead."}
+av_plot_comparison(obj, comparison_name = "output_type_vs_rest")
+```
 
-Understand the balance between loss-of-function (negative) and gain-of-function 
-(positive) effects:
+```{r ridges, fig.cap="Score distributions per modality, sorted by median absolute score."}
+av_plot_distribution(obj, style = "ridges")
+```
 
-```{r directionality, fig.cap="Histogram showing the balance between negative (LOF) and positive (GOF) scores."}
+```{r directionality, fig.width=8, fig.height=5, fig.cap="Balance between negative and positive quantile-score effects, per modality."}
 av_plot_distribution(obj, style = "directionality")
 ```
 
-### Step 5: Gene Impact Analysis
+## In which tissue or cell type does it act?
 
-Aggregate variant scores at the gene level to identify high-impact genes:
-```{r gene-impact}
-gene_impact <- av_element_summary(obj, element = "gene_name", tests = "enrichment")
-head(gene_impact, 10)
+$\tau$, the specificity index of Yanai et al. (2005), measures how far an effect
+concentrates on a few elements of a chosen variable. It is bounded on $[0, 1]$
+and comparable across columns of different size: $\tau \rightarrow 0$ is a
+uniform effect, $\tau \rightarrow 1$ an effect concentrated on a single element.
+It is descriptive and carries no p-value.
+
+Read across all biosamples at once, both alleles look broad:
+
+```{r specificity-pooled}
+obj <- av_calc_specificity(obj, across = "biosample_name", metric = "both")
+
+obj$stats$specificity[["biosample_name"]]
 ```
 
-Visualize the top genes:
+That is dilution, not an answer. Pooling mixes channels whose scores sit at
+different levels, so a pooled $\tau$ is not a statement about any one of them. A
+variant can look broad pooled over all modalities and still be tissue-specific
+within the modality that reports the element's activity. Reading tissue
+specificity per modality separates the channels:
 
-```{r ranking, fig.cap="Top genes ranked by maximum absolute variant effect score."}
-av_plot_distribution(obj, style = "boxplots")
+```{r specificity-per-modality}
+obj <- av_calc_specificity(
+  obj,
+  per     = "output_type",
+  across  = "biosample_name",
+  metric  = "both"
+)
+
+obj$stats$specificity[["biosample_name"]]
 ```
 
-### Step 6: Genomic Context
+`SPLICE_SITES` is absent because its four rows are the only ones without a
+`biosample_name`, and the warning above says so.
 
-Examine the spatial distribution of variants for a gene of interest.
-This requires variant_id in the format `chr:position:ref>alt`:
+$\tau$ has to be read together with `n_active`, the number of elements that reach
+the rarity threshold. `CONTACT_MAPS` and `PROCAP` carry a mid-range $\tau$ on
+`n_active` of zero: $\tau$ measures how concentrated a profile is, not how strong
+it is, so a channel in which the variant does nothing scores on a concentrated
+noise profile. A low $\tau$ over many active elements says the response is broad;
+a $\tau$ over none says nothing at all. Across the four channels the enrichment
+table marked as enriched, $\tau$ runs from 0.06 in ATAC, the most strongly
+enriched and the broadest, to 0.30 in DNase, the weakest of the four and the most
+concentrated. Strength and specificity are separate readings.
 
-```{r locus, fig.cap="Per-variant scores across the BCL11A locus, drawn from the variant_id coordinates."}
-av_plot_locus(obj, gene_name = "BCL11A", flank_bp = 100)
+The slot is keyed by `across`, not by `per`, so the second call replaced the
+first under `biosample_name`. Two specificity results over the same `across`
+variable cannot be held at once; keep the one you need, or recompute.
+
+```{r specificity-plot, fig.cap="Tissue specificity per modality. The tau style is requested explicitly, because the default style needs a prioritization result."}
+av_plot_specificity(obj, style = "tau", across = "biosample_name")
 ```
 
-## Dynamic Exploration
+Specificity is a property of the channel it is read in, not of the variant alone,
+and conditioning on one channel shows that. DNase is the channel of interest here
+for a reason external to the data, namely that rs1427407 marks a
+DNase-hypersensitive site. Subsetting resets `$stats`, so $\tau$ is computed after
+the filter:
 
-AlphaVaR supports chainable filtering with automatic statistics invalidation 
-and breadcrumb tracking.
+```{r specificity-conditioned}
+dnase <- av_subset(obj, output_type == "DNASE", .description = "DNase rows")
+dnase <- av_calc_specificity(dnase, across = "biosample_name", metric = "both")
 
-### Subsetting Data
+dnase$stats$specificity[["biosample_name"]]
+```
+
+Inside DNase, per-allele $\tau$ is roughly three times the pooled value, and the
+leading biosample for T>C is a hematopoietic multipotent progenitor. Read
+`n_active` alongside it: T>C has 22 active biosamples against T>G's two, so the
+T>C row is the one that carries an interpretable signal.
+
+Conditioning does not raise $\tau$ everywhere, and that is the point rather than a
+caveat. Inside ATAC, the most strongly enriched channel of all, $\tau$ for T>C is
+*lower* than the pooled value: the variant moves ATAC signal in many biosamples at
+once, which is breadth, not specificity. Specificity and enrichment answer
+different questions, and which channel to condition on is decided by the
+localization tests and by what the assay measures, not by $\tau$.
+
+### One table instead of three calls
+
+`av_element_summary()` assembles the descriptive summary, the Fisher block, the
+shift block and $\tau$ for one column in a single read-only call. It returns a
+plain tibble and writes nothing to `$stats`.
+
+```{r element-summary}
+mods <- av_element_summary(
+  obj,
+  element            = "output_type",
+  tests              = c("enrichment", "shift", "specificity"),
+  specificity_across = "biosample_name"
+)
+
+mods[, c("output_type", "n_tracks", "fisher_log2OR", "fisher_q",
+         "wilcox_median_diff", "wilcox_q")]
+
+mods[, c("output_type", "spec_tau", "spec_n_active", "spec_top_element")]
+```
+
+`fisher_sig` in the full table is effect-size gated and is therefore `TRUE` for
+depletion as well as enrichment; read the sign of `fisher_log2OR` with it.
+
+A column that is populated only inside part of the data is a nested sub-parameter
+rather than a full-rank column: `transcription_factor` exists inside `CHIP_TF`
+and `histone_mark` inside `CHIP_HISTONE`, while `gene_name` is filled in the four
+gene-resolved modalities. Using such a column as `element` without first
+subsetting to its parent modalities mixes structural `NA`s and drops most of the
+data. Subset first:
+
+```{r element-summary-nested}
+tf <- av_subset(obj, output_type == "CHIP_TF", .description = "TF-binding tracks")
+
+tf_ranking <- av_element_summary(tf, element = "transcription_factor",
+                                 tests = character(0))
+head(tf_ranking[, c("transcription_factor", "max_abs_score", "n_tracks")], 10)
+```
+
+This is where a coverage filter would do damage. TAL1 reaches the top ten on four
+scored rows, and so do the other members of the erythroid master-regulator
+complex:
+
+```{r tf-coverage}
+tf_ranking[tf_ranking$transcription_factor %in%
+             c("TAL1", "GATA1", "CBFA2T3", "CBFA2T2"),
+           c("transcription_factor", "max_abs_score", "n_tracks")]
+```
+
+Four rows here means one K562 track counted for both alleles and both variant
+scorers, which is what `n_tracks` reports: rows, as everywhere else. A
+`min_n = 5` guard would drop all four factors and leave broadly profiled ones such
+as ZNF384, at 16 rows, at the top. That is why no test was requested here. The
+ranking is descriptive and coverage is printed beside it, so the reader can see
+what each position rests on.
+
+## Which gene is the target?
+
+`av_map_targets()` assigns each variant a target gene in two tiers. **Tier 1
+(Direct)** names the highest-scoring gene among the gene-annotated tracks that
+pass the rarity threshold, so the call follows the predicted functional signal,
+and the full qualifying set is kept in `all_target_genes`. **Tier 2 (Distal)**
+is a labelled fallback for variants with no gene-annotated track above the
+threshold: it reports the nearest gene and marks the variant as lacking direct
+evidence.
+
+`distance_to_tss` needs the annotation step, which is why it runs first:
+
+```{r annotate}
+# TxDb and org.Hs.eg.db are Suggests; where they are installed this runs for
+# real, and elsewhere it is skipped rather than faked. suppressMessages() hides
+# the TxDb boilerplate along with av_annotate_genes()' own progress messages.
+if (requireNamespace("TxDb.Hsapiens.UCSC.hg38.knownGene", quietly = TRUE) &&
+    requireNamespace("org.Hs.eg.db", quietly = TRUE)) {
+  obj <- suppressMessages(
+    av_annotate_genes(obj, txdb_package = "TxDb.Hsapiens.UCSC.hg38.knownGene")
+  )
+  print(table(obj$data$region_type, useNA = "ifany"))
+}
+```
+
+```{r map-targets}
+obj <- av_map_targets(obj)
+
+obj$stats$targets[["variant_id"]][, c(
+  "variant_id", "target_gene", "evidence_tier", "n_target_genes", "distance_to_tss"
+)]
+```
+
+Both alleles reach Tier 1 here, and they name different genes: the tier records
+whether a gene-annotated row cleared the rarity threshold, and the gene is the
+highest-scoring one among those that did. `n_target_genes` shows how many genes
+qualified, `all_target_genes` lists them, and `supporting_tfs` and
+`supporting_marks` hold the evidence behind the call. A single top gene is a
+starting point for follow-up, not a verdict, which is why the qualifying set is
+kept.
+
+Two properties of `distance_to_tss` matter when reading the table. It is the
+distance to the **nearest** gene at that coordinate, which is `gene_symbol` in
+`obj$data`, with `nearest_gene` beside it holding the Entrez ID. For a Tier-2 row
+the two coincide, because Tier 2 is the nearest gene; for a Tier-1 row the
+distance does not describe `target_gene`. Both columns exist only once
+`av_annotate_genes()` has run, and `distance_to_tss` is `NA` until then. The
+distance is recorded as information only. It never weights the ranking.
+
+## Which candidate leads?
+
+`av_prioritize()` ranks variants on $K$ independently interpretable criteria
+(three by default), with no learned or hand-set weighting: the strongest
+absolute per-track effect (magnitude), the tissue specificity $\tau$, and the
+number of tracks reaching the rarity threshold (evidence breadth). Each
+criterion is mapped to its within-cohort percentile rank $r_k \in [0, 1]$ and
+the summary rank is their mean,
+
+$$\mathrm{priority\ rank}_v = \frac{1}{K}\sum_{k=1}^{K} r_k(v)$$
+
+reported alongside the **Pareto front**: the set of variants that no other
+variant equals or beats on every criterion while beating it on at least one. A
+variant that leads on one criterion but falls mid-field on the others has a
+moderate mean rank and still lies on the front, so the two quantities are read
+together. The priority rank orders candidates within a locus and carries no
+significance interpretation.
+
+Percentile ranks are within-cohort quantities and need a cohort. The example data
+ships two alleles of a single variant, where `percent_rank()` can only return 0 or
+1, and neither allele dominates the other, so the front holds both and separates
+nothing. The calls are therefore shown rather than run:
+
+```{r prioritize, eval=FALSE}
+obj <- av_prioritize(obj)
+obj$stats$prioritization[["variant_id"]]
+
+av_plot_priority(obj)
+```
+
+On a real multi-variant cohort, such as the candidates in a fine-mapped credible
+set, both the mean rank and the front are informative.
+
+## Working the object
+
+Filters are chainable, reset `$stats`, and are recorded.
 
 ```{r subsetting}
-# Filter to high-impact variants
-high_impact <- obj |>
-  av_subset(abs(quantile_score) > 0.5)
-
-high_impact
+high_rarity <- av_subset(obj, abs(quantile_score) >= 0.95,
+                         .description = "top-5% rarity")
+high_rarity
 ```
-
-### Top Variant Selection
 
 ```{r top-selection}
-# Get top 20 variants by absolute score
-top_variants <- obj |>
-  av_get_top(n = 20)
-
-# Or get variants from top 5 genes
-top_genes <- obj |>
-  av_get_top(n = 5, group_by = "gene_name", method = "max")
-
-top_genes
+top_rows <- av_get_top(obj, n = 20)
+nrow(top_rows$data)
 ```
 
-### Filter History Tracking
-
-Every filtering operation is recorded:
+By default `av_get_top()` selects **scored rows**, not variants: `n = 20` returns
+twenty rows, which on this file belong to the same two variants. Pass
+`group_by = "variant_id"` to make `n` count whole groups instead.
 
 ```{r breadcrumbs}
-# Chain multiple filters
-filtered_obj <- obj |>
+filtered <- obj |>
   av_subset(output_type == "CHIP_HISTONE", .description = "Histone ChIP tracks") |>
-  av_get_top(n = 3, group_by = "gene_name")
+  av_get_top(n = 50)
 
-# View the analysis path
-av_print_breadcrumbs(filtered_obj)
+av_print_breadcrumbs(filtered)
+```
+
+### Comparing the two alleles
+
+`av_compare_groups()` stratifies: it compares the groups of `group_by` within
+each item of `compare_by`. Here the two alternate alleles are the groups and
+each modality is an item, so the T>C-versus-T>G contrast is tested modality by
+modality.
+
+```{r comparison}
+obj <- av_compare_groups(obj, group_by = "variant_id", compare_by = "output_type")
+
+head(obj$stats$comparisons[["variant_id_by_output_type"]]$results_tidy)
+```
+
+```{r comparison-plot, fig.width=8, fig.cap="Allele contrast: each modality tested for a T>C versus T>G difference."}
+av_plot_comparison(obj, comparison_name = "variant_id_by_output_type")
+```
+
+Two-group comparisons and many-to-one reference comparisons have no valid
+omnibus, so `global_p` is `NA_real_` for them by convention rather than the
+minimum of the pairwise p-values, which would be an implicit selection step.
+
+### Genomic context
+
+`av_plot_interval()` draws the scored interval AlphaGenome was run over, with
+every variant in the object placed on it:
+
+```{r interval, fig.cap="The 1 Mb scored interval, with both alternate alleles of rs1427407 marked at their shared coordinate."}
+av_plot_interval(obj)
+```
+
+`av_plot_locus()` zooms to one gene and splits the scores by modality. It needs
+several variants spread over the locus to be informative; here both alleles sit
+on the same base, so each modality panel collapses to a single vertical stack:
+
+```{r locus, fig.height=5.5, fig.cap="Scored rows across the BCL11A locus, split by modality. Only the modalities with rows annotated to BCL11A appear."}
+av_plot_locus(obj, gene_name = "BCL11A")
 ```
 
 ## Reporting
 
-Generate comprehensive HTML reports:
+`av_create_report(obj)` is zero-setup: the default spec
+(`av_report_template_default()`) carries `auto_compute = TRUE`, so statistics
+missing from `$stats` are computed before the block that needs them renders.
 
 ```{r reporting}
-# open = FALSE keeps the vignette build from launching a browser.
-report <- av_create_report(
-  obj,
-  output_file = file.path(tempdir(), "alphavar_report.html"),
-  open        = FALSE,
-  top_n_genes = 5
-)
-file.exists(report)
+# open = FALSE keeps the vignette build from launching a browser. The report
+# template loads DT, which is a Suggests dependency.
+if (requireNamespace("DT", quietly = TRUE)) {
+  report <- av_create_report(
+    obj,
+    output_file = file.path(tempdir(), "alphavar_report.html"),
+    open        = FALSE
+  )
+  print(file.exists(report))
+}
 ```
 
+Which blocks a report contains is set through its spec rather than through
+`av_create_report()`; the one content argument on the function is `top_n_genes`,
+which overrides the gene count in every `gene_deep_dive` block. Build a spec
+interactively in the Shiny **Report** tab, which provides block-by-block controls
+and YAML export, or programmatically with `av_report_add_block()` and
+`av_report_remove_block()`. A spec you build yourself computes nothing on its own
+unless you set `auto_compute = TRUE` on it, which guards against silently stale
+statistics.
+
 PDF export additionally needs a Chrome or Chromium binary, which is why it is
-shown but not run here:
+shown but not run:
 
 ```{r reporting-pdf, eval=FALSE}
 av_export_pdf(obj, output_file = file.path(tempdir(), "alphavar_report.pdf"))
 ```
 
-`av_create_report(obj)` is zero-setup: the default spec (`av_report_template_default()`)
-carries `auto_compute = TRUE`, so missing statistics are computed automatically before
-each block renders. For custom reports, build an `AlphaVarReportSpec` interactively in the
-Shiny **Report Builder** tab (which provides block-by-block controls and YAML export), or
-construct one programmatically with `av_report_add_block()`. Loaded YAML specs have
-`auto_compute = FALSE` by default, so the required `av_calc_*()` calls must be made
-before rendering — this guards against silently stale statistics.
-
-## Interactive Exploration
-
-Launch the Shiny dashboard for interactive analysis:
+## Interactive exploration
 
 ```{r shiny, eval=FALSE}
 # Not evaluated here: both calls start a Shiny server and block the session.
 av_run_shiny(obj)
 
-av_explore(system.file("extdata", "bcl11a_rs1427407_example.csv", package = "AlphaVaR"))
+av_explore(system.file("extdata", "bcl11a_rs1427407_scores.csv.gz", package = "AlphaVaR"))
 ```
 
-The Shiny app provides:
+The app exposes the pipeline in eight tabs:
 
-- **Dashboard**: Overview statistics and distribution plots
-- **Deep Dive**: Interactive volcano plots with brushing
-- **Genomic View**: Locus-specific exploration
-- **Data Explorer**: Searchable, filterable data table
-- **Report Builder**: Export customized reports
-
-## Advanced Features
-
-### Custom Column Grouping
-
-Enrichment can be computed for any categorical column:
-
-```{r custom-grouping}
-# If your data has a 'tissue' or 'biosample' column:
-# obj <- av_calc_enrichment(obj, group_by = "tissue")
-```
-
-### Group Comparison
-
-Compare variant effects between two conditions:
-
-```{r comparison, fig.cap="Allele contrast: each modality tested for a T>C versus T>G difference."}
-# The two alternate alleles at chr2:60490908 are the two groups, tested within
-# each modality.
-obj <- av_compare_groups(obj, group_by = "variant_id", compare_by = "output_type")
-
-# Name the entry explicitly: $stats$comparisons also holds the Fisher
-# enrichment from earlier in this vignette, which is not a group comparison.
-av_plot_comparison(obj, comparison_name = "variant_id_by_output_type")
-```
-
-### Biological Annotation
-
-Annotate variants with genomic context (requires Bioconductor packages):
-
-```{r annotation}
-# The guard is the gate, not eval=FALSE: where the annotation packages are
-# installed this runs for real, and elsewhere it is skipped rather than faked.
-if (requireNamespace("TxDb.Hsapiens.UCSC.hg38.knownGene", quietly = TRUE) &&
-    requireNamespace("org.Hs.eg.db", quietly = TRUE)) {
-  obj <- av_annotate_genes(obj, txdb_package = "TxDb.Hsapiens.UCSC.hg38.knownGene")
-  print(table(obj$data$region_type, useNA = "ifany"))
-}
-```
+- **Dashboard**: counts, score distribution and saturation, directionality
+- **Biological Landscape**: region, TSS and custom annotation views
+- **Causal Prioritization**: the aggregation, specificity, target-mapping and
+  ranking pipeline, split into a slow setup step and a fast re-ranking step
+- **Single-Group Enrichment**: ridges, volcano and enrichment bars with
+  adjustable rarity and FDR thresholds
+- **Group Comparison**: pairwise, versus-reference and top-N intersection modes
+- **Genomic View**: locus and interval exploration
+- **Data Explorer**: searchable, filterable table
+- **Report**: assemble, preview and export a report spec
 
 ## Summary
 
-AlphaVaR provides a complete workflow for variant effect score analysis:
 ```
-Import (av_import_csv)
+Import                    av_import_csv, av_set_active_score
    ↓
-Quality Control (av_overview_summary)
+Overview                  av_overview_summary, av_plot_distribution
    ↓
-Statistical Analysis (av_calc_enrichment)
+Localization tests        av_calc_enrichment (Fisher)
+                          av_calc_shift, av_compare_groups (rank-based)
    ↓
-Visualization (av_plot_enrichment, av_plot_distribution, av_plot_locus)
+Specificity               av_calc_specificity (tau, per and across)
    ↓
-Gene Prioritization (av_element_summary, av_get_top)
+Target and priority       av_map_targets, av_prioritize
    ↓
-Reporting (av_create_report) or Interactive (av_run_shiny)
+Output                    av_create_report, av_run_shiny
 ```
 
-## Session Info
+Every stage reads and returns an `AlphaVarSet`, and every filter or score switch
+clears the cached statistics, so plots and reports run after the calculation
+they depend on.
+
+## Session info
 
 ```{r session-info}
 sessionInfo()
